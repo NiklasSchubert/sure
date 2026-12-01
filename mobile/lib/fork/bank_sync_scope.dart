@@ -1,0 +1,72 @@
+import 'package:flutter/widgets.dart';
+import 'package:provider/provider.dart';
+
+import '../providers/accounts_provider.dart';
+import '../providers/auth_provider.dart';
+import '../providers/transactions_provider.dart';
+import '../services/connectivity_service.dart';
+import 'bank_sync_controller.dart';
+import 'bank_sync_service.dart';
+
+/// Keeps bank data fresh while the signed-in app is in the foreground.
+class BankSyncScope extends StatefulWidget {
+  final Widget child;
+
+  const BankSyncScope({super.key, required this.child});
+
+  @override
+  State<BankSyncScope> createState() => _BankSyncScopeState();
+}
+
+class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserver {
+  late final BankSyncController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = BankSyncController(
+      service: BankSyncService(),
+      accessToken: () => context.read<AuthProvider>().getValidAccessToken(),
+      refreshData: _refreshData,
+      isOnline: () => context.read<ConnectivityService>().isOnline,
+    );
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _controller.onAppActive());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _controller.onAppActive();
+      case AppLifecycleState.paused:
+        _controller.onAppInactive();
+      default:
+        break;
+    }
+  }
+
+  // Refreshes the offline cache rather than calling fetchTransactions, which would
+  // replace the provider's list that an open account screen is showing.
+  Future<void> _refreshData() async {
+    final transactions = context.read<TransactionsProvider>();
+    final accounts = context.read<AccountsProvider>();
+    final token = await context.read<AuthProvider>().getValidAccessToken();
+    if (token == null) return;
+
+    await transactions.syncService.syncFromServer(accessToken: token);
+    await accounts.fetchAccounts(accessToken: token, forceSync: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider.value(value: _controller, child: widget.child);
+  }
+}

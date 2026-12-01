@@ -11,6 +11,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   final bool showMonthTabs;
   final PreferredSizeWidget? filterBar;
   final List<Widget> actions;
+  final String? bankSyncStatus;
 
   const TransactionsAppBar({
     super.key,
@@ -22,6 +23,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     required this.showMonthTabs,
     this.filterBar,
     this.actions = const [],
+    this.bankSyncStatus,
   });
 
   static const _noBottom = PreferredSize(
@@ -40,6 +42,22 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   Size get preferredSize =>
       Size.fromHeight(kToolbarHeight + _bottom.preferredSize.height);
 
+  Widget _title(BuildContext context) {
+    const title = Text(ForkStrings.transactionsTab);
+    final status = bankSyncStatus;
+    if (status == null) return title;
+
+    final theme = Theme.of(context);
+    final statusStyle = theme.textTheme.labelSmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [title, Text(status, style: statusStyle)],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppBar(
@@ -53,7 +71,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
               ),
               onChanged: onQueryChanged,
             )
-          : const Text(ForkStrings.transactionsTab),
+          : _title(context),
       actions: [
         ...actions,
         IconButton(

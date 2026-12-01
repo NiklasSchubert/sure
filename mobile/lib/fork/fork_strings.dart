@@ -60,6 +60,14 @@ abstract final class ForkStrings {
   static const transactionNotFound = 'Transaction not found, pull to refresh';
   static const markRecurringFailed = 'Could not mark as recurring';
 
+  static const bankSyncing = 'Syncing bank…';
+
+  static String bankSyncedAgo(Duration age) {
+    if (age.inMinutes < 1) return 'Bank synced just now';
+    if (age.inHours < 1) return 'Bank synced ${age.inMinutes} min ago';
+    return 'Bank synced ${age.inHours} h ago';
+  }
+
   static String deleteRecurringQuestion(String name) => 'Delete "$name"?';
 
   static String transactionCount(int count) =>
