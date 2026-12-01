@@ -52,6 +52,14 @@ abstract final class ForkStrings {
   static const recurringActionFailed = 'Could not update the recurring transaction';
   static const noNextDate = 'No next date';
 
+  static const markAsRecurring = 'Mark as recurring';
+  static const markedAsRecurring = 'Marked as recurring';
+  static const alreadyRecurring = 'Already recurring';
+  static const markRecurringUnsupported =
+      'The server cannot mark transactions as recurring yet';
+  static const transactionNotFound = 'Transaction not found, pull to refresh';
+  static const markRecurringFailed = 'Could not mark as recurring';
+
   static String deleteRecurringQuestion(String name) => 'Delete "$name"?';
 
   static String transactionCount(int count) =>
