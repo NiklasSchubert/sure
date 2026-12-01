@@ -17,6 +17,7 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
+import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
 import 'transaction_meta_store.dart';
@@ -34,8 +35,10 @@ class TransactionsTabScreen extends StatefulWidget {
 class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _storage = OfflineStorageService();
   final _metaStore = TransactionMetaStore.instance;
+  final _categoryCache = CategoryCache.instance;
   final _searchController = TextEditingController();
   late final TransactionsProvider _transactionsProvider;
+  late final CategoriesProvider _categoriesProvider;
 
   List<OfflineTransaction> _transactions = [];
   bool _isSearching = false;
@@ -49,18 +52,22 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     // The provider's own list is scoped to whichever account screen loaded last,
     // so this screen only uses it as a signal that the cache changed.
     _transactionsProvider.addListener(_onCacheMayHaveChanged);
+    _categoriesProvider = context.read<CategoriesProvider>();
+    _categoriesProvider.addListener(_cacheCategories);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialLoad());
   }
 
   @override
   void dispose() {
     _transactionsProvider.removeListener(_onCacheMayHaveChanged);
+    _categoriesProvider.removeListener(_cacheCategories);
     _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _initialLoad() async {
     await _metaStore.load();
+    await _categoryCache.load();
     await _reloadFromCache();
     await _loadCategories();
     if (_transactions.isEmpty) {
@@ -79,6 +86,11 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     setState(() => _transactions = cached);
   }
 
+  void _cacheCategories() => _categoryCache.save(_categoriesProvider.categories);
+
+  List<models.Category> _categoriesOrCached(List<models.Category> fromProvider) =>
+      fromProvider.isNotEmpty ? fromProvider : _categoryCache.categories;
+
   Future<String?> _accessToken() async {
     final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null && mounted) {
@@ -90,10 +102,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   Future<void> _loadCategories() async {
-    final categoriesProvider = context.read<CategoriesProvider>();
     final token = await _accessToken();
     if (token == null) return;
-    await categoriesProvider.fetchCategories(accessToken: token);
+    await _categoriesProvider.fetchCategories(accessToken: token);
   }
 
   Future<void> _syncFromServer() async {
@@ -116,7 +127,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   Future<void> _changeCategory(OfflineTransaction transaction) async {
-    final categories = context.read<CategoriesProvider>().categories;
+    final categories = _categoriesOrCached(_categoriesProvider.categories);
     final messenger = ScaffoldMessenger.of(context);
 
     final picked = await showCategoryPicker(
@@ -193,7 +204,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = context.watch<CategoriesProvider>().categories;
+    final categories =
+        _categoriesOrCached(context.watch<CategoriesProvider>().categories);
     final categoriesById = {for (final c in categories) c.id: c};
     final visible = _visibleTransactions(categoriesById);
 
