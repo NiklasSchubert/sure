@@ -13,7 +13,6 @@ import '../screens/transaction_edit_screen.dart';
 import '../services/offline_storage_service.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
-import '../utils/amount_parser.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
@@ -21,6 +20,8 @@ import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
+import 'transaction_filter.dart';
+import 'transaction_filter_sheet.dart';
 import 'transaction_meta_store.dart';
 import 'transaction_subtitle.dart';
 import 'transactions_app_bar.dart';
@@ -45,7 +46,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   List<OfflineTransaction> _transactions = [];
   bool _isSearching = false;
   String _query = '';
-  bool _pendingOnly = false;
+  TransactionFilter _filter = TransactionFilter.none;
 
   @override
   void initState() {
@@ -156,7 +157,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _reloadFromCache();
   }
 
-  bool get _isFiltering => _query.trim().isNotEmpty || _pendingOnly;
+  bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
   List<OfflineTransaction> _visibleTransactions(
     Map<String, models.Category> categoriesById,
@@ -166,7 +167,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     bool matches(OfflineTransaction t) {
       final isDeleting = t.syncStatus == SyncStatus.pendingDelete;
       if (isDeleting) return false;
-      if (_pendingOnly && !_metaStore.get(t.id).pending) return false;
+
+      final passesFilter = _filter.matches(
+        t,
+        meta: _metaStore.get(t.id),
+        categoriesById: categoriesById,
+      );
+      if (!passesFilter) return false;
       if (needle.isEmpty) return true;
 
       final categoryName =
@@ -181,6 +188,34 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final visible = _transactions.where(matches).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
     return visible;
+  }
+
+  FilterOptions _filterOptions(List<models.Category> categories) {
+    final accounts = context.read<AccountsProvider>().accounts;
+    final tagNamesById = <String, String>{};
+    for (final transaction in _transactions) {
+      final names = transaction.tagNames;
+      for (final (index, id) in transaction.tagIds.indexed) {
+        final name = index < names.length ? names[index] : '';
+        if (name.isNotEmpty) tagNamesById[id] = name;
+      }
+    }
+
+    return FilterOptions(
+      accountNamesById: {for (final account in accounts) account.id: account.name},
+      categories: categories,
+      tagNamesById: tagNamesById,
+    );
+  }
+
+  Future<void> _openFilters(FilterOptions options) async {
+    final picked = await showTransactionFilterSheet(
+      context,
+      current: _filter,
+      options: options,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _filter = picked);
   }
 
   List<DateTime> _monthRange(List<OfflineTransaction> transactions) {
@@ -210,6 +245,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         _categoriesOrCached(context.watch<CategoriesProvider>().categories);
     final categoriesById = {for (final c in categories) c.id: c};
     final visible = _visibleTransactions(categoriesById);
+    final filterOptions = _filterOptions(categories);
 
     final months = _monthRange(_transactions);
     final now = DateTime.now();
@@ -248,7 +284,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       length: months.length,
       initialIndex: currentMonthIndex,
       child: Scaffold(
-        appBar: _buildAppBar(monthTabs),
+        appBar: _buildAppBar(monthTabs, filterOptions),
         body: _isFiltering
             ? listOf(visible, ForkStrings.noMatchingTransactions)
             : monthPages,
@@ -256,8 +292,18 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar(PreferredSizeWidget monthTabs) {
-    final colorScheme = Theme.of(context).colorScheme;
+  PreferredSizeWidget _buildAppBar(
+    PreferredSizeWidget monthTabs,
+    FilterOptions filterOptions,
+  ) {
+    final activeFilterCount = _filter.activeCount;
+    final filterBar = _filter.isEmpty
+        ? null
+        : ActiveFilterBar(
+            filter: _filter,
+            options: filterOptions,
+            onClear: (group) => setState(() => _filter = _filter.clear(group)),
+          );
 
     return TransactionsAppBar(
       isSearching: _isSearching,
@@ -270,13 +316,16 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       }),
       monthTabs: monthTabs,
       showMonthTabs: !_isFiltering,
+      filterBar: filterBar,
       actions: [
         IconButton(
-          tooltip: ForkStrings.pendingOnly,
-          isSelected: _pendingOnly,
-          icon: const Icon(Icons.schedule_outlined),
-          selectedIcon: Icon(Icons.schedule, color: colorScheme.primary),
-          onPressed: () => setState(() => _pendingOnly = !_pendingOnly),
+          tooltip: ForkStrings.filters,
+          icon: Badge.count(
+            count: activeFilterCount,
+            isLabelVisible: activeFilterCount > 0,
+            child: const Icon(Icons.filter_list),
+          ),
+          onPressed: () => _openFilters(filterOptions),
         ),
       ],
     );
@@ -374,12 +423,7 @@ class _TransactionList extends StatelessWidget {
 /// Signed amounts in Sure's display convention: inflow positive, outflow negative.
 class _Money {
   static double signedAmount(OfflineTransaction transaction) {
-    final double magnitude;
-    try {
-      magnitude = AmountParser.parse(transaction.amount).value.abs();
-    } on FormatException {
-      return 0;
-    }
+    final magnitude = transactionMagnitude(transaction) ?? 0;
     return transaction.isIncome ? magnitude : -magnitude;
   }
 

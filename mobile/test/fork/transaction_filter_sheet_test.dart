@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/transaction_filter.dart';
+import 'package:sure_mobile/fork/transaction_filter_sheet.dart';
+import 'package:sure_mobile/fork/transactions_app_bar.dart';
+import 'package:sure_mobile/models/category.dart';
+
+void main() {
+  final options = FilterOptions(
+    accountNamesById: const {'checking': 'Checking', 'card': 'Card'},
+    categories: [Category(id: 'food', name: 'Food')],
+    tagNamesById: const {'trip': 'Trip'},
+  );
+
+  Future<Future<TransactionFilter?>> openSheet(
+    WidgetTester tester, {
+    TransactionFilter current = TransactionFilter.none,
+  }) async {
+    late Future<TransactionFilter?> result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () {
+              result = showTransactionFilterSheet(context, current: current, options: options);
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  testWidgets('Apply returns the edited draft', (tester) async {
+    final result = await openSheet(tester);
+
+    await tester.tap(find.text('Expense'));
+    await tester.tap(find.text('Card'));
+    await tester.pump();
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    final filter = await result;
+    expect(filter?.types, {TransactionType.expense});
+    expect(filter?.accountIds, {'card'});
+    expect(filter?.activeCount, 2);
+  });
+
+  testWidgets('Reset returns an empty filter', (tester) async {
+    final result = await openSheet(
+      tester,
+      current: const TransactionFilter(accountIds: {'card'}, pendingOnly: true),
+    );
+
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+
+    final filter = await result;
+    expect(filter?.isEmpty, isTrue);
+  });
+
+  testWidgets('a chip per active group clears only its group', (tester) async {
+    var filter = const TransactionFilter(
+      accountIds: {'checking'},
+      types: {TransactionType.income},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: ActiveFilterBar(
+              filter: filter,
+              options: options,
+              onClear: (group) => setState(() => filter = filter.clear(group)),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Income'), findsOneWidget);
+
+    final checkingChip = find.ancestor(of: find.text('Checking'), matching: find.byType(InputChip));
+    await tester.tap(find.descendant(of: checkingChip, matching: find.byType(Icon)));
+    await tester.pump();
+
+    expect(find.text('Checking'), findsNothing);
+    expect(find.text('Income'), findsOneWidget);
+    expect(filter.activeGroups, [FilterGroup.type]);
+  });
+
+  testWidgets('the app bar shows the filter chips instead of the month tabs', (tester) async {
+    Widget appBar({required bool showMonthTabs}) => MaterialApp(
+          home: DefaultTabController(
+            length: 1,
+            child: Scaffold(
+              appBar: TransactionsAppBar(
+                isSearching: false,
+                searchController: TextEditingController(),
+                onQueryChanged: (_) {},
+                onToggleSearch: () {},
+                monthTabs: const TabBar(tabs: [Tab(text: 'Nov')]),
+                showMonthTabs: showMonthTabs,
+                filterBar: ActiveFilterBar(
+                  filter: const TransactionFilter(pendingOnly: true),
+                  options: options,
+                  onClear: (_) {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(appBar(showMonthTabs: false));
+    expect(find.text('Pending only'), findsOneWidget);
+    expect(find.text('Nov'), findsNothing);
+
+    await tester.pumpWidget(appBar(showMonthTabs: true));
+    expect(find.text('Nov'), findsOneWidget);
+    expect(find.text('Pending only'), findsNothing);
+  });
+}

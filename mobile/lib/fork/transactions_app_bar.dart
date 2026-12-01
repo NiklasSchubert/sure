@@ -9,6 +9,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   final VoidCallback onToggleSearch;
   final PreferredSizeWidget monthTabs;
   final bool showMonthTabs;
+  final PreferredSizeWidget? filterBar;
   final List<Widget> actions;
 
   const TransactionsAppBar({
@@ -19,6 +20,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     required this.onToggleSearch,
     required this.monthTabs,
     required this.showMonthTabs,
+    this.filterBar,
     this.actions = const [],
   });
 
@@ -29,7 +31,10 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
 
   // AppBar nests its title differently with and without a bottom, so dropping
   // the bottom would recreate the search field and lose its focus and text.
-  PreferredSizeWidget get _bottom => showMonthTabs ? monthTabs : _noBottom;
+  PreferredSizeWidget get _bottom {
+    if (showMonthTabs) return monthTabs;
+    return filterBar ?? _noBottom;
+  }
 
   @override
   Size get preferredSize =>
