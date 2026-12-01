@@ -11,6 +11,7 @@ import '../providers/privacy_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
 import '../services/offline_storage_service.dart';
+import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../utils/amount_parser.dart';
 import '../utils/money_masker.dart';
@@ -313,7 +314,7 @@ class _TransactionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final secondaryText = SureColors.of(context).palette.textSecondary;
 
     if (transactions.isEmpty) {
       return RefreshIndicator(
@@ -325,7 +326,7 @@ class _TransactionList extends StatelessWidget {
             Center(
               child: Text(
                 emptyText,
-                style: TextStyle(color: colorScheme.onSurfaceVariant),
+                style: TextStyle(color: secondaryText),
               ),
             ),
           ],
@@ -360,7 +361,7 @@ class _TransactionList extends StatelessWidget {
             child: Text(
               ForkStrings.transactionCount(transactions.length),
               textAlign: TextAlign.center,
-              style: TextStyle(color: colorScheme.onSurfaceVariant),
+              style: TextStyle(color: secondaryText),
             ),
           ),
         ],
@@ -460,7 +461,7 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final colorScheme = Theme.of(context).colorScheme;
+    final palette = SureColors.of(context).palette;
     final locale = Localizations.localeOf(context).toString();
     final date = DateTime.tryParse(isoDate);
     final isThisYear = date?.year == DateTime.now().year;
@@ -482,8 +483,8 @@ class _DayHeader extends StatelessWidget {
 
     final style = Theme.of(context)
         .textTheme
-        .bodyMedium
-        ?.copyWith(color: colorScheme.onSurfaceVariant);
+        .labelMedium
+        ?.copyWith(color: palette.textSubdued);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -514,7 +515,7 @@ class _TransactionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final accounts = context.watch<AccountsProvider>().accounts;
-    final colorScheme = Theme.of(context).colorScheme;
+    final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
     final meta = TransactionMetaStore.instance.get(transaction.id);
 
@@ -573,7 +574,7 @@ class _TransactionRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: textTheme.bodySmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
+                              color: palette.textSecondary,
                             ),
                           ),
                         ),
