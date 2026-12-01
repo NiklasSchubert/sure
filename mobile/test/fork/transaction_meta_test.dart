@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
@@ -35,9 +35,52 @@ void main() {
       expect(TransactionMeta.fromStored(meta.toStored()), meta);
     });
 
+    test('reads the other account of a matched transfer', () {
+      final meta = TransactionMeta.fromApiJson({
+        'kind': 'funds_movement',
+        'transfer': {
+          'id': 't1',
+          'amount': '€50.00',
+          'currency': 'EUR',
+          'other_account': {'id': 'a2', 'name': 'Savings', 'account_type': 'depository'},
+        },
+      });
+
+      expect(meta.isTransfer, isTrue);
+      expect(meta.otherAccountName, 'Savings');
+    });
+
+    test('has no other account without a transfer or without its account', () {
+      final unmatched = TransactionMeta.fromApiJson({'kind': 'funds_movement', 'transfer': null});
+      final accountless = TransactionMeta.fromApiJson({
+        'kind': 'funds_movement',
+        'transfer': {'id': 't1'},
+      });
+
+      expect(unmatched.otherAccountName, isNull);
+      expect(accountless.otherAccountName, isNull);
+    });
+
+    test('treats only funds movements and card payments as transfers', () {
+      expect(const TransactionMeta(kind: 'funds_movement').isTransfer, isTrue);
+      expect(const TransactionMeta(kind: 'cc_payment').isTransfer, isTrue);
+      expect(const TransactionMeta(kind: 'loan_payment').isTransfer, isFalse);
+      expect(const TransactionMeta(kind: 'standard').isTransfer, isFalse);
+    });
+
+    test('keeps the other account through storage', () {
+      const meta = TransactionMeta(kind: 'funds_movement', otherAccountName: 'Savings');
+      expect(TransactionMeta.fromStored(meta.toStored()), meta);
+    });
+
     test('unknown transactions count, so totals work before the first sync', () {
       expect(TransactionMetaStore.instance.get('never-seen').countsTowardsTotals, isTrue);
     });
+  });
+
+  testWidgets('bundles the transfer icon', (tester) async {
+    final svg = await rootBundle.loadString('assets/icons/lucide/arrow-left-right.svg');
+    expect(svg, contains('lucide-arrow-left-right'));
   });
 
   group('parseHexColor', () {
