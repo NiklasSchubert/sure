@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/fork_strings.dart';
 import 'package:sure_mobile/fork/transactions_app_bar.dart';
 
 class _Harness extends StatefulWidget {
@@ -91,5 +92,48 @@ void main() {
     await tester.pump();
 
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
+  });
+
+  group('bank sync status', () {
+    Future<void> pumpWithStatus(WidgetTester tester, String? status) async {
+      final searchController = TextEditingController();
+      addTearDown(searchController.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: DefaultTabController(
+          length: 1,
+          child: Scaffold(
+            appBar: TransactionsAppBar(
+              isSearching: false,
+              searchController: searchController,
+              onQueryChanged: (_) {},
+              onToggleSearch: () {},
+              monthTabs: const TabBar(tabs: [Tab(text: 'Nov')]),
+              showMonthTabs: true,
+              bankSyncStatus: status,
+            ),
+          ),
+        ),
+      ));
+    }
+
+    testWidgets('shows the status under the title', (tester) async {
+      await pumpWithStatus(tester, ForkStrings.bankSyncing);
+
+      expect(find.text(ForkStrings.transactionsTab), findsOneWidget);
+      expect(find.text('Syncing bank…'), findsOneWidget);
+    });
+
+    testWidgets('shows only the title without a status', (tester) async {
+      await pumpWithStatus(tester, null);
+
+      expect(find.text(ForkStrings.transactionsTab), findsOneWidget);
+      expect(find.textContaining('Bank'), findsNothing);
+    });
+
+    test('words the age of the last sync', () {
+      expect(ForkStrings.bankSyncedAgo(const Duration(seconds: 40)), 'Bank synced just now');
+      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 12)), 'Bank synced 12 min ago');
+      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 135)), 'Bank synced 2 h ago');
+    });
   });
 }

@@ -16,6 +16,7 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
+import 'bank_sync_controller.dart';
 import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
@@ -44,6 +45,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _recurringService = RecurringService();
   late final TransactionsProvider _transactionsProvider;
   late final CategoriesProvider _categoriesProvider;
+  late final BankSyncController _bankSync;
+  DateTime? _bankSyncedAt;
 
   List<OfflineTransaction> _transactions = [];
   bool _isSearching = false;
@@ -59,6 +62,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     _transactionsProvider.addListener(_onCacheMayHaveChanged);
     _categoriesProvider = context.read<CategoriesProvider>();
     _categoriesProvider.addListener(_cacheCategories);
+    _bankSync = context.read<BankSyncController>();
+    _bankSyncedAt = _bankSync.lastSyncedAt;
+    _bankSync.addListener(_onBankSyncChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialLoad());
   }
 
@@ -66,6 +72,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   void dispose() {
     _transactionsProvider.removeListener(_onCacheMayHaveChanged);
     _categoriesProvider.removeListener(_cacheCategories);
+    _bankSync.removeListener(_onBankSyncChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -76,12 +83,19 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _reloadFromCache();
     await _loadCategories();
     if (_transactions.isEmpty) {
-      await _syncFromServer();
+      await _pullFromSure();
     }
   }
 
   void _onCacheMayHaveChanged() {
     if (_transactionsProvider.isLoading) return;
+    _reloadFromCache();
+  }
+
+  void _onBankSyncChanged() {
+    final syncedAt = _bankSync.lastSyncedAt;
+    if (syncedAt == _bankSyncedAt) return;
+    _bankSyncedAt = syncedAt;
     _reloadFromCache();
   }
 
@@ -112,7 +126,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _categoriesProvider.fetchCategories(accessToken: token);
   }
 
-  Future<void> _syncFromServer() async {
+  Future<void> _refreshFromBank() async {
+    final hasFreshBankData = await _bankSync.refresh();
+    if (hasFreshBankData) return;
+    await _pullFromSure();
+  }
+
+  Future<void> _pullFromSure() async {
     final token = await _accessToken();
     if (token == null) return;
     await _transactionsProvider.fetchTransactions(
@@ -299,7 +319,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         transactions: transactions,
         categoriesById: categoriesById,
         emptyText: emptyText,
-        onRefresh: _syncFromServer,
+        onRefresh: _refreshFromBank,
         onTap: _openEditor,
         onAvatarTap: _changeCategory,
         onLongPress: _showRowActions,
@@ -350,6 +370,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
           );
 
     return TransactionsAppBar(
+      bankSyncStatus: _bankSyncStatus(context.watch<BankSyncController>()),
       isSearching: _isSearching,
       searchController: _searchController,
       onQueryChanged: (value) => setState(() => _query = value),
@@ -373,6 +394,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         ),
       ],
     );
+  }
+
+  static String? _bankSyncStatus(BankSyncController bankSync) {
+    if (bankSync.isSyncing) return ForkStrings.bankSyncing;
+    final syncedAt = bankSync.lastSyncedAt;
+    if (syncedAt == null) return null;
+    return ForkStrings.bankSyncedAgo(DateTime.now().difference(syncedAt));
   }
 
   String _monthLabel(DateTime month) {

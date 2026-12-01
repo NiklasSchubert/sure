@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'fork/bank_sync_scope.dart';
 import 'providers/auth_provider.dart';
 import 'providers/accounts_provider.dart';
 import 'providers/categories_provider.dart';
@@ -311,7 +312,7 @@ class _AppWrapperState extends State<AppWrapper> with WidgetsBindingObserver {
               UpgradeAlert(
                 upgrader: _upgrader,
                 showIgnore: false,
-                child: const MainNavigationScreen(),
+                child: const BankSyncScope(child: MainNavigationScreen()),
               ),
               if (_isLocked)
                 BiometricLockScreen(
