@@ -33,6 +33,27 @@ abstract final class ForkStrings {
   static const customRange = 'Custom…';
   static const noTagsYet = 'No tagged transactions yet';
 
+  static const recurring = 'Recurring';
+  static const recurringSubtitle = 'Bills, subscriptions and income on a schedule';
+  static const overdue = 'Overdue';
+  static const nextSevenDays = 'Next 7 days';
+  static const later = 'Later';
+  static const pausedSeries = 'Paused';
+  static const dueNext30Days = 'Due in the next 30 days';
+  static const nothingDue = 'Nothing due';
+  static const noRecurring = 'No active recurring transactions';
+  static const recurringOffline = 'Offline, showing the last loaded list';
+  static const recurringLoadFailed = 'Could not load recurring transactions';
+  static const autopay = 'Autopay';
+  static const pause = 'Pause';
+  static const resume = 'Resume';
+  static const delete = 'Delete';
+  static const cancel = 'Cancel';
+  static const recurringActionFailed = 'Could not update the recurring transaction';
+  static const noNextDate = 'No next date';
+
+  static String deleteRecurringQuestion(String name) => 'Delete "$name"?';
+
   static String transactionCount(int count) =>
       count == 1 ? '1 transaction' : '$count transactions';
 

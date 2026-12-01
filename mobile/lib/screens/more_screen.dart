@@ -4,6 +4,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_list_group.dart';
 import '../fork/fork_strings.dart';
+import '../fork/recurring_screen.dart';
 import 'calendar_screen.dart';
 import 'cash_flow_screen.dart';
 
@@ -58,6 +59,20 @@ class MoreScreen extends StatelessWidget {
                       context,
                       MaterialPageRoute(
                         builder: (context) => const CashFlowScreen(),
+                      ),
+                    );
+                  },
+                ),
+                SureListRow(
+                  leading: _iconBadge(context, Icons.event_repeat),
+                  title: ForkStrings.recurring,
+                  subtitle: ForkStrings.recurringSubtitle,
+                  showChevron: true,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const RecurringScreen(),
                       ),
                     );
                   },
