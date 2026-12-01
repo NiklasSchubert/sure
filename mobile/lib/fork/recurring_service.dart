@@ -9,8 +9,9 @@ import '../services/response_list_parser.dart';
 class RecurringApiException implements Exception {
   // Null when the request never got a response (offline, timeout)
   final int? statusCode;
+  final String? errorCode;
 
-  const RecurringApiException(this.statusCode);
+  const RecurringApiException(this.statusCode, {this.errorCode});
 
   bool get isUnauthorized => statusCode == 401;
   bool get isNetworkError => statusCode == null;
@@ -18,6 +19,8 @@ class RecurringApiException implements Exception {
   @override
   String toString() => 'RecurringApiException($statusCode)';
 }
+
+enum MarkRecurringOutcome { created, alreadyRecurring, transactionNotFound, unsupportedByServer }
 
 class RecurringService {
   static const _path = '/api/v1/recurring_transactions';
@@ -80,6 +83,27 @@ class RecurringService {
     );
   }
 
+  /// @throws [RecurringApiException] for anything but 201, 404 and 409
+  Future<MarkRecurringOutcome> markAsRecurring({
+    required String accessToken,
+    required String transactionId,
+  }) async {
+    final path = '/api/v1/transactions/${Uri.encodeComponent(transactionId)}/mark_as_recurring';
+    try {
+      await _send(() => _client.post(_uri(path), headers: _headers(accessToken)));
+      return MarkRecurringOutcome.created;
+    } on RecurringApiException catch (e) {
+      return switch (e.statusCode) {
+        409 => MarkRecurringOutcome.alreadyRecurring,
+        // The homelab initializer answers a missing transaction with JSON;
+        // a server without the initializer has no such route at all
+        404 when e.errorCode == 'not_found' => MarkRecurringOutcome.transactionNotFound,
+        404 => MarkRecurringOutcome.unsupportedByServer,
+        _ => throw e,
+      };
+    }
+  }
+
   Uri _uri(String path, [Map<String, String>? query]) {
     final base = Uri.parse('${ApiConfig.baseUrl}$path');
     return query == null ? base : base.replace(queryParameters: query);
@@ -89,6 +113,15 @@ class RecurringService {
         ...ApiConfig.getAuthHeaders(accessToken),
         'Content-Type': 'application/json',
       };
+
+  static String? _errorCode(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      return decoded is Map ? decoded['error']?.toString() : null;
+    } on FormatException {
+      return null;
+    }
+  }
 
   Future<dynamic> _send(Future<http.Response> Function() request) async {
     final http.Response response;
@@ -101,7 +134,9 @@ class RecurringService {
     }
 
     final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
-    if (!isSuccess) throw RecurringApiException(response.statusCode);
+    if (!isSuccess) {
+      throw RecurringApiException(response.statusCode, errorCode: _errorCode(response.body));
+    }
     if (response.body.isEmpty) return null;
 
     try {

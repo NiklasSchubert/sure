@@ -63,6 +63,43 @@ void main() {
     expect(sent.url.path, '/api/v1/recurring_transactions/r1');
   });
 
+  group('mark as recurring', () {
+    Future<MarkRecurringOutcome> markWith(http.Response response) {
+      final client = MockClient((request) async {
+        expect(request.method, 'POST');
+        expect(request.url.path, '/api/v1/transactions/t1/mark_as_recurring');
+        return response;
+      });
+      return RecurringService(client: client).markAsRecurring(accessToken: 't', transactionId: 't1');
+    }
+
+    test('reports a new series', () async {
+      expect(await markWith(json({'id': 'r1'}, 201)), MarkRecurringOutcome.created);
+    });
+
+    test('reports an existing series', () async {
+      expect(await markWith(json({'error': 'conflict'}, 409)), MarkRecurringOutcome.alreadyRecurring);
+    });
+
+    test('tells a missing transaction from a server without the endpoint', () async {
+      expect(
+        await markWith(json({'error': 'not_found', 'message': 'Transaction not found'}, 404)),
+        MarkRecurringOutcome.transactionNotFound,
+      );
+      expect(
+        await markWith(http.Response('<html>The page you were looking for does not exist</html>', 404)),
+        MarkRecurringOutcome.unsupportedByServer,
+      );
+    });
+
+    test('throws on other failures', () async {
+      expect(
+        markWith(json({'error': 'validation_failed'}, 422)),
+        throwsA(isA<RecurringApiException>().having((e) => e.statusCode, 'status', 422)),
+      );
+    });
+  });
+
   test('reports an expired session', () async {
     final client = MockClient((_) async => json({'error': 'unauthorized'}, 401));
 
