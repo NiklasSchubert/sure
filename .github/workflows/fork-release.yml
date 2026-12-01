@@ -124,11 +124,17 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
-          gh release create "$TAG" "site/repo/sure-$VERSION_NAME.apk" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "$TAG" \
-            --notes "Fork build based on upstream ${TAG%-*}." \
-            --latest
+          apk="site/repo/sure-$VERSION_NAME.apk"
+          # A re-run after a later step failed finds the release from the earlier attempt
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$apk" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" \
+              --notes "Fork build based on upstream ${TAG%-*}." \
+              --latest
+          fi
 
       - name: Configure Pages
         id: pages
@@ -142,8 +148,8 @@ jobs:
           FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends fdroidserver
+          sudo apt-get -o Acquire::Retries=5 update
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends fdroidserver
 
           echo "$FDROID_KEYSTORE_BASE64" | base64 -d > keystore.p12
           cat > config.yml <<EOF
