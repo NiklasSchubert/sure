@@ -16,22 +16,29 @@ class TransactionMeta {
   final bool excluded;
   final bool splitParent;
   final bool pending;
+  final String? otherAccountName;
 
   const TransactionMeta({
     this.kind,
     this.excluded = false,
     this.splitParent = false,
     this.pending = false,
+    this.otherAccountName,
   });
 
   static const unknown = TransactionMeta();
 
   factory TransactionMeta.fromApiJson(Map<String, dynamic> json) {
+    final transfer = json['transfer'];
+    final otherAccount = transfer is Map ? transfer['other_account'] : null;
+    final otherAccountName = otherAccount is Map ? otherAccount['name'] : null;
+
     return TransactionMeta(
       kind: json['kind']?.toString(),
       excluded: json['excluded'] == true,
       splitParent: json['split_parent'] == true,
       pending: json['pending'] == true,
+      otherAccountName: otherAccountName?.toString(),
     );
   }
 
@@ -41,6 +48,7 @@ class TransactionMeta {
       excluded: json['e'] == true,
       splitParent: json['s'] == true,
       pending: json['p'] == true,
+      otherAccountName: json['o'] as String?,
     );
   }
 
@@ -49,10 +57,12 @@ class TransactionMeta {
         if (excluded) 'e': true,
         if (splitParent) 's': true,
         if (pending) 'p': true,
+        if (otherAccountName != null) 'o': otherAccountName,
       };
 
-  bool get countsTowardsTotals =>
-      !excluded && !splitParent && !_movementKinds.contains(kind);
+  bool get isTransfer => _movementKinds.contains(kind);
+
+  bool get countsTowardsTotals => !excluded && !splitParent && !isTransfer;
 
   @override
   bool operator ==(Object other) =>
@@ -60,10 +70,12 @@ class TransactionMeta {
       other.kind == kind &&
       other.excluded == excluded &&
       other.splitParent == splitParent &&
-      other.pending == pending;
+      other.pending == pending &&
+      other.otherAccountName == otherAccountName;
 
   @override
-  int get hashCode => Object.hash(kind, excluded, splitParent, pending);
+  int get hashCode =>
+      Object.hash(kind, excluded, splitParent, pending, otherAccountName);
 }
 
 class TransactionMetaStore {

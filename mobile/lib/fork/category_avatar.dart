@@ -17,15 +17,44 @@ class CategoryAvatar extends StatelessWidget {
     final categoryColor = parseHexColor(category?.color) ?? colorScheme.outline;
     final iconName = _bundledIcons.lookup(category?.icon) ?? _fallbackIcon;
 
+    return _IconCircle(iconName: iconName, color: categoryColor, size: size);
+  }
+}
+
+class TransferAvatar extends StatelessWidget {
+  final double size;
+
+  const TransferAvatar({super.key, this.size = 44});
+
+  @override
+  Widget build(BuildContext context) {
+    final neutral = Theme.of(context).colorScheme.outline;
+    return _IconCircle(iconName: 'arrow-left-right', color: neutral, size: size);
+  }
+}
+
+class _IconCircle extends StatelessWidget {
+  final String iconName;
+  final Color color;
+  final double size;
+
+  const _IconCircle({
+    required this.iconName,
+    required this.color,
+    required this.size,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: categoryColor.withValues(alpha: 0.18),
+        color: color.withValues(alpha: 0.18),
         shape: BoxShape.circle,
       ),
       child: Center(
-        child: SureIcon(iconName, size: size * 0.5, color: categoryColor),
+        child: SureIcon(iconName, size: size * 0.5, color: color),
       ),
     );
   }
@@ -46,7 +75,7 @@ Color? parseHexColor(String? hex) {
 
 // Every SVG in assets/icons/lucide; a name outside it would fail to load
 const _bundledIcons = {
-  'ambulance', 'apple', 'award', 'baby', 'badge-dollar-sign',
+  'ambulance', 'apple', 'arrow-left-right', 'award', 'baby', 'badge-dollar-sign',
   'banknote', 'bar-chart-3', 'barcode', 'bath', 'battery', 'bed-single',
   'beer', 'bike', 'bitcoin', 'bluetooth', 'bone', 'book', 'book-open',
   'briefcase', 'building', 'bus', 'cake', 'calculator',

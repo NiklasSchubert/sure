@@ -22,6 +22,7 @@ import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
 import 'transaction_meta_store.dart';
+import 'transaction_subtitle.dart';
 import 'transactions_app_bar.dart';
 
 /// One tab per month, like Cashew's transactions page, reading the whole offline
@@ -527,7 +528,13 @@ class _TransactionRow extends StatelessWidget {
         .firstOrNull;
     final categoryName =
         category?.displayName ?? transaction.categoryName ?? ForkStrings.uncategorized;
-    final subtitle = [categoryName, accountName].whereType<String>().join(' · ');
+    final subtitle = transactionSubtitle(
+      meta: meta,
+      isInflow: transaction.isIncome,
+      categoryName: categoryName,
+      accountName: accountName,
+    );
+    final canChangeCategory = isSynced && !meta.isTransfer;
 
     final signed = _Money.signedAmount(transaction);
     final trend = !meta.countsTowardsTotals
@@ -547,9 +554,11 @@ class _TransactionRow extends StatelessWidget {
           child: Row(
             children: [
               InkResponse(
-                onTap: isSynced ? onAvatarTap : null,
+                onTap: canChangeCategory ? onAvatarTap : null,
                 radius: 26,
-                child: CategoryAvatar(category: category),
+                child: meta.isTransfer
+                    ? const TransferAvatar()
+                    : CategoryAvatar(category: category),
               ),
               const SizedBox(width: 12),
               Expanded(
