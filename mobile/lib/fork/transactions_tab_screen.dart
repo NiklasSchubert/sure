@@ -20,6 +20,7 @@ import 'category_avatar.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
 import 'transaction_meta_store.dart';
+import 'transactions_app_bar.dart';
 
 /// One tab per month, like Cashew's transactions page, reading the whole offline
 /// cache so it works without a connection.
@@ -33,6 +34,7 @@ class TransactionsTabScreen extends StatefulWidget {
 class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _storage = OfflineStorageService();
   final _metaStore = TransactionMetaStore.instance;
+  final _searchController = TextEditingController();
   late final TransactionsProvider _transactionsProvider;
 
   List<OfflineTransaction> _transactions = [];
@@ -53,6 +55,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   @override
   void dispose() {
     _transactionsProvider.removeListener(_onCacheMayHaveChanged);
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -224,15 +227,14 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       ],
     );
 
-    // Search results span all months, so the month tabs give way to one list.
-    // The tree above the body stays the same so the search field keeps focus.
+    // Search results span all months, so the month tabs give way to one list
     return DefaultTabController(
       // Rebuilt only when the month range grows, so a sync keeps the selected tab
       key: ValueKey(months.length),
       length: months.length,
       initialIndex: currentMonthIndex,
       child: Scaffold(
-        appBar: _buildAppBar(bottom: _isFiltering ? null : monthTabs),
+        appBar: _buildAppBar(monthTabs),
         body: _isFiltering
             ? listOf(visible, ForkStrings.noMatchingTransactions)
             : monthPages,
@@ -240,20 +242,20 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     );
   }
 
-  PreferredSizeWidget _buildAppBar({required PreferredSizeWidget? bottom}) {
+  PreferredSizeWidget _buildAppBar(PreferredSizeWidget monthTabs) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return AppBar(
-      title: _isSearching
-          ? TextField(
-              autofocus: true,
-              decoration: const InputDecoration(
-                hintText: ForkStrings.searchTransactions,
-                border: InputBorder.none,
-              ),
-              onChanged: (value) => setState(() => _query = value),
-            )
-          : const Text(ForkStrings.transactionsTab),
+    return TransactionsAppBar(
+      isSearching: _isSearching,
+      searchController: _searchController,
+      onQueryChanged: (value) => setState(() => _query = value),
+      onToggleSearch: () => setState(() {
+        _isSearching = !_isSearching;
+        _query = '';
+        _searchController.clear();
+      }),
+      monthTabs: monthTabs,
+      showMonthTabs: !_isFiltering,
       actions: [
         IconButton(
           tooltip: ForkStrings.pendingOnly,
@@ -262,16 +264,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
           selectedIcon: Icon(Icons.schedule, color: colorScheme.primary),
           onPressed: () => setState(() => _pendingOnly = !_pendingOnly),
         ),
-        IconButton(
-          tooltip: ForkStrings.searchTransactions,
-          icon: Icon(_isSearching ? Icons.close : Icons.search),
-          onPressed: () => setState(() {
-            _isSearching = !_isSearching;
-            _query = '';
-          }),
-        ),
       ],
-      bottom: bottom,
     );
   }
 
