@@ -4,12 +4,22 @@ import '../models/category.dart' as models;
 import 'category_avatar.dart';
 import 'fork_strings.dart';
 
-Future<models.Category?> showCategoryPicker(
+/// A [category] of null means the user picked "Uncategorized".
+class CategoryChoice {
+  final models.Category? category;
+
+  const CategoryChoice(this.category);
+
+  String? get categoryId => category?.id;
+}
+
+/// Completes with null when the sheet is dismissed without a choice.
+Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
   String? selectedCategoryId,
 }) {
-  return showModalBottomSheet<models.Category>(
+  return showModalBottomSheet<CategoryChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -72,6 +82,16 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
+          if (needle.isEmpty)
+            ListTile(
+              leading: const CategoryAvatar(category: null, size: 36),
+              title: const Text(ForkStrings.uncategorized),
+              trailing: widget.selectedCategoryId == null
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () =>
+                  Navigator.of(context).pop(const CategoryChoice(null)),
+            ),
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,
@@ -89,7 +109,8 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
                   trailing: category.id == widget.selectedCategoryId
                       ? const Icon(Icons.check)
                       : null,
-                  onTap: () => Navigator.of(context).pop(category),
+                  onTap: () =>
+                      Navigator.of(context).pop(CategoryChoice(category)),
                 );
               },
             ),

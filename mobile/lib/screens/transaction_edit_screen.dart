@@ -127,6 +127,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       name: _nameController.text.trim(),
       notes: notesText,
       categoryId: _selectedCategoryId,
+      clearCategory: _selectedCategoryId == null,
       merchantId: _selectedMerchantId,
       tagIds: _selectedTagIds.toList(),
     );
@@ -207,15 +208,12 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     List<models.Category> categories,
   ) {
     final l = AppLocalizations.of(context);
-    final items = <DropdownMenuItem<String?>>[];
-    if (_selectedCategoryId == null) {
-      items.add(
-        DropdownMenuItem<String?>(
-          value: null,
-          child: Text(l.transactionEditNoCategory),
-        ),
-      );
-    }
+    final items = <DropdownMenuItem<String?>>[
+      DropdownMenuItem<String?>(
+        value: null,
+        child: Text(l.transactionEditNoCategory),
+      ),
+    ];
 
     final hasCurrent = _selectedCategoryId == null ||
         categories.any((category) => category.id == _selectedCategoryId);

@@ -11148,6 +11148,9 @@ paths:
                     category_id:
                       type: string
                       format: uuid
+                      nullable: true
+                      description: Omit or send "" to keep the category; send null
+                        to make the transaction uncategorized.
                     merchant_id:
                       type: string
                       format: uuid
