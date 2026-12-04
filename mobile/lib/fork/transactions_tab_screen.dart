@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -290,6 +292,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       },
       categories: categories,
       tagNamesById: tagNamesById,
+      amountCeiling: _transactions.map(transactionMagnitude).whereType<double>().fold(0, max),
     );
   }
 
