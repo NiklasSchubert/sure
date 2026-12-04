@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../fork/transaction_cache_prune.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
 import 'offline_storage_service.dart';
@@ -331,6 +332,7 @@ class SyncService with ChangeNotifier {
       List<Transaction> allTransactions = [];
       int currentPage = 1;
       int totalPages = 1;
+      int? reportedTotalCount;
       const int perPage = 100; // Use maximum allowed by backend
 
       // Fetch all pages
@@ -374,6 +376,7 @@ class SyncService with ChangeNotifier {
             final prevTotalPages = totalPages;
             totalPages = pagination['total_pages'] as int? ?? 1;
             final totalCount = pagination['total_count'] as int? ?? 0;
+            reportedTotalCount = pagination['total_count'] as int?;
             final currentPageFromApi =
                 pagination['page'] as int? ?? currentPage;
             final perPageFromApi = pagination['per_page'] as int? ?? perPage;
@@ -395,6 +398,7 @@ class SyncService with ChangeNotifier {
             _log.warning('SyncService',
                 'No pagination info in response - assuming single page');
             totalPages = currentPage;
+            reportedTotalCount = null;
           }
 
           _log.info('SyncService',
@@ -423,9 +427,7 @@ class SyncService with ChangeNotifier {
       // Update local cache with server data
       _log.info('SyncService', '========== UPDATING LOCAL CACHE ==========');
       if (accountId == null) {
-        _log.info('SyncService',
-            'Full sync - clearing and replacing all transactions');
-        // Full sync - replace all transactions
+        _log.info('SyncService', 'Full sync - upserting all transactions');
         await _offlineStorage.syncTransactionsFromServer(allTransactions);
       } else {
         _log.info(
@@ -448,6 +450,16 @@ class SyncService with ChangeNotifier {
         _log.info(
             'SyncService', 'Completed upserting $upsertCount transactions');
       }
+
+      final prunedCount = await pruneStaleTransactions(
+        _offlineStorage,
+        ServerTransactionSnapshot(
+          fetched: allTransactions,
+          reportedTotalCount: reportedTotalCount,
+          accountId: accountId,
+        ),
+      );
+      _log.info('SyncService', 'Pruned $prunedCount stale transactions');
 
       _log.info(
           'SyncService', '========== SYNC FROM SERVER COMPLETE ==========');
