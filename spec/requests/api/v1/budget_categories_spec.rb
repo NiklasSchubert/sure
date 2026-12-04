@@ -44,6 +44,18 @@ RSpec.describe 'API V1 Budget Categories', type: :request do
     ).tap { |api_key| api_key.save!(validate: false) }
   end
 
+  let(:write_api_key) do
+    key = ApiKey.generate_secure_key
+    ApiKey.create!(
+      user: user,
+      name: 'API Docs Write Key',
+      key: key,
+      display_key: key,
+      scopes: %w[read_write],
+      source: 'mobile'
+    )
+  end
+
   let(:'X-Api-Key') { api_key.plain_key }
   let!(:category) { family.categories.create!(name: 'Groceries', color: '#22c55e') }
   let!(:budget) do
@@ -155,6 +167,58 @@ RSpec.describe 'API V1 Budget Categories', type: :request do
 
         let(:id) { SecureRandom.uuid }
 
+        run_test!
+      end
+    end
+
+    put 'Update a budget category' do
+      tags 'Budget Categories'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'application/json'
+      produces 'application/json'
+
+      let(:id) { budget_category.id }
+      let(:'X-Api-Key') { write_api_key.plain_key }
+
+      parameter name: :body, in: :body, required: true, schema: {
+        type: :object,
+        required: %w[budget_category],
+        properties: {
+          budget_category: {
+            type: :object,
+            required: %w[budgeted_spending],
+            properties: {
+              budgeted_spending: {
+                type: :string,
+                description: "Budgeted amount in major units, at least 0. A subcategory's change also moves its parent's amount, as on the web."
+              }
+            }
+          }
+        }
+      }
+
+      let(:body) { { budget_category: { budgeted_spending: '650.00' } } }
+
+      response '200', 'budget category updated' do
+        schema '$ref' => '#/components/schemas/BudgetCategory'
+        run_test!
+      end
+
+      response '403', 'insufficient scope' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { api_key.plain_key }
+        run_test!
+      end
+
+      response '404', 'budget category not found, or its budget is shared without write access' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:id) { SecureRandom.uuid }
+        run_test!
+      end
+
+      response '422', 'an amount that is not a number of at least 0' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:body) { { budget_category: { budgeted_spending: 'lots' } } }
         run_test!
       end
     end

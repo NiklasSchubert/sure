@@ -187,6 +187,91 @@ class Api::V1::BudgetsControllerTest < ActionDispatch::IntegrationTest
     assert_nil response_data["owner"]
   end
 
+  test "updates the budgeted spending and expected income" do
+    put api_v1_budget_url(@budget.id),
+        params: { budget: { budgeted_spending: "3200.50", expected_income: "5100" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :success
+    assert_equal 3200.5, @budget.reload.budgeted_spending
+    assert_equal 5100, @budget.expected_income
+    assert_equal 320050, JSON.parse(response.body)["budgeted_spending_cents"]
+  end
+
+  test "an update leaves an amount it was not given alone" do
+    put api_v1_budget_url(@budget.id),
+        params: { budget: { expected_income: "6000" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :success
+    assert_equal 3000, @budget.reload.budgeted_spending
+    assert_equal 6000, @budget.expected_income
+  end
+
+  [ "-1", "lots", "" ].each do |amount|
+    test "refuses #{amount.inspect} as an amount and changes nothing" do
+      assert_no_changes -> { @budget.reload.budgeted_spending } do
+        put api_v1_budget_url(@budget.id),
+            params: { budget: { budgeted_spending: amount } },
+            headers: api_headers(write_api_key)
+      end
+
+      assert_response :unprocessable_entity
+    end
+  end
+
+  test "refuses an update without amounts" do
+    put api_v1_budget_url(@budget.id),
+        params: { budget: { name: "Renamed" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :unprocessable_entity
+  end
+
+  test "a read-only key cannot update a budget" do
+    put api_v1_budget_url(@budget.id),
+        params: { budget: { budgeted_spending: "1" } },
+        headers: api_headers(@api_key)
+
+    assert_response :forbidden
+    assert_equal 3000, @budget.reload.budgeted_spending
+  end
+
+  test "a budget shared read-only cannot be updated" do
+    @family.update!(personal_budgets: true)
+    member = users(:family_member)
+    shared_budget = @family.budgets.create!(
+      user: member,
+      start_date: 5.months.ago.beginning_of_month.to_date,
+      end_date: 5.months.ago.end_of_month.to_date,
+      budgeted_spending: 800,
+      currency: "USD"
+    )
+    BudgetShare.create!(owner: member, viewer: @user, permission: "read_only")
+
+    put api_v1_budget_url(shared_budget.id),
+        params: { budget: { budgeted_spending: "1" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :not_found
+    assert_equal 800, shared_budget.reload.budgeted_spending
+  end
+
+  test "another family's budget cannot be updated" do
+    put api_v1_budget_url(@other_budget.id),
+        params: { budget: { budgeted_spending: "1" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :not_found
+    assert_equal 1000, @other_budget.reload.budgeted_spending
+  end
+
+  test "updating requires authentication" do
+    put api_v1_budget_url(@budget.id), params: { budget: { budgeted_spending: "1" } }
+
+    assert_response :unauthorized
+  end
+
   test "requires authentication" do
     get api_v1_budgets_url
 
@@ -209,4 +294,16 @@ class Api::V1::BudgetsControllerTest < ActionDispatch::IntegrationTest
   ensure
     api_key_without_read&.destroy
   end
+
+  private
+
+    def write_api_key
+      @write_api_key ||= ApiKey.create!(
+        user: @user,
+        name: "Test Write Key",
+        scopes: [ "read_write" ],
+        source: "mobile",
+        display_key: "test_write_#{SecureRandom.hex(8)}"
+      )
+    end
 end
