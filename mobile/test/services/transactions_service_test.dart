@@ -166,6 +166,28 @@ void main() {
       );
     });
 
+    test('clearing the merchant sends an explicit null', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final service = TransactionsService(
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response('', 204);
+        }),
+      );
+
+      await service.updateTransaction(
+        accessToken: 'token',
+        transactionId: 'tx_1',
+        clearMerchant: true,
+      );
+
+      expect(bodies, [
+        {
+          'transaction': {'merchant_id': null},
+        },
+      ]);
+    });
+
     test('clearing the category sends an explicit null', () async {
       final bodies = <Map<String, dynamic>>[];
       final service = TransactionsService(

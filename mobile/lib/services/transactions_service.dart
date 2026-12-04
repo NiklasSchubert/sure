@@ -238,9 +238,11 @@ class TransactionsService {
     String? categoryId,
     bool clearCategory = false,
     String? merchantId,
+    bool clearMerchant = false,
     List<String>? tagIds,
   }) async {
     assert(!clearCategory || categoryId == null);
+    assert(!clearMerchant || merchantId == null);
     final url =
         Uri.parse('${ApiConfig.baseUrl}/api/v1/transactions/$transactionId');
 
@@ -252,7 +254,7 @@ class TransactionsService {
       if (nature != null) 'nature': nature,
       if (notes != null) 'notes': notes,
       if (categoryId != null || clearCategory) 'category_id': categoryId,
-      if (merchantId != null) 'merchant_id': merchantId,
+      if (merchantId != null || clearMerchant) 'merchant_id': merchantId,
       if (tagIds != null) 'tag_ids': tagIds,
     };
 
