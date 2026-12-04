@@ -161,8 +161,9 @@ class _CategoryTile extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
               textAlign: TextAlign.center,
               style: theme.textTheme.labelSmall?.copyWith(
                 fontWeight: selected ? FontWeight.w600 : null,
