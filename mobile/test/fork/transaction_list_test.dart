@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/device_locale.dart';
 import 'package:sure_mobile/fork/transaction_list.dart';
+import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
@@ -31,6 +32,9 @@ void main() {
 
   Future<void> pumpList(
     WidgetTester tester, {
+    List<OfflineTransaction>? transactions,
+    Set<String> pairedTransferIds = const {},
+    bool hideAmounts = false,
     Set<String>? selectedIds,
     void Function(OfflineTransaction)? onTap,
     void Function(OfflineTransaction)? onLongPress,
@@ -40,7 +44,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(
-            create: (_) => PrivacyProvider(initialHidden: false),
+            create: (_) => PrivacyProvider(initialHidden: hideAmounts),
           ),
           ChangeNotifierProvider(create: (_) => AccountsProvider()),
         ],
@@ -48,7 +52,7 @@ void main() {
           theme: SureTheme.light,
           home: Scaffold(
             body: TransactionList(
-              transactions: [synced, pending],
+              transactions: transactions ?? [synced, pending],
               categoriesById: const {},
               emptyText: 'Nothing',
               onRefresh: () async {},
@@ -57,6 +61,7 @@ void main() {
               onLongPress: onLongPress ?? (_) {},
               confirmDelete: confirmDelete ?? (_) async => false,
               selectedIds: selectedIds,
+              pairedTransferIds: pairedTransferIds,
             ),
           ),
         ),
@@ -120,5 +125,55 @@ void main() {
 
     expect(find.text('-10,00\u00a0€'), findsNWidgets(2));
     expect(find.text('Sonntag, 15. November'), findsOneWidget);
+  });
+
+  group('transfers', () {
+    final transferHalf = transaction('transfer-out');
+
+    setUp(() {
+      TransactionMetaStore.instance.record({
+        'id': 'transfer-out',
+        'kind': 'funds_movement',
+        'transfer': {'id': 'transfer-1'},
+      });
+    });
+
+    testWidgets('a row standing for both halves shows ± and a link',
+        (tester) async {
+      await pumpList(
+        tester,
+        transactions: [transferHalf],
+        pairedTransferIds: {'transfer-out'},
+      );
+
+      expect(find.text('±€10.00'), findsOneWidget);
+      expect(find.byIcon(Icons.link), findsOneWidget);
+    });
+
+    testWidgets('a half listed alone keeps its signed amount and the link',
+        (tester) async {
+      await pumpList(tester, transactions: [transferHalf]);
+
+      expect(find.text('-€10.00'), findsOneWidget);
+      expect(find.byIcon(Icons.link), findsOneWidget);
+    });
+
+    testWidgets('a paired amount is masked in privacy mode', (tester) async {
+      await pumpList(
+        tester,
+        transactions: [transferHalf],
+        pairedTransferIds: {'transfer-out'},
+        hideAmounts: true,
+      );
+
+      expect(find.text('±€••••'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a transaction outside a transfer has no link', (tester) async {
+    await pumpList(tester, transactions: [synced]);
+
+    expect(find.text('-€10.00'), findsOneWidget);
+    expect(find.byIcon(Icons.link), findsNothing);
   });
 }
