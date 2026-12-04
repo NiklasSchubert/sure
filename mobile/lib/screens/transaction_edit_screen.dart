@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/transaction_recurring_section.dart';
 import '../models/category.dart' as models;
 import '../models/merchant.dart';
 import '../models/offline_transaction.dart';
@@ -457,6 +458,10 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 if (removed && mounted) Navigator.pop(context, true);
               },
             ),
+            if (canEdit) ...[
+              const SizedBox(height: 16),
+              TransactionRecurringSection(transaction: widget.transaction),
+            ],
           ],
         ),
       ),
