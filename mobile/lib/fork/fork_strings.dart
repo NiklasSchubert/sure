@@ -53,6 +53,16 @@ abstract final class ForkStrings {
   static const recurringActionFailed = 'Could not update the recurring transaction';
   static const noNextDate = 'No next date';
 
+  static const editBudget = 'Edit budget';
+  static const budgetedSpending = 'Budgeted spending';
+  static const expectedIncome = 'Expected income';
+  static const save = 'Save';
+  static const amountNotValid = 'Enter an amount of 0 or more';
+  static const budgetSaveFailed = 'Could not save the budget';
+  static const budgetNotEditable = 'This budget is shared with you read-only';
+
+  static String editCategoryBudget(String name) => 'Budget for $name';
+
   static const recurringTransaction = 'Recurring transaction';
   static const recurringTransactionDescription =
       'Track this as a recurring transaction. Amount variance is automatically calculated from past 6 months of similar transactions.';

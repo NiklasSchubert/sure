@@ -17,12 +17,16 @@ class BudgetCategoryRow extends StatelessWidget {
     required this.budgetCategory,
     required this.hideAmounts,
     this.onTap,
+    this.onAmountTap,
     this.indented = false,
   });
 
   final BudgetCategory budgetCategory;
   final bool hideAmounts;
   final VoidCallback? onTap;
+
+  /// Tapping the spent-of-budget line; the rest of the row is [onTap].
+  final VoidCallback? onAmountTap;
   final bool indented;
 
   String _money(String? formatted) =>
@@ -125,13 +129,20 @@ class BudgetCategoryRow extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          spentLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: SureMoney.tabular(
-                            textTheme.bodySmall?.copyWith(
-                              color: palette.textSecondary,
+                        child: InkWell(
+                          onTap: onAmountTap,
+                          child: Text(
+                            spentLine,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: SureMoney.tabular(
+                              textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                                decoration: onAmountTap == null
+                                    ? null
+                                    : TextDecoration.underline,
+                                decorationStyle: TextDecorationStyle.dotted,
+                              ),
                             ),
                           ),
                         ),

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/budget_edit_service.dart';
+import '../fork/budget_editing.dart';
+import '../fork/fork_strings.dart';
 import '../fork/sync_status.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
@@ -22,15 +25,23 @@ import 'budget_category_transactions_screen.dart';
 /// Monthly budget overview, matching the web Budgets page: month navigation,
 /// budgeted / actual / remaining totals and a progress bar per category, with
 /// subcategories nested under their parent. Tapping a category opens its
-/// transactions for that budget period. Read-only: budgets are edited on web.
+/// transactions for that budget period; tapping its amount edits it.
 class BudgetsScreen extends StatefulWidget {
-  const BudgetsScreen({super.key, this.provider, this.accessTokenLoader});
+  const BudgetsScreen({
+    super.key,
+    this.provider,
+    this.accessTokenLoader,
+    this.budgetEditService,
+  });
 
   /// Injected for tests; otherwise the screen owns its provider.
   final BudgetsProvider? provider;
 
   /// Injected for tests; defaults to [AuthProvider.getValidAccessToken].
   final Future<String?> Function()? accessTokenLoader;
+
+  /// Injected for tests.
+  final BudgetEditService? budgetEditService;
 
   @override
   State<BudgetsScreen> createState() => _BudgetsScreenState();
@@ -41,6 +52,8 @@ enum _CategoryFilter { all, overBudget }
 class _BudgetsScreenState extends State<BudgetsScreen> {
   late final BudgetsProvider _provider;
   late final bool _ownsProvider;
+  late final BudgetEditService _budgetEditService =
+      widget.budgetEditService ?? BudgetEditService();
   _CategoryFilter _filter = _CategoryFilter.all;
 
   @override
@@ -116,6 +129,26 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
   }
 
+  Future<void> _editTotals(Budget budget) async {
+    final saved = await editBudgetTotals(
+      context,
+      budget: budget,
+      accessToken: _accessToken,
+      service: _budgetEditService,
+    );
+    if (saved && mounted) await _load(forceRefresh: true);
+  }
+
+  Future<void> _editCategory(BudgetCategory bc) async {
+    final saved = await editBudgetCategoryAmount(
+      context,
+      budgetCategory: bc,
+      accessToken: _accessToken,
+      service: _budgetEditService,
+    );
+    if (saved && mounted) await _load(forceRefresh: true);
+  }
+
   static String _periodLabel(BuildContext context, DateTime month, Budget? b) {
     // The server name covers families with a custom month start
     // ("Oct 15 - Nov 14, 2026"); otherwise format the month locally.
@@ -139,7 +172,17 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
 
     return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: l.budgetsTitle)),
+      appBar: AppBar(
+        title: SyncStatusTitle(title: l.budgetsTitle),
+        actions: [
+          if (provider.budget case final budget?)
+            IconButton(
+              tooltip: ForkStrings.editBudget,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _editTotals(budget),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () => _load(forceRefresh: true),
         child: ListView(
@@ -378,6 +421,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
           hideAmounts: hideAmounts,
           indented: indented,
           onTap: () => _openCategory(budget, bc, ids),
+          onAmountTap: () => _editCategory(bc),
         ),
       );
     }
