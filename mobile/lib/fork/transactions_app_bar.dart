@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'fork_strings.dart';
 
 class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final String title;
   final bool isSearching;
   final TextEditingController searchController;
   final ValueChanged<String> onQueryChanged;
@@ -15,6 +16,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
 
   const TransactionsAppBar({
     super.key,
+    this.title = ForkStrings.transactionsTab,
     required this.isSearching,
     required this.searchController,
     required this.onQueryChanged,
@@ -43,9 +45,9 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
       Size.fromHeight(kToolbarHeight + _bottom.preferredSize.height);
 
   Widget _title(BuildContext context) {
-    const title = Text(ForkStrings.transactionsTab);
+    final titleText = Text(title);
     final status = bankSyncStatus;
-    if (status == null) return title;
+    if (status == null) return titleText;
 
     final theme = Theme.of(context);
     final statusStyle = theme.textTheme.labelSmall?.copyWith(
@@ -54,7 +56,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [title, Text(status, style: statusStyle)],
+      children: [titleText, Text(status, style: statusStyle)],
     );
   }
 
@@ -81,6 +83,47 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
         ),
       ],
       bottom: _bottom,
+    );
+  }
+}
+
+/// Replaces [TransactionsAppBar] while rows are selected.
+class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
+  final int selectedCount;
+  final VoidCallback onCancel;
+  final VoidCallback onDelete;
+  final PreferredSizeWidget? bottom;
+
+  const SelectionAppBar({
+    super.key,
+    required this.selectedCount,
+    required this.onCancel,
+    required this.onDelete,
+    this.bottom,
+  });
+
+  @override
+  Size get preferredSize => Size.fromHeight(
+        kToolbarHeight + (bottom?.preferredSize.height ?? 0),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBar(
+      leading: IconButton(
+        tooltip: ForkStrings.cancel,
+        icon: const Icon(Icons.close),
+        onPressed: onCancel,
+      ),
+      title: Text(ForkStrings.selectedCount(selectedCount)),
+      actions: [
+        IconButton(
+          tooltip: ForkStrings.delete,
+          icon: const Icon(Icons.delete),
+          onPressed: onDelete,
+        ),
+      ],
+      bottom: bottom,
     );
   }
 }

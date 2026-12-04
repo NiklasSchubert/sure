@@ -18,7 +18,7 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../theme/sure_typography.dart';
 import 'transaction_form_screen.dart';
-import 'transactions_list_screen.dart';
+import '../fork/transactions_tab_screen.dart';
 import '../l10n/app_localizations.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -364,7 +364,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => TransactionsListScreen(account: account),
+        builder: (context) => TransactionsTabScreen(account: account),
       ),
     );
 

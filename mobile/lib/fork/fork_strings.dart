@@ -76,6 +76,8 @@ abstract final class ForkStrings {
   static String transactionCount(int count) =>
       count == 1 ? '1 transaction' : '$count transactions';
 
+  static String selectedCount(int count) => '$count selected';
+
   static String accountCount(int count) => '$count accounts';
   static String categoryCount(int count) => '$count categories';
   static String tagCount(int count) => '$count tags';
