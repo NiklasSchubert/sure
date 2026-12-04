@@ -107,6 +107,17 @@ void main() {
       expect(matches(filter, transaction(categoryId: 'groceries')), isTrue);
     });
 
+    test('a parent without its subcategories matches only itself', () {
+      const filter = TransactionFilter(categoryIds: {'food'}, includeSubcategories: false);
+      expect(matches(filter, transaction(categoryId: 'food')), isTrue);
+      expect(matches(filter, transaction(categoryId: 'groceries')), isFalse);
+    });
+
+    test('clearing the categories includes subcategories again', () {
+      const filter = TransactionFilter(categoryIds: {'food'}, includeSubcategories: false);
+      expect(filter.clear(FilterGroup.categories).includeSubcategories, isTrue);
+    });
+
     test('a subcategory does not match its parent', () {
       const filter = TransactionFilter(categoryIds: {'groceries'});
       expect(matches(filter, transaction(categoryId: 'food')), isFalse);

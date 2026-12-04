@@ -15,6 +15,7 @@ void main() {
   Future<Future<TransactionFilter?>> openSheet(
     WidgetTester tester, {
     TransactionFilter current = TransactionFilter.none,
+    FilterOptions? sheetOptions,
   }) async {
     late Future<TransactionFilter?> result;
     await tester.pumpWidget(
@@ -22,7 +23,7 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () {
-              result = showTransactionFilterSheet(context, current: current, options: options);
+              result = showTransactionFilterSheet(context, current: current, options: sheetOptions ?? options);
             },
             child: const Text('open'),
           ),
@@ -47,6 +48,73 @@ void main() {
     expect(filter?.types, {TransactionType.expense});
     expect(filter?.accountIds, {'card'});
     expect(filter?.activeCount, 2);
+  });
+
+  group('categories', () {
+    final food = Category(id: 'food', name: 'Food');
+    final groceries = Category(id: 'groceries', name: 'Groceries', parent: food);
+    final rent = Category(id: 'rent', name: 'Rent');
+    final withSubcategories = FilterOptions(
+      accountNamesById: const {},
+      categories: [groceries, rent, food],
+      tagNamesById: const {},
+    );
+
+    testWidgets('lists only top-level categories until one is tapped', (tester) async {
+      await openSheet(tester, sheetOptions: withSubcategories);
+
+      expect(find.text('Food'), findsOneWidget);
+      expect(find.text('Rent'), findsOneWidget);
+      expect(find.text('Groceries'), findsNothing);
+      expect(find.text('Include subcategories'), findsNothing);
+
+      await tester.tap(find.text('Food'));
+      await tester.pump();
+
+      expect(find.text('Groceries'), findsOneWidget);
+      expect(find.text('Include subcategories'), findsOneWidget);
+    });
+
+    testWidgets('a parent can exclude its subcategories', (tester) async {
+      final result = await openSheet(tester, sheetOptions: withSubcategories);
+
+      await tester.tap(find.text('Food'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Include subcategories'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Include subcategories'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      final filter = await result;
+      expect(filter?.categoryIds, {'food'});
+      expect(filter?.includeSubcategories, isFalse);
+    });
+
+    testWidgets('a subcategory is picked from the second row', (tester) async {
+      final result = await openSheet(tester, sheetOptions: withSubcategories);
+
+      await tester.tap(find.text('Food'));
+      await tester.pump();
+      await tester.tap(find.text('Food'));
+      await tester.pump();
+      await tester.tap(find.text('Groceries'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      final filter = await result;
+      expect(filter?.categoryIds, {'groceries'});
+      expect(filter?.includeSubcategories, isTrue);
+    });
+
+    testWidgets('an account screen hides the accounts section', (tester) async {
+      await openSheet(tester, sheetOptions: withSubcategories);
+
+      expect(find.text('Accounts'), findsNothing);
+      expect(find.text('Categories'), findsOneWidget);
+    });
   });
 
   testWidgets('Reset returns an empty filter', (tester) async {

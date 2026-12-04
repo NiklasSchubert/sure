@@ -19,6 +19,7 @@ abstract final class ForkStrings {
   static const date = 'Date';
   static const accounts = 'Accounts';
   static const categories = 'Categories';
+  static const includeSubcategories = 'Include subcategories';
   static const type = 'Type';
   static const amount = 'Amount';
   static const tags = 'Tags';

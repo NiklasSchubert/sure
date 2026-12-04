@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../models/category.dart' as models;
 import '../utils/amount_parser.dart';
+import '../widgets/money_text.dart';
 import '../widgets/sure_chip.dart';
+import 'category_filter_tiles.dart';
 import 'fork_strings.dart';
 import 'transaction_filter.dart';
 
@@ -13,10 +15,14 @@ class FilterOptions {
   final List<models.Category> categories;
   final Map<String, String> tagNamesById;
 
+  /// The largest amount among the transactions, bounding the amount slider.
+  final double amountCeiling;
+
   const FilterOptions({
     required this.accountNamesById,
     required this.categories,
     required this.tagNamesById,
+    this.amountCeiling = 0,
   });
 
   String groupLabel(BuildContext context, TransactionFilter filter, FilterGroup group) {
@@ -115,6 +121,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
   late DateFilter? _date = widget.current.date;
   late Set<String> _accountIds = widget.current.accountIds;
   late Set<String> _categoryIds = widget.current.categoryIds;
+  late bool _includeSubcategories = widget.current.includeSubcategories;
   late Set<TransactionType> _types = widget.current.types;
   late Set<String> _tagIds = widget.current.tagIds;
   late bool _pendingOnly = widget.current.pendingOnly;
@@ -150,6 +157,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
         date: _date,
         accountIds: _accountIds,
         categoryIds: _categoryIds,
+        includeSubcategories: _includeSubcategories,
         types: _types,
         minAmount: _parseAmount(_minController.text),
         maxAmount: _parseAmount(_maxController.text),
@@ -194,7 +202,6 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
     final options = widget.options;
     final maxHeight = MediaQuery.of(context).size.height * 0.85;
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
-    final categories = _orderedCategories(options.categories);
     final tags = options.tagNamesById.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
 
@@ -227,47 +234,56 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                       for (final type in TransactionType.values)
                         SureChip(
                           label: typeLabel(type),
+                          leading: _TrendDot(trend: _trendOf(type)),
                           selected: _types.contains(type),
                           onSelected: (_) => setState(() => _types = _toggled(_types, type)),
                         ),
                     ],
                   ),
-                  _Section(
-                    title: ForkStrings.accounts,
-                    children: [
-                      for (final MapEntry(key: id, value: name) in options.accountNamesById.entries)
-                        SureChip(
-                          label: name,
-                          selected: _accountIds.contains(id),
-                          onSelected: (_) => setState(() => _accountIds = _toggled(_accountIds, id)),
+                  if (options.accountNamesById.isNotEmpty)
+                    _Section(
+                      title: ForkStrings.accounts,
+                      children: [
+                        for (final MapEntry(key: id, value: name) in options.accountNamesById.entries)
+                          SureChip(
+                            label: name,
+                            selected: _accountIds.contains(id),
+                            onSelected: (_) => setState(() => _accountIds = _toggled(_accountIds, id)),
+                          ),
+                      ],
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(ForkStrings.categories, style: Theme.of(context).textTheme.titleSmall),
+                        const SizedBox(height: 8),
+                        CategoryFilterTiles(
+                          categories: options.categories,
+                          selectedIds: _categoryIds,
+                          includeSubcategories: _includeSubcategories,
+                          onSelectionChanged: (ids) => setState(() => _categoryIds = ids),
+                          onIncludeSubcategoriesChanged: (include) =>
+                              setState(() => _includeSubcategories = include),
                         ),
-                    ],
-                  ),
-                  _Section(
-                    title: ForkStrings.categories,
-                    children: [
-                      SureChip(
-                        label: ForkStrings.uncategorized,
-                        selected: _categoryIds.contains(TransactionFilter.uncategorizedId),
-                        onSelected: (_) => setState(
-                          () => _categoryIds =
-                              _toggled(_categoryIds, TransactionFilter.uncategorizedId),
-                        ),
-                      ),
-                      for (final category in categories)
-                        SureChip(
-                          label: category.displayName,
-                          selected: _categoryIds.contains(category.id),
-                          onSelected: (_) =>
-                              setState(() => _categoryIds = _toggled(_categoryIds, category.id)),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                   _Section(
                     title: ForkStrings.amount,
                     children: [
-                      _AmountField(controller: _minController, label: ForkStrings.minAmount),
-                      _AmountField(controller: _maxController, label: ForkStrings.maxAmount),
+                      if (options.amountCeiling > 0) _amountSlider(options.amountCeiling),
+                      _AmountField(
+                        controller: _minController,
+                        label: ForkStrings.minAmount,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      _AmountField(
+                        controller: _maxController,
+                        label: ForkStrings.maxAmount,
+                        onChanged: (_) => setState(() {}),
+                      ),
                     ],
                   ),
                   _Section(
@@ -320,18 +336,27 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
     );
   }
 
-  static List<models.Category> _orderedCategories(List<models.Category> categories) {
-    final byName = [...categories]
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final parents = byName.where((c) => c.parent == null);
+  static MoneyTrend _trendOf(TransactionType type) => switch (type) {
+        TransactionType.income => MoneyTrend.inflow,
+        TransactionType.expense => MoneyTrend.outflow,
+        TransactionType.transfer => MoneyTrend.neutral,
+      };
 
-    return [
-      for (final parent in parents) ...[
-        parent,
-        ...byName.where((c) => c.parent?.id == parent.id),
-      ],
-    ];
+  Widget _amountSlider(double ceiling) {
+    final min = (_parseAmount(_minController.text) ?? 0).clamp(0, ceiling).toDouble();
+    final max = (_parseAmount(_maxController.text) ?? ceiling).clamp(min, ceiling).toDouble();
+
+    return RangeSlider(
+      min: 0,
+      max: ceiling,
+      values: RangeValues(min, max),
+      onChanged: (range) => setState(() {
+        _minController.text = range.start > 0 ? _amountText(range.start.roundToDouble()) : '';
+        _maxController.text = range.end < ceiling ? _amountText(range.end.roundToDouble()) : '';
+      }),
+    );
   }
+
 }
 
 class _Section extends StatelessWidget {
@@ -356,11 +381,30 @@ class _Section extends StatelessWidget {
   }
 }
 
+class _TrendDot extends StatelessWidget {
+  final MoneyTrend trend;
+
+  const _TrendDot({required this.trend});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 10,
+      height: 10,
+      decoration: BoxDecoration(
+        color: SureMoney.color(context, trend),
+        shape: BoxShape.circle,
+      ),
+    );
+  }
+}
+
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
   final String label;
+  final ValueChanged<String> onChanged;
 
-  const _AmountField({required this.controller, required this.label});
+  const _AmountField({required this.controller, required this.label, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -370,6 +414,7 @@ class _AmountField extends StatelessWidget {
         controller: controller,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(labelText: label),
+        onChanged: onChanged,
       ),
     );
   }

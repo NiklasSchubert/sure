@@ -63,6 +63,8 @@ class TransactionFilter {
   final Set<String> accountIds;
   // Holds [uncategorizedId] when "Uncategorized" is selected
   final Set<String> categoryIds;
+  // Whether a selected parent category also matches its subcategories
+  final bool includeSubcategories;
   final Set<TransactionType> types;
   final double? minAmount;
   final double? maxAmount;
@@ -73,6 +75,7 @@ class TransactionFilter {
     this.date,
     this.accountIds = const {},
     this.categoryIds = const {},
+    this.includeSubcategories = true,
     this.types = const {},
     this.minAmount,
     this.maxAmount,
@@ -101,6 +104,7 @@ class TransactionFilter {
       date: group == FilterGroup.date ? null : date,
       accountIds: group == FilterGroup.accounts ? const {} : accountIds,
       categoryIds: group == FilterGroup.categories ? const {} : categoryIds,
+      includeSubcategories: group == FilterGroup.categories || includeSubcategories,
       types: group == FilterGroup.type ? const {} : types,
       minAmount: group == FilterGroup.amount ? null : minAmount,
       maxAmount: group == FilterGroup.amount ? null : maxAmount,
@@ -144,6 +148,7 @@ class TransactionFilter {
     final categoryId = transaction.categoryId ?? uncategorizedId;
     if (categoryIds.contains(categoryId)) return true;
 
+    if (!includeSubcategories) return false;
     final parentId = categoriesById[categoryId]?.parent?.id;
     return parentId != null && categoryIds.contains(parentId);
   }
