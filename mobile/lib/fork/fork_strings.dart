@@ -52,6 +52,9 @@ abstract final class ForkStrings {
   static const recurringActionFailed = 'Could not update the recurring transaction';
   static const noNextDate = 'No next date';
 
+  static const recurringTransaction = 'Recurring transaction';
+  static const recurringTransactionDescription =
+      'Track this as a recurring transaction. Amount variance is automatically calculated from past 6 months of similar transactions.';
   static const markAsRecurring = 'Mark as recurring';
   static const markedAsRecurring = 'Marked as recurring';
   static const alreadyRecurring = 'Already recurring';

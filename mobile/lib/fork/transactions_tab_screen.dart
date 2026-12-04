@@ -21,7 +21,6 @@ import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
-import 'recurring_service.dart';
 import 'transaction_filter.dart';
 import 'transaction_filter_sheet.dart';
 import 'transaction_meta_store.dart';
@@ -43,7 +42,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _metaStore = TransactionMetaStore.instance;
   final _categoryCache = CategoryCache.instance;
   final _searchController = TextEditingController();
-  final _recurringService = RecurringService();
   late final TransactionsProvider _transactionsProvider;
   late final CategoriesProvider _categoriesProvider;
   late final BankSyncController _bankSync;
@@ -181,47 +179,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _reloadFromCache();
   }
 
-  Future<void> _showRowActions(OfflineTransaction transaction) async {
-    final transactionId = transaction.id;
-    if (transactionId == null) return;
-
-    final wantsRecurring = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.event_repeat),
-          title: const Text(ForkStrings.markAsRecurring),
-          onTap: () => Navigator.of(context).pop(true),
-        ),
-      ),
-    );
-    if (wantsRecurring != true || !mounted) return;
-
-    final messenger = ScaffoldMessenger.of(context);
-    final token = await _accessToken();
-    if (token == null) return;
-
-    final String message;
-    try {
-      final outcome = await _recurringService.markAsRecurring(
-        accessToken: token,
-        transactionId: transactionId,
-      );
-      message = switch (outcome) {
-        MarkRecurringOutcome.created => ForkStrings.markedAsRecurring,
-        MarkRecurringOutcome.alreadyRecurring => ForkStrings.alreadyRecurring,
-        MarkRecurringOutcome.transactionNotFound => ForkStrings.transactionNotFound,
-        MarkRecurringOutcome.unsupportedByServer => ForkStrings.markRecurringUnsupported,
-      };
-    } on RecurringApiException catch (e) {
-      final reason = e.isUnauthorized ? ForkStrings.signInAgain : ForkStrings.markRecurringFailed;
-      messenger.showSnackBar(SnackBar(content: Text(reason)));
-      return;
-    }
-    messenger.showSnackBar(SnackBar(content: Text(message)));
-  }
-
   bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
   List<OfflineTransaction> _visibleTransactions(
@@ -324,7 +281,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onRefresh: _refreshFromBank,
         onTap: _openEditor,
         onAvatarTap: _changeCategory,
-        onLongPress: _showRowActions,
       );
     }
 
@@ -426,7 +382,6 @@ class _TransactionList extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final void Function(OfflineTransaction) onTap;
   final void Function(OfflineTransaction) onAvatarTap;
-  final void Function(OfflineTransaction) onLongPress;
 
   const _TransactionList({
     required this.transactions,
@@ -435,7 +390,6 @@ class _TransactionList extends StatelessWidget {
     required this.onRefresh,
     required this.onTap,
     required this.onAvatarTap,
-    required this.onLongPress,
   });
 
   @override
@@ -480,7 +434,6 @@ class _TransactionList extends StatelessWidget {
                 category: categoriesById[transaction.categoryId],
                 onTap: () => onTap(transaction),
                 onAvatarTap: () => onAvatarTap(transaction),
-                onLongPress: () => onLongPress(transaction),
               ),
           ],
           Padding(
@@ -625,14 +578,12 @@ class _TransactionRow extends StatelessWidget {
   final models.Category? category;
   final VoidCallback onTap;
   final VoidCallback onAvatarTap;
-  final VoidCallback onLongPress;
 
   const _TransactionRow({
     required this.transaction,
     required this.category,
     required this.onTap,
     required this.onAvatarTap,
-    required this.onLongPress,
   });
 
   @override
@@ -657,7 +608,7 @@ class _TransactionRow extends StatelessWidget {
       categoryName: categoryName,
       accountName: accountName,
     );
-    // Transfers have no category and are not bills
+    // Transfers have no category
     final isEditableSpending = isSynced && !meta.isTransfer;
 
     final signed = _Money.signedAmount(transaction);
@@ -673,7 +624,6 @@ class _TransactionRow extends StatelessWidget {
       opacity: meta.excluded ? 0.5 : 1,
       child: InkWell(
         onTap: isSynced ? onTap : null,
-        onLongPress: isEditableSpending ? onLongPress : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
