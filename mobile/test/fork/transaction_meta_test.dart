@@ -48,6 +48,7 @@ void main() {
 
       expect(meta.isTransfer, isTrue);
       expect(meta.otherAccountName, 'Savings');
+      expect(meta.transferId, 't1');
     });
 
     test('has no other account without a transfer or without its account', () {
@@ -68,9 +69,20 @@ void main() {
       expect(const TransactionMeta(kind: 'standard').isTransfer, isFalse);
     });
 
-    test('keeps the other account through storage', () {
-      const meta = TransactionMeta(kind: 'funds_movement', otherAccountName: 'Savings');
+    test('keeps the transfer through storage', () {
+      const meta = TransactionMeta(
+        kind: 'funds_movement',
+        otherAccountName: 'Savings',
+        transferId: 't1',
+      );
       expect(TransactionMeta.fromStored(meta.toStored()), meta);
+    });
+
+    test('reads metadata stored before transfers were paired', () {
+      final meta = TransactionMeta.fromStored({'k': 'funds_movement', 'o': 'Savings'});
+
+      expect(meta.otherAccountName, 'Savings');
+      expect(meta.transferId, isNull);
     });
 
     test('unknown transactions count, so totals work before the first sync', () {

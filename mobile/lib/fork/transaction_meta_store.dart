@@ -17,6 +17,7 @@ class TransactionMeta {
   final bool splitParent;
   final bool pending;
   final String? otherAccountName;
+  final String? transferId;
 
   const TransactionMeta({
     this.kind,
@@ -24,6 +25,7 @@ class TransactionMeta {
     this.splitParent = false,
     this.pending = false,
     this.otherAccountName,
+    this.transferId,
   });
 
   static const unknown = TransactionMeta();
@@ -32,6 +34,7 @@ class TransactionMeta {
     final transfer = json['transfer'];
     final otherAccount = transfer is Map ? transfer['other_account'] : null;
     final otherAccountName = otherAccount is Map ? otherAccount['name'] : null;
+    final transferId = transfer is Map ? transfer['id'] : null;
 
     return TransactionMeta(
       kind: json['kind']?.toString(),
@@ -39,6 +42,7 @@ class TransactionMeta {
       splitParent: json['split_parent'] == true,
       pending: json['pending'] == true,
       otherAccountName: otherAccountName?.toString(),
+      transferId: transferId?.toString(),
     );
   }
 
@@ -49,6 +53,7 @@ class TransactionMeta {
       splitParent: json['s'] == true,
       pending: json['p'] == true,
       otherAccountName: json['o'] as String?,
+      transferId: json['t'] as String?,
     );
   }
 
@@ -58,6 +63,7 @@ class TransactionMeta {
         if (splitParent) 's': true,
         if (pending) 'p': true,
         if (otherAccountName != null) 'o': otherAccountName,
+        if (transferId != null) 't': transferId,
       };
 
   bool get isTransfer => _movementKinds.contains(kind);
@@ -71,11 +77,18 @@ class TransactionMeta {
       other.excluded == excluded &&
       other.splitParent == splitParent &&
       other.pending == pending &&
-      other.otherAccountName == otherAccountName;
+      other.otherAccountName == otherAccountName &&
+      other.transferId == transferId;
 
   @override
-  int get hashCode =>
-      Object.hash(kind, excluded, splitParent, pending, otherAccountName);
+  int get hashCode => Object.hash(
+        kind,
+        excluded,
+        splitParent,
+        pending,
+        otherAccountName,
+        transferId,
+      );
 }
 
 class TransactionMetaStore {
