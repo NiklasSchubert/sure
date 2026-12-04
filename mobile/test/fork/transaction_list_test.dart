@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sure_mobile/fork/device_locale.dart';
 import 'package:sure_mobile/fork/transaction_list.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
@@ -108,5 +109,16 @@ void main() {
     await tester.tap(find.text('Shop b'));
 
     expect(tapped, [synced, pending]);
+  });
+
+  testWidgets('amounts and dates follow the phone, not the app language', (tester) async {
+    tester.platformDispatcher.localeTestValue = const Locale('de', 'DE');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await loadDeviceDateFormats();
+
+    await pumpList(tester);
+
+    expect(find.text('-10,00\u00a0€'), findsNWidgets(2));
+    expect(find.text('Sonntag, 15. November'), findsOneWidget);
   });
 }

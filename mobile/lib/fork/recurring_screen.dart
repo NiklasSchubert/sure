@@ -10,6 +10,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
+import 'device_locale.dart';
 import 'fork_strings.dart';
 import 'sync_status.dart';
 import 'recurring_cache.dart';
@@ -211,9 +212,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
   }
 }
 
-String _formatCents(BuildContext context, int cents, String currency) {
-  final locale = Localizations.localeOf(context).toString();
-  final formatter = NumberFormat.simpleCurrency(locale: locale, name: currency);
+String _formatCents(int cents, String currency) {
+  final formatter = NumberFormat.simpleCurrency(locale: deviceLocale, name: currency);
   final minorUnits = pow(10, formatter.decimalDigits ?? 2);
   return formatter.format(cents / minorUnits);
 }
@@ -261,7 +261,7 @@ class _DueHeader extends StatelessWidget {
 
     final totals = [
       for (final MapEntry(key: currency, value: cents) in centsByCurrency.entries)
-        MoneyMasker.mask(_formatCents(context, cents, currency), hidden: hideAmounts),
+        MoneyMasker.mask(_formatCents(cents, currency), hidden: hideAmounts),
     ];
 
     return Container(
@@ -337,18 +337,16 @@ class _SeriesRow extends StatelessWidget {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
-    final locale = Localizations.localeOf(context).toString();
-
     final nextDate = series.nextExpectedDate;
     final nextDateText =
-        nextDate == null ? ForkStrings.noNextDate : DateFormat.MMMEd(locale).format(nextDate);
+        nextDate == null ? ForkStrings.noNextDate : DateFormat.MMMEd(deviceLocale).format(nextDate);
     final subtitle = [nextDateText, series.accountName].whereType<String>().join(' · ');
 
     final cents = series.amountCents;
     // Display convention of the transaction list: money in positive, money out negative
     final amountText = cents == null
         ? series.amountText
-        : _formatCents(context, -cents, series.currency);
+        : _formatCents(-cents, series.currency);
     final trend = series.isIncome ? MoneyTrend.inflow : MoneyTrend.outflow;
 
     return ListTile(

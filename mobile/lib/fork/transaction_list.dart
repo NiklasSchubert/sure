@@ -12,6 +12,7 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
+import 'device_locale.dart';
 import 'fork_strings.dart';
 import 'transaction_filter.dart';
 import 'transaction_meta_store.dart';
@@ -145,9 +146,8 @@ class _Money {
     return transaction.isIncome ? magnitude : -magnitude;
   }
 
-  static String format(BuildContext context, double amount, String currency) {
-    final locale = Localizations.localeOf(context).toString();
-    final formatter = NumberFormat.simpleCurrency(locale: locale, name: currency);
+  static String format(double amount, String currency) {
+    final formatter = NumberFormat.simpleCurrency(locale: deviceLocale, name: currency);
     return formatter.format(amount);
   }
 
@@ -179,7 +179,7 @@ class _TotalsBar extends StatelessWidget {
     if (byCurrency.isEmpty) return const SizedBox.shrink();
 
     String money(double amount, String currency) => MoneyMasker.mask(
-          _Money.format(context, amount, currency),
+          _Money.format(amount, currency),
           hidden: hideAmounts,
         );
 
@@ -225,11 +225,10 @@ class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final palette = SureColors.of(context).palette;
-    final locale = Localizations.localeOf(context).toString();
     final date = DateTime.tryParse(isoDate);
     final isThisYear = date?.year == DateTime.now().year;
     final dateFormat =
-        isThisYear ? DateFormat.MMMMEEEEd(locale) : DateFormat.yMMMMEEEEd(locale);
+        isThisYear ? DateFormat.MMMMEEEEd(deviceLocale) : DateFormat.yMMMMEEEEd(deviceLocale);
     final label = date == null ? isoDate : dateFormat.format(date);
 
     final byCurrency = _Money.countedByCurrency(transactions);
@@ -239,7 +238,7 @@ class _DayHeader extends StatelessWidget {
       final MapEntry(key: currency, value: amounts) = byCurrency.entries.first;
       final net = amounts.fold(0.0, (s, a) => s + a);
       dayTotal = MoneyMasker.mask(
-        _Money.format(context, net, currency),
+        _Money.format(net, currency),
         hidden: hideAmounts,
       );
     }
@@ -312,7 +311,7 @@ class _TransactionRow extends StatelessWidget {
         ? MoneyTrend.neutral
         : SureMoney.trendForAmount(signed);
     final amountText = MoneyMasker.mask(
-      _Money.format(context, signed, transaction.currency),
+      _Money.format(signed, transaction.currency),
       hidden: hideAmounts,
     );
 

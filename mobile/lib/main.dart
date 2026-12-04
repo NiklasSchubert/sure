@@ -24,12 +24,14 @@ import 'services/log_service.dart';
 import 'services/preferences_service.dart';
 import 'services/telemetry_service.dart';
 import 'theme/sure_theme.dart';
+import 'fork/device_locale.dart';
 import 'l10n/app_localizations.dart';
 import 'package:upgrader/upgrader.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ApiConfig.initialize();
+  await loadDeviceDateFormats();
 
   // Add initial log entry
   LogService.instance.info('App', 'Sure app starting...');
