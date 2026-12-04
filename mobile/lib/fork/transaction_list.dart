@@ -34,6 +34,9 @@ class TransactionList extends StatelessWidget {
   /// Null while not selecting.
   final Set<String>? selectedIds;
 
+  /// Transfers listed as one row for both of their halves.
+  final Set<String> pairedTransferIds;
+
   const TransactionList({
     super.key,
     required this.transactions,
@@ -45,6 +48,7 @@ class TransactionList extends StatelessWidget {
     required this.onLongPress,
     required this.confirmDelete,
     required this.selectedIds,
+    required this.pairedTransferIds,
   });
 
   @override
@@ -105,6 +109,7 @@ class TransactionList extends StatelessWidget {
       transaction: transaction,
       category: categoriesById[transaction.categoryId],
       isSelected: selection?.contains(transaction.id),
+      isPairedTransfer: pairedTransferIds.contains(transaction.id),
       onTap: () => onTap(transaction),
       onAvatarTap: () => onAvatarTap(transaction),
       onLongPress: () => onLongPress(transaction),
@@ -266,6 +271,7 @@ class _TransactionRow extends StatelessWidget {
 
   /// Null while not selecting.
   final bool? isSelected;
+  final bool isPairedTransfer;
   final VoidCallback onTap;
   final VoidCallback onAvatarTap;
   final VoidCallback onLongPress;
@@ -274,6 +280,7 @@ class _TransactionRow extends StatelessWidget {
     required this.transaction,
     required this.category,
     required this.isSelected,
+    required this.isPairedTransfer,
     required this.onTap,
     required this.onAvatarTap,
     required this.onLongPress,
@@ -310,10 +317,12 @@ class _TransactionRow extends StatelessWidget {
     final trend = !meta.countsTowardsTotals
         ? MoneyTrend.neutral
         : SureMoney.trendForAmount(signed);
-    final amountText = MoneyMasker.mask(
-      _Money.format(signed, transaction.currency),
-      hidden: hideAmounts,
-    );
+    // Both halves in one row: the web shows the transfer as ± its size
+    final formattedAmount = isPairedTransfer
+        ? '±${_Money.format(signed.abs(), transaction.currency)}'
+        : _Money.format(signed, transaction.currency);
+    final amountText = MoneyMasker.mask(formattedAmount, hidden: hideAmounts);
+    final isMatchedTransfer = meta.transferId != null;
 
     final isDimmed = meta.excluded || meta.splitParent;
 
@@ -374,6 +383,15 @@ class _TransactionRow extends StatelessWidget {
                   child: SyncStatusBadge(
                     syncStatus: transaction.syncStatus,
                     compact: true,
+                  ),
+                ),
+              if (isMatchedTransfer)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    Icons.link,
+                    size: 16,
+                    color: palette.textSecondary,
                   ),
                 ),
               MoneyText(

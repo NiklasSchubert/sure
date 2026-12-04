@@ -244,7 +244,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
   bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
-  List<OfflineTransaction> _visibleTransactions(
+  ({List<OfflineTransaction> rows, Set<String> pairedIds}) _visibleTransactions(
     Map<String, models.Category> categoriesById,
   ) {
     final needle = _query.trim().toLowerCase();
@@ -334,7 +334,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final categories =
         _categoriesOrCached(context.watch<CategoriesProvider>().categories);
     final categoriesById = {for (final c in categories) c.id: c};
-    final visible = _visibleTransactions(categoriesById);
+    final (rows: visible, :pairedIds) = _visibleTransactions(categoriesById);
     final filterOptions = _filterOptions(categories);
 
     final months = _monthRange(_transactions);
@@ -352,6 +352,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onLongPress: _startSelecting,
         confirmDelete: _confirmDelete,
         selectedIds: _selectedIds,
+        pairedTransferIds: pairedIds,
       );
     }
 

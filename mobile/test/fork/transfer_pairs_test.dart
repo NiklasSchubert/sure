@@ -25,21 +25,28 @@ void main() {
   };
   TransactionMeta metaOf(String? id) => metaById[id] ?? TransactionMeta.unknown;
 
-  test('both halves listed become the outflow alone', () {
-    final rows = collapseTransferPairs([inflow, coffee, outflow], metaOf);
+  test('both halves listed become the outflow alone, marked as paired', () {
+    final collapsed = collapseTransferPairs([inflow, coffee, outflow], metaOf);
 
-    expect(rows, [coffee, outflow]);
+    expect(collapsed.rows, [coffee, outflow]);
+    expect(collapsed.pairedIds, {'out'});
   });
 
-  test('a half listed alone stays, whichever side it is', () {
-    expect(collapseTransferPairs([inflow, coffee], metaOf), [inflow, coffee]);
-    expect(collapseTransferPairs([outflow], metaOf), [outflow]);
+  test('a half listed alone stays unpaired, whichever side it is', () {
+    final inflowAlone = collapseTransferPairs([inflow, coffee], metaOf);
+    final outflowAlone = collapseTransferPairs([outflow], metaOf);
+
+    expect(inflowAlone.rows, [inflow, coffee]);
+    expect(inflowAlone.pairedIds, isEmpty);
+    expect(outflowAlone.rows, [outflow]);
+    expect(outflowAlone.pairedIds, isEmpty);
   });
 
   test('halves without a known transfer id are both kept', () {
-    final rows = collapseTransferPairs(
+    final collapsed = collapseTransferPairs(
         [inflow, outflow], (_) => TransactionMeta.unknown);
 
-    expect(rows, [inflow, outflow]);
+    expect(collapsed.rows, [inflow, outflow]);
+    expect(collapsed.pairedIds, isEmpty);
   });
 }
