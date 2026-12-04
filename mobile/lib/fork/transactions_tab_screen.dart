@@ -27,6 +27,7 @@ import 'transaction_filter_sheet.dart';
 import 'transaction_meta_store.dart';
 import 'transaction_subtitle.dart';
 import 'transactions_app_bar.dart';
+import 'transfer_pairs.dart';
 
 /// One tab per month, like Cashew's transactions page, reading the whole offline
 /// cache so it works without a connection.
@@ -251,7 +252,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
     final visible = _transactions.where(matches).toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    return visible;
+    return collapseTransferPairs(visible, _metaStore.get);
   }
 
   FilterOptions _filterOptions(List<models.Category> categories) {
