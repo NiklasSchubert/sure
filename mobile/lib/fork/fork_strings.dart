@@ -66,10 +66,15 @@ abstract final class ForkStrings {
 
   static const bankSyncing = 'Syncing bank…';
 
-  static String bankSyncedAgo(Duration age) {
-    if (age.inMinutes < 1) return 'Bank synced just now';
-    if (age.inHours < 1) return 'Bank synced ${age.inMinutes} min ago';
-    return 'Bank synced ${age.inHours} h ago';
+  static String bankSyncedAgo(Duration age) => 'Bank ${_ago(age)}';
+
+  static String sureSyncedAgo(Duration age) => 'Sure ${_ago(age)}';
+
+  static String _ago(Duration age) {
+    if (age.inMinutes < 1) return 'just now';
+    if (age.inHours < 1) return '${age.inMinutes} min ago';
+    if (age.inDays < 1) return '${age.inHours} h ago';
+    return '${age.inDays} d ago';
   }
 
   static String deleteRecurringQuestion(String name) => 'Delete "$name"?';

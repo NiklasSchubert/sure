@@ -11,6 +11,7 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'fork_strings.dart';
+import 'sync_status.dart';
 import 'recurring_cache.dart';
 import 'recurring_series.dart';
 import 'recurring_service.dart';
@@ -179,7 +180,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final showsSpinner = _isLoading && _rawSeries.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: const Text(ForkStrings.recurring)),
+      appBar: AppBar(title: const SyncStatusTitle(title: ForkStrings.recurring)),
       body: showsSpinner
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(

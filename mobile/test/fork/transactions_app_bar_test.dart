@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/fork_strings.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/transactions_app_bar.dart';
 
 class _Harness extends StatefulWidget {
@@ -109,7 +110,7 @@ void main() {
               onToggleSearch: () {},
               monthTabs: const TabBar(tabs: [Tab(text: 'Nov')]),
               showMonthTabs: true,
-              bankSyncStatus: status,
+              syncStatus: status,
             ),
           ),
         ),
@@ -131,9 +132,47 @@ void main() {
     });
 
     test('words the age of the last sync', () {
-      expect(ForkStrings.bankSyncedAgo(const Duration(seconds: 40)), 'Bank synced just now');
-      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 12)), 'Bank synced 12 min ago');
-      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 135)), 'Bank synced 2 h ago');
+      expect(ForkStrings.bankSyncedAgo(const Duration(seconds: 40)), 'Bank just now');
+      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 12)), 'Bank 12 min ago');
+      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 135)), 'Bank 2 h ago');
+      expect(ForkStrings.sureSyncedAgo(const Duration(hours: 50)), 'Sure 2 d ago');
+    });
+
+    group('syncStatusText', () {
+      final now = DateTime(2026, 12, 4, 12);
+
+      test('names both the last download from Sure and the last bank sync', () {
+        final status = syncStatusText(
+          surePulledAt: now.subtract(const Duration(minutes: 5)),
+          bankSyncedAt: now.subtract(const Duration(hours: 2)),
+          bankSyncing: false,
+          now: now,
+        );
+
+        expect(status, 'Sure 5 min ago · Bank 2 h ago');
+      });
+
+      test('says the bank is syncing instead of its last sync', () {
+        final status = syncStatusText(
+          surePulledAt: null,
+          bankSyncedAt: now,
+          bankSyncing: true,
+          now: now,
+        );
+
+        expect(status, 'Syncing bank…');
+      });
+
+      test('is empty before anything synced', () {
+        final status = syncStatusText(
+          surePulledAt: null,
+          bankSyncedAt: null,
+          bankSyncing: false,
+          now: now,
+        );
+
+        expect(status, isNull);
+      });
     });
   });
 }

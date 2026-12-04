@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'fork_strings.dart';
+import 'sync_status.dart';
 
 class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
@@ -12,7 +13,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   final bool showMonthTabs;
   final PreferredSizeWidget? filterBar;
   final List<Widget> actions;
-  final String? bankSyncStatus;
+  final String? syncStatus;
 
   const TransactionsAppBar({
     super.key,
@@ -25,7 +26,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     required this.showMonthTabs,
     this.filterBar,
     this.actions = const [],
-    this.bankSyncStatus,
+    this.syncStatus,
   });
 
   static const _noBottom = PreferredSize(
@@ -44,22 +45,6 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   Size get preferredSize =>
       Size.fromHeight(kToolbarHeight + _bottom.preferredSize.height);
 
-  Widget _title(BuildContext context) {
-    final titleText = Text(title);
-    final status = bankSyncStatus;
-    if (status == null) return titleText;
-
-    final theme = Theme.of(context);
-    final statusStyle = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [titleText, Text(status, style: statusStyle)],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AppBar(
@@ -73,7 +58,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
               ),
               onChanged: onQueryChanged,
             )
-          : _title(context),
+          : TitleWithStatus(title: title, status: syncStatus),
       actions: [
         ...actions,
         IconButton(

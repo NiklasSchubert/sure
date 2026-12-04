@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/sync_status.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
@@ -138,7 +139,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.budgetsTitle)),
+      appBar: AppBar(title: SyncStatusTitle(title: l.budgetsTitle)),
       body: RefreshIndicator(
         onRefresh: () => _load(forceRefresh: true),
         child: ListView(

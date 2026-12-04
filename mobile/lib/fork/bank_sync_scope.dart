@@ -7,6 +7,7 @@ import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_service.dart';
+import 'sync_status.dart';
 
 /// Keeps bank data fresh while the signed-in app is in the foreground.
 class BankSyncScope extends StatefulWidget {
@@ -20,6 +21,7 @@ class BankSyncScope extends StatefulWidget {
 
 class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserver {
   late final BankSyncController _controller;
+  late final SurePullClock _surePullClock;
 
   @override
   void initState() {
@@ -30,6 +32,7 @@ class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserv
       refreshData: _refreshData,
       isOnline: () => context.read<ConnectivityService>().isOnline,
     );
+    _surePullClock = SurePullClock(context.read<TransactionsProvider>().syncService);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _controller.onAppActive());
   }
@@ -38,6 +41,7 @@ class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
+    _surePullClock.dispose();
     super.dispose();
   }
 
@@ -67,6 +71,12 @@ class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(value: _controller, child: widget.child);
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _controller),
+        ChangeNotifierProvider.value(value: _surePullClock),
+      ],
+      child: widget.child,
+    );
   }
 }
