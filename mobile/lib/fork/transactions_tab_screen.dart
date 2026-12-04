@@ -19,6 +19,7 @@ import 'bank_sync_controller.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
+import 'sync_status.dart';
 import 'transaction_deletion.dart';
 import 'transaction_filter.dart';
 import 'transaction_filter_sheet.dart';
@@ -422,7 +423,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
     return TransactionsAppBar(
       title: widget.account?.name ?? ForkStrings.transactionsTab,
-      bankSyncStatus: _bankSyncStatus(context.watch<BankSyncController>()),
+      syncStatus: watchSyncStatusText(context),
       isSearching: _isSearching,
       searchController: _searchController,
       onQueryChanged: (value) => setState(() => _query = value),
@@ -446,13 +447,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         ),
       ],
     );
-  }
-
-  static String? _bankSyncStatus(BankSyncController bankSync) {
-    if (bankSync.isSyncing) return ForkStrings.bankSyncing;
-    final syncedAt = bankSync.lastSyncedAt;
-    if (syncedAt == null) return null;
-    return ForkStrings.bankSyncedAgo(DateTime.now().difference(syncedAt));
   }
 
   String _monthLabel(DateTime month) {
