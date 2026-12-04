@@ -1,0 +1,416 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../models/category.dart' as models;
+import '../models/offline_transaction.dart';
+import '../providers/accounts_provider.dart';
+import '../providers/privacy_provider.dart';
+import '../theme/sure_colors.dart';
+import '../theme/sure_tokens.dart';
+import '../utils/money_masker.dart';
+import '../widgets/money_text.dart';
+import '../widgets/sync_status_badge.dart';
+import 'category_avatar.dart';
+import 'fork_strings.dart';
+import 'transaction_filter.dart';
+import 'transaction_meta_store.dart';
+import 'transaction_subtitle.dart';
+
+/// Cashew-style rows grouped by day under a totals bar.
+class TransactionList extends StatelessWidget {
+  final List<OfflineTransaction> transactions;
+  final Map<String, models.Category> categoriesById;
+  final String emptyText;
+  final Future<void> Function() onRefresh;
+  final void Function(OfflineTransaction) onTap;
+  final void Function(OfflineTransaction) onAvatarTap;
+  final void Function(OfflineTransaction) onLongPress;
+
+  /// Swiping a synced row away asks this whether to delete it.
+  final Future<bool> Function(OfflineTransaction) confirmDelete;
+
+  /// Null while not selecting.
+  final Set<String>? selectedIds;
+
+  const TransactionList({
+    super.key,
+    required this.transactions,
+    required this.categoriesById,
+    required this.emptyText,
+    required this.onRefresh,
+    required this.onTap,
+    required this.onAvatarTap,
+    required this.onLongPress,
+    required this.confirmDelete,
+    required this.selectedIds,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final secondaryText = SureColors.of(context).palette.textSecondary;
+
+    if (transactions.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            const SizedBox(height: 120),
+            Center(
+              child: Text(
+                emptyText,
+                style: TextStyle(color: secondaryText),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final days = <String, List<OfflineTransaction>>{};
+    for (final transaction in transactions) {
+      days.putIfAbsent(transaction.date, () => []).add(transaction);
+    }
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          _TotalsBar(transactions: transactions),
+          for (final MapEntry(key: date, value: dayTransactions)
+              in days.entries) ...[
+            _DayHeader(isoDate: date, transactions: dayTransactions),
+            for (final transaction in dayTransactions) _row(transaction),
+          ],
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              ForkStrings.transactionCount(transactions.length),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: secondaryText),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row(OfflineTransaction transaction) {
+    final selection = selectedIds;
+    final row = _TransactionRow(
+      transaction: transaction,
+      category: categoriesById[transaction.categoryId],
+      isSelected: selection?.contains(transaction.id),
+      onTap: () => onTap(transaction),
+      onAvatarTap: () => onAvatarTap(transaction),
+      onLongPress: () => onLongPress(transaction),
+    );
+
+    final isSynced = transaction.syncStatus == SyncStatus.synced;
+    final canSwipeToDelete = selection == null && isSynced;
+    if (!canSwipeToDelete) return row;
+
+    return Dismissible(
+      key: ValueKey(transaction.localId),
+      direction: DismissDirection.endToStart,
+      background: const _DeleteBackground(),
+      confirmDismiss: (_) => confirmDelete(transaction),
+      child: row,
+    );
+  }
+}
+
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      color: colorScheme.error,
+      child: Icon(Icons.delete, color: colorScheme.onError),
+    );
+  }
+}
+
+/// Signed amounts in Sure's display convention: inflow positive, outflow negative.
+class _Money {
+  static double signedAmount(OfflineTransaction transaction) {
+    final magnitude = transactionMagnitude(transaction) ?? 0;
+    return transaction.isIncome ? magnitude : -magnitude;
+  }
+
+  static String format(BuildContext context, double amount, String currency) {
+    final locale = Localizations.localeOf(context).toString();
+    final formatter = NumberFormat.simpleCurrency(locale: locale, name: currency);
+    return formatter.format(amount);
+  }
+
+  static Map<String, List<double>> countedByCurrency(
+    List<OfflineTransaction> transactions,
+  ) {
+    final byCurrency = <String, List<double>>{};
+    final metaStore = TransactionMetaStore.instance;
+    for (final transaction in transactions) {
+      if (!metaStore.get(transaction.id).countsTowardsTotals) continue;
+      byCurrency
+          .putIfAbsent(transaction.currency, () => [])
+          .add(signedAmount(transaction));
+    }
+    return byCurrency;
+  }
+}
+
+class _TotalsBar extends StatelessWidget {
+  final List<OfflineTransaction> transactions;
+
+  const _TotalsBar({required this.transactions});
+
+  @override
+  Widget build(BuildContext context) {
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    final colorScheme = Theme.of(context).colorScheme;
+    final byCurrency = _Money.countedByCurrency(transactions);
+    if (byCurrency.isEmpty) return const SizedBox.shrink();
+
+    String money(double amount, String currency) => MoneyMasker.mask(
+          _Money.format(context, amount, currency),
+          hidden: hideAmounts,
+        );
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
+      ),
+      child: Column(
+        children: [
+          for (final MapEntry(key: currency, value: amounts) in byCurrency.entries)
+            Builder(builder: (context) {
+              final spent = amounts.where((a) => a < 0).fold(0.0, (s, a) => s - a);
+              final earned = amounts.where((a) => a > 0).fold(0.0, (s, a) => s + a);
+              final net = earned - spent;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  MoneyText('↓ ${money(spent, currency)}', trend: MoneyTrend.outflow),
+                  MoneyText('↑ ${money(earned, currency)}', trend: MoneyTrend.inflow),
+                  MoneyText(
+                    '= ${money(net, currency)}',
+                    trend: MoneyTrend.neutral,
+                  ),
+                ],
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  final String isoDate;
+  final List<OfflineTransaction> transactions;
+
+  const _DayHeader({required this.isoDate, required this.transactions});
+
+  @override
+  Widget build(BuildContext context) {
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    final palette = SureColors.of(context).palette;
+    final locale = Localizations.localeOf(context).toString();
+    final date = DateTime.tryParse(isoDate);
+    final isThisYear = date?.year == DateTime.now().year;
+    final dateFormat =
+        isThisYear ? DateFormat.MMMMEEEEd(locale) : DateFormat.yMMMMEEEEd(locale);
+    final label = date == null ? isoDate : dateFormat.format(date);
+
+    final byCurrency = _Money.countedByCurrency(transactions);
+    final hasSingleTotal = byCurrency.length == 1 && transactions.length > 1;
+    String? dayTotal;
+    if (hasSingleTotal) {
+      final MapEntry(key: currency, value: amounts) = byCurrency.entries.first;
+      final net = amounts.fold(0.0, (s, a) => s + a);
+      dayTotal = MoneyMasker.mask(
+        _Money.format(context, net, currency),
+        hidden: hideAmounts,
+      );
+    }
+
+    final style = Theme.of(context)
+        .textTheme
+        .labelMedium
+        ?.copyWith(color: palette.textSubdued);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: style)),
+          if (dayTotal != null) Text(dayTotal, style: style),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransactionRow extends StatelessWidget {
+  final OfflineTransaction transaction;
+  final models.Category? category;
+
+  /// Null while not selecting.
+  final bool? isSelected;
+  final VoidCallback onTap;
+  final VoidCallback onAvatarTap;
+  final VoidCallback onLongPress;
+
+  const _TransactionRow({
+    required this.transaction,
+    required this.category,
+    required this.isSelected,
+    required this.onTap,
+    required this.onAvatarTap,
+    required this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    final accounts = context.watch<AccountsProvider>().accounts;
+    final palette = SureColors.of(context).palette;
+    final textTheme = Theme.of(context).textTheme;
+    final meta = TransactionMetaStore.instance.get(transaction.id);
+
+    final isSynced =
+        transaction.syncStatus == SyncStatus.synced && transaction.id != null;
+    final accountName = accounts
+        .where((a) => a.id == transaction.accountId)
+        .map((a) => a.name)
+        .firstOrNull;
+    final categoryName =
+        category?.displayName ?? transaction.categoryName ?? ForkStrings.uncategorized;
+    final subtitle = transactionSubtitle(
+      meta: meta,
+      isInflow: transaction.isIncome,
+      categoryName: categoryName,
+      accountName: accountName,
+    );
+    final selected = isSelected;
+    final isSelecting = selected != null;
+    // Transfers have no category
+    final canChangeCategory = isSynced && !meta.isTransfer && !isSelecting;
+
+    final signed = _Money.signedAmount(transaction);
+    final trend = !meta.countsTowardsTotals
+        ? MoneyTrend.neutral
+        : SureMoney.trendForAmount(signed);
+    final amountText = MoneyMasker.mask(
+      _Money.format(context, signed, transaction.currency),
+      hidden: hideAmounts,
+    );
+
+    final isDimmed = meta.excluded || meta.splitParent;
+
+    return Opacity(
+      opacity: isDimmed ? 0.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: isSynced && !isSelecting ? onLongPress : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              if (isSelecting)
+                Checkbox(value: selected, onChanged: (_) => onTap()),
+              InkResponse(
+                onTap: canChangeCategory ? onAvatarTap : null,
+                radius: 26,
+                child: meta.isTransfer
+                    ? const TransferAvatar()
+                    : CategoryAvatar(category: category),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transaction.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: SureTokens.weightMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (meta.pending) const _PendingBadge(),
+                        Flexible(
+                          child: Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodySmall?.copyWith(
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (!isSynced)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: SyncStatusBadge(
+                    syncStatus: transaction.syncStatus,
+                    compact: true,
+                  ),
+                ),
+              MoneyText(
+                amountText,
+                trend: trend,
+                style: textTheme.titleMedium?.copyWith(
+                  fontWeight: SureTokens.weightMedium,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PendingBadge extends StatelessWidget {
+  const _PendingBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
+        border: Border.all(color: colorScheme.tertiary),
+      ),
+      child: Text(
+        ForkStrings.pending,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: colorScheme.tertiary,
+            ),
+      ),
+    );
+  }
+}

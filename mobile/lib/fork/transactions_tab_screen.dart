@@ -2,36 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/account.dart';
 import '../models/category.dart' as models;
 import '../models/offline_transaction.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
-import '../providers/privacy_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
+import '../screens/transaction_form_screen.dart';
 import '../services/offline_storage_service.dart';
-import '../theme/sure_colors.dart';
-import '../theme/sure_tokens.dart';
-import '../utils/money_masker.dart';
-import '../widgets/money_text.dart';
-import '../widgets/sync_status_badge.dart';
+import '../widgets/account_detail_header.dart';
 import 'bank_sync_controller.dart';
-import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'fork_strings.dart';
+import 'transaction_deletion.dart';
 import 'transaction_filter.dart';
 import 'transaction_filter_sheet.dart';
+import 'transaction_list.dart';
 import 'transaction_meta_store.dart';
-import 'transaction_subtitle.dart';
 import 'transactions_app_bar.dart';
 import 'transfer_pairs.dart';
 
-/// One tab per month, like Cashew's transactions page, reading the whole offline
-/// cache so it works without a connection.
+/// One tab per month, like Cashew's transactions page, reading the offline
+/// cache so it works without a connection. Given an [account], it lists only
+/// that account's transactions under its balance.
 class TransactionsTabScreen extends StatefulWidget {
-  const TransactionsTabScreen({super.key});
+  final Account? account;
+
+  const TransactionsTabScreen({super.key, this.account});
 
   @override
   State<TransactionsTabScreen> createState() => _TransactionsTabScreenState();
@@ -51,6 +51,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   bool _isSearching = false;
   String _query = '';
   TransactionFilter _filter = TransactionFilter.none;
+  // Null while not selecting
+  Set<String>? _selectedIds;
 
   @override
   void initState() {
@@ -81,8 +83,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _categoryCache.load();
     await _reloadFromCache();
     await _loadCategories();
-    if (_transactions.isEmpty) {
-      await _pullFromSure();
+    final isAccountScreen = widget.account != null;
+    if (_transactions.isEmpty || isAccountScreen) {
+      await _pullFromSure(forceSync: _transactions.isEmpty);
     }
   }
 
@@ -99,7 +102,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   Future<void> _reloadFromCache() async {
-    final cached = await _storage.getTransactions();
+    final cached = await _storage.getTransactions(accountId: widget.account?.id);
     if (!mounted) return;
     setState(() => _transactions = cached);
   }
@@ -131,14 +134,30 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _pullFromSure();
   }
 
-  Future<void> _pullFromSure() async {
+  Future<void> _pullFromSure({bool forceSync = true}) async {
     final token = await _accessToken();
     if (token == null) return;
     await _transactionsProvider.fetchTransactions(
       accessToken: token,
-      forceSync: true,
+      accountId: widget.account?.id,
+      forceSync: forceSync,
     );
     await _reloadFromCache();
+  }
+
+  Future<void> _onRowTap(OfflineTransaction transaction) async {
+    if (_selectedIds != null) {
+      _toggleSelected(transaction);
+      return;
+    }
+    switch (transaction.syncStatus) {
+      case SyncStatus.synced:
+        await _openEditor(transaction);
+      case SyncStatus.pending:
+        await confirmAndUndoPendingTransaction(context, transaction);
+      case SyncStatus.failed || SyncStatus.pendingDelete:
+        return;
+    }
   }
 
   Future<void> _openEditor(OfflineTransaction transaction) async {
@@ -146,6 +165,46 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       MaterialPageRoute(
         builder: (_) => TransactionEditScreen(transaction: transaction),
       ),
+    );
+    await _reloadFromCache();
+  }
+
+  void _startSelecting(OfflineTransaction transaction) {
+    setState(() => _selectedIds = {transaction.id!});
+  }
+
+  void _toggleSelected(OfflineTransaction transaction) {
+    final selected = _selectedIds;
+    final id = transaction.id;
+    if (selected == null || id == null) return;
+
+    final next = selected.contains(id) ? selected.difference({id}) : {...selected, id};
+    setState(() => _selectedIds = next.isEmpty ? null : next);
+  }
+
+  Future<void> _deleteSelected() async {
+    final selected = _selectedIds;
+    if (selected == null) return;
+
+    final transactions = _transactions.where((t) => selected.contains(t.id)).toList();
+    final deleted = await confirmAndDeleteTransactions(context, transactions);
+    if (!deleted || !mounted) return;
+    setState(() => _selectedIds = null);
+    await _reloadFromCache();
+  }
+
+  Future<bool> _confirmDelete(OfflineTransaction transaction) async {
+    final deleted = await confirmAndDeleteTransaction(context, transaction);
+    if (deleted) await _reloadFromCache();
+    return deleted;
+  }
+
+  Future<void> _addTransaction(Account account) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => TransactionFormScreen(account: account),
     );
     await _reloadFromCache();
   }
@@ -223,8 +282,12 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       }
     }
 
+    final isAccountScreen = widget.account != null;
     return FilterOptions(
-      accountNamesById: {for (final account in accounts) account.id: account.name},
+      accountNamesById: {
+        if (!isAccountScreen)
+          for (final account in accounts) account.id: account.name,
+      },
       categories: categories,
       tagNamesById: tagNamesById,
     );
@@ -273,14 +336,17 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final now = DateTime.now();
     final currentMonthIndex = months.indexOf(DateTime(now.year, now.month));
 
-    _TransactionList listOf(List<OfflineTransaction> transactions, String emptyText) {
-      return _TransactionList(
+    TransactionList listOf(List<OfflineTransaction> transactions, String emptyText) {
+      return TransactionList(
         transactions: transactions,
         categoriesById: categoriesById,
         emptyText: emptyText,
         onRefresh: _refreshFromBank,
-        onTap: _openEditor,
+        onTap: _onRowTap,
         onAvatarTap: _changeCategory,
+        onLongPress: _startSelecting,
+        confirmDelete: _confirmDelete,
+        selectedIds: _selectedIds,
       );
     }
 
@@ -300,6 +366,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     );
 
     // Search results span all months, so the month tabs give way to one list
+    final list = _isFiltering ? listOf(visible, ForkStrings.noMatchingTransactions) : monthPages;
+    final account = widget.account;
+
     return DefaultTabController(
       // Rebuilt only when the month range grows, so a sync keeps the selected tab
       key: ValueKey(months.length),
@@ -307,9 +376,20 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       initialIndex: currentMonthIndex,
       child: Scaffold(
         appBar: _buildAppBar(monthTabs, filterOptions),
-        body: _isFiltering
-            ? listOf(visible, ForkStrings.noMatchingTransactions)
-            : monthPages,
+        body: account == null
+            ? list
+            : Column(
+                children: [
+                  AccountDetailHeader(account: account),
+                  Expanded(child: list),
+                ],
+              ),
+        floatingActionButton: account == null
+            ? null
+            : FloatingActionButton(
+                onPressed: () => _addTransaction(account),
+                child: const Icon(Icons.add),
+              ),
       ),
     );
   }
@@ -327,7 +407,18 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
             onClear: (group) => setState(() => _filter = _filter.clear(group)),
           );
 
+    final selected = _selectedIds;
+    if (selected != null) {
+      return SelectionAppBar(
+        selectedCount: selected.length,
+        onCancel: () => setState(() => _selectedIds = null),
+        onDelete: _deleteSelected,
+        bottom: _isFiltering ? filterBar : monthTabs,
+      );
+    }
+
     return TransactionsAppBar(
+      title: widget.account?.name ?? ForkStrings.transactionsTab,
       bankSyncStatus: _bankSyncStatus(context.watch<BankSyncController>()),
       isSearching: _isSearching,
       searchController: _searchController,
@@ -372,344 +463,5 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final date = DateTime.tryParse(isoDate);
     if (date == null) return false;
     return date.year == month.year && date.month == month.month;
-  }
-}
-
-class _TransactionList extends StatelessWidget {
-  final List<OfflineTransaction> transactions;
-  final Map<String, models.Category> categoriesById;
-  final String emptyText;
-  final Future<void> Function() onRefresh;
-  final void Function(OfflineTransaction) onTap;
-  final void Function(OfflineTransaction) onAvatarTap;
-
-  const _TransactionList({
-    required this.transactions,
-    required this.categoriesById,
-    required this.emptyText,
-    required this.onRefresh,
-    required this.onTap,
-    required this.onAvatarTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final secondaryText = SureColors.of(context).palette.textSecondary;
-
-    if (transactions.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: onRefresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 120),
-            Center(
-              child: Text(
-                emptyText,
-                style: TextStyle(color: secondaryText),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final days = <String, List<OfflineTransaction>>{};
-    for (final transaction in transactions) {
-      days.putIfAbsent(transaction.date, () => []).add(transaction);
-    }
-
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
-        children: [
-          _TotalsBar(transactions: transactions),
-          for (final MapEntry(key: date, value: dayTransactions) in days.entries) ...[
-            _DayHeader(isoDate: date, transactions: dayTransactions),
-            for (final transaction in dayTransactions)
-              _TransactionRow(
-                transaction: transaction,
-                category: categoriesById[transaction.categoryId],
-                onTap: () => onTap(transaction),
-                onAvatarTap: () => onAvatarTap(transaction),
-              ),
-          ],
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              ForkStrings.transactionCount(transactions.length),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: secondaryText),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Signed amounts in Sure's display convention: inflow positive, outflow negative.
-class _Money {
-  static double signedAmount(OfflineTransaction transaction) {
-    final magnitude = transactionMagnitude(transaction) ?? 0;
-    return transaction.isIncome ? magnitude : -magnitude;
-  }
-
-  static String format(BuildContext context, double amount, String currency) {
-    final locale = Localizations.localeOf(context).toString();
-    final formatter = NumberFormat.simpleCurrency(locale: locale, name: currency);
-    return formatter.format(amount);
-  }
-
-  static Map<String, List<double>> countedByCurrency(
-    List<OfflineTransaction> transactions,
-  ) {
-    final byCurrency = <String, List<double>>{};
-    final metaStore = TransactionMetaStore.instance;
-    for (final transaction in transactions) {
-      if (!metaStore.get(transaction.id).countsTowardsTotals) continue;
-      byCurrency
-          .putIfAbsent(transaction.currency, () => [])
-          .add(signedAmount(transaction));
-    }
-    return byCurrency;
-  }
-}
-
-class _TotalsBar extends StatelessWidget {
-  final List<OfflineTransaction> transactions;
-
-  const _TotalsBar({required this.transactions});
-
-  @override
-  Widget build(BuildContext context) {
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final colorScheme = Theme.of(context).colorScheme;
-    final byCurrency = _Money.countedByCurrency(transactions);
-    if (byCurrency.isEmpty) return const SizedBox.shrink();
-
-    String money(double amount, String currency) => MoneyMasker.mask(
-          _Money.format(context, amount, currency),
-          hidden: hideAmounts,
-        );
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-      ),
-      child: Column(
-        children: [
-          for (final MapEntry(key: currency, value: amounts) in byCurrency.entries)
-            Builder(builder: (context) {
-              final spent = amounts.where((a) => a < 0).fold(0.0, (s, a) => s - a);
-              final earned = amounts.where((a) => a > 0).fold(0.0, (s, a) => s + a);
-              final net = earned - spent;
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  MoneyText('↓ ${money(spent, currency)}', trend: MoneyTrend.outflow),
-                  MoneyText('↑ ${money(earned, currency)}', trend: MoneyTrend.inflow),
-                  MoneyText(
-                    '= ${money(net, currency)}',
-                    trend: MoneyTrend.neutral,
-                  ),
-                ],
-              );
-            }),
-        ],
-      ),
-    );
-  }
-}
-
-class _DayHeader extends StatelessWidget {
-  final String isoDate;
-  final List<OfflineTransaction> transactions;
-
-  const _DayHeader({required this.isoDate, required this.transactions});
-
-  @override
-  Widget build(BuildContext context) {
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final palette = SureColors.of(context).palette;
-    final locale = Localizations.localeOf(context).toString();
-    final date = DateTime.tryParse(isoDate);
-    final isThisYear = date?.year == DateTime.now().year;
-    final dateFormat =
-        isThisYear ? DateFormat.MMMMEEEEd(locale) : DateFormat.yMMMMEEEEd(locale);
-    final label = date == null ? isoDate : dateFormat.format(date);
-
-    final byCurrency = _Money.countedByCurrency(transactions);
-    final hasSingleTotal = byCurrency.length == 1 && transactions.length > 1;
-    String? dayTotal;
-    if (hasSingleTotal) {
-      final MapEntry(key: currency, value: amounts) = byCurrency.entries.first;
-      final net = amounts.fold(0.0, (s, a) => s + a);
-      dayTotal = MoneyMasker.mask(
-        _Money.format(context, net, currency),
-        hidden: hideAmounts,
-      );
-    }
-
-    final style = Theme.of(context)
-        .textTheme
-        .labelMedium
-        ?.copyWith(color: palette.textSubdued);
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          if (dayTotal != null) Text(dayTotal, style: style),
-        ],
-      ),
-    );
-  }
-}
-
-class _TransactionRow extends StatelessWidget {
-  final OfflineTransaction transaction;
-  final models.Category? category;
-  final VoidCallback onTap;
-  final VoidCallback onAvatarTap;
-
-  const _TransactionRow({
-    required this.transaction,
-    required this.category,
-    required this.onTap,
-    required this.onAvatarTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final accounts = context.watch<AccountsProvider>().accounts;
-    final palette = SureColors.of(context).palette;
-    final textTheme = Theme.of(context).textTheme;
-    final meta = TransactionMetaStore.instance.get(transaction.id);
-
-    final isSynced =
-        transaction.syncStatus == SyncStatus.synced && transaction.id != null;
-    final accountName = accounts
-        .where((a) => a.id == transaction.accountId)
-        .map((a) => a.name)
-        .firstOrNull;
-    final categoryName =
-        category?.displayName ?? transaction.categoryName ?? ForkStrings.uncategorized;
-    final subtitle = transactionSubtitle(
-      meta: meta,
-      isInflow: transaction.isIncome,
-      categoryName: categoryName,
-      accountName: accountName,
-    );
-    // Transfers have no category
-    final isEditableSpending = isSynced && !meta.isTransfer;
-
-    final signed = _Money.signedAmount(transaction);
-    final trend = !meta.countsTowardsTotals
-        ? MoneyTrend.neutral
-        : SureMoney.trendForAmount(signed);
-    final amountText = MoneyMasker.mask(
-      _Money.format(context, signed, transaction.currency),
-      hidden: hideAmounts,
-    );
-
-    return Opacity(
-      opacity: meta.excluded ? 0.5 : 1,
-      child: InkWell(
-        onTap: isSynced ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              InkResponse(
-                onTap: isEditableSpending ? onAvatarTap : null,
-                radius: 26,
-                child: meta.isTransfer
-                    ? const TransferAvatar()
-                    : CategoryAvatar(category: category),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      transaction.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: SureTokens.weightMedium,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        if (meta.pending) const _PendingBadge(),
-                        Flexible(
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (!isSynced)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: SyncStatusBadge(
-                    syncStatus: transaction.syncStatus,
-                    compact: true,
-                  ),
-                ),
-              MoneyText(
-                amountText,
-                trend: trend,
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: SureTokens.weightMedium,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PendingBadge extends StatelessWidget {
-  const _PendingBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(right: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-        border: Border.all(color: colorScheme.tertiary),
-      ),
-      child: Text(
-        ForkStrings.pending,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: colorScheme.tertiary,
-            ),
-      ),
-    );
   }
 }
