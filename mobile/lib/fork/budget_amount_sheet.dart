@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../utils/amount_parser.dart';
+import 'device_locale.dart';
 import 'fork_strings.dart';
 
 class BudgetAmountField {
@@ -24,20 +25,15 @@ Future<List<double>?> showBudgetAmountSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _BudgetAmountSheet(
-      title: title,
-      fields: fields,
-      locale: Localizations.localeOf(context).toString(),
-    ),
+    builder: (context) => _BudgetAmountSheet(title: title, fields: fields),
   );
 }
 
 class _BudgetAmountSheet extends StatefulWidget {
   final String title;
   final List<BudgetAmountField> fields;
-  final String locale;
 
-  const _BudgetAmountSheet({required this.title, required this.fields, required this.locale});
+  const _BudgetAmountSheet({required this.title, required this.fields});
 
   @override
   State<_BudgetAmountSheet> createState() => _BudgetAmountSheetState();
@@ -65,13 +61,13 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
 
   String _initialText(int? cents) {
     if (cents == null) return '';
-    return NumberFormat.decimalPatternDigits(locale: widget.locale, decimalDigits: 2).format(cents / 100);
+    return NumberFormat.decimalPatternDigits(locale: deviceLocale, decimalDigits: 2).format(cents / 100);
   }
 
   double? _parse(String text) {
     if (text.trim().isEmpty) return 0;
     try {
-      final parsed = AmountParser.parse(text, locale: widget.locale).value;
+      final parsed = AmountParser.parse(text, locale: deviceLocale).value;
       return parsed >= 0 ? parsed : null;
     } on FormatException {
       return null;

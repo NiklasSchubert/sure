@@ -18,6 +18,7 @@ import '../widgets/account_detail_header.dart';
 import 'bank_sync_controller.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
+import 'device_locale.dart';
 import 'fork_strings.dart';
 import 'sync_status.dart';
 import 'transaction_deletion.dart';
@@ -450,9 +451,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   String _monthLabel(DateTime month) {
-    final locale = Localizations.localeOf(context).toString();
     final isThisYear = month.year == DateTime.now().year;
-    final format = isThisYear ? DateFormat.MMMM(locale) : DateFormat.yMMM(locale);
+    final format = isThisYear ? DateFormat.MMMM(deviceLocale) : DateFormat.yMMM(deviceLocale);
     return format.format(month);
   }
 

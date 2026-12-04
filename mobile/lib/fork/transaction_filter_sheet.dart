@@ -6,6 +6,7 @@ import '../utils/amount_parser.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sure_chip.dart';
 import 'category_filter_tiles.dart';
+import 'device_locale.dart';
 import 'fork_strings.dart';
 import 'transaction_filter.dart';
 
@@ -27,7 +28,7 @@ class FilterOptions {
 
   String groupLabel(BuildContext context, TransactionFilter filter, FilterGroup group) {
     return switch (group) {
-      FilterGroup.date => _dateLabel(context, filter.date),
+      FilterGroup.date => _dateLabel(filter.date),
       FilterGroup.accounts => _oneOrCount(
           filter.accountIds,
           accountNamesById,
@@ -62,17 +63,16 @@ class FilterOptions {
     return namesById[ids.first] ?? count(1);
   }
 
-  static String _dateLabel(BuildContext context, DateFilter? date) {
+  static String _dateLabel(DateFilter? date) {
     if (date == null) return '';
     if (date.preset != DatePreset.custom) return datePresetLabel(date.preset);
 
-    final locale = Localizations.localeOf(context).toString();
-    final format = DateFormat.MMMd(locale);
+    final format = DateFormat.MMMd(deviceLocale);
     return '${format.format(date.range.start)} – ${format.format(date.range.end)}';
   }
 
   static String _amountLabel(double? min, double? max) {
-    final format = NumberFormat.decimalPattern();
+    final format = NumberFormat.decimalPattern(deviceLocale);
     if (min != null && max != null) return '${format.format(min)}–${format.format(max)}';
     if (min != null) return '≥ ${format.format(min)}';
     if (max != null) return '≤ ${format.format(max)}';
@@ -136,13 +136,12 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
   }
 
   static String _amountText(double? amount) =>
-      amount == null ? '' : NumberFormat.decimalPattern().format(amount);
+      amount == null ? '' : NumberFormat.decimalPattern(deviceLocale).format(amount);
 
   double? _parseAmount(String text) {
     if (text.trim().isEmpty) return null;
-    final locale = Localizations.localeOf(context).toString();
     try {
-      return AmountParser.parse(text, locale: locale).value.abs();
+      return AmountParser.parse(text, locale: deviceLocale).value.abs();
     } on FormatException {
       return null;
     }
