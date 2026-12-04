@@ -368,7 +368,7 @@ RSpec.describe 'API V1 Transactions', type: :request do
               notes: { type: :string },
               currency: { type: :string, description: 'Currency code' },
               category_id: { type: :string, format: :uuid, nullable: true, description: 'Omit or send "" to keep the category; send null to make the transaction uncategorized.' },
-              merchant_id: { type: :string, format: :uuid },
+              merchant_id: { type: :string, format: :uuid, nullable: true, description: 'Omit or send "" to keep the merchant; send null to remove it.' },
               nature: { type: :string, enum: %w[income expense inflow outflow], description: 'Sign of the amount. Without amount, applies to the stored amount.' },
               tag_ids: {
                 type: :array,

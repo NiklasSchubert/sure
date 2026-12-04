@@ -314,6 +314,7 @@ class TransactionsProvider with ChangeNotifier {
     String? categoryId,
     bool clearCategory = false,
     String? merchantId,
+    bool clearMerchant = false,
     List<String>? tagIds,
   }) async {
     _lastAccessToken = accessToken;
@@ -343,6 +344,7 @@ class TransactionsProvider with ChangeNotifier {
         categoryId: categoryId,
         clearCategory: clearCategory,
         merchantId: merchantId,
+        clearMerchant: clearMerchant,
         tagIds: tagIds,
       );
 
@@ -364,6 +366,7 @@ class TransactionsProvider with ChangeNotifier {
                 categoryId: categoryId,
                 clearCategory: clearCategory,
                 merchantId: merchantId,
+                clearMerchant: clearMerchant,
                 tagIds: tagIds,
               );
 

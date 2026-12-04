@@ -11188,6 +11188,9 @@ paths:
                     merchant_id:
                       type: string
                       format: uuid
+                      nullable: true
+                      description: Omit or send "" to keep the merchant; send null
+                        to remove it.
                     nature:
                       type: string
                       enum:

@@ -1181,6 +1181,18 @@ class Api::V1::TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_nil JSON.parse(response.body)["category"]
   end
 
+  test "update with a null merchant_id removes the merchant" do
+    @transaction.update!(merchant: @family.merchants.create!(name: "Cleared Merchant"))
+
+    put api_v1_transaction_url(@transaction),
+        params: { transaction: { merchant_id: nil } }.to_json,
+        headers: api_headers(@api_key).merge("Content-Type" => "application/json")
+
+    assert_response :success
+    assert_nil @transaction.reload.merchant_id
+    assert_nil JSON.parse(response.body)["merchant"]
+  end
+
   test "create with another family's category is refused and creates nothing" do
     assert_no_difference -> { Entry.count } do
       post api_v1_transactions_url,

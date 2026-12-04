@@ -130,6 +130,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       categoryId: _selectedCategoryId,
       clearCategory: _selectedCategoryId == null,
       merchantId: _selectedMerchantId,
+      clearMerchant: _selectedMerchantId == null,
       tagIds: _selectedTagIds.toList(),
     );
 
@@ -241,15 +242,12 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
 
   List<DropdownMenuItem<String?>> _merchantItems(List<Merchant> merchants) {
     final l = AppLocalizations.of(context);
-    final items = <DropdownMenuItem<String?>>[];
-    if (_selectedMerchantId == null) {
-      items.add(
-        DropdownMenuItem<String?>(
-          value: null,
-          child: Text(l.transactionEditNoMerchant),
-        ),
-      );
-    }
+    final items = <DropdownMenuItem<String?>>[
+      DropdownMenuItem<String?>(
+        value: null,
+        child: Text(l.transactionEditNoMerchant),
+      ),
+    ];
 
     final hasCurrent = _selectedMerchantId == null ||
         merchants.any((merchant) => merchant.id == _selectedMerchantId);
