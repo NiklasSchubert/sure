@@ -401,17 +401,20 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     end
 
     def entry_params_for_update
+      entryable_attributes = {
+        id: @entry.entryable_id,
+        category_id: transaction_params[:category_id],
+        merchant_id: transaction_params[:merchant_id]
+        # Note: tag_ids handled separately in update action to distinguish
+        # "not provided" from "explicitly set to empty"
+      }.compact_blank
+      entryable_attributes[:category_id] = nil if category_cleared?
+
       entry_params = {
         name: transaction_params[:name] || transaction_params[:description],
         date: transaction_params[:date],
         notes: transaction_params[:notes],
-        entryable_attributes: {
-          id: @entry.entryable_id,
-          category_id: transaction_params[:category_id],
-          merchant_id: transaction_params[:merchant_id]
-          # Note: tag_ids handled separately in update action to distinguish
-          # "not provided" from "explicitly set to empty"
-        }.compact_blank
+        entryable_attributes: entryable_attributes
       }
 
       # A nature without an amount applies to the stored amount.
@@ -451,6 +454,12 @@ class Api::V1::TransactionsController < Api::V1::BaseController
 
     # A client re-sends the ids it read back, so the category or merchant a
     # transaction already holds is not refused: no new link is made.
+    # Only an explicit JSON null clears: a blank string keeps the category, as
+    # form posts cannot tell "left empty" from "cleared".
+    def category_cleared?
+      transaction_params.key?(:category_id) && transaction_params[:category_id].nil?
+    end
+
     def unknown_category_id?
       raw = transaction_params[:category_id].presence
       return false if raw.nil?

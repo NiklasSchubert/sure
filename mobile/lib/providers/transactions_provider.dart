@@ -312,6 +312,7 @@ class TransactionsProvider with ChangeNotifier {
     String? name,
     String? notes,
     String? categoryId,
+    bool clearCategory = false,
     String? merchantId,
     List<String>? tagIds,
   }) async {
@@ -340,6 +341,7 @@ class TransactionsProvider with ChangeNotifier {
         name: name,
         notes: notes,
         categoryId: categoryId,
+        clearCategory: clearCategory,
         merchantId: merchantId,
         tagIds: tagIds,
       );
@@ -360,6 +362,7 @@ class TransactionsProvider with ChangeNotifier {
                 name: name,
                 notes: notes,
                 categoryId: categoryId,
+                clearCategory: clearCategory,
                 merchantId: merchantId,
                 tagIds: tagIds,
               );

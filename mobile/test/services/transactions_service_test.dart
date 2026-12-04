@@ -166,6 +166,36 @@ void main() {
       );
     });
 
+    test('clearing the category sends an explicit null', () async {
+      final bodies = <Map<String, dynamic>>[];
+      final service = TransactionsService(
+        client: MockClient((request) async {
+          bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+          return http.Response('', 204);
+        }),
+      );
+
+      await service.updateTransaction(
+        accessToken: 'token',
+        transactionId: 'tx_1',
+        clearCategory: true,
+      );
+      await service.updateTransaction(
+        accessToken: 'token',
+        transactionId: 'tx_1',
+        name: 'Coffee',
+      );
+
+      expect(bodies, [
+        {
+          'transaction': {'category_id': null},
+        },
+        {
+          'transaction': {'name': 'Coffee'},
+        },
+      ]);
+    });
+
     test(
       'returns null transaction for empty successful update responses',
       () async {

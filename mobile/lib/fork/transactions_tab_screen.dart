@@ -160,7 +160,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       categories: categories,
       selectedCategoryId: transaction.categoryId,
     );
-    if (picked == null || picked.id == transaction.categoryId) return;
+    if (picked == null || picked.categoryId == transaction.categoryId) return;
 
     final token = await _accessToken();
     if (token == null) return;
@@ -168,7 +168,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final updated = await _transactionsProvider.updateTransaction(
       accessToken: token,
       transaction: transaction,
-      categoryId: picked.id,
+      categoryId: picked.categoryId,
+      clearCategory: picked.categoryId == null,
     );
     if (!updated) {
       final reason = _transactionsProvider.error;

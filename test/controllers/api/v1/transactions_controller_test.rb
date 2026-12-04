@@ -1169,6 +1169,18 @@ class Api::V1::TransactionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "update with a null category_id makes the transaction uncategorized" do
+    @transaction.update!(category: @family.categories.first)
+
+    put api_v1_transaction_url(@transaction),
+        params: { transaction: { category_id: nil } }.to_json,
+        headers: api_headers(@api_key).merge("Content-Type" => "application/json")
+
+    assert_response :success
+    assert_nil @transaction.reload.category_id
+    assert_nil JSON.parse(response.body)["category"]
+  end
+
   test "create with another family's category is refused and creates nothing" do
     assert_no_difference -> { Entry.count } do
       post api_v1_transactions_url,

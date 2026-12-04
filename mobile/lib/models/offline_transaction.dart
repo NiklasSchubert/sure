@@ -166,6 +166,7 @@ class OfflineTransaction extends Transaction {
     String? name,
     String? notes,
     String? categoryId,
+    bool clearCategory = false,
     String? merchantId,
     List<String>? tagIds,
   }) {
@@ -175,7 +176,8 @@ class OfflineTransaction extends Transaction {
       tagNamesById[this.tagIds[i]] = i < tagNames.length ? tagNames[i] : '';
     }
 
-    final nextCategoryId = categoryId ?? this.categoryId;
+    final nextCategoryId =
+        clearCategory ? null : categoryId ?? this.categoryId;
     final nextMerchantId = merchantId ?? this.merchantId;
 
     return Transaction(
