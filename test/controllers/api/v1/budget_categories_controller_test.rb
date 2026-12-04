@@ -223,6 +223,12 @@ class Api::V1::BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "updating requires authentication" do
+    put api_v1_budget_category_url(@budget_category.id), params: { budget_category: { budgeted_spending: "1" } }
+
+    assert_response :unauthorized
+  end
+
   test "requires authentication" do
     get api_v1_budget_categories_url
 
@@ -244,6 +250,87 @@ class Api::V1::BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   ensure
     api_key_without_read&.destroy
+  end
+
+  test "updates a category's budgeted amount" do
+    put api_v1_budget_category_url(@budget_category.id),
+        params: { budget_category: { budgeted_spending: "650.25" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :success
+    assert_equal 650.25, @budget_category.reload.budgeted_spending
+    assert_equal @budget_category.id, JSON.parse(response.body)["id"]
+  end
+
+  test "a subcategory's new amount also raises its parent, as on the web" do
+    subcategory = @family.categories.create!(name: "Groceries", parent: @category, color: "#123456")
+    sub_budget_category = @budget.budget_categories.create!(
+      category: subcategory,
+      budgeted_spending: 0,
+      currency: "USD"
+    )
+
+    put api_v1_budget_category_url(sub_budget_category.id),
+        params: { budget_category: { budgeted_spending: "700" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :success
+    assert_equal 700, sub_budget_category.reload.budgeted_spending
+    assert_equal 1200, @budget_category.reload.budgeted_spending
+  end
+
+  [ "-5", "lots", "" ].each do |amount|
+    test "refuses #{amount.inspect} as a budgeted amount and changes nothing" do
+      put api_v1_budget_category_url(@budget_category.id),
+          params: { budget_category: { budgeted_spending: amount } },
+          headers: api_headers(write_api_key)
+
+      assert_response :unprocessable_entity
+      assert_equal 500, @budget_category.reload.budgeted_spending
+    end
+  end
+
+  test "a read-only key cannot update a budget category" do
+    put api_v1_budget_category_url(@budget_category.id),
+        params: { budget_category: { budgeted_spending: "1" } },
+        headers: api_headers(@api_key)
+
+    assert_response :forbidden
+    assert_equal 500, @budget_category.reload.budgeted_spending
+  end
+
+  test "another family's budget category cannot be updated" do
+    put api_v1_budget_category_url(@other_budget_category.id),
+        params: { budget_category: { budgeted_spending: "1" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :not_found
+    assert_equal 100, @other_budget_category.reload.budgeted_spending
+  end
+
+  test "a category in a budget shared read-only cannot be updated" do
+    @family.update!(personal_budgets: true)
+    member = users(:family_member)
+    shared_budget = @family.budgets.create!(
+      user: member,
+      start_date: 7.months.ago.beginning_of_month.to_date,
+      end_date: 7.months.ago.end_of_month.to_date,
+      budgeted_spending: 800,
+      currency: "USD"
+    )
+    shared_category = shared_budget.budget_categories.create!(
+      category: @category,
+      budgeted_spending: 300,
+      currency: "USD"
+    )
+    BudgetShare.create!(owner: member, viewer: @user, permission: "read_only")
+
+    put api_v1_budget_category_url(shared_category.id),
+        params: { budget_category: { budgeted_spending: "1" } },
+        headers: api_headers(write_api_key)
+
+    assert_response :not_found
+    assert_equal 300, shared_category.reload.budgeted_spending
   end
 
   # Every web surface that shows the carry recomputes on the way in, through
@@ -270,4 +357,16 @@ class Api::V1::BudgetCategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal 500, later.budget_categories.find_by!(category: @category).reload[:rolled_over_amount]
   end
+
+  private
+
+    def write_api_key
+      @write_api_key ||= ApiKey.create!(
+        user: @user,
+        name: "Test Write Key",
+        scopes: [ "read_write" ],
+        source: "mobile",
+        display_key: "test_write_#{SecureRandom.hex(8)}"
+      )
+    end
 end

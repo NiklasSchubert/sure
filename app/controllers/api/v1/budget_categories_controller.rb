@@ -2,10 +2,13 @@
 
 class Api::V1::BudgetCategoriesController < Api::V1::BaseController
   include Pagy::Backend
+  include Api::V1::BudgetAmountParam
 
-  before_action :ensure_read_scope
-  before_action :refresh_rollover_chains
-  before_action :set_budget_category, only: :show
+  before_action :ensure_read_scope, only: %i[index show]
+  before_action :ensure_write_scope, only: :update
+  before_action :refresh_rollover_chains, only: %i[index show]
+  before_action :set_budget_category, only: %i[show update]
+  before_action :ensure_budget_editable, only: :update
 
   def index
     budget_categories_query = apply_filters(budget_categories_scope)
@@ -25,6 +28,20 @@ class Api::V1::BudgetCategoriesController < Api::V1::BaseController
     render :show
   end
 
+  # Mirrors the web budget page: a subcategory's change also moves its
+  # parent's allocation, and the rollover chain is recomputed afterwards.
+  def update
+    raw_amount = params.require(:budget_category).permit(:budgeted_spending)[:budgeted_spending]
+    amount = parse_budget_amount(raw_amount)
+    return render_validation_error("budgeted_spending must be a number of at least 0") if amount.nil?
+
+    budget = @budget_category.budget
+    @budget_category.update_budgeted_spending!(amount)
+    Budget::RolloverCalculator.new(family: budget.family, user: budget.user).recompute!
+    @budget_category.reload
+    render :show
+  end
+
   private
 
     def set_budget_category
@@ -35,6 +52,15 @@ class Api::V1::BudgetCategoriesController < Api::V1::BaseController
 
     def ensure_read_scope
       authorize_scope!(:read)
+    end
+
+    def ensure_write_scope
+      authorize_scope!(:write)
+    end
+
+    # A budget shared read-only, or not shared at all, is not found, like on the web.
+    def ensure_budget_editable
+      raise ActiveRecord::RecordNotFound unless @budget_category.budget.editable_by?(current_resource_owner)
     end
 
     # `rolled_over_amount` is materialized, and the web pages that show it

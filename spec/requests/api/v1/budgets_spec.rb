@@ -44,6 +44,18 @@ RSpec.describe 'API V1 Budgets', type: :request do
     ).tap { |api_key| api_key.save!(validate: false) }
   end
 
+  let(:write_api_key) do
+    key = ApiKey.generate_secure_key
+    ApiKey.create!(
+      user: user,
+      name: 'API Docs Write Key',
+      key: key,
+      display_key: key,
+      scopes: %w[read_write],
+      source: 'mobile'
+    )
+  end
+
   let(:'X-Api-Key') { api_key.plain_key }
   let!(:budget) do
     family.budgets.create!(
@@ -141,6 +153,55 @@ RSpec.describe 'API V1 Budgets', type: :request do
 
         let(:id) { SecureRandom.uuid }
 
+        run_test!
+      end
+    end
+
+    put 'Update a budget' do
+      tags 'Budgets'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'application/json'
+      produces 'application/json'
+
+      let(:id) { budget.id }
+      let(:'X-Api-Key') { write_api_key.plain_key }
+
+      parameter name: :body, in: :body, required: true, schema: {
+        type: :object,
+        required: %w[budget],
+        properties: {
+          budget: {
+            type: :object,
+            properties: {
+              budgeted_spending: { type: :string, description: 'Total budgeted spending in major units, at least 0. Omit to keep it.' },
+              expected_income: { type: :string, description: 'Expected income in major units, at least 0. Omit to keep it.' }
+            }
+          }
+        }
+      }
+
+      let(:body) { { budget: { budgeted_spending: '3200.00' } } }
+
+      response '200', 'budget updated' do
+        schema '$ref' => '#/components/schemas/Budget'
+        run_test!
+      end
+
+      response '403', 'insufficient scope' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { api_key.plain_key }
+        run_test!
+      end
+
+      response '404', 'budget not found, or shared without write access' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:id) { SecureRandom.uuid }
+        run_test!
+      end
+
+      response '422', 'no amount given, or an amount that is not a number of at least 0' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:body) { { budget: { budgeted_spending: '-1' } } }
         run_test!
       end
     end

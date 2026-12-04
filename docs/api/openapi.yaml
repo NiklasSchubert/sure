@@ -6189,6 +6189,57 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+    put:
+      summary: Update a budget category
+      tags:
+      - Budget Categories
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: budget category updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetCategory"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: budget category not found, or its budget is shared without
+            write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: an amount that is not a number of at least 0
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - budget_category
+              properties:
+                budget_category:
+                  type: object
+                  required:
+                  - budgeted_spending
+                  properties:
+                    budgeted_spending:
+                      type: string
+                      description: Budgeted amount in major units, at least 0. A subcategory's
+                        change also moves its parent's amount, as on the web.
+        required: true
   "/api/v1/budgets":
     get:
       summary: List budgets
@@ -6288,6 +6339,59 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+    put:
+      summary: Update a budget
+      tags:
+      - Budgets
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: budget updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: budget not found, or shared without write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no amount given, or an amount that is not a number of at least
+            0
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - budget
+              properties:
+                budget:
+                  type: object
+                  properties:
+                    budgeted_spending:
+                      type: string
+                      description: Total budgeted spending in major units, at least
+                        0. Omit to keep it.
+                    expected_income:
+                      type: string
+                      description: Expected income in major units, at least 0. Omit
+                        to keep it.
+        required: true
   "/api/v1/cash_flow":
     get:
       summary: Show cash flow and optional Sankey graph
