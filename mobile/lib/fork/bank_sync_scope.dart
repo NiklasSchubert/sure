@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/accounts_provider.dart';
@@ -14,6 +14,22 @@ class BankSyncScope extends StatefulWidget {
   final Widget child;
 
   const BankSyncScope({super.key, required this.child});
+
+  /// A route opened from inside the scope. Pushed routes sit beside the scope on the
+  /// root navigator, not within it, so they get its providers handed over.
+  static MaterialPageRoute<T> route<T>(BuildContext context, WidgetBuilder builder) {
+    final bankSync = context.read<BankSyncController>();
+    final surePull = context.read<SurePullClock>();
+    return MaterialPageRoute<T>(
+      builder: (_) => MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: bankSync),
+          ChangeNotifierProvider.value(value: surePull),
+        ],
+        child: Builder(builder: builder),
+      ),
+    );
+  }
 
   @override
   State<BankSyncScope> createState() => _BankSyncScopeState();

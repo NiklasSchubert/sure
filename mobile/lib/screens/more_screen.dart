@@ -3,6 +3,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_list_group.dart';
+import '../fork/bank_sync_scope.dart';
 import '../fork/fork_strings.dart';
 import '../fork/recurring_screen.dart';
 import 'calendar_screen.dart';
@@ -71,8 +72,9 @@ class MoreScreen extends StatelessWidget {
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(
-                        builder: (context) => const RecurringScreen(),
+                      BankSyncScope.route(
+                        context,
+                        (context) => const RecurringScreen(),
                       ),
                     );
                   },

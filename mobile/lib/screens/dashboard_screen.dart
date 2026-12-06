@@ -18,6 +18,7 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../theme/sure_typography.dart';
 import 'transaction_form_screen.dart';
+import '../fork/bank_sync_scope.dart';
 import '../fork/sync_status.dart';
 import '../fork/transactions_tab_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -364,8 +365,9 @@ class DashboardScreenState extends State<DashboardScreen> {
   Future<void> _handleAccountSwipe(Account account) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => TransactionsTabScreen(account: account),
+      BankSyncScope.route(
+        context,
+        (context) => TransactionsTabScreen(account: account),
       ),
     );
 
