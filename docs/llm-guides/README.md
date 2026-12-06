@@ -18,6 +18,7 @@ being changed. These guides hold the detailed conventions and procedures.
 | Add a preview survey or usage event | [Feedback surveys](feedback-surveys.md) |
 | Gate or release a preview feature | [Preview-feature gating](gating-a-preview-feature.md) |
 | Change goals, pledges or reconciliation | [Goals](goals.md) |
+| Build, run or debug the Flutter app on a device | [Mobile device debugging](mobile-device-debugging.md) |
 
 ## External wealth integration
 

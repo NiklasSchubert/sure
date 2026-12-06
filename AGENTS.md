@@ -43,3 +43,4 @@ Adding or modifying `app/controllers/api/v1/` endpoints requires Minitest behavi
 - For securities providers, follow [adding a securities provider](docs/llm-guides/adding-a-securities-provider.md).
 - For AI transports, AI HTTP clients, AI usage rows or tracing, follow the [AI pipeline guide](docs/llm-guides/ai-pipeline.md).
 - For feature rollout, follow [preview-feature gating](docs/llm-guides/gating-a-preview-feature.md); for goals, read the [Goals guide](docs/llm-guides/goals.md).
+- To build, run or debug the Flutter app in `mobile/` on a device, follow [mobile device debugging](docs/llm-guides/mobile-device-debugging.md).
