@@ -88,7 +88,10 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    final splits = context.read<TransactionSplitsProvider>();
+    if (splits.needsSplitLookup(widget.transaction)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    }
   }
 
   @override
@@ -147,6 +150,29 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
   }
 
   String? get _locale => Localizations.maybeLocaleOf(context)?.toString();
+
+  /// The card the lookup will most likely end in, as the index flags the
+  /// transaction, so the page doesn't jump when it arrives.
+  Widget _placeholder(AppLocalizations l) {
+    final transaction = widget.transaction;
+    final (title, description) = switch (transaction) {
+      Transaction(splitParent: true) => (
+          l.splitSectionTitle,
+          l.splitSectionDescription
+        ),
+      Transaction(splitChild: true) => (
+          l.splitChildTitle,
+          l.splitChildDescription
+        ),
+      _ => (l.splitTransactionButton, l.splitTransactionDescription),
+    };
+    return _SectionCard(
+      title: title,
+      description: description,
+      actions: const [],
+      children: const [LinearProgressIndicator()],
+    );
+  }
 
   /// Editor target for a transaction that is not split yet. The list only has
   /// the display-formatted amount, so the magnitude comes from that and the
@@ -333,6 +359,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
     final hidden = context.watch<PrivacyProvider>().hidden;
     final isOnline = splitsProvider.isOnline;
     final split = splitsProvider.splitFor(_id!);
+    final needsLookup = splitsProvider.needsSplitLookup(widget.transaction);
     final loading = splitsProvider.isLoading(_id!) || (!_loaded && isOnline);
 
     if (split == null) {
@@ -342,13 +369,8 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
           icon: Icons.cloud_off,
         );
       }
-      if (loading) {
-        return const Padding(
-          padding: EdgeInsets.all(SureSpacing.xl),
-          child: Center(child: CircularProgressIndicator()),
-        );
-      }
-      if (!splitsProvider.isSplitStatusKnown(_id!) && _loaded) {
+      if (needsLookup && loading) return _placeholder(l);
+      if (needsLookup && !splitsProvider.isSplitStatusKnown(_id!) && _loaded) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

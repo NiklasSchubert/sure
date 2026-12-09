@@ -37,6 +37,10 @@ class Transaction {
   /// field.
   final bool? splitParent;
 
+  /// Whether the entry is one part of a split, which only its split can
+  /// change or delete. Null when the server predates the field.
+  final bool? splitChild;
+
   Transaction({
     this.id,
     required this.accountId,
@@ -59,6 +63,7 @@ class Transaction {
     this.kind,
     this.excluded,
     this.splitParent,
+    this.splitChild,
   })  : tagIds = List.unmodifiable(tagIds),
         tagNames = List.unmodifiable(tagNames),
         categoryProvided =
@@ -174,6 +179,8 @@ class Transaction {
       excluded: json['excluded'] is bool ? json['excluded'] as bool : null,
       splitParent:
           json['split_parent'] is bool ? json['split_parent'] as bool : null,
+      splitChild:
+          json['split_child'] is bool ? json['split_child'] as bool : null,
     );
   }
 

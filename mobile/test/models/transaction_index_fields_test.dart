@@ -46,18 +46,20 @@ class _Lookups implements SplitLookup {
 
 void main() {
   group('Transaction index fields (#4422)', () {
-    test('parses amount_decimal, kind, excluded and split_parent', () {
+    test('parses amount_decimal, kind, excluded and the split flags', () {
       final t = Transaction.fromJson(_json(extra: {
         'amount_decimal': '100.1250',
         'kind': 'loan_payment',
         'excluded': true,
         'split_parent': true,
+        'split_child': false,
       }));
 
       expect(t.amountDecimal, '100.1250');
       expect(t.kind, 'loan_payment');
       expect(t.excluded, isTrue);
       expect(t.splitParent, isTrue);
+      expect(t.splitChild, isFalse);
     });
 
     test('leaves the fields null for servers that do not send them', () {
@@ -67,6 +69,7 @@ void main() {
       expect(t.kind, isNull);
       expect(t.excluded, isNull);
       expect(t.splitParent, isNull);
+      expect(t.splitChild, isNull);
     });
 
     test('does not send the read-only fields back to the API', () {
@@ -75,12 +78,13 @@ void main() {
         'kind': 'standard',
         'excluded': false,
         'split_parent': false,
+        'split_child': false,
       }));
 
       expect(
         t.toJson().keys,
         isNot(anyOf(contains('amount_decimal'), contains('kind'),
-            contains('excluded'), contains('split_parent'))),
+            contains('excluded'), contains('split_parent'), contains('split_child'))),
       );
     });
 
@@ -90,7 +94,8 @@ void main() {
           'amount_decimal': '-40.5',
           'kind': 'standard',
           'excluded': true,
-          'split_parent': true,
+          'split_parent': false,
+          'split_child': true,
         })),
         localId: 'local_1',
       );
@@ -99,14 +104,16 @@ void main() {
       expect(map['amount_decimal'], '-40.5');
       expect(map['kind'], 'standard');
       expect(map['excluded'], 1);
-      expect(map['split_parent'], 1);
+      expect(map['split_parent'], 0);
+      expect(map['split_child'], 1);
 
       final restored = OfflineTransaction.fromDatabaseMap(map);
       expect(restored.amountDecimal, '-40.5');
       expect(restored.kind, 'standard');
       expect(restored.excluded, isTrue);
-      expect(restored.splitParent, isTrue);
-      expect(restored.toTransaction().splitParent, isTrue);
+      expect(restored.splitParent, isFalse);
+      expect(restored.splitChild, isTrue);
+      expect(restored.toTransaction().splitChild, isTrue);
     });
 
     test('reads rows cached before the columns existed as unknown', () {
@@ -117,18 +124,21 @@ void main() {
         ..remove('amount_decimal')
         ..remove('kind')
         ..remove('excluded')
-        ..remove('split_parent');
+        ..remove('split_parent')
+        ..remove('split_child');
 
       final restored = OfflineTransaction.fromDatabaseMap(map);
       expect(restored.amountDecimal, isNull);
       expect(restored.splitParent, isNull);
+      expect(restored.splitChild, isNull);
     });
 
-    test('a server sync updates the split flag, e.g. after an unsplit', () {
+    test('a server sync updates the split flags, e.g. after an unsplit', () {
       final cached = OfflineTransaction.fromTransaction(
         Transaction.fromJson(_json(extra: {
           'amount_decimal': '100.13',
           'split_parent': true,
+          'split_child': true,
           'excluded': true,
         })),
         localId: 'local_1',
@@ -138,12 +148,14 @@ void main() {
         Transaction.fromJson(_json(extra: {
           'amount_decimal': '100.13',
           'split_parent': false,
+          'split_child': false,
           'excluded': false,
         })),
         accountId: 'acct_1',
       );
 
       expect(merged.splitParent, isFalse);
+      expect(merged.splitChild, isFalse);
       expect(merged.excluded, isFalse);
     });
 

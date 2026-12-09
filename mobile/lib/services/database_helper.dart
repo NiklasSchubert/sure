@@ -72,7 +72,7 @@ class DatabaseHelper {
 
       return await openDatabase(
         path,
-        version: 4,
+        version: 5,
         onCreate: _createDB,
         onUpgrade: _upgradeDB,
       );
@@ -122,6 +122,7 @@ class DatabaseHelper {
           kind TEXT,
           excluded INTEGER,
           split_parent INTEGER,
+          split_child INTEGER,
           sync_status TEXT NOT NULL,
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
@@ -234,6 +235,10 @@ class DatabaseHelper {
               'ALTER TABLE transactions ADD COLUMN ${column.key} ${column.value}');
         }
       }
+    }
+    if (oldVersion < 5) {
+      // Rows cached before this stay null until the next sync.
+      await db.execute('ALTER TABLE transactions ADD COLUMN split_child INTEGER');
     }
   }
 
