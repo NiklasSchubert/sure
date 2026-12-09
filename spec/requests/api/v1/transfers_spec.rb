@@ -173,5 +173,53 @@ RSpec.describe 'API V1 Transfers', type: :request do
         run_test!
       end
     end
+
+    patch 'Confirm or reject a pending transfer' do
+      tags 'Transfers'
+      security [ { apiKeyAuth: [] } ]
+      description 'Reviews a pending auto-matched transfer. Confirming gives both transactions their ' \
+                  'transfer kinds; rejecting unlinks them, and the pair is never suggested again. ' \
+                  'Needs write access to both accounts.'
+      consumes 'application/json'
+      produces 'application/json'
+      parameter name: :review, in: :body, schema: {
+        type: :object,
+        required: %w[transfer],
+        properties: {
+          transfer: {
+            type: :object,
+            required: %w[status],
+            properties: { status: { type: :string, enum: %w[confirmed rejected] } }
+          }
+        }
+      }
+
+      let(:id) { transfer.id }
+      let(:review) { { transfer: { status: 'confirmed' } } }
+
+      before { transfer.update!(status: 'pending') }
+
+      response '200', 'transfer confirmed' do
+        schema '$ref' => '#/components/schemas/TransferDecision'
+        run_test!
+      end
+
+      response '204', 'transfer rejected' do
+        let(:review) { { transfer: { status: 'rejected' } } }
+        run_test!
+      end
+
+      response '422', 'invalid status, or the transfer is not pending' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:review) { { transfer: { status: 'pending' } } }
+        run_test!
+      end
+
+      response '404', 'transfer not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:id) { SecureRandom.uuid }
+        run_test!
+      end
+    end
   end
 end
