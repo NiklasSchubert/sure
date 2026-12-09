@@ -1,9 +1,14 @@
 # frozen_string_literal: true
 
 # Family- and share-scoped transaction lookup, shared by the controllers that
-# address a transaction by id so the scoping has one place to change.
+# address a transaction by id so the scoping has one place to change, and the
+# lookups the transaction views read, for every controller rendering them.
 module Api::V1::TransactionLookup
   extend ActiveSupport::Concern
+
+  included do
+    helper_method :transfer_hint_ids_for
+  end
 
   private
 
@@ -28,5 +33,11 @@ module Api::V1::TransactionLookup
     # `split_parent`.
     def split_parent_entry_ids_for(transactions)
       Entry.split_parent_ids_among(transactions.map { |transaction| transaction.entry.id })
+    end
+
+    # Ids among `transactions` the web list marks "Transfer?", in one candidate
+    # search. The transaction partial reads it for `transfer_hint`.
+    def transfer_hint_ids_for(transactions)
+      current_resource_owner.family.transaction_ids_with_transfer_candidates(transactions, user: current_resource_owner)
     end
 end
