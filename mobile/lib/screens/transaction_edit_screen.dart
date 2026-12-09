@@ -29,6 +29,8 @@ class TransactionEditScreen extends StatefulWidget {
 class _TransactionEditScreenState extends State<TransactionEditScreen> {
   static const _maxNameLength = 255;
   static const _maxNotesLength = 2000;
+  // Room under the last field for the floating save button to rest on
+  static const _saveButtonClearance = 96.0;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
@@ -371,7 +373,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, _saveButtonClearance),
           children: [
             if (isSplitChild) ...[
               SplitNoticeBanner(
@@ -461,18 +463,6 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               builder: (context, tagsProvider, _) =>
                   _buildTags(tagsProvider.tags, enabled: canEdit && !_isSaving),
             ),
-            const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: canEdit && !_isSaving ? _save : null,
-              icon: _isSaving
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(_isSaving ? l.transactionEditSaving : l.commonSave),
-            ),
             const SizedBox(height: 24),
             TransactionSplitSection(
               // Keeps its state, and its lookup, when the banner above goes
@@ -494,6 +484,20 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
           ],
         ),
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: canEdit
+          ? FloatingActionButton.extended(
+              onPressed: _isSaving ? null : _save,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
+              label: Text(_isSaving ? l.transactionEditSaving : l.commonSave),
+            )
+          : null,
     );
   }
 }

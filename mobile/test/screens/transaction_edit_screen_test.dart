@@ -153,4 +153,28 @@ void main() {
     expect(find.text(_checkingSplit), findsNothing);
     expect(nameEditable(tester), isTrue);
   });
+
+  testWidgets('saving floats over the page without covering its end', (tester) async {
+    await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    tester.view.physicalSize = const Size(1080, 1200);
+    await tester.pumpAndSettle();
+
+    final save = find.widgetWithText(FloatingActionButton, 'Save');
+    expect(save, findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -5000));
+    await tester.pumpAndSettle();
+
+    final lastContentBottom = tester.getRect(find.text('Mark as recurring')).bottom;
+    expect(lastContentBottom, lessThan(tester.getRect(save).top));
+  });
+
+  testWidgets('a split child offers no save', (tester) async {
+    await pumpScreen(tester, transaction(splitParent: false, splitChild: true));
+
+    expect(find.byType(FloatingActionButton), findsNothing);
+
+    lookupResponse.complete(http.Response('{"error":"boom"}', 500));
+    await tester.pumpAndSettle();
+  });
 }
