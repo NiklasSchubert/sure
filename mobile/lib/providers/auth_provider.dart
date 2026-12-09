@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../fork/budget_widget_refresh.dart';
 import '../models/user.dart';
 import '../models/auth_tokens.dart';
 import '../models/sso_provider.dart';
@@ -554,6 +555,8 @@ class AuthProvider with ChangeNotifier {
 
   Future<void> logout() async {
     await _authService.logout();
+    // fork: the home screen widgets stop showing this session's budget
+    await showBudgetWidgetsLoggedOut();
     _tokens = null;
     _user = null;
     _apiKey = null;

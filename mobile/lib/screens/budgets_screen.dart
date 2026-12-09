@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
+import '../fork/budget_widget_refresh.dart';
 import '../fork/fork_strings.dart';
 import '../fork/sync_status.dart';
 import '../l10n/app_localizations.dart';
@@ -94,6 +95,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       return;
     }
     await _provider.loadMonth(accessToken: token, forceRefresh: forceRefresh);
+    await publishBudgetWidgets(_provider);
   }
 
   void _changeMonth(VoidCallback change) {
