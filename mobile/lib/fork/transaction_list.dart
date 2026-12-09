@@ -234,6 +234,8 @@ class _DayHeader extends StatelessWidget {
 }
 
 class _TransactionRow extends StatelessWidget {
+  static const _avatarSwapDuration = Duration(milliseconds: 150);
+
   final OfflineTransaction transaction;
   final models.Category? category;
 
@@ -293,8 +295,17 @@ class _TransactionRow extends StatelessWidget {
     final isMatchedTransfer = meta.transferId != null;
 
     final isDimmed = meta.excluded || meta.splitParent;
+    final isChecked = selected == true;
+    final Widget avatar;
+    if (isChecked) {
+      avatar = const _CheckedAvatar();
+    } else if (meta.isTransfer) {
+      avatar = const TransferAvatar();
+    } else {
+      avatar = CategoryAvatar(category: category);
+    }
 
-    return Opacity(
+    final row = Opacity(
       opacity: isDimmed ? 0.5 : 1,
       child: InkWell(
         onTap: onTap,
@@ -303,14 +314,13 @@ class _TransactionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              if (isSelecting)
-                Checkbox(value: selected, onChanged: (_) => onTap()),
               InkResponse(
                 onTap: canChangeCategory ? onAvatarTap : null,
                 radius: 26,
-                child: meta.isTransfer
-                    ? const TransferAvatar()
-                    : CategoryAvatar(category: category),
+                child: AnimatedSwitcher(
+                  duration: _avatarSwapDuration,
+                  child: avatar,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -373,6 +383,28 @@ class _TransactionRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    final tint = Theme.of(context).colorScheme.secondaryContainer;
+    return Material(
+      color: isChecked ? tint : Colors.transparent,
+      child: row,
+    );
+  }
+}
+
+/// Takes the avatar's place on a selected row, so selecting moves nothing.
+class _CheckedAvatar extends StatelessWidget {
+  const _CheckedAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Container(
+      width: CategoryAvatar.defaultSize,
+      height: CategoryAvatar.defaultSize,
+      decoration: BoxDecoration(color: colorScheme.primary, shape: BoxShape.circle),
+      child: Icon(Icons.check, color: colorScheme.onPrimary),
     );
   }
 }
