@@ -194,4 +194,32 @@ void main() {
     expect(find.text('-€10.00'), findsOneWidget);
     expect(find.byIcon(Icons.link), findsNothing);
   });
+
+  group('transfer review', () {
+    tearDown(() {
+      TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'});
+    });
+
+    testWidgets('a possible transfer is marked, and nothing without one', (tester) async {
+      await pumpList(tester, transactions: [synced]);
+      expect(find.text('Transfer?'), findsNothing);
+
+      TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard', 'transfer_hint': true});
+      await pumpList(tester, transactions: [synced, transaction('c')]);
+
+      expect(find.text('Transfer?'), findsOneWidget);
+    });
+
+    testWidgets('an auto-match waiting for review is marked, without a link', (tester) async {
+      TransactionMetaStore.instance.record({
+        'id': 'a',
+        'kind': 'standard',
+        'transfer': {'id': 'transfer-2', 'status': 'pending'},
+      });
+      await pumpList(tester, transactions: [synced]);
+
+      expect(find.text('Auto-matched'), findsOneWidget);
+      expect(find.byIcon(Icons.link), findsNothing);
+    });
+  });
 }

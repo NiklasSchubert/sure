@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../fork/transaction_deletion.dart';
 import '../fork/transaction_recurring_section.dart';
+import '../fork/transaction_transfer_section.dart';
 import '../models/category.dart' as models;
 import '../models/merchant.dart';
 import '../models/offline_transaction.dart';
@@ -474,9 +475,18 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 if (removed && mounted) Navigator.pop(context, true);
               },
             ),
+            if (isSynced && !isSplitChild && widget.transaction.splitParent != true) ...[
+              const SizedBox(height: 16),
+              TransactionTransferSection(
+                key: const ValueKey('transfer-section'),
+                transaction: widget.transaction,
+                onTransferChanged: () => Navigator.pop(context, true),
+              ),
+            ],
             if (isSynced && !isSplitChild) ...[
               const SizedBox(height: 16),
               TransactionRecurringSection(
+                key: const ValueKey('recurring-section'),
                 transaction: widget.transaction,
                 enabled: canEdit,
               ),

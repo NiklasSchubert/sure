@@ -19,6 +19,12 @@ class TransactionMeta {
   final String? otherAccountName;
   final String? transferId;
 
+  /// An auto-match waiting for the user to confirm or reject it.
+  final bool transferPending;
+
+  /// The web's "Transfer?" hint: an opposite transaction could pair with it.
+  final bool transferHint;
+
   const TransactionMeta({
     this.kind,
     this.excluded = false,
@@ -26,6 +32,8 @@ class TransactionMeta {
     this.pending = false,
     this.otherAccountName,
     this.transferId,
+    this.transferPending = false,
+    this.transferHint = false,
   });
 
   static const unknown = TransactionMeta();
@@ -35,6 +43,7 @@ class TransactionMeta {
     final otherAccount = transfer is Map ? transfer['other_account'] : null;
     final otherAccountName = otherAccount is Map ? otherAccount['name'] : null;
     final transferId = transfer is Map ? transfer['id'] : null;
+    final transferStatus = transfer is Map ? transfer['status'] : null;
 
     return TransactionMeta(
       kind: json['kind']?.toString(),
@@ -43,6 +52,8 @@ class TransactionMeta {
       pending: json['pending'] == true,
       otherAccountName: otherAccountName?.toString(),
       transferId: transferId?.toString(),
+      transferPending: transferStatus == 'pending',
+      transferHint: json['transfer_hint'] == true,
     );
   }
 
@@ -54,6 +65,8 @@ class TransactionMeta {
       pending: json['p'] == true,
       otherAccountName: json['o'] as String?,
       transferId: json['t'] as String?,
+      transferPending: json['tp'] == true,
+      transferHint: json['h'] == true,
     );
   }
 
@@ -64,9 +77,13 @@ class TransactionMeta {
         if (pending) 'p': true,
         if (otherAccountName != null) 'o': otherAccountName,
         if (transferId != null) 't': transferId,
+        if (transferPending) 'tp': true,
+        if (transferHint) 'h': true,
       };
 
   bool get isTransfer => _movementKinds.contains(kind);
+
+  bool get isConfirmedTransfer => transferId != null && !transferPending;
 
   bool get countsTowardsTotals => !excluded && !splitParent && !isTransfer;
 
@@ -78,7 +95,9 @@ class TransactionMeta {
       other.splitParent == splitParent &&
       other.pending == pending &&
       other.otherAccountName == otherAccountName &&
-      other.transferId == transferId;
+      other.transferId == transferId &&
+      other.transferPending == transferPending &&
+      other.transferHint == transferHint;
 
   @override
   int get hashCode => Object.hash(
@@ -88,6 +107,8 @@ class TransactionMeta {
         pending,
         otherAccountName,
         transferId,
+        transferPending,
+        transferHint,
       );
 }
 

@@ -4,6 +4,8 @@ abstract final class ForkStrings {
   static const searchTransactions = 'Search transactions';
   static const searchCategories = 'Search categories';
   static const pending = 'Pending';
+  static const transferHint = 'Transfer?';
+  static const autoMatched = 'Auto-matched';
   static const pendingOnly = 'Pending only';
   static const uncategorized = 'Uncategorized';
   static const transfer = 'Transfer';
@@ -86,6 +88,37 @@ abstract final class ForkStrings {
     if (age.inDays < 1) return '${age.inHours} h ago';
     return '${age.inDays} d ago';
   }
+
+  static const transferSection = 'Transfer';
+  static const transferHintDescription =
+      'This looks like money moved between your own accounts. Match it so it stops counting as income or spending.';
+  static const transferMatchDescription =
+      'Moved money between your own accounts? Match this with its other side so it stops counting as income or spending.';
+  static const autoMatchedTransfer = 'Auto-matched transfer';
+  static const matchTransfer = 'Match transfer';
+  static const notATransfer = 'Not a transfer';
+  static const confirm = 'Confirm';
+  static const reject = 'Reject';
+  static const matchingTransactions = 'Matching transactions';
+  static const noMatchingTransactionsToPair = 'No matching transactions in your other accounts';
+  static const bookOtherSideIn = 'Or book the other side in';
+  static const rejectedBefore = 'rejected before';
+  static const matchedAsTransfer = 'Matched as transfer';
+  static const transferConfirmed = 'Transfer confirmed';
+  static const transferRejected = 'Match rejected';
+  static const transferHintDismissed = "Won't suggest this again";
+  static const transferActionFailed = 'Could not update the transfer';
+  static const matchOptionsFailed = 'Could not load matching transactions';
+
+  static String autoMatchedWith(String? accountName) => accountName == null
+      ? 'Sure matched this with a transaction in another account. Confirm it to count it as a transfer.'
+      : 'Sure matched this with a transaction in $accountName. Confirm it to count it as a transfer.';
+
+  static String daysApart(int days) => switch (days) {
+        0 => 'same day',
+        1 => '1 day apart',
+        _ => '$days days apart',
+      };
 
   static String deleteRecurringQuestion(String name) => 'Delete "$name"?';
 
