@@ -1116,6 +1116,53 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          TransferMatchOptions: {
+            type: :object,
+            required: %w[candidates accounts],
+            properties: {
+              candidates: {
+                type: :array,
+                description: 'Opposite transactions in accounts the user can write to that could pair with this one.',
+                items: {
+                  type: :object,
+                  required: %w[transaction days_apart previously_rejected],
+                  properties: {
+                    transaction: { '$ref' => '#/components/schemas/TransferTransactionSide' },
+                    days_apart: { type: :integer, minimum: 0 },
+                    previously_rejected: { type: :boolean, description: 'Whether this pair was rejected before, as an auto-match or with "Not a transfer".' }
+                  }
+                }
+              },
+              accounts: {
+                type: :array,
+                description: 'Accounts the user can write to where the missing side of the transfer can be booked instead.',
+                items: {
+                  type: :object,
+                  required: %w[id name account_type currency],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    account_type: { type: :string },
+                    currency: { type: :string }
+                  }
+                }
+              }
+            }
+          },
+          TransferMatchRequest: {
+            type: :object,
+            required: %w[transfer_match],
+            properties: {
+              transfer_match: {
+                type: :object,
+                description: 'Exactly one of counterpart_transaction_id or target_account_id.',
+                properties: {
+                  counterpart_transaction_id: { type: :string, format: :uuid, description: 'A candidate transaction to pair with.' },
+                  target_account_id: { type: :string, format: :uuid, description: 'An account to book the missing side in.' }
+                }
+              }
+            }
+          },
           TransferTransactionSide: {
             type: :object,
             required: %w[id entry_id date amount amount_cents currency name kind account],
