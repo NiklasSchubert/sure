@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -20,10 +21,19 @@ import 'transaction_subtitle.dart';
 
 /// Cashew-style rows grouped by day under a totals bar.
 class TransactionList extends StatelessWidget {
+  // Cashew's container transform on Android
+  static const _openDuration = Duration(milliseconds: 400);
+
   final List<OfflineTransaction> transactions;
   final Map<String, models.Category> categoriesById;
   final String emptyText;
   final Future<void> Function() onRefresh;
+
+  /// A synced row grows into this page when tapped outside selection.
+  final Widget Function(OfflineTransaction) detailPageFor;
+  final VoidCallback onDetailClosed;
+
+  /// Every other tap.
   final void Function(OfflineTransaction) onTap;
   final void Function(OfflineTransaction) onAvatarTap;
   final void Function(OfflineTransaction) onLongPress;
@@ -40,6 +50,8 @@ class TransactionList extends StatelessWidget {
     required this.categoriesById,
     required this.emptyText,
     required this.onRefresh,
+    required this.detailPageFor,
+    required this.onDetailClosed,
     required this.onTap,
     required this.onAvatarTap,
     required this.onLongPress,
@@ -84,7 +96,7 @@ class TransactionList extends StatelessWidget {
           for (final MapEntry(key: date, value: dayTransactions)
               in days.entries) ...[
             _DayHeader(isoDate: date, transactions: dayTransactions),
-            for (final transaction in dayTransactions) _row(transaction),
+            for (final transaction in dayTransactions) _row(context, transaction),
           ],
           Padding(
             padding: const EdgeInsets.all(16),
@@ -99,15 +111,31 @@ class TransactionList extends StatelessWidget {
     );
   }
 
-  Widget _row(OfflineTransaction transaction) {
-    return _TransactionRow(
-      transaction: transaction,
-      category: categoriesById[transaction.categoryId],
-      isSelected: selectedIds?.contains(transaction.id),
-      isPairedTransfer: pairedTransferIds.contains(transaction.id),
-      onTap: () => onTap(transaction),
-      onAvatarTap: () => onAvatarTap(transaction),
-      onLongPress: () => onLongPress(transaction),
+  Widget _row(BuildContext context, OfflineTransaction transaction) {
+    final isSelecting = selectedIds != null;
+    final isSynced = transaction.syncStatus == SyncStatus.synced;
+    final opensDetail = isSynced && !isSelecting;
+
+    return OpenContainer<bool>(
+      transitionType: ContainerTransitionType.fade,
+      transitionDuration: _openDuration,
+      tappable: false,
+      closedElevation: 0,
+      openElevation: 0,
+      closedColor: Colors.transparent,
+      openColor: Theme.of(context).scaffoldBackgroundColor,
+      closedShape: const RoundedRectangleBorder(),
+      openBuilder: (_, __) => detailPageFor(transaction),
+      onClosed: (_) => onDetailClosed(),
+      closedBuilder: (_, openDetail) => _TransactionRow(
+        transaction: transaction,
+        category: categoriesById[transaction.categoryId],
+        isSelected: selectedIds?.contains(transaction.id),
+        isPairedTransfer: pairedTransferIds.contains(transaction.id),
+        onTap: opensDetail ? openDetail : () => onTap(transaction),
+        onAvatarTap: () => onAvatarTap(transaction),
+        onLongPress: () => onLongPress(transaction),
+      ),
     );
   }
 }

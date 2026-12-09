@@ -37,6 +37,7 @@ void main() {
     bool hideAmounts = false,
     Set<String>? selectedIds,
     void Function(OfflineTransaction)? onTap,
+    VoidCallback? onDetailClosed,
     void Function(OfflineTransaction)? onLongPress,
   }) async {
     await tester.pumpWidget(
@@ -55,6 +56,11 @@ void main() {
               categoriesById: const {},
               emptyText: 'Nothing',
               onRefresh: () async {},
+              detailPageFor: (transaction) => Scaffold(
+                appBar: AppBar(),
+                body: Text('Detail of ${transaction.name}'),
+              ),
+              onDetailClosed: onDetailClosed ?? () {},
               onTap: onTap ?? (_) {},
               onAvatarTap: (_) {},
               onLongPress: onLongPress ?? (_) {},
@@ -96,14 +102,36 @@ void main() {
     expect(tester.getSize(rowOf('Shop a')).height, heightBefore);
   });
 
-  testWidgets('every row reports taps, synced or not', (tester) async {
+  testWidgets('a synced row grows into its page; closing it reports back',
+      (tester) async {
     final tapped = <OfflineTransaction>[];
-    await pumpList(tester, onTap: tapped.add);
+    var closedCount = 0;
+    await pumpList(tester, onTap: tapped.add, onDetailClosed: () => closedCount++);
 
     await tester.tap(find.text('Shop a'));
-    await tester.tap(find.text('Shop b'));
+    await tester.pumpAndSettle();
 
-    expect(tapped, [synced, pending]);
+    expect(find.text('Detail of Shop a'), findsOneWidget);
+    expect(tapped, isEmpty);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Detail of Shop a'), findsNothing);
+    expect(closedCount, 1);
+  });
+
+  testWidgets('an unsynced row, or any row while selecting, reports the tap',
+      (tester) async {
+    final tapped = <OfflineTransaction>[];
+    await pumpList(tester, onTap: tapped.add);
+    await tester.tap(find.text('Shop b'));
+    await pumpList(tester, onTap: tapped.add, selectedIds: {'b'});
+    await tester.tap(find.text('Shop a'));
+    await tester.pumpAndSettle();
+
+    expect(tapped, [pending, synced]);
+    expect(find.textContaining('Detail of'), findsNothing);
   });
 
   testWidgets('amounts and dates follow the phone, not the app language', (tester) async {
