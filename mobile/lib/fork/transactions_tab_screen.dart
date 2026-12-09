@@ -10,12 +10,14 @@ import '../models/offline_transaction.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
+import '../providers/tags_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
 import '../screens/transaction_form_screen.dart';
 import '../services/offline_storage_service.dart';
 import '../widgets/account_detail_header.dart';
 import 'bank_sync_controller.dart';
+import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
@@ -186,15 +188,47 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     setState(() => _selectedIds = next.isEmpty ? null : next);
   }
 
-  Future<void> _deleteSelected() async {
-    final selected = _selectedIds;
-    if (selected == null) return;
+  List<OfflineTransaction> get _selectedTransactions {
+    final selected = _selectedIds ?? const {};
+    return _transactions.where((t) => selected.contains(t.id)).toList();
+  }
 
-    final transactions = _transactions.where((t) => selected.contains(t.id)).toList();
-    final deleted = await confirmAndDeleteTransactions(context, transactions);
-    if (!deleted || !mounted) return;
+  Future<void> _finishSelecting(bool changed) async {
+    if (!changed || !mounted) return;
     setState(() => _selectedIds = null);
     await _reloadFromCache();
+  }
+
+  Future<void> _deleteSelected() async {
+    final deleted = await confirmAndDeleteTransactions(context, _selectedTransactions);
+    await _finishSelecting(deleted);
+  }
+
+  Future<void> _setCategoryOnSelected() async {
+    final changed = await setCategoryOnTransactions(
+      context,
+      transactions: _selectedTransactions,
+      categories: _categoriesOrCached(_categoriesProvider.categories),
+    );
+    await _finishSelecting(changed);
+  }
+
+  Future<void> _setTagsOnSelected(Map<String, String> cachedTagNamesById) async {
+    final tagsProvider = context.read<TagsProvider>();
+    final token = await _accessToken();
+    if (token == null || !mounted) return;
+    await tagsProvider.fetchTags(accessToken: token);
+    if (!mounted) return;
+
+    final changed = await setTagsOnTransactions(
+      context,
+      transactions: _selectedTransactions,
+      tagNamesById: {
+        ...cachedTagNamesById,
+        for (final tag in tagsProvider.tags) tag.id: tag.name,
+      },
+    );
+    await _finishSelecting(changed);
   }
 
   Future<void> _addTransaction(Account account) async {
@@ -411,6 +445,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       return SelectionAppBar(
         selectedCount: selected.length,
         onCancel: () => setState(() => _selectedIds = null),
+        onSetCategory: _setCategoryOnSelected,
+        onSetTags: () => _setTagsOnSelected(filterOptions.tagNamesById),
         onDelete: _deleteSelected,
         bottom: _isFiltering ? filterBar : monthTabs,
       );

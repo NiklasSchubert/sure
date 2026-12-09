@@ -94,6 +94,32 @@ abstract final class ForkStrings {
 
   static String selectedCount(int count) => '$count selected';
 
+  static const setCategory = 'Set category';
+  static const setTags = 'Set tags';
+  static const noTags = 'No tags yet';
+  static const overwriteTagsTitle = 'Overwrite tags?';
+
+  static String tagOverwriteWarning(List<String> transactionNames) {
+    const listedCount = 2;
+    final noun = transactionNames.length == 1 ? 'transaction' : 'transactions';
+    final listed = transactionNames.take(listedCount).join(', ');
+    final unlistedCount = transactionNames.length - listedCount;
+    final more = unlistedCount > 0 ? ' and $unlistedCount more' : '';
+    return 'Applying this action would overwrite tags in the $noun $listed$more';
+  }
+
+  static String bulkUpdateResult({
+    required int updated,
+    required int failed,
+    required int skipped,
+  }) {
+    return [
+      'Updated ${transactionCount(updated)}',
+      if (failed > 0) '$failed failed',
+      if (skipped > 0) '$skipped skipped',
+    ].join(', ');
+  }
+
   static String accountCount(int count) => '$count accounts';
   static String categoryCount(int count) => '$count categories';
   static String tagCount(int count) => '$count tags';

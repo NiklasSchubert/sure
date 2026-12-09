@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+
+import 'fork_strings.dart';
+
+/// Completes with the picked tag ids, or null when dismissed without applying.
+Future<Set<String>?> showTagPicker(
+  BuildContext context, {
+  required Map<String, String> tagNamesById,
+  required Set<String> selectedIds,
+}) {
+  return showModalBottomSheet<Set<String>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => _TagPickerSheet(
+      tagNamesById: tagNamesById,
+      initialIds: selectedIds,
+    ),
+  );
+}
+
+class _TagPickerSheet extends StatefulWidget {
+  final Map<String, String> tagNamesById;
+  final Set<String> initialIds;
+
+  const _TagPickerSheet({required this.tagNamesById, required this.initialIds});
+
+  @override
+  State<_TagPickerSheet> createState() => _TagPickerSheetState();
+}
+
+class _TagPickerSheetState extends State<_TagPickerSheet> {
+  late Set<String> _selectedIds = widget.initialIds;
+
+  void _toggle(String id, bool selected) {
+    setState(() {
+      _selectedIds = selected ? {..._selectedIds, id} : _selectedIds.difference({id});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final byName = widget.tagNamesById.entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+    final maxHeight = MediaQuery.of(context).size.height * 0.75;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: byName.isEmpty
+                    ? const Text(ForkStrings.noTags)
+                    : Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final MapEntry(key: id, value: name) in byName)
+                            FilterChip(
+                              label: Text(name),
+                              selected: _selectedIds.contains(id),
+                              onSelected: (selected) => _toggle(id, selected),
+                            ),
+                        ],
+                      ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(_selectedIds),
+                child: const Text(ForkStrings.apply),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
