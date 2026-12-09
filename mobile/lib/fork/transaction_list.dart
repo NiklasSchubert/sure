@@ -320,7 +320,7 @@ class _TransactionRow extends StatelessWidget {
         ? '±${_Money.format(signed.abs(), transaction.currency)}'
         : _Money.format(signed, transaction.currency);
     final amountText = MoneyMasker.mask(formattedAmount, hidden: hideAmounts);
-    final isMatchedTransfer = meta.transferId != null;
+    final isMatchedTransfer = meta.isConfirmedTransfer;
 
     final isDimmed = meta.excluded || meta.splitParent;
     final isChecked = selected == true;
@@ -366,7 +366,11 @@ class _TransactionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (meta.pending) const _PendingBadge(),
+                        if (meta.pending) const _StatusPill(ForkStrings.pending),
+                        if (meta.transferPending)
+                          const _StatusPill(ForkStrings.autoMatched)
+                        else if (meta.transferHint)
+                          const _StatusPill(ForkStrings.transferHint),
                         Flexible(
                           child: Text(
                             subtitle,
@@ -437,8 +441,10 @@ class _CheckedAvatar extends StatelessWidget {
   }
 }
 
-class _PendingBadge extends StatelessWidget {
-  const _PendingBadge();
+class _StatusPill extends StatelessWidget {
+  final String label;
+
+  const _StatusPill(this.label);
 
   @override
   Widget build(BuildContext context) {
@@ -451,7 +457,7 @@ class _PendingBadge extends StatelessWidget {
         border: Border.all(color: colorScheme.tertiary),
       ),
       child: Text(
-        ForkStrings.pending,
+        label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: colorScheme.tertiary,
             ),

@@ -42,6 +42,14 @@ void main() {
     expect(outflowAlone.pairedIds, isEmpty);
   });
 
+  test('both halves of an auto-match waiting for review are kept', () {
+    const pending = TransactionMeta(transferId: 't1', transferPending: true);
+    final collapsed = collapseTransferPairs([inflow, outflow], (_) => pending);
+
+    expect(collapsed.rows, [inflow, outflow]);
+    expect(collapsed.pairedIds, isEmpty);
+  });
+
   test('halves without a known transfer id are both kept', () {
     final collapsed = collapseTransferPairs(
         [inflow, outflow], (_) => TransactionMeta.unknown);

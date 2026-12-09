@@ -51,6 +51,28 @@ void main() {
       expect(meta.transferId, 't1');
     });
 
+    test('reads a pending auto-match and the transfer hint', () {
+      final pending = TransactionMeta.fromApiJson({
+        'kind': 'standard',
+        'transfer': {'id': 't1', 'status': 'pending'},
+        'transfer_hint': false,
+      });
+      final confirmed = TransactionMeta.fromApiJson({
+        'kind': 'funds_movement',
+        'transfer': {'id': 't1', 'status': 'confirmed'},
+      });
+      final hinted = TransactionMeta.fromApiJson({'kind': 'standard', 'transfer_hint': true});
+
+      expect(pending.transferPending, isTrue);
+      expect(pending.isConfirmedTransfer, isFalse);
+      expect(confirmed.transferPending, isFalse);
+      expect(confirmed.isConfirmedTransfer, isTrue);
+      expect(hinted.transferHint, isTrue);
+      expect(pending.transferHint, isFalse);
+      expect(TransactionMeta.fromStored(pending.toStored()), pending);
+      expect(TransactionMeta.fromStored(hinted.toStored()), hinted);
+    });
+
     test('has no other account without a transfer or without its account', () {
       final unmatched = TransactionMeta.fromApiJson({'kind': 'funds_movement', 'transfer': null});
       final accountless = TransactionMeta.fromApiJson({

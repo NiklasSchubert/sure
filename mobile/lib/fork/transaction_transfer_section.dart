@@ -1,0 +1,342 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models/offline_transaction.dart';
+import '../providers/auth_provider.dart';
+import '../providers/transactions_provider.dart';
+import '../theme/sure_colors.dart';
+import '../theme/sure_spacing.dart';
+import '../theme/sure_tokens.dart';
+import '../widgets/sure_button.dart';
+import '../widgets/sure_card.dart';
+import 'fork_strings.dart';
+import 'transaction_meta_store.dart';
+import 'transfer_match_service.dart';
+
+/// The web's transfer hint, "Match transfer" dialog and auto-match review for
+/// one transaction.
+class TransactionTransferSection extends StatefulWidget {
+  final OfflineTransaction transaction;
+
+  /// Fires once the transaction was matched, or its auto-match confirmed or
+  /// rejected.
+  final VoidCallback onTransferChanged;
+  final TransferMatchService? service;
+
+  const TransactionTransferSection({
+    super.key,
+    required this.transaction,
+    required this.onTransferChanged,
+    this.service,
+  });
+
+  @override
+  State<TransactionTransferSection> createState() => _TransactionTransferSectionState();
+}
+
+sealed class _MatchChoice {}
+
+class _WithTransaction extends _MatchChoice {
+  final String transactionId;
+
+  _WithTransaction(this.transactionId);
+}
+
+class _InAccount extends _MatchChoice {
+  final String accountId;
+
+  _InAccount(this.accountId);
+}
+
+class _TransactionTransferSectionState extends State<TransactionTransferSection> {
+  late final TransferMatchService _service = widget.service ?? TransferMatchService();
+  bool _isWorking = false;
+
+  String get _transactionId => widget.transaction.id!;
+
+  /// Runs [action] with a fresh token, then reloads every account in the
+  /// background, since the other side of the transfer can be in any of them.
+  /// Returns false when it failed, after saying so.
+  Future<bool> _run(Future<void> Function(String accessToken) action) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transactions = context.read<TransactionsProvider>();
+    final accessToken = await context.read<AuthProvider>().getValidAccessToken();
+    if (accessToken == null) {
+      messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.signInAgain)));
+      return false;
+    }
+    if (!mounted) return false;
+
+    setState(() => _isWorking = true);
+    try {
+      await action(accessToken);
+      unawaited(transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
+      return true;
+    } on TransferMatchException catch (e) {
+      final reason = e.isUnauthorized ? ForkStrings.signInAgain : e.message;
+      messenger.showSnackBar(SnackBar(content: Text(reason ?? ForkStrings.transferActionFailed)));
+      return false;
+    } finally {
+      if (mounted) setState(() => _isWorking = false);
+    }
+  }
+
+  Future<void> _finish(Future<void> Function(String accessToken) action, String doneMessage) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final succeeded = await _run(action);
+    if (!succeeded) return;
+    messenger.showSnackBar(SnackBar(content: Text(doneMessage)));
+    widget.onTransferChanged();
+  }
+
+  Future<void> _match() async {
+    final choice = await showModalBottomSheet<_MatchChoice>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _MatchSheet(
+        loadOptions: () async {
+          final accessToken = await context.read<AuthProvider>().getValidAccessToken();
+          if (accessToken == null) throw const TransferMatchException(401);
+          return _service.fetchOptions(accessToken: accessToken, transactionId: _transactionId);
+        },
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    await _finish(
+      (accessToken) => switch (choice) {
+        _WithTransaction(:final transactionId) => _service.matchWithTransaction(
+            accessToken: accessToken,
+            transactionId: _transactionId,
+            counterpartTransactionId: transactionId,
+          ),
+        _InAccount(:final accountId) => _service.matchToAccount(
+            accessToken: accessToken,
+            transactionId: _transactionId,
+            targetAccountId: accountId,
+          ),
+      },
+      ForkStrings.matchedAsTransfer,
+    );
+  }
+
+  Future<void> _dismissHint() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final succeeded = await _run(
+      (accessToken) => _service.dismissHint(accessToken: accessToken, transactionId: _transactionId),
+    );
+    if (succeeded) messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.transferHintDismissed)));
+  }
+
+  Future<void> _confirm(String transferId) => _finish(
+        (accessToken) => _service.confirmTransfer(
+          accessToken: accessToken,
+          transferId: transferId,
+          transactionId: _transactionId,
+        ),
+        ForkStrings.transferConfirmed,
+      );
+
+  Future<void> _reject(String transferId) => _finish(
+        (accessToken) => _service.rejectTransfer(
+          accessToken: accessToken,
+          transferId: transferId,
+          transactionId: _transactionId,
+        ),
+        ForkStrings.transferRejected,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = TransactionMetaStore.instance.get(widget.transaction.id);
+    if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
+
+    final transferId = meta.transferId;
+    if (meta.transferPending && transferId != null) {
+      return _TransferCard(
+        title: ForkStrings.autoMatchedTransfer,
+        description: ForkStrings.autoMatchedWith(meta.otherAccountName),
+        actions: [
+          SureButton(
+            label: ForkStrings.confirm,
+            size: SureButtonSize.sm,
+            loading: _isWorking,
+            onPressed: _isWorking ? null : () => _confirm(transferId),
+          ),
+          SureButton(
+            label: ForkStrings.reject,
+            variant: SureButtonVariant.ghost,
+            size: SureButtonSize.sm,
+            onPressed: _isWorking ? null : () => _reject(transferId),
+          ),
+        ],
+      );
+    }
+
+    return _TransferCard(
+      title: ForkStrings.transferSection,
+      description: meta.transferHint
+          ? ForkStrings.transferHintDescription
+          : ForkStrings.transferMatchDescription,
+      actions: [
+        SureButton(
+          label: ForkStrings.matchTransfer,
+          variant: SureButtonVariant.outline,
+          size: SureButtonSize.sm,
+          leading: const Icon(Icons.swap_horiz, size: 16),
+          loading: _isWorking,
+          onPressed: _isWorking ? null : _match,
+        ),
+        if (meta.transferHint)
+          SureButton(
+            label: ForkStrings.notATransfer,
+            variant: SureButtonVariant.ghost,
+            size: SureButtonSize.sm,
+            onPressed: _isWorking ? null : _dismissHint,
+          ),
+      ],
+    );
+  }
+}
+
+class _TransferCard extends StatelessWidget {
+  final String title;
+  final String description;
+  final List<Widget> actions;
+
+  const _TransferCard({
+    required this.title,
+    required this.description,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = SureColors.of(context).palette;
+
+    return SureCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.swap_horiz, size: 18, color: palette.textSecondary),
+              const SizedBox(width: SureSpacing.md),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: SureTokens.weightSemibold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: SureSpacing.sm),
+          Text(
+            description,
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.textSecondary),
+          ),
+          const SizedBox(height: SureSpacing.lg),
+          Wrap(
+            spacing: SureSpacing.md,
+            runSpacing: SureSpacing.md,
+            children: actions,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MatchSheet extends StatefulWidget {
+  final Future<TransferMatchOptions> Function() loadOptions;
+
+  const _MatchSheet({required this.loadOptions});
+
+  @override
+  State<_MatchSheet> createState() => _MatchSheetState();
+}
+
+class _MatchSheetState extends State<_MatchSheet> {
+  late final Future<TransferMatchOptions> _options = widget.loadOptions();
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.of(context).size.height * 0.75;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SafeArea(
+        child: FutureBuilder<TransferMatchOptions>(
+          future: _options,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Padding(
+                padding: EdgeInsets.all(SureSpacing.xl),
+                child: Text(ForkStrings.matchOptionsFailed, textAlign: TextAlign.center),
+              );
+            }
+            final options = snapshot.data;
+            if (options == null) {
+              return const Padding(
+                padding: EdgeInsets.all(SureSpacing.xl),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            return _OptionList(options: options);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionList extends StatelessWidget {
+  final TransferMatchOptions options;
+
+  const _OptionList({required this.options});
+
+  @override
+  Widget build(BuildContext context) {
+    final headerStyle = Theme.of(context).textTheme.titleSmall;
+    final navigator = Navigator.of(context);
+
+    return ListView(
+      shrinkWrap: true,
+      children: [
+        ListTile(title: Text(ForkStrings.matchingTransactions, style: headerStyle)),
+        if (options.candidates.isEmpty)
+          const ListTile(title: Text(ForkStrings.noMatchingTransactionsToPair)),
+        for (final candidate in options.candidates)
+          ListTile(
+            title: Text(candidate.name),
+            subtitle: Text(_candidateDetails(candidate)),
+            trailing: Text(candidate.amount),
+            onTap: () => navigator.pop(_WithTransaction(candidate.transactionId)),
+          ),
+        if (options.accounts.isNotEmpty)
+          ListTile(title: Text(ForkStrings.bookOtherSideIn, style: headerStyle)),
+        for (final account in options.accounts)
+          ListTile(
+            leading: const Icon(Icons.account_balance_outlined),
+            title: Text(account.name),
+            onTap: () => navigator.pop(_InAccount(account.id)),
+          ),
+      ],
+    );
+  }
+
+  static String _candidateDetails(TransferCandidate candidate) {
+    return [
+      candidate.accountName,
+      ForkStrings.daysApart(candidate.daysApart),
+      if (candidate.previouslyRejected) ForkStrings.rejectedBefore,
+    ].join(' · ');
+  }
+}
