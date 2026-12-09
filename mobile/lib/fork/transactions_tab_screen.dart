@@ -156,23 +156,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       _toggleSelected(transaction);
       return;
     }
-    switch (transaction.syncStatus) {
-      case SyncStatus.synced:
-        await _openEditor(transaction);
-      case SyncStatus.pending:
-        await confirmAndUndoPendingTransaction(context, transaction);
-      case SyncStatus.failed || SyncStatus.pendingDelete:
-        return;
+    if (transaction.syncStatus == SyncStatus.pending) {
+      await confirmAndUndoPendingTransaction(context, transaction);
     }
-  }
-
-  Future<void> _openEditor(OfflineTransaction transaction) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => TransactionEditScreen(transaction: transaction),
-      ),
-    );
-    await _reloadFromCache();
   }
 
   void _startSelecting(OfflineTransaction transaction) {
@@ -375,6 +361,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         categoriesById: categoriesById,
         emptyText: emptyText,
         onRefresh: _refreshFromBank,
+        detailPageFor: (transaction) => TransactionEditScreen(transaction: transaction),
+        onDetailClosed: _reloadFromCache,
         onTap: _onRowTap,
         onAvatarTap: _changeCategory,
         onLongPress: _startSelecting,
