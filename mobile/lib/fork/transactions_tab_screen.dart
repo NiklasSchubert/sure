@@ -197,12 +197,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _reloadFromCache();
   }
 
-  Future<bool> _confirmDelete(OfflineTransaction transaction) async {
-    final deleted = await confirmAndDeleteTransaction(context, transaction);
-    if (deleted) await _reloadFromCache();
-    return deleted;
-  }
-
   Future<void> _addTransaction(Account account) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -350,7 +344,6 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onTap: _onRowTap,
         onAvatarTap: _changeCategory,
         onLongPress: _startSelecting,
-        confirmDelete: _confirmDelete,
         selectedIds: _selectedIds,
         pairedTransferIds: pairedIds,
       );
