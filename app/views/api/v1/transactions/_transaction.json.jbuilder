@@ -106,6 +106,9 @@ transfer = transaction.transfer
 if transfer.present?
   json.transfer do
     json.id transfer.id
+    # An auto-match stays pending, leaving both transactions as they were,
+    # until the user confirms or rejects it.
+    json.status transfer.status
 
     # Other transaction in the transfer
     if transfer.inflow_transaction_id == transaction.id
@@ -131,6 +134,10 @@ if transfer.present?
 else
   json.transfer nil
 end
+
+# The web list's "Transfer?" hint: an opposite transaction in another account
+# the user can write to could make this one a transfer.
+json.transfer_hint transfer_hint_ids.include?(transaction.id)
 
 # Additional metadata
 json.created_at transaction.created_at.iso8601

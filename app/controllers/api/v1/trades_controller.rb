@@ -2,6 +2,8 @@
 
 class Api::V1::TradesController < Api::V1::BaseController
   include Pagy::Backend
+  # A deposit or withdrawal renders as a transaction
+  include Api::V1::TransactionLookup
 
   UPDATE_NATURES = %w[inflow outflow].freeze
 

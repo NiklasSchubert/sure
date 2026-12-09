@@ -1681,6 +1681,42 @@ end
     assert transaction_data["transfer"].key?("other_account")
   end
 
+  test "a confirmed transfer says so; an auto-match is pending" do
+    transfer = create_transfer_between_accounts
+
+    get api_v1_transaction_url(transfer.inflow_transaction), headers: api_headers(@api_key)
+    assert_equal "confirmed", JSON.parse(response.body).dig("transfer", "status")
+
+    transfer.update!(status: "pending")
+    get api_v1_transaction_url(transfer.inflow_transaction), headers: api_headers(@api_key)
+    assert_equal "pending", JSON.parse(response.body).dig("transfer", "status")
+  end
+
+  test "flags transactions that could be a transfer, as the web list does" do
+    outflow = create_transaction(account: accounts(:depository), amount: 431.17, name: "Out", date: Date.current)
+    inflow = create_transaction(account: accounts(:credit_card), amount: -431.17, name: "In", date: Date.current)
+    lone = create_transaction(account: accounts(:depository), amount: 77.31, name: "Lone", date: Date.current)
+
+    get api_v1_transactions_url,
+        params: { start_date: Date.current, end_date: Date.current, per_page: 100 },
+        headers: api_headers(@api_key)
+    assert_response :success
+
+    rows = JSON.parse(response.body)["transactions"].index_by { |row| row["name"] }
+    assert_equal true, rows["Out"]["transfer_hint"]
+    assert_equal true, rows["In"]["transfer_hint"]
+    assert_equal false, rows["Lone"]["transfer_hint"]
+
+    get api_v1_transaction_url(outflow.transaction), headers: api_headers(@api_key)
+    assert_equal true, JSON.parse(response.body)["transfer_hint"]
+    get api_v1_transaction_url(lone.transaction), headers: api_headers(@api_key)
+    assert_equal false, JSON.parse(response.body)["transfer_hint"]
+
+    Transfer.create!(inflow_transaction: inflow.transaction, outflow_transaction: outflow.transaction)
+    get api_v1_transaction_url(outflow.transaction), headers: api_headers(@api_key)
+    assert_equal false, JSON.parse(response.body)["transfer_hint"], "a matched transaction needs no hint"
+  end
+
   test "index renders transfer rows without per-transfer transaction lookups" do
     transfer = create_transfer_between_accounts
 

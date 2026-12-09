@@ -1707,12 +1707,20 @@ components:
       type: object
       required:
       - id
+      - status
       - amount
       - currency
       properties:
         id:
           type: string
           format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          description: A pending auto-match leaves both transactions as they were
+            until it is confirmed or rejected.
         amount:
           type: string
         currency:
@@ -1924,6 +1932,7 @@ components:
       - excluded
       - split_parent
       - split_child
+      - transfer_hint
       - account
       - tags
       - created_at
@@ -2032,6 +2041,11 @@ components:
         transfer:
           "$ref": "#/components/schemas/Transfer"
           nullable: true
+        transfer_hint:
+          type: boolean
+          description: Whether an opposite transaction in another account the user
+            can write to could make this one a transfer; the web list then shows a
+            "Transfer?" hint.
         created_at:
           type: string
           format: date-time

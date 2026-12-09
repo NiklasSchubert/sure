@@ -951,9 +951,14 @@ RSpec.configure do |config|
           },
           Transfer: {
             type: :object,
-            required: %w[id amount currency],
+            required: %w[id status amount currency],
             properties: {
               id: { type: :string, format: :uuid },
+              status: {
+                type: :string,
+                enum: %w[pending confirmed],
+                description: 'A pending auto-match leaves both transactions as they were until it is confirmed or rejected.'
+              },
               amount: { type: :string },
               currency: { type: :string },
               other_account: { '$ref' => '#/components/schemas/Account', nullable: true }
@@ -1027,7 +1032,7 @@ RSpec.configure do |config|
           },
           Transaction: {
             type: :object,
-            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child account tags created_at updated_at],
+            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child transfer_hint account tags created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               entry_id: {
@@ -1092,6 +1097,10 @@ RSpec.configure do |config|
                 items: { '$ref' => '#/components/schemas/Tag' }
               },
               transfer: { '$ref' => '#/components/schemas/Transfer', nullable: true },
+              transfer_hint: {
+                type: :boolean,
+                description: 'Whether an opposite transaction in another account the user can write to could make this one a transfer; the web list then shows a "Transfer?" hint.'
+              },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }

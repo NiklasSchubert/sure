@@ -138,6 +138,8 @@ class Api::V1::SplitsController < Api::V1::BaseController
         .order("entries.created_at")
       # A split child is never splittable, so none of them can be a split parent.
       @split_parent_entry_ids = Set.new
+      # Nor can it be matched as a transfer.
+      @transfer_hint_transaction_ids = Set.new
 
       render :show, status: status
     end

@@ -47,6 +47,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     @per_page = safe_per_page_param
 
     @split_parent_entry_ids = split_parent_entry_ids_for(@transactions)
+    @transfer_hint_transaction_ids = transfer_hint_ids_for(@transactions)
 
     # Rails will automatically use app/views/api/v1/transactions/index.json.jbuilder
     render :index
