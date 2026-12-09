@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="budget_arc_widget_label">Budget arc</string>
+    <string name="budget_bar_widget_label">Budget bar</string>
+    <string name="budget_arc_widget_description">What is left of a budget, in an arc</string>
+    <string name="budget_bar_widget_description">What is left of a budget, beside a bar</string>
+    <string name="budget_widget_choose">Show in this widget</string>
+    <string name="budget_widget_total">Total</string>
+    <string name="budget_widget_logged_out">Logged out</string>
+    <string name="budget_widget_no_data">Open Sure to load your budget</string>
+    <string name="budget_widget_left_of">left of %1$s</string>
+    <string name="budget_widget_over">over the %1$s budget</string>
+    <plurals name="budget_widget_daily_allowance">
+        <item quantity="one">You can spend %1$s today</item>
+        <item quantity="other">You can spend %1$s/day for %2$d more days</item>
+    </plurals>
+</resources>

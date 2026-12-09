@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
+import '../fork/budget_widget_launch.dart';
 import '../fork/fork_strings.dart';
 import '../fork/transactions_tab_screen.dart';
 import 'budgets_screen.dart';
@@ -22,8 +25,29 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
+  // fork: where the Budgets tab sits outside the intro layout
+  static const _budgetsIndex = 2;
+
   int _currentIndex = 0;
   final _dashboardKey = GlobalKey<DashboardScreenState>();
+  StreamSubscription<Uri?>? _budgetWidgetLaunches;
+
+  @override
+  void initState() {
+    super.initState();
+    _budgetWidgetLaunches = listenForBudgetWidgetLaunch(_openBudgets);
+  }
+
+  @override
+  void dispose() {
+    _budgetWidgetLaunches?.cancel();
+    super.dispose();
+  }
+
+  void _openBudgets() {
+    if (!mounted || context.read<AuthProvider>().isIntroLayout) return;
+    setState(() => _currentIndex = _budgetsIndex);
+  }
 
   List<Widget> _buildScreens(bool introLayout, VoidCallback? onStartChat) {
     final screens = <Widget>[];

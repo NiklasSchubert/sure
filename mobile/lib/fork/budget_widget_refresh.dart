@@ -1,0 +1,59 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
+
+import '../providers/budgets_provider.dart';
+import '../services/log_service.dart';
+import 'budget_widget_snapshot.dart';
+
+/// Where the widgets read their snapshot; the Android side reads the same key.
+const budgetWidgetSnapshotKey = 'budget_widget_snapshot';
+const _loggedOutKey = 'budget_widget_logged_out';
+
+const _widgetReceivers = [
+  'am.sure.mobile.widget.BudgetArcWidgetReceiver',
+  'am.sure.mobile.widget.BudgetBarWidgetReceiver',
+];
+
+final bool _hasHomeWidgets = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Hands [budgets] to the home screen widgets when it holds the current
+/// period, as the Budgets screen opens on.
+Future<void> publishBudgetWidgets(BudgetsProvider budgets) async {
+  final budget = budgets.budget;
+  final isCurrentPeriod = budget != null && budget.current && budget.hasDerivedAmounts;
+  if (!_hasHomeWidgets || budgets.error != null || !isCurrentPeriod) return;
+
+  final snapshot = budgetWidgetSnapshot(budget: budget, categories: budgets.categories);
+  await _writeWidgets(() async {
+    await HomeWidget.saveWidgetData<String>(budgetWidgetSnapshotKey, jsonEncode(snapshot));
+    await HomeWidget.saveWidgetData<bool>(_loggedOutKey, null);
+  });
+}
+
+/// Shows "Logged out" on the home screen widgets, without the numbers they
+/// showed for the session that ended.
+Future<void> showBudgetWidgetsLoggedOut() async {
+  if (!_hasHomeWidgets) return;
+  await _writeWidgets(() async {
+    await HomeWidget.saveWidgetData<String>(budgetWidgetSnapshotKey, null);
+    await HomeWidget.saveWidgetData<bool>(_loggedOutKey, true);
+  });
+}
+
+/// Runs [save], then redraws every widget. Never throws: the widgets must
+/// not break what updates them.
+Future<void> _writeWidgets(Future<void> Function() save) async {
+  try {
+    await save();
+    for (final receiver in _widgetReceivers) {
+      await HomeWidget.updateWidget(qualifiedAndroidName: receiver);
+    }
+  } on MissingPluginException {
+    // The engine running this has no widget plugin, as under flutter test
+  } on PlatformException catch (e) {
+    LogService.instance.warning('BudgetWidgets', 'Could not update the widgets: ${e.code}');
+  }
+}
