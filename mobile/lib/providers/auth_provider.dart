@@ -575,6 +575,15 @@ class AuthProvider with ChangeNotifier {
     if (_tokens == null) return false;
 
     try {
+      // fork: the widget refresh may have rotated the tokens while the app
+      // was in the background, which spends the refresh token held here.
+      final stored = await _authService.getStoredTokens();
+      if (stored != null && stored.refreshToken != _tokens!.refreshToken) {
+        _tokens = stored;
+        if (!stored.isExpired) return true;
+      }
+
+
       final deviceInfo = await _deviceService.getDeviceInfo();
       final result = await _authService.refreshToken(
         refreshToken: _tokens!.refreshToken,

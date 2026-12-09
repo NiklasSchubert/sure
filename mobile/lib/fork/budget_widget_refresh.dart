@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../providers/budgets_provider.dart';
+import '../services/budgets_service.dart';
 import '../services/log_service.dart';
 import 'budget_widget_snapshot.dart';
 
@@ -18,6 +19,21 @@ const _widgetReceivers = [
 ];
 
 final bool _hasHomeWidgets = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Loads the current budget period and hands it to the home screen widgets.
+/// Only reads from Sure; it never starts a bank sync.
+Future<void> refreshBudgetWidgets({
+  required String accessToken,
+  BudgetsService? service,
+}) async {
+  final budgets = BudgetsProvider(service: service);
+  try {
+    await budgets.loadMonth(accessToken: accessToken);
+    await publishBudgetWidgets(budgets);
+  } finally {
+    budgets.dispose();
+  }
+}
 
 /// Hands [budgets] to the home screen widgets when it holds the current
 /// period, as the Budgets screen opens on.
