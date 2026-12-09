@@ -76,6 +76,8 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
 class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedCount;
   final VoidCallback onCancel;
+  final VoidCallback onSetCategory;
+  final VoidCallback onSetTags;
   final VoidCallback onDelete;
   final PreferredSizeWidget? bottom;
 
@@ -83,6 +85,8 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.selectedCount,
     required this.onCancel,
+    required this.onSetCategory,
+    required this.onSetTags,
     required this.onDelete,
     this.bottom,
   });
@@ -102,6 +106,16 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       title: Text(ForkStrings.selectedCount(selectedCount)),
       actions: [
+        IconButton(
+          tooltip: ForkStrings.setCategory,
+          icon: const Icon(Icons.category_outlined),
+          onPressed: onSetCategory,
+        ),
+        IconButton(
+          tooltip: ForkStrings.setTags,
+          icon: const Icon(Icons.sell_outlined),
+          onPressed: onSetTags,
+        ),
         IconButton(
           tooltip: ForkStrings.delete,
           icon: const Icon(Icons.delete),
