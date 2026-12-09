@@ -77,11 +77,23 @@ void main() {
     expect(longPressed, [synced]);
   });
 
-  testWidgets('selecting shows a checkbox per row', (tester) async {
-    await pumpList(tester, selectedIds: {'a'});
+  testWidgets('selecting checks a row in place of its avatar, at the same height',
+      (tester) async {
+    Finder rowOf(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(InkWell)).first;
+    Finder checkIn(String name) =>
+        find.descendant(of: rowOf(name), matching: find.byIcon(Icons.check));
 
-    final checkboxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
-    expect(checkboxes.map((c) => c.value), [true, false]);
+    await pumpList(tester);
+    final heightBefore = tester.getSize(rowOf('Shop a')).height;
+    expect(checkIn('Shop a'), findsNothing);
+
+    await pumpList(tester, selectedIds: {'a'});
+    await tester.pumpAndSettle();
+
+    expect(checkIn('Shop a'), findsOneWidget);
+    expect(checkIn('Shop b'), findsNothing);
+    expect(tester.getSize(rowOf('Shop a')).height, heightBefore);
   });
 
   testWidgets('every row reports taps, synced or not', (tester) async {

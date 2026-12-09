@@ -4,12 +4,13 @@ import '../models/category.dart' as models;
 import '../widgets/sure_icon.dart';
 
 class CategoryAvatar extends StatelessWidget {
+  static const defaultSize = 44.0;
   static const _fallbackIcon = 'shapes';
 
   final models.Category? category;
   final double size;
 
-  const CategoryAvatar({super.key, required this.category, this.size = 44});
+  const CategoryAvatar({super.key, required this.category, this.size = defaultSize});
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +25,7 @@ class CategoryAvatar extends StatelessWidget {
 class TransferAvatar extends StatelessWidget {
   final double size;
 
-  const TransferAvatar({super.key, this.size = 44});
+  const TransferAvatar({super.key, this.size = CategoryAvatar.defaultSize});
 
   @override
   Widget build(BuildContext context) {
