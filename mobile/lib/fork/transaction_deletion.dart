@@ -12,9 +12,9 @@ import '../providers/transactions_provider.dart';
 /// Returns true, after telling the user why, when any of [transactions] must
 /// not be deleted.
 ///
-/// Rows the index flags as split parents are blocked straight away, even
-/// offline. Split children carry no flag, so every other row is looked up, and
-/// a lookup that fails while online blocks the delete.
+/// Rows the index flags as split parents or children are blocked straight
+/// away, even offline. Every other row is looked up, and a lookup that fails
+/// while online blocks the delete.
 Future<bool> blockSplitDeletes(
   BuildContext context,
   List<OfflineTransaction> transactions, {
@@ -29,7 +29,9 @@ Future<bool> blockSplitDeletes(
 
   final statuses = await Future.wait(
     transactions.map((transaction) {
-      if (transaction.splitParent == true) {
+      final flaggedSplit =
+          transaction.splitParent == true || transaction.splitChild == true;
+      if (flaggedSplit) {
         return Future.value(SplitDeleteStatus.split);
       }
       return splits.checkBeforeDelete(
@@ -56,11 +58,6 @@ Future<bool> confirmAndDeleteTransaction(
   BuildContext context,
   OfflineTransaction transaction,
 ) async {
-  if (await blockSplitDeletes(context, [transaction], fresh: true)) {
-    return false;
-  }
-  if (!context.mounted) return false;
-
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
@@ -72,7 +69,10 @@ Future<bool> confirmAndDeleteTransaction(
     content: l.transactionsListDeleteSingleContent(transaction.name),
     action: l.commonDelete,
   );
-  if (!confirmed) return false;
+  if (!confirmed || !context.mounted) return false;
+  if (await blockSplitDeletes(context, [transaction], fresh: true)) {
+    return false;
+  }
 
   final token = await auth.getValidAccessToken();
   if (token == null) {
