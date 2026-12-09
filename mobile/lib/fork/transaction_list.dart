@@ -28,9 +28,6 @@ class TransactionList extends StatelessWidget {
   final void Function(OfflineTransaction) onAvatarTap;
   final void Function(OfflineTransaction) onLongPress;
 
-  /// Swiping a synced row away asks this whether to delete it.
-  final Future<bool> Function(OfflineTransaction) confirmDelete;
-
   /// Null while not selecting.
   final Set<String>? selectedIds;
 
@@ -46,7 +43,6 @@ class TransactionList extends StatelessWidget {
     required this.onTap,
     required this.onAvatarTap,
     required this.onLongPress,
-    required this.confirmDelete,
     required this.selectedIds,
     required this.pairedTransferIds,
   });
@@ -104,42 +100,14 @@ class TransactionList extends StatelessWidget {
   }
 
   Widget _row(OfflineTransaction transaction) {
-    final selection = selectedIds;
-    final row = _TransactionRow(
+    return _TransactionRow(
       transaction: transaction,
       category: categoriesById[transaction.categoryId],
-      isSelected: selection?.contains(transaction.id),
+      isSelected: selectedIds?.contains(transaction.id),
       isPairedTransfer: pairedTransferIds.contains(transaction.id),
       onTap: () => onTap(transaction),
       onAvatarTap: () => onAvatarTap(transaction),
       onLongPress: () => onLongPress(transaction),
-    );
-
-    final isSynced = transaction.syncStatus == SyncStatus.synced;
-    final canSwipeToDelete = selection == null && isSynced;
-    if (!canSwipeToDelete) return row;
-
-    return Dismissible(
-      key: ValueKey(transaction.localId),
-      direction: DismissDirection.endToStart,
-      background: const _DeleteBackground(),
-      confirmDismiss: (_) => confirmDelete(transaction),
-      child: row,
-    );
-  }
-}
-
-class _DeleteBackground extends StatelessWidget {
-  const _DeleteBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.only(right: 20),
-      color: colorScheme.error,
-      child: Icon(Icons.delete, color: colorScheme.onError),
     );
   }
 }

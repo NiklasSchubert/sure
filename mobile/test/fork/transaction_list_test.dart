@@ -38,7 +38,6 @@ void main() {
     Set<String>? selectedIds,
     void Function(OfflineTransaction)? onTap,
     void Function(OfflineTransaction)? onLongPress,
-    Future<bool> Function(OfflineTransaction)? confirmDelete,
   }) async {
     await tester.pumpWidget(
       MultiProvider(
@@ -59,7 +58,6 @@ void main() {
               onTap: onTap ?? (_) {},
               onAvatarTap: (_) {},
               onLongPress: onLongPress ?? (_) {},
-              confirmDelete: confirmDelete ?? (_) async => false,
               selectedIds: selectedIds,
               pairedTransferIds: pairedTransferIds,
             ),
@@ -79,31 +77,11 @@ void main() {
     expect(longPressed, [synced]);
   });
 
-  testWidgets('selecting shows a checkbox per row and no swipe',
-      (tester) async {
+  testWidgets('selecting shows a checkbox per row', (tester) async {
     await pumpList(tester, selectedIds: {'a'});
 
     final checkboxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
     expect(checkboxes.map((c) => c.value), [true, false]);
-    expect(find.byType(Dismissible), findsNothing);
-  });
-
-  testWidgets('only synced rows can be swiped away', (tester) async {
-    final asked = <OfflineTransaction>[];
-    await pumpList(
-      tester,
-      confirmDelete: (transaction) async {
-        asked.add(transaction);
-        return false;
-      },
-    );
-
-    expect(find.byType(Dismissible), findsOneWidget);
-    await tester.drag(find.text('Shop a'), const Offset(-500, 0));
-    await tester.pumpAndSettle();
-
-    expect(asked, [synced]);
-    expect(find.text('Shop a'), findsOneWidget);
   });
 
   testWidgets('every row reports taps, synced or not', (tester) async {
