@@ -15,12 +15,14 @@ import 'transaction_meta_store.dart';
 /// The web transaction drawer's "Recurring transaction" setting.
 class TransactionRecurringSection extends StatefulWidget {
   final OfflineTransaction transaction;
+  final bool enabled;
   final RecurringService? service;
   final Future<String?> Function()? accessTokenLoader;
 
   const TransactionRecurringSection({
     super.key,
     required this.transaction,
+    this.enabled = true,
     this.service,
     this.accessTokenLoader,
   });
@@ -139,7 +141,7 @@ class _TransactionRecurringSectionState
               size: SureButtonSize.sm,
               leading: const Icon(Icons.repeat, size: 16),
               loading: _isMarking,
-              onPressed: _isRecurring ? null : _markAsRecurring,
+              onPressed: _isRecurring || !widget.enabled ? null : _markAsRecurring,
             ),
           ),
         ],

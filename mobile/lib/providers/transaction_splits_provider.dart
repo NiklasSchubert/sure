@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/transaction.dart';
 import '../models/transaction_split.dart';
 import '../services/connectivity_service.dart';
 import '../services/log_service.dart';
@@ -117,6 +118,28 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
       _known.contains(transactionId) || _failedLookups.contains(transactionId);
 
   String? parentIdFor(String childId) => _parentByChild[childId];
+
+  /// Whether [transaction] is a split child: as this device looked it up,
+  /// otherwise as the transactions index flagged it. Null when neither
+  /// knows, e.g. for a row cached before the server sent the flag.
+  bool? splitChildStatus(Transaction transaction) {
+    final id = transaction.id;
+    if (id == null) return null;
+    if (_known.contains(id)) return isSplitChild(id);
+    if (isSplitChild(id)) return true;
+    return transaction.splitChild;
+  }
+
+  /// Whether showing [transaction]'s split needs a lookup. A row the index
+  /// flags as neither parent nor child needs none, unless this device has
+  /// seen it split since.
+  bool needsSplitLookup(Transaction transaction) {
+    final id = transaction.id;
+    if (id != null && splitFor(id) != null) return true;
+    final flaggedUnsplit =
+        transaction.splitParent == false && transaction.splitChild == false;
+    return !flaggedUnsplit;
+  }
 
   /// A failed lookup must not lock editing of an ordinary transaction: let
   /// the user proceed, since the server still rejects direct edits of split

@@ -501,7 +501,12 @@ void main() {
   });
 
   group('TransactionSplitSection', () {
-    OfflineTransaction transaction(String id) => OfflineTransaction(
+    OfflineTransaction transaction(
+      String id, {
+      bool? splitParent,
+      bool? splitChild,
+    }) =>
+        OfflineTransaction(
           id: id,
           localId: 'local_$id',
           accountId: 'acct_1',
@@ -510,6 +515,8 @@ void main() {
           amount: r'$100.00',
           currency: 'USD',
           nature: 'expense',
+          splitParent: splitParent,
+          splitChild: splitChild,
           syncStatus: SyncStatus.synced,
         );
 
@@ -563,6 +570,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TransactionSplitScreen), findsOneWidget);
       expect(_remaining(tester), r'$100.00');
+    });
+
+    testWidgets('offers to split a row flagged unsplit without a lookup',
+        (tester) async {
+      await useTallView(tester);
+      final harness = _Harness();
+      await tester.pumpWidget(harness.wrap(screen(
+        transaction('tx_1', splitParent: false, splitChild: false),
+      )));
+
+      expect(find.byKey(const Key('split-start')), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(harness.requests, isEmpty);
+    });
+
+    testWidgets('shows a flagged child as part of a split while it loads',
+        (tester) async {
+      await useTallView(tester);
+      final harness = _Harness();
+      await tester.pumpWidget(harness.wrap(screen(
+        transaction('child_1', splitParent: false, splitChild: true),
+      )));
+
+      expect(find.text('Part of split'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('Groceries'), findsNothing);
+
+      await tester.pumpAndSettle();
+      expect(harness.requests, hasLength(1));
+      expect(find.text('Part of split'), findsOneWidget);
+      expect(find.text('Groceries'), findsOneWidget);
     });
 
     testWidgets('unsplit asks first, then calls DELETE', (tester) async {
@@ -707,6 +745,38 @@ void main() {
       expect(ok.splits.isSplitStatusKnown('child_1'), isTrue);
       expect(ok.splits.isSplitStatusKnown('child_2'), isTrue);
       expect(ok.splits.isSplitChild('child_1'), isTrue);
+    });
+
+    group('splitChildStatus', () {
+      OfflineTransaction row(String id, {bool? splitChild}) => OfflineTransaction(
+            id: id,
+            localId: 'local_$id',
+            accountId: 'acct_1',
+            name: 'Costco',
+            date: '2026-06-01',
+            amount: r'$100.00',
+            currency: 'USD',
+            nature: 'expense',
+            splitChild: splitChild,
+            syncStatus: SyncStatus.synced,
+          );
+
+      test('takes the index flag until a lookup answers', () async {
+        final harness = _Harness();
+        expect(harness.splits.splitChildStatus(row('child_1')), isNull);
+        expect(
+          harness.splits.splitChildStatus(row('child_1', splitChild: false)),
+          isFalse,
+        );
+
+        await harness.splits
+            .loadSplit(accessToken: 'token', transactionId: 'child_1');
+
+        expect(
+          harness.splits.splitChildStatus(row('child_1', splitChild: false)),
+          isTrue,
+        );
+      });
     });
 
     test('hides session and network errors, keeps validation messages',

@@ -33,6 +33,7 @@ void main() {
     WidgetTester tester, {
     required OfflineTransaction transaction,
     required int status,
+    bool enabled = true,
   }) async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {
@@ -45,6 +46,7 @@ void main() {
         home: Scaffold(
           body: TransactionRecurringSection(
             transaction: transaction,
+            enabled: enabled,
             service: RecurringService(client: client),
             accessTokenLoader: () async => 'token',
           ),
@@ -71,6 +73,18 @@ void main() {
     ]);
     expect(find.text('Marked as recurring'), findsOneWidget);
     expect(button(tester).label, 'Already recurring');
+    expect(button(tester).onPressed, isNull);
+  });
+
+  testWidgets('stays in place but cannot be used while disabled', (tester) async {
+    await pumpSection(
+      tester,
+      transaction: transaction('tx-1'),
+      status: 201,
+      enabled: false,
+    );
+
+    expect(button(tester).label, 'Mark as recurring');
     expect(button(tester).onPressed, isNull);
   });
 

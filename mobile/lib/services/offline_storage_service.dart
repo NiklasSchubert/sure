@@ -303,6 +303,7 @@ class OfflineStorageService {
         kind: transaction.kind,
         excluded: transaction.excluded,
         splitParent: transaction.splitParent,
+        splitChild: transaction.splitChild,
         syncStatus: SyncStatus.synced,
       );
       await _dbHelper.insertTransaction(offlineTransaction.toDatabaseMap());

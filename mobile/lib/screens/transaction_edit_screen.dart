@@ -15,6 +15,8 @@ import '../providers/transactions_provider.dart';
 import '../widgets/transaction_split_section.dart';
 import '../l10n/app_localizations.dart';
 
+enum _SplitLock { none, splitChild, pending }
+
 class TransactionEditScreen extends StatefulWidget {
   final OfflineTransaction transaction;
 
@@ -92,7 +94,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       context,
       listen: false,
     );
-    if (!splits.canEditAfterLookup(id) || splits.isSplitChild(id)) return;
+    if (_splitLockFrom(splits) != _SplitLock.none) return;
 
     setState(() {
       _isSaving = true;
@@ -155,6 +157,20 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     if (success) {
       Navigator.pop(context, true);
     }
+  }
+
+  /// Split children are owned by their parent's split: the API rejects
+  /// direct edits to them, so only the split editor can change them. A row
+  /// cached before the index flagged split children stays locked until its
+  /// split lookup has answered.
+  _SplitLock _splitLockFrom(TransactionSplitsProvider splits) {
+    final id = widget.transaction.id;
+    if (id == null) return _SplitLock.none;
+    return switch (splits.splitChildStatus(widget.transaction)) {
+      true => _SplitLock.splitChild,
+      false => _SplitLock.none,
+      null => splits.canEditAfterLookup(id) ? _SplitLock.none : _SplitLock.pending,
+    };
   }
 
   Future<void> _delete() async {
@@ -330,18 +346,12 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final transactionId = widget.transaction.id;
-    // Split children are owned by their parent's split: the API rejects direct
-    // edits to them, so only the split editor can change them. The transaction
-    // index omits split membership, so the form stays locked until the split
-    // lookup below has confirmed this is not a split child.
     final splits = context.watch<TransactionSplitsProvider>();
-    final isSplitChild =
-        transactionId != null && splits.isSplitChild(transactionId);
     final isSynced = transactionId != null &&
         widget.transaction.syncStatus == SyncStatus.synced;
-    final splitStatusPending = transactionId != null &&
-        isSynced &&
-        !splits.canEditAfterLookup(transactionId);
+    final splitLock = _splitLockFrom(splits);
+    final isSplitChild = splitLock == _SplitLock.splitChild;
+    final splitStatusPending = isSynced && splitLock == _SplitLock.pending;
     final canEdit = isSynced && !splitStatusPending && !isSplitChild;
 
     final l = AppLocalizations.of(context);
@@ -465,6 +475,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
             ),
             const SizedBox(height: 24),
             TransactionSplitSection(
+              // Keeps its state, and its lookup, when the banner above goes
+              key: const ValueKey('split-section'),
               transaction: widget.transaction,
               // After a split write the list behind this screen is reloading;
               // close when this transaction itself was replaced or removed.
@@ -472,9 +484,12 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 if (removed && mounted) Navigator.pop(context, true);
               },
             ),
-            if (canEdit) ...[
+            if (isSynced && !isSplitChild) ...[
               const SizedBox(height: 16),
-              TransactionRecurringSection(transaction: widget.transaction),
+              TransactionRecurringSection(
+                transaction: widget.transaction,
+                enabled: canEdit,
+              ),
             ],
           ],
         ),
