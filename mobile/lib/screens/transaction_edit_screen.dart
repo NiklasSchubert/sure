@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/transaction_deletion.dart';
 import '../fork/transaction_recurring_section.dart';
 import '../models/category.dart' as models;
 import '../models/merchant.dart';
@@ -154,6 +155,11 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     if (success) {
       Navigator.pop(context, true);
     }
+  }
+
+  Future<void> _delete() async {
+    final deleted = await confirmAndDeleteTransaction(context, widget.transaction);
+    if (deleted && mounted) Navigator.pop(context, true);
   }
 
   String? _validateName(String? value) {
@@ -341,7 +347,17 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     final l = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l.transactionEditTitle)),
+      appBar: AppBar(
+        title: Text(l.transactionEditTitle),
+        actions: [
+          if (isSynced)
+            IconButton(
+              tooltip: l.commonDelete,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _isSaving ? null : _delete,
+            ),
+        ],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
