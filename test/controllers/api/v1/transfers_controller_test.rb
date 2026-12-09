@@ -164,6 +164,80 @@ class Api::V1::TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes transfer_ids, @transfer.id
   end
 
+  test "confirms a pending auto-match" do
+    @transfer.update!(status: "pending")
+
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "confirmed" } },
+          headers: api_headers(read_write_key), as: :json
+
+    assert_response :success
+    assert_equal "confirmed", JSON.parse(response.body)["status"]
+    assert @transfer.reload.confirmed?
+  end
+
+  test "rejects a pending auto-match for good" do
+    @transfer.update!(status: "pending")
+
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "rejected" } },
+          headers: api_headers(read_write_key), as: :json
+
+    assert_response :no_content
+    assert_not Transfer.exists?(@transfer.id)
+    assert RejectedTransfer.exists?(inflow_transaction_id: @transfer.inflow_transaction_id, outflow_transaction_id: @transfer.outflow_transaction_id)
+  end
+
+  test "only a pending transfer can be reviewed" do
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "rejected" } },
+          headers: api_headers(read_write_key), as: :json
+
+    assert_response :unprocessable_entity
+    assert Transfer.exists?(@transfer.id)
+  end
+
+  test "returns 422 for a status other than confirmed or rejected" do
+    @transfer.update!(status: "pending")
+
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "pending" } },
+          headers: api_headers(read_write_key), as: :json
+
+    assert_response :unprocessable_entity
+    assert @transfer.reload.pending?
+  end
+
+  test "a read-only key cannot review" do
+    @transfer.update!(status: "pending")
+
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "confirmed" } },
+          headers: api_headers(@api_key), as: :json
+
+    assert_response :forbidden
+    assert @transfer.reload.pending?
+  end
+
+  test "reviewing needs write access to both accounts" do
+    @transfer.update!(status: "pending")
+    viewer = User.create!(family: @family, email: "viewer-#{SecureRandom.hex(4)}@example.com",
+                          password: "password123", password_confirmation: "password123", role: "member")
+    @destination_account.update!(owner: @user)
+    AccountShare.create!(account: @destination_account, user: viewer, permission: "read_only")
+    @account.update!(owner: viewer)
+    key = ApiKey.create!(user: viewer, name: "Viewer RW", scopes: [ "read_write" ], source: "web",
+                         display_key: "test_v_#{SecureRandom.hex(8)}")
+
+    patch api_v1_transfer_url(@transfer), params: { transfer: { status: "rejected" } },
+          headers: api_headers(key), as: :json
+
+    assert_response :forbidden
+    assert Transfer.exists?(@transfer.id)
+  end
+
+  test "returns not found reviewing another family's transfer" do
+    patch api_v1_transfer_url(@other_transfer), params: { transfer: { status: "confirmed" } },
+          headers: api_headers(read_write_key), as: :json
+
+    assert_response :not_found
+  end
+
   test "requires authentication" do
     get api_v1_transfers_url
 
@@ -189,6 +263,16 @@ class Api::V1::TransfersControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+    def read_write_key
+      @read_write_key ||= ApiKey.create!(
+        user: @user,
+        name: "Test Read Write Key",
+        scopes: [ "read_write" ],
+        source: "mobile",
+        display_key: "test_read_write_#{SecureRandom.hex(8)}"
+      )
+    end
 
     def create_transaction(account, amount:, date:, name:)
       entry = account.entries.create!(

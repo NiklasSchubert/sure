@@ -11522,6 +11522,55 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Confirm or reject a pending transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Reviews a pending auto-matched transfer. Confirming gives both
+        transactions their transfer kinds; rejecting unlinks them, and the pair is
+        never suggested again. Needs write access to both accounts.
+      parameters: []
+      responses:
+        '200':
+          description: transfer confirmed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDecision"
+        '204':
+          description: transfer rejected
+        '422':
+          description: invalid status, or the transfer is not pending
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - transfer
+              properties:
+                transfer:
+                  type: object
+                  required:
+                  - status
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                      - confirmed
+                      - rejected
   "/api/v1/users/reset":
     delete:
       summary: Reset account
