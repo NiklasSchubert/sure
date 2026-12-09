@@ -1027,7 +1027,7 @@ RSpec.configure do |config|
           },
           Transaction: {
             type: :object,
-            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent account tags created_at updated_at],
+            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child account tags created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               entry_id: {
@@ -1058,6 +1058,7 @@ RSpec.configure do |config|
               },
               excluded: { type: :boolean, description: 'Whether the transaction is excluded from budget and report totals. Splitting a transaction marks it excluded.' },
               split_parent: { type: :boolean, description: 'Whether the transaction has been split; its amount is then carried by its split children.' },
+              split_child: { type: :boolean, description: 'Whether the transaction is one part of a split; only that split can change or delete it.' },
               investment_activity_label: {
                 type: :string,
                 nullable: true,

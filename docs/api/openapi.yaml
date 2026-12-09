@@ -1923,6 +1923,7 @@ components:
       - kind
       - excluded
       - split_parent
+      - split_child
       - account
       - tags
       - created_at
@@ -1985,6 +1986,10 @@ components:
           type: boolean
           description: Whether the transaction has been split; its amount is then
             carried by its split children.
+        split_child:
+          type: boolean
+          description: Whether the transaction is one part of a split; only that split
+            can change or delete it.
         investment_activity_label:
           type: string
           nullable: true

@@ -61,6 +61,9 @@ json.amount_currency transaction.entry.currency
 json.excluded transaction.entry.excluded?
 split_parent_ids = local_assigns[:split_parent_ids]
 json.split_parent split_parent_ids ? split_parent_ids.include?(transaction.entry.id) : transaction.entry.split_parent?
+# A split child is owned by its parent's split: it can't be edited or deleted
+# on its own.
+json.split_child transaction.entry.split_child?
 
 # Account information
 json.account do

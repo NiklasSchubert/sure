@@ -1745,6 +1745,7 @@ end
     data = JSON.parse(response.body)
     assert_equal "standard", data["kind"]
     assert_equal false, data["split_parent"]
+    assert_equal false, data["split_child"]
     assert_equal false, data["excluded"]
   end
 
@@ -1762,10 +1763,13 @@ end
 
     rows = JSON.parse(response.body)["transactions"].index_by { |row| row["name"] }
     assert_equal true, rows["Split parent"]["split_parent"]
+    assert_equal false, rows["Split parent"]["split_child"]
     assert_equal true, rows["Split parent"]["excluded"]
     assert_equal false, rows["Kept"]["split_parent"]
+    assert_equal true, rows["Kept"]["split_child"]
     assert_equal false, rows["Kept"]["excluded"]
     assert_equal false, rows["Left out"]["split_parent"]
+    assert_equal true, rows["Left out"]["split_child"]
     assert_equal true, rows["Left out"]["excluded"]
 
     # show renders the same partial without the batched ids and must still report it
