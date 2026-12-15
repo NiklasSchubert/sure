@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tones of Glance's fallback palette, for phones without dynamic color -->
+<resources>
+    <color name="budget_widget_text_muted">#FF625B71</color>
+    <color name="budget_widget_track">#FFCCC2DC</color>
+</resources>

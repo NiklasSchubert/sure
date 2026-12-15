@@ -33,6 +33,9 @@ import es.antonborri.home_widget.actionStartActivity
 internal val WidgetPadding = 14.dp
 internal val WidgetCornerRadius = 24.dp
 
+internal val WidgetMutedText = ColorProvider(R.color.budget_widget_text_muted)
+internal val WidgetTrack = ColorProvider(R.color.budget_widget_track)
+
 /** The app opens on its budgets when a widget is tapped. */
 private val OpenBudgetsUri: Uri = Uri.parse("sureapp://widget/budgets")
 
@@ -80,7 +83,7 @@ internal fun WidgetSurface(context: Context, padding: Dp = WidgetPadding, conten
 private fun Notice(textRes: Int) {
     Text(
         text = LocalContext.current.getString(textRes),
-        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, textAlign = TextAlign.Center),
+        style = TextStyle(color = WidgetMutedText, textAlign = TextAlign.Center),
     )
 }
 
@@ -88,7 +91,7 @@ private fun Notice(textRes: Int) {
 internal fun WidgetText(
     text: String,
     size: TextUnit,
-    color: ColorProvider = GlanceTheme.colors.onSurface,
+    color: ColorProvider = GlanceTheme.colors.onSecondaryContainer,
     bold: Boolean = false,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = 1,

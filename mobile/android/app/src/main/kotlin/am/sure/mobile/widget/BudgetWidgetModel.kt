@@ -26,8 +26,11 @@ internal data class BudgetWidgetModel(
     /** How far through the period today is, 0..1. */
     val periodFraction: Float,
     val isOver: Boolean,
-    /** "You can spend 132.21 €/day for 23 more days", null when nothing is left to spend. */
-    val dailyAllowance: String?,
+    /**
+     * "You can spend 132.21 €/day for 23 more days", or once over "3,847.82 € / 3,125 €
+     * for 16 more days"; null after the period and while exactly on budget.
+     */
+    val daysLeftNote: String?,
 ) {
     companion object {
         fun from(context: Context, snapshot: BudgetSnapshot, line: BudgetLine): BudgetWidgetModel {
@@ -44,15 +47,23 @@ internal data class BudgetWidgetModel(
                 if (line.isOver) R.string.budget_widget_over else R.string.budget_widget_left_of,
                 money.whole(line.budgetMinor),
             )
-            val dailyAllowance = if (line.availableMinor > 0 && daysLeft > 0) {
-                context.resources.getQuantityString(
-                    R.plurals.budget_widget_daily_allowance,
-                    daysLeft.toInt(),
-                    money.exact(line.availableMinor / daysLeft),
-                    daysLeft.toInt(),
+            val days = daysLeft.toInt()
+            val daysLeftNote = when {
+                days <= 0 -> null
+                line.isOver -> context.resources.getQuantityString(
+                    R.plurals.budget_widget_spent_of,
+                    days,
+                    money.exact(line.spentMinor),
+                    money.whole(line.budgetMinor),
+                    days,
                 )
-            } else {
-                null
+                line.availableMinor > 0 -> context.resources.getQuantityString(
+                    R.plurals.budget_widget_daily_allowance,
+                    days,
+                    money.exact(line.availableMinor / daysLeft),
+                    days,
+                )
+                else -> null
             }
 
             return BudgetWidgetModel(
@@ -65,7 +76,7 @@ internal data class BudgetWidgetModel(
                 spentPercent = NumberFormat.getPercentInstance(locale).format(line.spentShare),
                 periodFraction = ((today - snapshot.startDay).toFloat() / periodDays).coerceIn(0f, 1f),
                 isOver = line.isOver,
-                dailyAllowance = dailyAllowance,
+                daysLeftNote = daysLeftNote,
             )
         }
     }

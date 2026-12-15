@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From the wallpaper's palette, as Glance's widgetBackground and onSecondaryContainer are -->
+<resources>
+    <color name="budget_widget_text_muted">@android:color/system_accent2_600</color>
+    <color name="budget_widget_track">@android:color/system_accent2_200</color>
+</resources>

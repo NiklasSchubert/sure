@@ -56,15 +56,17 @@ class BudgetBarWidget : GlanceAppWidget() {
 }
 
 // Room for a short date like "Dec 30" beside the bar
-private val DateSlotWidth = 52.dp
+private val DateSlotWidth = 56.dp
 private val TodayMarkWidth = 4.dp
 private val TodayMarkGap = 1.5.dp
+private val DetailTextSize = 14.sp
+private val NoteTextSize = 13.sp
 
 /** What fits: one home screen row leaves room for the name, amount and bar only. */
 private class BarLayout(size: DpSize) {
     val isOneRow = size.height < 100.dp
     val isWide = size.width >= 250.dp
-    val showsAllowance = size.height >= 110.dp
+    val showsNote = size.height >= 110.dp
     val padding = if (isOneRow) 10.dp else WidgetPadding
     val textSize = if (isOneRow) 16.sp else 20.sp
     val barHeight = if (isOneRow) 18.dp else 22.dp
@@ -74,38 +76,31 @@ private class BarLayout(size: DpSize) {
 
 @Composable
 private fun BarContent(model: BudgetWidgetModel, layout: BarLayout) {
-    val amountColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.primary
+    val amountColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.onSecondaryContainer
 
     Column(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             WidgetText(model.name, layout.textSize, bold = true, modifier = GlanceModifier.defaultWeight().padding(end = 8.dp))
-            if (layout.isWide && !layout.isOneRow) {
-                Column(horizontalAlignment = Alignment.End) {
-                    WidgetText(model.amount, layout.textSize, amountColor, bold = true)
-                    WidgetText(model.caption, 12.sp)
-                }
-            } else {
-                WidgetText(model.amount, layout.textSize, amountColor, bold = true)
-                if (layout.isWide) {
-                    WidgetText(model.caption, 12.sp, modifier = GlanceModifier.padding(start = 6.dp))
-                }
+            WidgetText(model.amount, layout.textSize, amountColor, bold = true)
+            if (layout.isWide) {
+                WidgetText(model.caption, DetailTextSize, modifier = GlanceModifier.padding(start = 6.dp))
             }
         }
         Row(
             modifier = GlanceModifier.fillMaxWidth().padding(top = if (layout.isOneRow) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (layout.isWide) WidgetText(model.startDate, 13.sp, modifier = GlanceModifier.width(DateSlotWidth))
+            if (layout.isWide) WidgetText(model.startDate, DetailTextSize, modifier = GlanceModifier.width(DateSlotWidth))
             Bar(model, layout)
             if (layout.isWide) {
-                WidgetText(model.endDate, 13.sp, align = TextAlign.End, modifier = GlanceModifier.width(DateSlotWidth))
+                WidgetText(model.endDate, DetailTextSize, align = TextAlign.End, modifier = GlanceModifier.width(DateSlotWidth))
             }
         }
-        if (layout.showsAllowance && model.dailyAllowance != null) {
+        if (layout.showsNote && model.daysLeftNote != null) {
             WidgetText(
-                model.dailyAllowance,
-                12.sp,
-                GlanceTheme.colors.onSurfaceVariant,
+                model.daysLeftNote,
+                NoteTextSize,
+                WidgetMutedText,
                 align = TextAlign.Center,
                 modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp),
             )
@@ -120,10 +115,12 @@ private fun Bar(model: BudgetWidgetModel, layout: BarLayout) {
     val spentWidth = width * model.spentFraction
     val markWithGap = TodayMarkWidth + TodayMarkGap * 2
     val todayOffset = (width * model.periodFraction - markWithGap / 2).coerceIn(0.dp, width - markWithGap)
-    // The label sits in the middle, on the fill once half is spent
-    val isOnFill = model.spentFraction >= 0.5f
+    // The label sits in the middle of the half the today mark leaves free
+    val isLabelOnRight = model.periodFraction < 0.5f
+    val labelCenter = if (isLabelOnRight) 0.75f else 0.25f
+    val isLabelOnFill = model.spentFraction >= labelCenter
     val percentColor = when {
-        !isOnFill -> GlanceTheme.colors.onSecondaryContainer
+        !isLabelOnFill -> GlanceTheme.colors.onSecondaryContainer
         model.isOver -> GlanceTheme.colors.onError
         else -> GlanceTheme.colors.onPrimary
     }
@@ -139,13 +136,13 @@ private fun Bar(model: BudgetWidgetModel, layout: BarLayout) {
                 .width(width)
                 .height(layout.barHeight)
                 .cornerRadius(layout.barHeight / 2)
-                .background(GlanceTheme.colors.secondaryContainer),
+                .background(WidgetTrack),
         ) {
             if (spentWidth > 0.dp) {
                 Box(GlanceModifier.width(spentWidth).fillMaxHeight().background(spentColor)) {}
             }
         }
-        Row(modifier = GlanceModifier.fillMaxWidth().fillMaxHeight()) {
+        Row(modifier = GlanceModifier.fillMaxSize()) {
             Spacer(GlanceModifier.width(todayOffset))
             // The gap in the widget's background color sets the mark apart from the fill
             Box(
@@ -164,6 +161,11 @@ private fun Bar(model: BudgetWidgetModel, layout: BarLayout) {
                 ) {}
             }
         }
-        WidgetText(model.spentPercent, 12.sp, percentColor, bold = true)
+        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            if (isLabelOnRight) Spacer(GlanceModifier.width(width / 2))
+            Box(modifier = GlanceModifier.width(width / 2), contentAlignment = Alignment.Center) {
+                WidgetText(model.spentPercent, 12.sp, percentColor, bold = true)
+            }
+        }
     }
 }
