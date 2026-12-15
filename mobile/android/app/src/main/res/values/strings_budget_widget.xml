@@ -9,9 +9,13 @@
     <string name="budget_widget_logged_out">Logged out</string>
     <string name="budget_widget_no_data">Open Sure to load your budget</string>
     <string name="budget_widget_left_of">left of %1$s</string>
-    <string name="budget_widget_over">over the %1$s budget</string>
+    <string name="budget_widget_over">over %1$s</string>
     <plurals name="budget_widget_daily_allowance">
         <item quantity="one">You can spend %1$s today</item>
         <item quantity="other">You can spend %1$s/day for %2$d more days</item>
+    </plurals>
+    <plurals name="budget_widget_spent_of">
+        <item quantity="one">%1$s / %2$s for %3$d more day</item>
+        <item quantity="other">%1$s / %2$s for %3$d more days</item>
     </plurals>
 </resources>

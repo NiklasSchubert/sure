@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -28,7 +29,6 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
-import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
@@ -64,60 +64,90 @@ class BudgetArcWidget : GlanceAppWidget() {
     }
 }
 
-// The arc leaves a 120° gap at the bottom
-private const val ARC_START_DEGREES = 150f
-private const val ARC_SWEEP_DEGREES = 240f
-private const val ARC_HEIGHT_PER_WIDTH = 0.8f
-private const val ARC_STROKE_PER_WIDTH = 0.075f
+// The ends dip just below the arc's centre, so the caption fits between them
+private const val ARC_START_DEGREES = 175f
+private const val ARC_SWEEP_DEGREES = 190f
+private const val ARC_STROKE_PER_WIDTH = 0.07f
 
 // The today tick crosses the stroke and sticks out past it on both sides
 private const val TICK_THICKNESS_PER_STROKE = 0.45f
 private const val TICK_OVERHANG_PER_STROKE = 0.3f
 private const val TICK_GAP_PER_STROKE = 0.2f
 
+private const val AMOUNT_SIZE_PER_WIDTH = 0.15f
+private const val TEXT_SIZE_PER_WIDTH = 0.072f
+private const val DATE_SIZE_PER_WIDTH = 0.062f
+
+// Roboto's line height, with the padding TextView adds
+private const val LINE_HEIGHT_PER_SIZE = 1.18f
+private const val NOTE_LINES = 2
+private val RowGap = 4.dp
+
+// The days left note gives way when it would shrink the arc more than this
+private const val MIN_ARC_SHARE_WITH_NOTE = 0.8f
+
 @Composable
 private fun ArcContent(model: BudgetWidgetModel) {
-    val size = LocalSize.current
-    val showsAllowance = model.dailyAllowance != null && size.height >= 190.dp
-    val belowArc = if (showsAllowance) 64.dp else 28.dp
-    val innerWidth = size.width - WidgetPadding * 2
-    val innerHeight = size.height - WidgetPadding * 2
-    val arcWidth = min(innerWidth, (innerHeight - belowArc) / ARC_HEIGHT_PER_WIDTH).coerceIn(48.dp, 400.dp)
-    val amountSize = (arcWidth.value * 0.15f).coerceIn(14f, 34f).sp
-    val smallSize = (arcWidth.value * 0.075f).coerceIn(10f, 15f).sp
+    val layout = ArcLayout(LocalSize.current, hasNote = model.daysLeftNote != null)
+    val arcWidth = layout.arcWidth
     val progressColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.primary
+    val amountColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.onSecondaryContainer
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            Arc(arcWidth, 0f, 1f, GlanceTheme.colors.secondaryContainer)
+        Box(contentAlignment = Alignment.BottomCenter) {
+            Arc(arcWidth, 0f, 1f, WidgetTrack)
             Arc(arcWidth, 0f, model.spentFraction, progressColor)
             // The gap in the widget's background color sets the tick apart from the fill
-            ArcImage(arcWidth, GlanceTheme.colors.widgetBackground) { w, h -> tickMask(w, h, model.periodFraction, withGap = true) }
-            ArcImage(arcWidth, GlanceTheme.colors.tertiary) { w, h -> tickMask(w, h, model.periodFraction, withGap = false) }
+            ArcImage(arcWidth, GlanceTheme.colors.widgetBackground) { w, h ->
+                tickMask(w, h, model.periodFraction, withGap = true)
+            }
+            ArcImage(arcWidth, GlanceTheme.colors.tertiary) { w, h ->
+                tickMask(w, h, model.periodFraction, withGap = false)
+            }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = GlanceModifier.padding(top = arcWidth * 0.08f),
+                modifier = GlanceModifier.width(arcWidth * UnitArc.innerWidth),
             ) {
-                WidgetText(model.amount, amountSize, progressColor, bold = true)
-                WidgetText(model.caption, smallSize, GlanceTheme.colors.onSurface)
+                WidgetText(model.amount, layout.amountSize, amountColor, bold = true)
+                WidgetText(model.caption, layout.textSize)
             }
         }
         Row(modifier = GlanceModifier.width(arcWidth)) {
-            WidgetText(model.startDate, smallSize, GlanceTheme.colors.onSurfaceVariant)
+            WidgetText(model.startDate, layout.dateSize, WidgetMutedText)
             Spacer(GlanceModifier.defaultWeight())
-            WidgetText(model.endDate, smallSize, GlanceTheme.colors.onSurfaceVariant)
+            WidgetText(model.endDate, layout.dateSize, WidgetMutedText)
         }
-        if (showsAllowance) {
+        if (layout.showsNote) {
             WidgetText(
-                model.dailyAllowance.orEmpty(),
-                smallSize,
-                GlanceTheme.colors.onSurfaceVariant,
+                model.daysLeftNote.orEmpty(),
+                layout.textSize,
+                WidgetMutedText,
                 align = TextAlign.Center,
-                maxLines = 2,
-                modifier = GlanceModifier.fillMaxWidth().padding(top = 4.dp),
+                maxLines = NOTE_LINES,
+                modifier = GlanceModifier.fillMaxWidth().padding(top = RowGap),
             )
         }
-        WidgetText(model.name, smallSize, bold = true, modifier = GlanceModifier.padding(top = 4.dp))
+        WidgetText(model.name, layout.textSize, bold = true, modifier = GlanceModifier.padding(top = RowGap))
+    }
+}
+
+/** The widest arc that leaves room for the text below it, and the text sizes that go with it. */
+private class ArcLayout(size: DpSize, hasNote: Boolean) {
+    private val innerWidth = size.width - WidgetPadding * 2
+    private val innerHeight = size.height - WidgetPadding * 2
+    private val arcWidthAlone = fit(DATE_SIZE_PER_WIDTH + TEXT_SIZE_PER_WIDTH, RowGap)
+    private val arcWidthWithNote = fit(DATE_SIZE_PER_WIDTH + TEXT_SIZE_PER_WIDTH * (1 + NOTE_LINES), RowGap * 2)
+
+    val showsNote = hasNote && arcWidthWithNote >= arcWidthAlone * MIN_ARC_SHARE_WITH_NOTE
+    val arcWidth = if (showsNote) arcWidthWithNote else arcWidthAlone
+    val amountSize = (arcWidth.value * AMOUNT_SIZE_PER_WIDTH).coerceIn(14f, 34f).sp
+    val textSize = (arcWidth.value * TEXT_SIZE_PER_WIDTH).coerceIn(10f, 15f).sp
+    val dateSize = (arcWidth.value * DATE_SIZE_PER_WIDTH).coerceIn(9f, 13f).sp
+
+    /** [textSizesPerWidth] sums the font sizes of the lines below the arc, per width of the arc. */
+    private fun fit(textSizesPerWidth: Float, gaps: Dp): Dp {
+        val heightPerWidth = UnitArc.height + textSizesPerWidth * LINE_HEIGHT_PER_SIZE
+        return min(innerWidth, (innerHeight - gaps) / heightPerWidth).coerceIn(48.dp, 400.dp)
     }
 }
 
@@ -132,7 +162,7 @@ private fun Arc(width: Dp, from: Float, length: Float, color: ColorProvider) {
 @Composable
 private fun ArcImage(width: Dp, color: ColorProvider, mask: (widthPx: Int, heightPx: Int) -> Bitmap) {
     val density = LocalContext.current.resources.displayMetrics.density
-    val height = width * ARC_HEIGHT_PER_WIDTH
+    val height = width * UnitArc.height
     // Drawn white and tinted, so the colors follow the system's light and dark theme
     val bitmap = mask((width.value * density).toInt().coerceAtLeast(1), (height.value * density).toInt().coerceAtLeast(1))
     Image(
@@ -144,18 +174,18 @@ private fun ArcImage(width: Dp, color: ColorProvider, mask: (widthPx: Int, heigh
 }
 
 private fun arcMask(widthPx: Int, heightPx: Int, from: Float, length: Float): Bitmap {
-    val geometry = ArcGeometry(widthPx)
+    val geometry = ArcGeometry(widthPx.toFloat())
     val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     val inset = geometry.inset
     val bounds = RectF(inset, inset, widthPx - inset, widthPx - inset)
     val sweep = ARC_SWEEP_DEGREES * length.coerceAtMost(1f - from)
-    Canvas(bitmap).drawArc(bounds, geometry.degreesAt(from), sweep, false, whiteStroke(geometry.stroke))
+    Canvas(bitmap).drawArc(bounds, degreesAt(from), sweep, false, whiteStroke(geometry.stroke))
     return bitmap
 }
 
 /** A tick across the stroke at [at] of the arc; [withGap] draws the wider gap around it. */
 private fun tickMask(widthPx: Int, heightPx: Int, at: Float, withGap: Boolean): Bitmap {
-    val geometry = ArcGeometry(widthPx)
+    val geometry = ArcGeometry(widthPx.toFloat())
     val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
     val stroke = geometry.stroke
     val gap = if (withGap) stroke * TICK_GAP_PER_STROKE else 0f
@@ -163,7 +193,7 @@ private fun tickMask(widthPx: Int, heightPx: Int, at: Float, withGap: Boolean): 
     // The round caps add half the thickness at each end
     val thickness = stroke * TICK_THICKNESS_PER_STROKE + gap * 2
     val capLength = thickness / 2
-    val angle = Math.toRadians(geometry.degreesAt(at).toDouble())
+    val angle = Math.toRadians(degreesAt(at).toDouble())
     val dx = cos(angle).toFloat()
     val dy = sin(angle).toFloat()
     val center = widthPx / 2f
@@ -179,14 +209,22 @@ private fun tickMask(widthPx: Int, heightPx: Int, at: Float, withGap: Boolean): 
     return bitmap
 }
 
-/** Where the arc sits in a bitmap [widthPx] wide, leaving room for the tick to stick out. */
-private class ArcGeometry(widthPx: Int) {
-    val stroke = widthPx * ARC_STROKE_PER_WIDTH
-    val inset = stroke / 2 + stroke * (TICK_OVERHANG_PER_STROKE + TICK_GAP_PER_STROKE)
-    val radius = widthPx / 2f - inset
+private fun degreesAt(fraction: Float) = ARC_START_DEGREES + ARC_SWEEP_DEGREES * fraction
 
-    fun degreesAt(fraction: Float) = ARC_START_DEGREES + ARC_SWEEP_DEGREES * fraction
+/** Where the arc sits in a bitmap [width] wide, leaving room for the tick to stick out. */
+private class ArcGeometry(width: Float) {
+    val stroke = width * ARC_STROKE_PER_WIDTH
+    val inset = stroke / 2 + stroke * (TICK_OVERHANG_PER_STROKE + TICK_GAP_PER_STROKE)
+    val radius = width / 2 - inset
+
+    /** Down to the round caps at the ends. */
+    val height = width / 2 + radius * sin(Math.toRadians(degreesAt(0f).toDouble())).toFloat() + stroke / 2
+
+    /** Between the inner edges of the stroke. */
+    val innerWidth = (radius - stroke / 2) * 2
 }
+
+private val UnitArc = ArcGeometry(1f)
 
 private fun whiteStroke(width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
