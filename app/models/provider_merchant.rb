@@ -72,6 +72,16 @@ class ProviderMerchant < Merchant
     end
   end
 
+  # Whether the submitted attributes change what is shared with other families,
+  # so that the family needs a merchant of its own.
+  def needs_family_copy?(attributes)
+    name_changed = attributes[:name].present? && attributes[:name] != name
+    website_changed = attributes.key?(:website_url) &&
+      attributes[:website_url].to_s.strip != website_url.to_s
+
+    name_changed || website_changed
+  end
+
   # Convert this ProviderMerchant to a FamilyMerchant for a specific family.
   # Only affects transactions belonging to that family.
   # Returns the newly created FamilyMerchant.

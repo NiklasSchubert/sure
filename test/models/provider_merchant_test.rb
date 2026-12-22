@@ -8,6 +8,18 @@ class ProviderMerchantTest < ActiveSupport::TestCase
     @provider_merchant = ProviderMerchant.create!(name: "Acme Synced", source: "plaid")
   end
 
+  test "needs_family_copy? only for another name or website" do
+    @provider_merchant.update!(website_url: "acme.example")
+
+    [ { name: "Acme Local" }, { website_url: "acme.test" }, { website_url: "" } ].each do |attributes|
+      assert @provider_merchant.needs_family_copy?(attributes), attributes.inspect
+    end
+
+    [ {}, { name: "" }, { color: "#4da568" }, { name: "Acme Synced", website_url: " acme.example " } ].each do |attributes|
+      assert_not @provider_merchant.needs_family_copy?(attributes), attributes.inspect
+    end
+  end
+
   # Regression: issue #1977. Converting a synced merchant to a family merchant
   # reassigns merchant_id via update_all; the entries must be flagged so the
   # next provider sync doesn't revert the conversion.
