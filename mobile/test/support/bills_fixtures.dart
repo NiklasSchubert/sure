@@ -1,0 +1,41 @@
+Map<String, dynamic> billJson(
+  String id, {
+  String? series,
+  String name = 'Electricity',
+  String due = '2026-06-16',
+  String? snoozedUntil,
+  String state = 'due',
+  String currency = 'EUR',
+  int centsPerUnit = 100,
+  int expected = 8000,
+  int paid = 0,
+  int? remaining,
+  bool amountOverridden = false,
+  bool autopay = false,
+  String? paymentUrl,
+  bool canChange = true,
+}) {
+  const closedStates = {'paid', 'skipped', 'missed'};
+  return {
+    'id': id,
+    'recurring_transaction_id': series ?? 'series-$id',
+    'name': name,
+    'bill_type': 'bill',
+    'due_on': due,
+    'effective_due_on': snoozedUntil ?? due,
+    'snoozed_until': snoozedUntil,
+    'status': closedStates.contains(state) ? state : 'scheduled',
+    'state': state,
+    'currency': currency,
+    'minor_unit_conversion': centsPerUnit,
+    'expected_amount_cents': expected,
+    'paid_amount_cents': paid,
+    'remaining_amount_cents': remaining ?? expected - paid,
+    'amount_overridden': amountOverridden,
+    'autopay': autopay,
+    'payment_url': paymentUrl,
+    'can_change': canChange,
+    'account': {'id': 'a1', 'name': 'Checking', 'account_type': 'depository'},
+    'merchant': null,
+  };
+}

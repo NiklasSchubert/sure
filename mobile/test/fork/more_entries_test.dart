@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/bills_screen.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -93,6 +94,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(RecurringScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Bills opens its screen', (tester) async {
+    await pumpMore(tester);
+
+    await tester.scrollUntilVisible(find.text('Bills'), 200);
+    await tester.tap(find.text('Bills'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BillsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

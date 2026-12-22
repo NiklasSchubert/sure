@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/sure_list_group.dart';
 import 'bank_sync_scope.dart';
+import 'bills_screen.dart';
 import 'recurring_screen.dart';
 import 'strings/assistant_strings.dart';
+import 'strings/bills_strings.dart';
 import 'strings/recurring_strings.dart';
 
 typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
@@ -30,6 +32,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: RecurringStrings.of(context).title,
         subtitle: RecurringStrings.of(context).moreSubtitle,
         screen: (_) => const RecurringScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.receipt_long,
+        title: BillsStrings.of(context).title,
+        subtitle: BillsStrings.of(context).moreSubtitle,
+        screen: (_) => const BillsScreen(),
       ),
     ];
 

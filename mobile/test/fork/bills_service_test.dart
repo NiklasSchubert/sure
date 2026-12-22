@@ -1,0 +1,106 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sure_mobile/fork/api/fork_api_client.dart';
+import 'package:sure_mobile/fork/bills_service.dart';
+
+void main() {
+  http.Response json(Object body, [int status = 200]) =>
+      http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+
+  test('pages through the whole list', () async {
+    final requestedPages = <String?>[];
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/v1/recurring_occurrences');
+      final page = request.url.queryParameters['page'];
+      requestedPages.add(page);
+      return json({
+        'recurring_occurrences': [
+          {'id': 'b$page'},
+        ],
+        'pagination': {'page': int.parse(page ?? '1'), 'total_pages': 2},
+      });
+    });
+
+    final all = await BillsService(client: client).fetchAll(accessToken: 't');
+
+    expect(requestedPages, ['1', '2']);
+    expect(all.map((bill) => bill['id']), ['b1', 'b2']);
+  });
+
+  group('changes', () {
+    Future<http.Request> requestOf(
+      Future<Map<String, dynamic>> Function(BillsService service) change,
+    ) async {
+      late http.Request sent;
+      final client = MockClient((request) async {
+        sent = request;
+        return json({'id': 'b1'});
+      });
+      expect(await change(BillsService(client: client)), {'id': 'b1'});
+      return sent;
+    }
+
+    test('mark paid and skip send a POST without a body', () async {
+      final paid = await requestOf((s) => s.markPaid(accessToken: 't', id: 'b1'));
+      final skipped = await requestOf((s) => s.skip(accessToken: 't', id: 'b1'));
+
+      expect([paid.method, paid.url.path, paid.body],
+          ['POST', '/api/v1/recurring_occurrences/b1/mark_paid', '']);
+      expect([skipped.method, skipped.url.path, skipped.body],
+          ['POST', '/api/v1/recurring_occurrences/b1/skip', '']);
+    });
+
+    test('reopen sends only what is to be undone', () async {
+      final plain = await requestOf((s) => s.reopen(accessToken: 't', id: 'b1'));
+      final undo = await requestOf(
+        (s) => s.reopen(accessToken: 't', id: 'b1', discardPaymentId: 'p1', restoreAmount: true),
+      );
+
+      expect([plain.method, plain.url.path, plain.body],
+          ['POST', '/api/v1/recurring_occurrences/b1/reopen', '']);
+      expect(jsonDecode(undo.body), {'discard_payment_id': 'p1', 'restore_amount': true});
+    });
+
+    test('snooze sends the day', () async {
+      final sent = await requestOf(
+        (s) => s.snooze(accessToken: 't', id: 'b1', until: DateTime(2026, 7, 3)),
+      );
+
+      expect([sent.method, sent.url.path], ['PATCH', '/api/v1/recurring_occurrences/b1/snooze']);
+      expect(jsonDecode(sent.body), {'until': '2026-07-03'});
+    });
+
+    test('change amount sends the decimal', () async {
+      final sent = await requestOf((s) => s.changeAmount(accessToken: 't', id: 'b1', amount: '12.5'));
+
+      expect([sent.method, sent.url.path],
+          ['PATCH', '/api/v1/recurring_occurrences/b1/override_amount']);
+      expect(jsonDecode(sent.body), {'amount': '12.5'});
+    });
+  });
+
+  test('tells why bills are not available', () {
+    BillsUnavailable? reasonFor(http.Response response) =>
+        BillsUnavailable.from(ForkApiException.fromResponse(response));
+
+    expect(reasonFor(json({'error': 'feature_disabled'}, 403)), BillsUnavailable.previewFeaturesOff);
+    expect(reasonFor(json({'error': 'recurring_disabled'}, 403)), BillsUnavailable.recurringOff);
+    expect(reasonFor(json({'status': 404, 'error': 'Not Found'}, 404)), BillsUnavailable.unsupportedByServer);
+    expect(reasonFor(http.Response('<html></html>', 404)), BillsUnavailable.unsupportedByServer);
+    expect(reasonFor(json({'error': 'record_not_found'}, 404)), isNull);
+    expect(reasonFor(json({'error': 'forbidden'}, 403)), isNull);
+    expect(BillsUnavailable.from(const ForkApiException(null)), isNull);
+  });
+
+  test('reports a missing connection as a network error', () {
+    final client = MockClient((_) async => throw http.ClientException('offline'));
+
+    expect(
+      BillsService(client: client).skip(accessToken: 't', id: 'b1'),
+      throwsA(isA<ForkApiException>().having((e) => e.isNetworkError, 'network', isTrue)),
+    );
+  });
+}
