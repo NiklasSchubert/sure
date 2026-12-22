@@ -30,7 +30,7 @@ final class PresenceSyncUnavailable extends PresenceSyncResult {
   const PresenceSyncUnavailable(this.reason);
 }
 
-/// The server lacks the homelab initializer.
+/// The server lacks the endpoint.
 final class PresenceSyncUnsupported extends PresenceSyncResult {
   const PresenceSyncUnsupported();
 }

@@ -8,6 +8,7 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
+import 'api/fork_api_client.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
 import 'transaction_meta_store.dart';
@@ -90,7 +91,7 @@ class _TransactionRecurringSectionState
             false
           ),
       };
-    } on RecurringApiException catch (e) {
+    } on ForkApiException catch (e) {
       final message = e.isUnauthorized
           ? strings.signInAgain
           : strings.markFailed;

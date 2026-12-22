@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
 
 void main() {
@@ -87,6 +88,10 @@ void main() {
         MarkRecurringOutcome.transactionNotFound,
       );
       expect(
+        await markWith(json({'status': 404, 'error': 'Not Found'}, 404)),
+        MarkRecurringOutcome.unsupportedByServer,
+      );
+      expect(
         await markWith(http.Response('<html>The page you were looking for does not exist</html>', 404)),
         MarkRecurringOutcome.unsupportedByServer,
       );
@@ -95,7 +100,7 @@ void main() {
     test('throws on other failures', () async {
       expect(
         markWith(json({'error': 'validation_failed'}, 422)),
-        throwsA(isA<RecurringApiException>().having((e) => e.statusCode, 'status', 422)),
+        throwsA(isA<ForkApiException>().having((e) => e.statusCode, 'status', 422)),
       );
     });
   });
@@ -105,7 +110,7 @@ void main() {
 
     expect(
       RecurringService(client: client).fetchAll(accessToken: 't'),
-      throwsA(isA<RecurringApiException>().having((e) => e.isUnauthorized, 'unauthorized', isTrue)),
+      throwsA(isA<ForkApiException>().having((e) => e.isUnauthorized, 'unauthorized', isTrue)),
     );
   });
 
@@ -114,7 +119,7 @@ void main() {
 
     expect(
       RecurringService(client: client).fetchAll(accessToken: 't'),
-      throwsA(isA<RecurringApiException>().having((e) => e.isNetworkError, 'network', isTrue)),
+      throwsA(isA<ForkApiException>().having((e) => e.isNetworkError, 'network', isTrue)),
     );
   });
 }

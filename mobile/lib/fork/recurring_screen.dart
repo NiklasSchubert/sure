@@ -11,6 +11,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
+import 'api/fork_api_client.dart';
 import 'device_locale.dart';
 import 'recurring_cache.dart';
 import 'recurring_series.dart';
@@ -70,7 +71,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _showFailure(RecurringApiException error, String fallback) {
+  void _showFailure(ForkApiException error, String fallback) {
     _showMessage(error.isUnauthorized ? RecurringStrings.of(context).signInAgain : fallback);
   }
 
@@ -89,7 +90,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
         _rawSeries = fetched;
         _isOffline = false;
       });
-    } on RecurringApiException catch (e) {
+    } on ForkApiException catch (e) {
       if (!mounted) return;
       setState(() => _isOffline = e.isNetworkError);
       if (!e.isNetworkError) _showFailure(e, RecurringStrings.of(context).loadFailed);
@@ -114,7 +115,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     setState(() => _isBusy = true);
     try {
       await action(token);
-    } on RecurringApiException catch (e) {
+    } on ForkApiException catch (e) {
       if (!mounted) return;
       setState(() => _isOffline = e.isNetworkError);
       _showFailure(e, RecurringStrings.of(context).actionFailed);
