@@ -1,0 +1,70 @@
+# Adding a feature to the app
+
+For work in `mobile/lib/fork/`. Several features are built at the same time, so each keeps to its own files. The only shared list is More.
+
+## Files
+
+| What | Where | Example |
+|---|---|---|
+| Screens, sheets, services, caches | `mobile/lib/fork/` | `recurring_screen.dart` |
+| Texts | `mobile/lib/fork/strings/<feature>_strings.dart` | `recurring_strings.dart` |
+| Tests | `mobile/test/fork/`, same file name plus `_test` | `recurring_screen_test.dart` |
+
+Change files outside `fork/` only for a one-line hook into your own code. Screens own their state: no new providers in `main.dart`, no new columns in the local database. Leave [mobile-parity.md](mobile-parity.md) alone and name the rows you changed in your report; they are updated after the merge.
+
+## Texts
+
+Extend `FeatureStrings` in a file of your own. Every text needs English and German; leaving one out does not compile.
+
+```dart
+class TagStrings extends FeatureStrings {
+  const TagStrings(super.locale);
+  TagStrings.of(super.context) : super.of();
+
+  String get title => text(en: 'Tags', de: 'Tags');
+  String deleted(int count) => text(
+        en: count == 1 ? '1 tag deleted' : '$count tags deleted',
+        de: count == 1 ? '1 Tag gelöscht' : '$count Tags gelöscht',
+      );
+}
+```
+
+- In widgets: `TagStrings.of(context).title`. After an `await`, use an instance you got before it. In tests: `const TagStrings(Locale('de'))`.
+- Services don't pick texts. They return an outcome or throw, and the widget words it, as `transaction_recurring_section.dart` does.
+- Cancel, Save, Delete, Close and Try Again are in `AppLocalizations`. A few more shared words are in `FeatureStrings`.
+- Take German terms from the web's `config/locales/**/de.yml`, and address the user with "du".
+- German shows once `AppLocalizations` supports `de`. Until then everyone sees English.
+
+## More
+
+Add one `_MoreEntry` to the list in `more_entries.dart`. When two features add one, the merge conflict is keeping both.
+
+## API service
+
+Build on `ForkApiClient` (`api/fork_api_client.dart`), as `recurring_service.dart` does. It adds the auth headers and the timeout, decodes JSON, and `getAllPages` follows the paging. A list as a query value repeats its key.
+
+Everything that fails is a `ForkApiException`:
+
+- `isNetworkError`: no answer, so show the offline state.
+- `isUnauthorized`: show `signInAgain`.
+- `errorCode`: tells answers with the same status apart.
+- `message`: the server's own words, for example what is wrong with a field. Show it, with your own text as the fallback, and always your own text for a 5xx status. It is English for now: the app does not tell the API its language.
+
+Take an optional `http.Client` in the constructor and test with `MockClient`: method, path and body of each request, and how failures come out. See `recurring_service_test.dart`.
+
+## Cache
+
+Keep the server's last answer as raw JSON in `SharedPreferences`, under a versioned key such as `fork.recurring.v1`. A cache that cannot be read or written logs a warning and never throws.
+
+- `recurring_cache.dart`: one screen loads and saves it.
+- `category_cache.dart`: several screens share one instance.
+
+## Take care of
+
+- **Offline:** show the cached list with a hint and disable actions. See `recurring_screen.dart`.
+- **Hide amounts:** pass every amount through `MoneyMasker.mask` with `PrivacyProvider.hidden`, also in totals and dialogs.
+- **Amounts and dates:** format with `deviceLocale` (`device_locale.dart`), which follows the phone's region, unlike the texts.
+- **Confirmation:** ask before deleting, merging or changing many things. See `_delete` in `recurring_screen.dart`.
+- **States:** loading, empty, error and offline each need a view and a test.
+- **After an `await`:** check `mounted` before using `context` or `setState`.
+- **Pushed routes:** open screens with `BankSyncScope.route`, or the sync status in the title is missing. More entries do this already.
