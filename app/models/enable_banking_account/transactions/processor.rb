@@ -127,7 +127,7 @@ class EnableBankingAccount::Transactions::Processor
           next
         end
 
-        if sync_start_date && EnableBankingEntry::Processor.transaction_date(transaction_data, timezone) < sync_start_date
+        if sync_start_date && !EnableBankingEntry::Processor.undated_pending?(transaction_data) && EnableBankingEntry::Processor.transaction_date(transaction_data, timezone) < sync_start_date
           skipped_count += 1
           next
         end

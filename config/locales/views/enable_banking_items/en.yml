@@ -1,6 +1,8 @@
 ---
 en:
   enable_banking_items:
+    entries:
+      date_estimated: "Date estimated (bank sent none)"
     errors:
       api_error: "A communication error occurred with the bank."
       network_unreachable: "The banking service is temporarily unreachable. Please try again later."

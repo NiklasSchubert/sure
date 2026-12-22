@@ -88,6 +88,8 @@ de:
         other: "%{count} aus Enable Banking importierte Konten müssen noch eingerichtet werden"
       syncing: Sync läuft …
       update: Aktualisieren
+    entries:
+      date_estimated: Datum geschätzt (die Bank hat keines gesendet)
     errors:
       api_error: Bei der Kommunikation mit der Bank ist ein Fehler aufgetreten.
       network_unreachable: Der Bankdienst ist vorübergehend nicht erreichbar. Versuch es später noch einmal.

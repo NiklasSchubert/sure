@@ -261,6 +261,14 @@ class EnableBankingEntry::Processor
     data[:_pending] == true || unidentified_hold?(data)
   end
 
+  # True for a hold the ASPSP reports without any date, which some do until it books.
+  #
+  # @return [Boolean]
+  def self.undated_pending?(raw_transaction_data)
+    data = raw_transaction_data.with_indifferent_access
+    pending_payload?(data) && data.values_at(:booking_date, :value_date, :transaction_date).all?(&:blank?)
+  end
+
   # External id of the stored pending entry this payload settles, when the ASPSP
   # identifies it: the payload's own external_id, or its entry_reference when a
   # transaction_id assigned at booking changed the external_id.
@@ -538,6 +546,7 @@ class EnableBankingEntry::Processor
       end
 
       parts << data[:note] if data[:note].present?
+      parts << I18n.t("enable_banking_items.entries.date_estimated", locale: account.family.locale) if self.class.undated_pending?(data)
 
       parts.join("\n\n").presence
     end
@@ -864,11 +873,20 @@ class EnableBankingEntry::Processor
     end
 
     def date
+      return estimated_pending_date if self.class.undated_pending?(data)
+
       self.class.transaction_date(data, account&.family&.timezone)
     rescue ArgumentError, TypeError => e
       date_value = data[:booking_date] || data[:value_date] || data[:transaction_date]
       Rails.logger.error("Failed to parse Enable Banking transaction date '#{date_value}': #{e.message}")
       raise ArgumentError, "Unable to parse transaction date: #{date_value.inspect}"
+    end
+
+    # Keeps the first estimate on later syncs. Yesterday rather than today, because
+    # a hold dated after its booked transaction is never matched to it.
+    def estimated_pending_date
+      known_entry = account.entries.find_by(source: "enable_banking", external_id: external_id)
+      known_entry&.date || Time.current.in_time_zone(account.family.timezone).to_date.yesterday
     end
 
     def pending_payload?

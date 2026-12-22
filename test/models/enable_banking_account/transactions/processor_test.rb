@@ -50,6 +50,17 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     }
   end
 
+  test "an undated pending row is imported despite a sync_start_date" do
+    @enable_banking_item.update!(sync_start_date: 10.days.ago.to_date)
+    @enable_banking_account.update!(raw_transactions_payload: [ raw_pending_transaction(transaction_id: "undated").merge(value_date: nil) ])
+
+    result = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+
+    assert_equal 1, result[:imported]
+    assert_equal 0, result[:failed]
+    assert @account.entries.find_by!(external_id: "enable_banking_undated").transaction.pending?
+  end
+
   test "stored rows before sync_start_date are kept raw but not imported" do
     @enable_banking_item.update!(sync_start_date: 10.days.ago.to_date)
     old_row = raw_identifierless_transaction(amount: "40.00").merge(transaction_id: "old", booking_date: 30.days.ago.to_date.to_s)

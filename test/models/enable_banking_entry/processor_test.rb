@@ -1614,4 +1614,70 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     assert_equal rows.map { |r| EnableBankingEntry::Processor.compute_external_id(r) },
                  EnableBankingEntry::Processor.external_ids_for(rows)
   end
+
+  test "dates an undated pending transaction yesterday in the family's zone and says so in the notes" do
+    @family.update!(timezone: "Asia/Tokyo")
+
+    travel_to Time.utc(2026, 3, 9, 20) do # already March 10 in Tokyo
+      entry = process_transaction(undated_pending_transaction)
+
+      assert_equal Date.new(2026, 3, 9), entry.date
+      assert entry.transaction.pending?
+      assert_equal "Invented Bakery\n\n#{I18n.t("enable_banking_items.entries.date_estimated")}", entry.notes
+    end
+  end
+
+  test "writes the estimated date note in the family's language, whoever started the sync" do
+    @family.update!(locale: "de")
+    german_note = I18n.t("enable_banking_items.entries.date_estimated", locale: :de)
+
+    %i[en de].each do |sync_locale|
+      entry = I18n.with_locale(sync_locale) { process_transaction(undated_pending_transaction) }
+      assert_equal "Invented Bakery\n\n#{german_note}", entry.reload.notes, sync_locale
+    end
+  end
+
+  test "keeps the first estimated date when a later sync sends the hold again" do
+    first_seen = Time.utc(2026, 3, 9, 12)
+    entry = travel_to(first_seen) { process_transaction(undated_pending_transaction) }
+
+    travel_to first_seen + 3.days do
+      assert_no_difference("@account.entries.count") { process_transaction(undated_pending_transaction) }
+    end
+    assert_equal Date.new(2026, 3, 8), entry.reload.date
+  end
+
+  test "uses the date a pending transaction does have" do
+    entry = process_transaction(undated_pending_transaction.merge(value_date: "2026-03-02"))
+
+    assert_equal Date.new(2026, 3, 2), entry.date
+    assert_equal "Invented Bakery", entry.notes
+  end
+
+  test "still refuses a booked transaction without a date" do
+    booked = undated_pending_transaction.except(:_pending)
+
+    assert_no_difference "@account.entries.count" do
+      assert_raises(ArgumentError) { process_transaction(booked) }
+    end
+  end
+
+  private
+
+    def undated_pending_transaction
+      {
+        transaction_id: "undated_hold",
+        booking_date: nil,
+        value_date: "",
+        transaction_amount: { amount: "7.40", currency: "EUR" },
+        creditor: { name: "Invented Bakery" },
+        credit_debit_indicator: "DBIT",
+        remittance_information: [ "Invented Bakery" ],
+        _pending: true
+      }
+    end
+
+    def process_transaction(transaction)
+      EnableBankingEntry::Processor.new(transaction, enable_banking_account: @enable_banking_account).process
+    end
 end
