@@ -51,17 +51,81 @@ void main() {
     expect(updated['status'], 'inactive');
   });
 
-  test('deletes with a DELETE', () async {
-    late http.Request sent;
-    final client = MockClient((request) async {
-      sent = request;
-      return json({'message': 'Recurring transaction deleted successfully'});
+  group('delete', () {
+    Future<List<String>> deleteWith(http.Response Function(http.Request) answer) async {
+      final requests = <String>[];
+      final client = MockClient((request) async {
+        requests.add('${request.method} ${request.url.path}');
+        return answer(request);
+      });
+      await RecurringService(client: client).delete(accessToken: 't', id: 'r1');
+      return requests;
+    }
+
+    test('uses the endpoint that keeps detection from bringing a series back', () async {
+      final requests = await deleteWith((_) => json({'message': 'deleted'}));
+
+      expect(requests, ['DELETE /api/v1/declared_bills/r1']);
     });
 
-    await RecurringService(client: client).delete(accessToken: 't', id: 'r1');
+    test('falls back to the older endpoint on a server without the new one', () async {
+      final requests = await deleteWith(
+        (request) => request.url.path.contains('declared_bills')
+            ? json({'status': 404, 'error': 'Not Found'}, 404)
+            : json({'message': 'deleted'}),
+      );
 
-    expect(sent.method, 'DELETE');
-    expect(sent.url.path, '/api/v1/recurring_transactions/r1');
+      expect(requests, [
+        'DELETE /api/v1/declared_bills/r1',
+        'DELETE /api/v1/recurring_transactions/r1',
+      ]);
+    });
+
+    test('does not try again when the series is gone', () async {
+      var requestCount = 0;
+      final deletion = deleteWith((_) {
+        requestCount++;
+        return json({'error': 'record_not_found'}, 404);
+      });
+
+      await expectLater(deletion, throwsA(isA<ForkApiException>()));
+      expect(requestCount, 1);
+    });
+  });
+
+  group('bills', () {
+    late http.Request sent;
+    final service = RecurringService(
+      client: MockClient((request) async {
+        sent = request;
+        return json({'id': 'r1'});
+      }),
+    );
+
+    test('are loaded with a GET', () async {
+      final bill = await service.fetchBill(accessToken: 't', id: 'r1');
+
+      expect('${sent.method} ${sent.url.path}', 'GET /api/v1/declared_bills/r1');
+      expect(bill, {'id': 'r1'});
+    });
+
+    test('are created with a POST', () async {
+      await service.createBill(accessToken: 't', fields: {'name': 'Rent', 'amount': '950.5'});
+
+      expect('${sent.method} ${sent.url.path}', 'POST /api/v1/declared_bills');
+      expect(jsonDecode(sent.body), {
+        'declared_bill': {'name': 'Rent', 'amount': '950.5'},
+      });
+    });
+
+    test('are changed with a PATCH', () async {
+      await service.updateBill(accessToken: 't', id: 'r1', fields: {'category_id': null});
+
+      expect('${sent.method} ${sent.url.path}', 'PATCH /api/v1/declared_bills/r1');
+      expect(jsonDecode(sent.body), {
+        'declared_bill': {'category_id': null},
+      });
+    });
   });
 
   group('mark as recurring', () {

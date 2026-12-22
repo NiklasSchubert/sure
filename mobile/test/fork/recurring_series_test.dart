@@ -39,7 +39,7 @@ void main() {
       'merchant': {'id': 'm1', 'name': 'Netflix'},
     });
 
-    expect(parsed.displayName, 'Netflix');
+    expect(parsed.displayName, 'NETFLIX.COM');
     expect(parsed.accountName, 'Checking');
     expect(parsed.autopay, isTrue);
     expect(parsed.amountCents, 1299);
@@ -47,9 +47,13 @@ void main() {
     expect(parsed.isIncome, isFalse);
   });
 
-  test('falls back to the series name without a merchant', () {
-    final parsed = RecurringSeries.fromJson({'id': 'r1', 'name': 'Rent', 'merchant': null});
-    expect(parsed.displayName, 'Rent');
+  test('a detected series without a name goes by its merchant', () {
+    final parsed = RecurringSeries.fromJson({
+      'id': 'r1',
+      'name': null,
+      'merchant': {'id': 'm1', 'name': 'Netflix'},
+    });
+    expect(parsed.displayName, 'Netflix');
   });
 
   test('income is recognised by bill type or a negative amount', () {

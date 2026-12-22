@@ -104,7 +104,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | List of recurring transactions with what is due | yes | native | | fork | no | maybe |
 | Pause, resume, delete | yes | native | | fork | no | maybe |
 | Upcoming occurrences; mark paid, skip, snooze, reopen, change amount | yes | native | P1 | fork | no | maybe |
-| Create and edit with a schedule | partly, no recurrence rules, few editable fields | open | P2 | | – | |
+| Create and edit with a schedule | yes | native | P2 | fork | no | maybe |
 | Confirm or dismiss suggestions | partly, setting the status to active confirms, no dismissing | open | P3 | | – | |
 | Match payments, confirm or reject a match | no | open | P3 | | – | |
 | Calendar, paycheck plan and history | no | open | | | – | |

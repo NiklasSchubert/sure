@@ -1,3 +1,5 @@
+import 'recurring_schedule.dart';
+
 class RecurringSeries {
   static const _dormantStatuses = {'paused', 'inactive'};
 
@@ -13,6 +15,7 @@ class RecurringSeries {
   final bool autopay;
   final String? accountName;
   final String? merchantName;
+  final RecurringSchedule? schedule;
 
   const RecurringSeries({
     required this.id,
@@ -26,6 +29,7 @@ class RecurringSeries {
     this.autopay = false,
     this.accountName,
     this.merchantName,
+    this.schedule,
   });
 
   factory RecurringSeries.fromJson(Map<String, dynamic> json) {
@@ -46,10 +50,12 @@ class RecurringSeries {
       autopay: json['autopay'] == true,
       accountName: account is Map ? account['name']?.toString() : null,
       merchantName: merchant is Map ? merchant['name']?.toString() : null,
+      schedule: RecurringSchedule.fromSeries(json),
     );
   }
 
-  String get displayName => merchantName ?? name;
+  /// A detected series carries only a merchant until someone names it.
+  String get displayName => name.isEmpty ? merchantName ?? '' : name;
 
   bool get isIncome => billType == 'income' || (amountCents ?? 0) < 0;
 

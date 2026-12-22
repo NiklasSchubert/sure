@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -12,8 +10,11 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
+import 'bank_sync_scope.dart';
 import 'device_locale.dart';
 import 'recurring_cache.dart';
+import 'recurring_form_screen.dart';
+import 'recurring_minor_units.dart';
 import 'recurring_series.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
@@ -42,6 +43,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
   late final RecurringCache _cache = widget.cache ?? RecurringCache();
 
   List<Map<String, dynamic>> _rawSeries = const [];
+
+  // Counts loads and local changes, so that a load older than what is shown
+  // can be told apart
+  int _step = 0;
+  int _shownStep = 0;
+  Future<void> _cacheWrites = Future.value();
   bool _isLoading = true;
   bool _isOffline = false;
   bool _isBusy = false;
@@ -83,13 +90,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
     }
 
     try {
-      final fetched = await _service.fetchAll(accessToken: token);
-      await _cache.save(fetched);
-      if (!mounted) return;
-      setState(() {
-        _rawSeries = fetched;
-        _isOffline = false;
-      });
+      await _load(token);
+      if (mounted) setState(() => _isOffline = false);
     } on ForkApiException catch (e) {
       if (!mounted) return;
       setState(() => _isOffline = e.isNetworkError);
@@ -99,26 +101,44 @@ class _RecurringScreenState extends State<RecurringScreen> {
     }
   }
 
+  Future<void> _load(String token) async {
+    while (mounted) {
+      final startedAt = ++_step;
+      final fetched = await _service.fetchAll(accessToken: token);
+      if (!mounted) return;
+
+      final isOutdated = startedAt < _shownStep;
+      if (isOutdated) continue;
+      return _show(fetched, step: startedAt);
+    }
+  }
+
   Future<void> _replaceSeries(
     List<Map<String, dynamic>> Function(List<Map<String, dynamic>>) change,
-  ) async {
-    final next = change(_rawSeries);
-    await _cache.save(next);
-    if (!mounted) return;
-    setState(() => _rawSeries = next);
+  ) {
+    return _show(change(_rawSeries), step: ++_step);
+  }
+
+  Future<void> _show(List<Map<String, dynamic>> series, {required int step}) {
+    _rawSeries = series;
+    _shownStep = step;
+    if (mounted) setState(() {});
+    return _cacheWrites = _cacheWrites.then((_) => _cache.save(series));
   }
 
   Future<void> _runAction(Future<void> Function(String token) action) async {
-    final token = await _accessToken();
-    if (token == null) return;
+    if (_isBusy || !mounted) return;
 
     setState(() => _isBusy = true);
     try {
+      final token = await _accessToken();
+      if (token == null) return;
       await action(token);
     } on ForkApiException catch (e) {
       if (!mounted) return;
-      setState(() => _isOffline = e.isNetworkError);
       _showFailure(e, RecurringStrings.of(context).actionFailed);
+      // The change may have been made although its answer got lost
+      if (!e.isUnauthorized) await _refresh();
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -135,6 +155,53 @@ class _RecurringScreenState extends State<RecurringScreen> {
         (all) => [for (final s in all) s['id'] == series.id ? updated : s],
       );
     });
+  }
+
+  Future<void> _create({required bool isIncome}) {
+    return _openForm(
+      (onMaybeSaved) => RecurringFormScreen.create(
+        isIncome: isIncome,
+        onSaved: _showSaved,
+        onMaybeSaved: onMaybeSaved,
+        service: _service,
+        accessTokenLoader: widget.accessTokenLoader,
+        clock: widget.clock,
+      ),
+    );
+  }
+
+  Future<void> _edit(RecurringSeries series) {
+    return _openForm(
+      (onMaybeSaved) => RecurringFormScreen.edit(
+        seriesId: series.id,
+        isIncome: series.isIncome,
+        onSaved: _showSaved,
+        onMaybeSaved: onMaybeSaved,
+        service: _service,
+        accessTokenLoader: widget.accessTokenLoader,
+        clock: widget.clock,
+      ),
+    );
+  }
+
+  Future<void> _openForm(RecurringFormScreen Function(VoidCallback onMaybeSaved) buildForm) async {
+    final isAlreadyLeaving = ModalRoute.of(context)?.isCurrent == false;
+    if (isAlreadyLeaving) return;
+
+    var mayHaveUnseenChanges = false;
+    final form = buildForm(() => mayHaveUnseenChanges = true);
+    await Navigator.push(context, BankSyncScope.route<void>(context, (_) => form));
+    if (mayHaveUnseenChanges && mounted) await _refresh();
+  }
+
+  void _showSaved(Map<String, dynamic> saved) {
+    _replaceSeries(
+      (all) => [
+        for (final s in all)
+          if (s['id'] != saved['id']) s,
+        saved,
+      ],
+    );
   }
 
   Future<void> _delete(RecurringSeries series) async {
@@ -177,6 +244,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     _SeriesRow row(RecurringSeries s) => _SeriesRow(
           series: s,
           actionsEnabled: actionsEnabled,
+          onEdit: () => _edit(s),
           onPauseOrResume: () => _setStatus(s, s.isActive ? 'inactive' : 'active'),
           onDelete: () => _delete(s),
         );
@@ -184,7 +252,21 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final showsSpinner = _isLoading && _rawSeries.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
+      appBar: AppBar(
+        title: SyncStatusTitle(title: strings.title),
+        actions: [
+          PopupMenuButton<bool>(
+            icon: const Icon(Icons.add),
+            tooltip: strings.add,
+            enabled: actionsEnabled && !showsSpinner,
+            onSelected: (isIncome) => _create(isIncome: isIncome),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: false, child: Text(strings.newBill)),
+              PopupMenuItem(value: true, child: Text(strings.newIncome)),
+            ],
+          ),
+        ],
+      ),
       body: showsSpinner
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -213,12 +295,6 @@ class _RecurringScreenState extends State<RecurringScreen> {
             ),
     );
   }
-}
-
-String _formatCents(int cents, String currency) {
-  final formatter = NumberFormat.simpleCurrency(locale: deviceLocale, name: currency);
-  final minorUnits = pow(10, formatter.decimalDigits ?? 2);
-  return formatter.format(cents / minorUnits);
 }
 
 class _OfflineHint extends StatelessWidget {
@@ -265,7 +341,7 @@ class _DueHeader extends StatelessWidget {
 
     final totals = [
       for (final MapEntry(key: currency, value: cents) in centsByCurrency.entries)
-        MoneyMasker.mask(_formatCents(cents, currency), hidden: hideAmounts),
+        MoneyMasker.mask(formatMinorUnits(cents, currency), hidden: hideAmounts),
     ];
 
     return Container(
@@ -321,17 +397,19 @@ class _Section extends StatelessWidget {
   }
 }
 
-enum _RowAction { pauseOrResume, delete }
+enum _RowAction { edit, pauseOrResume, delete }
 
 class _SeriesRow extends StatelessWidget {
   final RecurringSeries series;
   final bool actionsEnabled;
+  final VoidCallback onEdit;
   final VoidCallback onPauseOrResume;
   final VoidCallback onDelete;
 
   const _SeriesRow({
     required this.series,
     required this.actionsEnabled,
+    required this.onEdit,
     required this.onPauseOrResume,
     required this.onDelete,
   });
@@ -347,32 +425,48 @@ class _SeriesRow extends StatelessWidget {
         nextDate == null ? strings.noNextDate : DateFormat.MMMEd(deviceLocale).format(nextDate);
     final subtitle = [nextDateText, series.accountName].whereType<String>().join(' · ');
 
+    final schedule = series.schedule;
+    final subtitleStyle = TextStyle(color: palette.textSecondary);
+
     final cents = series.amountCents;
     // Display convention of the transaction list: money in positive, money out negative
     final amountText = cents == null
         ? series.amountText
-        : _formatCents(-cents, series.currency);
+        : formatMinorUnits(-cents, series.currency);
     final trend = series.isIncome ? MoneyTrend.inflow : MoneyTrend.outflow;
 
     return ListTile(
       title: Text(series.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Row(
+      onTap: actionsEnabled ? onEdit : null,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Flexible(
-            child: Text(
-              subtitle,
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: subtitleStyle,
+                ),
+              ),
+              if (series.autopay) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: strings.autopay,
+                  child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
+                ),
+              ],
+            ],
+          ),
+          if (schedule != null)
+            Text(
+              strings.scheduleText(schedule),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: palette.textSecondary),
+              style: subtitleStyle,
             ),
-          ),
-          if (series.autopay) ...[
-            const SizedBox(width: 6),
-            Tooltip(
-              message: strings.autopay,
-              child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
-            ),
-          ],
         ],
       ),
       trailing: Row(
@@ -386,10 +480,12 @@ class _SeriesRow extends StatelessWidget {
           PopupMenuButton<_RowAction>(
             enabled: actionsEnabled,
             onSelected: (action) => switch (action) {
+              _RowAction.edit => onEdit(),
               _RowAction.pauseOrResume => onPauseOrResume(),
               _RowAction.delete => onDelete(),
             },
             itemBuilder: (context) => [
+              PopupMenuItem(value: _RowAction.edit, child: Text(strings.edit)),
               PopupMenuItem(
                 value: _RowAction.pauseOrResume,
                 child: Text(series.isActive ? strings.pause : strings.resume),

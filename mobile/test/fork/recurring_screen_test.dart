@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,14 +7,25 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/bank_sync_controller.dart';
+import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/recurring_cache.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/providers/accounts_provider.dart';
+import 'package:sure_mobile/providers/categories_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
+import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
+
+class _NoCategoriesProvider extends CategoriesProvider {
+  @override
+  Future<void> fetchCategories({required String accessToken}) async {}
+}
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -78,8 +90,21 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<PrivacyProvider>(
-        create: (_) => PrivacyProvider(initialHidden: false),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: false)),
+          ChangeNotifierProvider(create: (_) => AccountsProvider()),
+          ChangeNotifierProvider<CategoriesProvider>(create: (_) => _NoCategoriesProvider()),
+          ChangeNotifierProvider(
+            create: (_) => BankSyncController(
+              service: BankSyncService(),
+              accessToken: () async => null,
+              refreshData: () async {},
+              isOnline: () => false,
+            ),
+          ),
+          ChangeNotifierProvider(create: (_) => SurePullClock(SyncService())),
+        ],
         child: MaterialApp(
           theme: SureTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -111,6 +136,28 @@ void main() {
 
     // Gym 30.00 + Netflix 12.99; salary is income, insurance is too far out
     expect(find.text('€42.99'), findsOneWidget);
+  });
+
+  testWidgets('shows forints and dinars at the scale the server sends', (tester) async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({
+          'recurring_transactions': [
+            {...seriesJson('h', name: 'Rezsi', next: '2026-12-04', cents: 12500), 'currency': 'HUF'},
+            {...seriesJson('d', name: 'Struja', next: '2026-12-04', cents: 150050), 'currency': 'RSD'},
+          ],
+          'pagination': {'page': 1, 'total_pages': 1},
+        }),
+        200,
+        headers: _jsonHeaders,
+      ),
+    );
+    await pumpScreen(tester, client);
+
+    // Each once in the header and once in its row
+    expect(find.textContaining('12,500'), findsNWidgets(2));
+    expect(find.textContaining('12,500.'), findsNothing);
+    expect(find.textContaining('1,500.50'), findsNWidgets(2));
   });
 
   testWidgets('pauses and resumes a series', (tester) async {
@@ -164,5 +211,270 @@ void main() {
       find.byWidgetPredicate((w) => w is PopupMenuButton),
     );
     expect(menus.every((menu) => !menu.enabled), isTrue);
+
+    await tester.tap(find.text('Netflix'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit bill'), findsNothing);
+  });
+
+  group('with a server that can edit bills', () {
+    // Netflix as the list shows it, plus what only its form needs
+    final netflix = {
+      ...serverList[1],
+      'expected_day_of_month': 4,
+      'recurrence_rules': <Object>[],
+      'display_name': 'Netflix',
+      'amount_decimal': '12.99',
+      'next_due_date': '2026-12-04',
+      'frequency_preset': 'monthly',
+      'frequency_day_of_month': 4,
+    };
+    late List<String> writes;
+    setUp(() => writes = []);
+
+    MockClient billClient() {
+      return MockClient((request) async {
+        if (request.url.path == '/api/v1/recurring_transactions') {
+          return http.Response(
+            jsonEncode({
+              'recurring_transactions': [netflix],
+              'pagination': {'page': 1, 'total_pages': 1},
+            }),
+            200,
+            headers: _jsonHeaders,
+          );
+        }
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode(netflix), 200, headers: _jsonHeaders);
+        }
+
+        writes.add('${request.method} ${request.url.path}');
+        if (request.method == 'DELETE') return http.Response('{}', 200, headers: _jsonHeaders);
+        final fields = (jsonDecode(request.body) as Map)['declared_bill'] as Map;
+        final isNew = request.method == 'POST';
+        final saved = {...netflix, 'name': fields['name'], if (isNew) 'id': 'r9'};
+        return http.Response(jsonEncode(saved), isNew ? 201 : 200, headers: _jsonHeaders);
+      });
+    }
+
+    Future<List<Object?>> cachedNames() async =>
+        [for (final series in await RecurringCache().load() ?? const []) series['name']];
+
+    testWidgets('shows the schedule and updates list and cache after an edit', (tester) async {
+      await pumpScreen(tester, billClient());
+      expect(find.text('Monthly on the 4th'), findsOneWidget);
+
+      await tester.tap(find.text('Netflix'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit bill'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Films');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(writes, ['PATCH /api/v1/declared_bills/r2']);
+      expect(find.text('Films'), findsOneWidget);
+      expect(find.text('Netflix'), findsNothing);
+      expect(await cachedNames(), ['Films']);
+    });
+
+    testWidgets('adds a new bill to list and cache', (tester) async {
+      await pumpScreen(tester, billClient());
+
+      await tester.tap(find.byTooltip('Add'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New bill'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Rent');
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '950');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(writes, ['POST /api/v1/declared_bills']);
+      expect(find.text('Rent'), findsOneWidget);
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(await cachedNames(), ['Netflix', 'Rent']);
+    });
+
+    group('a load older than a local change', () {
+      late List<Completer<http.Response>> loads;
+      late List<Object> onServer;
+      setUp(() {
+        loads = [];
+        onServer = [netflix];
+      });
+
+      http.Response list(List<Object> series) => http.Response(
+            jsonEncode({
+              'recurring_transactions': series,
+              'pagination': {'page': 1, 'total_pages': 1},
+            }),
+            200,
+            headers: _jsonHeaders,
+          );
+
+      // Loads after the first wait until the test answers them
+      http.Client slowLoads(http.Response Function(http.Request) onWrite) {
+        var isFirstLoad = true;
+        return MockClient((request) async {
+          if (request.method != 'GET') return onWrite(request);
+          if (request.url.path != '/api/v1/recurring_transactions') {
+            return http.Response(jsonEncode(netflix), 200, headers: _jsonHeaders);
+          }
+          if (isFirstLoad) {
+            isFirstLoad = false;
+            return list(onServer);
+          }
+          loads.add(Completer());
+          return loads.last.future;
+        });
+      }
+
+      Future<void> startRefresh(WidgetTester tester) async {
+        tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(loads, hasLength(1));
+      }
+
+      Future<void> settle(WidgetTester tester) async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+      }
+
+      testWidgets('does not undo a save and loads again', (tester) async {
+        final films = {...netflix, 'name': 'Films'};
+        await pumpScreen(
+          tester,
+          slowLoads((_) => http.Response(jsonEncode(films), 200, headers: _jsonHeaders)),
+        );
+        await startRefresh(tester);
+
+        await tester.tap(find.text('Netflix'));
+        await settle(tester);
+        await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Films');
+        await tester.tap(find.text('Save'));
+        await settle(tester);
+        expect(find.text('Films'), findsOneWidget);
+
+        loads.first.complete(list([netflix]));
+        await settle(tester);
+        expect(find.text('Films'), findsOneWidget);
+        expect(await cachedNames(), ['Films']);
+        expect(loads, hasLength(2));
+
+        final rent = {...netflix, 'id': 'r9', 'name': 'Rent'};
+        loads.last.complete(list([films, rent]));
+        await tester.pumpAndSettle();
+        expect(find.text('Rent'), findsOneWidget);
+        expect(await cachedNames(), ['Films', 'Rent']);
+      });
+
+      testWidgets('does not bring a deleted series back', (tester) async {
+        await pumpScreen(
+          tester,
+          slowLoads((_) => http.Response('{}', 200, headers: _jsonHeaders)),
+        );
+        await startRefresh(tester);
+
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await settle(tester);
+        await tester.tap(find.text('Delete'));
+        await settle(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await settle(tester);
+
+        loads.first.complete(list([netflix]));
+        await settle(tester);
+        expect(find.text('Netflix'), findsNothing);
+        expect(await cachedNames(), isEmpty);
+
+        loads.last.complete(list([]));
+        await tester.pumpAndSettle();
+      });
+    });
+
+    testWidgets('a pause whose answer got lost still shows', (tester) async {
+      var current = {...netflix};
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH') {
+          current = {...netflix, 'status': 'inactive'};
+          return http.Response('', 504);
+        }
+        return http.Response(
+          jsonEncode({
+            'recurring_transactions': [current],
+            'pagination': {'page': 1, 'total_pages': 1},
+          }),
+          200,
+          headers: _jsonHeaders,
+        );
+      });
+      await pumpScreen(tester, client);
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pause'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not update the recurring transaction'), findsOneWidget);
+      expect(find.text('Paused (1)'), findsOneWidget);
+    });
+
+    testWidgets('closing the form after a lost answer loads the list again', (tester) async {
+      var current = {...netflix};
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH') {
+          current = {...netflix, 'name': 'Films'};
+          throw http.ClientException('offline');
+        }
+        final isList = request.url.path == '/api/v1/recurring_transactions';
+        final body = isList
+            ? {
+                'recurring_transactions': [current],
+                'pagination': {'page': 1, 'total_pages': 1},
+              }
+            : current;
+        return http.Response(jsonEncode(body), 200, headers: _jsonHeaders);
+      });
+      await pumpScreen(tester, client);
+
+      await tester.tap(find.text('Netflix'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Films');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Films'), findsOneWidget);
+      expect(find.text('Netflix'), findsNothing);
+      expect(await cachedNames(), ['Films']);
+    });
+
+    testWidgets('the row menu edits and deletes', (tester) async {
+      await pumpScreen(tester, billClient());
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit bill'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(writes, ['DELETE /api/v1/declared_bills/r2']);
+      expect(find.text('Netflix'), findsNothing);
+      expect(await cachedNames(), isEmpty);
+    });
   });
 }
