@@ -129,8 +129,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 
 | Feature | API | App | Package | Source | Reviewed by user | Upstream candidate |
 |---|---|---|---|---|---|---|
-| Categories: create | yes | open | | | – | |
-| Categories: edit, delete with replacement, merge | no | open | P4 | | – | |
+| Categories: create | yes | native | P4 | fork | no | maybe |
+| Categories: edit, delete with replacement, merge | yes | native | P4 | fork | no | maybe |
 | Categories: add defaults, lock, delete all | no | open | | | – | |
 | Tags: create, edit, delete | partly, delete has no replacement | open | P6 | | – | |
 | Merchants: edit, delete, merge, logos | partly, logos only | open | P5 | | – | |
@@ -213,7 +213,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Transfers:** list and setting for automatic matches; edit or remove a transfer (P11); mark a transfer as recurring
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting (P3); AI review and smart fill; calendar feed
 - **Budgets:** create a budget for a month (P7), rollover per category (P7), sharing, personal and household budgets
-- **Categories:** create (P4), add defaults, lock, delete all
+- **Categories:** add defaults, lock, delete all
 - **Merchants:** create by hand (P5), improve with AI
 - **Rules:** delete (P17), groups, reset the AI cache
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)

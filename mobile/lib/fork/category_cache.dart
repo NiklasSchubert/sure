@@ -10,12 +10,19 @@ import '../services/log_service.dart';
 class CategoryCache {
   static const _prefsKey = 'fork.categories.v1';
 
+  /// CategoriesProvider loads this many categories and no further page.
+  static const providerPageSize = 100;
+
   static final CategoryCache instance = CategoryCache();
 
   List<models.Category> _categories = const [];
   String? _lastWritten;
 
   List<models.Category> get categories => _categories;
+
+  /// Deletions and merges whose answer got lost, so they may have happened:
+  /// what takes the place of each category, null for nothing.
+  Map<String, models.Category?> unconfirmedReplacements = const {};
 
   Future<void> load() async {
     try {
@@ -37,18 +44,27 @@ class CategoryCache {
     }
   }
 
+  /// Keeps what the provider holds, unless that is less than what is known:
+  /// nothing before it loaded, or only the first page.
   Future<void> save(List<models.Category> categories) async {
-    if (categories.isEmpty) return;
+    final isFirstPageOnly =
+        categories.length == providerPageSize && _categories.length > providerPageSize;
+    if (categories.isEmpty || isFirstPageOnly) return;
+    await replace(categories);
+  }
 
+  Future<void> replace(List<models.Category> categories) async {
     _categories = List.unmodifiable(categories);
     final encoded = jsonEncode(categories.map(toJson).toList());
     if (encoded == _lastWritten) return;
+    // Set first, so that of two writes at once the later one is not skipped
+    _lastWritten = encoded;
 
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefsKey, encoded);
-      _lastWritten = encoded;
     } catch (e) {
+      _lastWritten = null;
       LogService.instance.warning(
         'CategoryCache',
         'Could not persist categories: ${e.runtimeType}',

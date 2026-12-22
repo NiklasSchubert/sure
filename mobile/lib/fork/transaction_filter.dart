@@ -113,6 +113,21 @@ class TransactionFilter {
     );
   }
 
+  /// Without the categories that no longer exist, which nothing could match.
+  TransactionFilter keepingCategories(Set<String> existingIds) {
+    return TransactionFilter(
+      date: date,
+      accountIds: accountIds,
+      categoryIds: categoryIds.intersection({...existingIds, uncategorizedId}),
+      includeSubcategories: includeSubcategories,
+      types: types,
+      minAmount: minAmount,
+      maxAmount: maxAmount,
+      tagIds: tagIds,
+      pendingOnly: pendingOnly,
+    );
+  }
+
   bool matches(
     Transaction transaction, {
     required TransactionMeta meta,

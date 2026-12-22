@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
 import 'category_avatar.dart';
+import 'category_hierarchy.dart';
 import 'strings/category_strings.dart';
 
 /// A [category] of null means the user picked "Uncategorized".
@@ -18,6 +19,7 @@ Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
   String? selectedCategoryId,
+  bool offersUncategorized = true,
 }) {
   return showModalBottomSheet<CategoryChoice>(
     context: context,
@@ -26,6 +28,7 @@ Future<CategoryChoice?> showCategoryPicker(
     builder: (context) => _CategoryPickerSheet(
       categories: categories,
       selectedCategoryId: selectedCategoryId,
+      offersUncategorized: offersUncategorized,
     ),
   );
 }
@@ -33,10 +36,12 @@ Future<CategoryChoice?> showCategoryPicker(
 class _CategoryPickerSheet extends StatefulWidget {
   final List<models.Category> categories;
   final String? selectedCategoryId;
+  final bool offersUncategorized;
 
   const _CategoryPickerSheet({
     required this.categories,
     required this.selectedCategoryId,
+    required this.offersUncategorized,
   });
 
   @override
@@ -46,24 +51,11 @@ class _CategoryPickerSheet extends StatefulWidget {
 class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
   String _query = '';
 
-  List<models.Category> _orderedCategories() {
-    final byName = [...widget.categories]
-      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final parents = byName.where((c) => c.parent == null);
-
-    return [
-      for (final parent in parents) ...[
-        parent,
-        ...byName.where((c) => c.parent?.id == parent.id),
-      ],
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final strings = CategoryStrings.of(context);
     final needle = _query.trim().toLowerCase();
-    final visible = _orderedCategories()
+    final visible = orderedByHierarchy(widget.categories)
         .where((c) => c.displayName.toLowerCase().contains(needle))
         .toList();
     final maxHeight = MediaQuery.of(context).size.height * 0.75;
@@ -83,7 +75,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
               onChanged: (value) => setState(() => _query = value),
             ),
           ),
-          if (needle.isEmpty)
+          if (needle.isEmpty && widget.offersUncategorized)
             ListTile(
               leading: const CategoryAvatar(category: null, size: 36),
               title: Text(strings.uncategorized),
@@ -99,7 +91,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
               itemCount: visible.length,
               itemBuilder: (context, index) {
                 final category = visible[index];
-                final isChild = category.parent != null;
+                final isChild = hasParentIn(widget.categories, category);
                 return ListTile(
                   contentPadding: EdgeInsets.only(
                     left: isChild ? 40 : 16,

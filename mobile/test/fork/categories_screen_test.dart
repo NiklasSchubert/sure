@@ -1,0 +1,607 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/bank_sync_controller.dart';
+import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/categories_screen.dart';
+import 'package:sure_mobile/fork/category_cache.dart';
+import 'package:sure_mobile/fork/category_change_publisher.dart';
+import 'package:sure_mobile/fork/category_edit_service.dart';
+import 'package:sure_mobile/fork/category_form_screen.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/category.dart' as models;
+import 'package:sure_mobile/services/sync_service.dart';
+import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../support/category_fakes.dart';
+
+class _RecordingPublisher extends CategoryChangePublisher {
+  final List<CategoryReplacements> published = [];
+
+  _RecordingPublisher({
+    required super.categoriesProvider,
+    required super.cache,
+  }) : super(transactionsProvider: FakeTransactionsProvider([]), database: FakeDatabase([]));
+
+  @override
+  Future<void> publish({
+    required String accessToken,
+    required List<models.Category> categories,
+    required CategoryReplacements replacements,
+  }) {
+    published.add(replacements);
+    return super.publish(
+      accessToken: accessToken,
+      categories: categories,
+      replacements: replacements,
+    );
+  }
+}
+
+Map<String, dynamic> _category(
+  String id,
+  String name, {
+  Map<String, dynamic>? parent,
+  int subcategories = 0,
+  String color = '#e99537',
+}) {
+  return {
+    'id': id,
+    'name': name,
+    'color': color,
+    'icon': 'shapes',
+    'parent': parent,
+    'subcategories_count': subcategories,
+  };
+}
+
+http.Response _json(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+
+/// Answers like the server, and lets a test answer the writes.
+class _Server {
+  List<Map<String, dynamic>> categories = [
+    _category('food', 'Food', subcategories: 1),
+    _category('groceries', 'Groceries', parent: {'id': 'food', 'name': 'Food'}),
+    _category('travel', 'Travel'),
+  ];
+  final List<http.Request> writes = [];
+  FutureOr<http.Response> Function(http.Request) onWrite = (_) => http.Response('', 204);
+
+  /// Answers instead of the category list when set.
+  FutureOr<http.Response> Function()? onList;
+
+  void remove(String id) => categories = categories.where((c) => c['id'] != id).toList();
+
+  http.Response list() => _json({
+        'categories': categories,
+        'pagination': {'page': 1, 'total_pages': 1},
+      });
+
+  late final client = MockClient((request) async {
+    if (request.method != 'GET') {
+      writes.add(request);
+      return onWrite(request);
+    }
+    if (request.url.path.endsWith('/transactions')) {
+      return _json({
+        'transactions': <Object>[],
+        'pagination': {'total_count': 7},
+      });
+    }
+    return onList?.call() ?? list();
+  });
+}
+
+void main() {
+  late _Server server;
+  late CategoryCache cache;
+  late FakeCategoriesProvider categoriesProvider;
+  late _RecordingPublisher publisher;
+  late BankSyncController bankSync;
+  late SurePullClock surePull;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    server = _Server();
+    cache = CategoryCache();
+    categoriesProvider = FakeCategoriesProvider([])
+      ..categories = server.categories.map(models.Category.fromJson).toList();
+    publisher = _RecordingPublisher(categoriesProvider: categoriesProvider, cache: cache);
+    bankSync = BankSyncController(
+      service: BankSyncService(),
+      accessToken: () async => null,
+      refreshData: () async {},
+      isOnline: () => false,
+    );
+    surePull = SurePullClock(SyncService());
+  });
+
+  tearDown(() {
+    bankSync.dispose();
+    surePull.dispose();
+  });
+
+  Future<void> pumpScreen(WidgetTester tester, [http.Client? client]) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SureTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: bankSync),
+            ChangeNotifierProvider.value(value: surePull),
+          ],
+          child: CategoriesScreen(
+            service: CategoryEditService(client: client ?? server.client),
+            cache: cache,
+            publisher: publisher,
+            accessTokenLoader: () async => 'token',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder deleteButtonOf(String name) => find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+        matching: find.byTooltip('Delete'),
+      );
+
+  Finder dialogText(String text) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.textContaining(text));
+
+  testWidgets('lists subcategories below their parent and searches', (tester) async {
+    await pumpScreen(tester);
+
+    final tops = [
+      for (final name in ['Food', 'Groceries', 'Travel']) tester.getTopLeft(find.text(name)),
+    ];
+    expect(tops[0].dy, lessThan(tops[1].dy));
+    expect(tops[1].dy, lessThan(tops[2].dy));
+    expect(tops[1].dx, greaterThan(tops[0].dx));
+
+    await tester.enterText(find.byType(TextField), 'trav');
+    await tester.pump();
+    expect(find.text('Travel'), findsOneWidget);
+    expect(find.text('Food'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'nothing like it');
+    await tester.pump();
+    expect(find.text('No categories found'), findsOneWidget);
+  });
+
+  testWidgets('creates a category', (tester) async {
+    final created = _category('new', 'Hobby');
+    server.onWrite = (_) {
+      server.categories = [...server.categories, created];
+      return _json(created, 201);
+    };
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('New category'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Enter a name'), findsOneWidget);
+    expect(server.writes, isEmpty);
+
+    await tester.enterText(find.byType(TextFormField).first, ' Hobby ');
+    await tester.tap(find.byTooltip('#61c9ea'));
+    await tester.tap(find.text('Icon'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('ambulance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.method, 'POST');
+    expect(jsonDecode(server.writes.single.body), {
+      'category': {'name': 'Hobby', 'color': '#61c9ea', 'icon': 'ambulance', 'parent_id': null},
+    });
+    expect(find.byType(CategoryFormScreen), findsNothing);
+    expect(find.text('Hobby'), findsOneWidget);
+    expect(publisher.published.single.keys, ['new']);
+  });
+
+  testWidgets('a subcategory can lose its parent', (tester) async {
+    server.onWrite = (_) => _json(_category('groceries', 'Groceries'));
+    await pumpScreen(tester);
+
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('#e99537'), findsNothing);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('None').last);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('#e99537'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final body = jsonDecode(server.writes.single.body)['category'] as Map;
+    expect(server.writes.single.method, 'PATCH');
+    expect(body['parent_id'], isNull);
+    expect(body.containsKey('parent_id'), isTrue);
+  });
+
+  testWidgets('a category with subcategories is offered no parent', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DropdownButtonFormField<String?>), findsNothing);
+    expect(
+      find.text('A category with subcategories cannot have a parent category.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a color from outside the palette stays selectable', (tester) async {
+    categoriesProvider.hasFetched = false;
+    server.categories = [_category('odd', 'Odd', color: '#123456')];
+    await pumpScreen(tester);
+
+    await tester.tap(find.text('Odd'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('#123456'), findsOneWidget);
+  });
+
+  testWidgets('the form keeps the input when the server refuses it', (tester) async {
+    server.onWrite = (_) => _json({
+          'error': 'unprocessable_entity',
+          'message': 'Name has already been taken',
+          'errors': ['Name has already been taken'],
+        }, 422);
+    await pumpScreen(tester);
+
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Food');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Name has already been taken'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Food'), findsOneWidget);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('deletes and leaves the transactions uncategorized', (tester) async {
+    server.onWrite = (_) {
+      server.categories = server.categories.where((c) => c['id'] != 'travel').toList();
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    expect(dialogText('Delete "Travel"?'), findsOneWidget);
+    expect(dialogText('7 transactions'), findsOneWidget);
+    expect(dialogText('subcategories'), findsNothing);
+    expect(dialogText('Uncategorized'), findsOneWidget);
+
+    await tester.tap(dialogText('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
+
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.method, 'DELETE');
+    expect(server.writes.single.url.queryParameters, isEmpty);
+    expect(find.text('Travel'), findsNothing);
+    expect(publisher.published, [
+      {'travel': null},
+    ]);
+  });
+
+  testWidgets('deletes with a replacement', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(deleteButtonOf('Food'));
+    await tester.pumpAndSettle();
+    expect(dialogText('subcategories stay'), findsOneWidget);
+
+    await tester.tap(dialogText('Uncategorized'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text('Food')), findsNothing);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Travel')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.url.queryParameters, {'replacement_category_id': 'travel'});
+    expect(publisher.published.single['food']?.id, 'travel');
+  });
+
+  testWidgets('merges the selected categories after naming them', (tester) async {
+    server.onWrite = (_) => _json(_category('travel', 'Travel', subcategories: 1));
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('Merge categories'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Choose target')).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.text('Food'));
+    await tester.pump();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.text('Choose target'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text('Uncategorized')), findsNothing);
+    expect(find.descendant(of: sheet, matching: find.text('Groceries')), findsNothing);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Travel')));
+    await tester.pumpAndSettle();
+
+    expect(dialogText('Merge into "Travel"?'), findsOneWidget);
+    expect(dialogText('• Food'), findsOneWidget);
+    expect(server.writes, isEmpty);
+    await tester.tap(find.widgetWithText(TextButton, 'Merge'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.url.path, '/api/v1/categories/merge');
+    expect(jsonDecode(server.writes.single.body), {
+      'target_id': 'travel',
+      'source_ids': ['food'],
+    });
+    expect(publisher.published.single['food']?.id, 'travel');
+    expect(find.text('Choose target'), findsNothing);
+  });
+
+  testWidgets('says so when the server lacks the endpoints', (tester) async {
+    server.onWrite = (_) => _json({'status': 404, 'error': 'Not Found'}, 404);
+    await pumpScreen(tester);
+
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('The server cannot change categories from the app yet'), findsOneWidget);
+    expect(find.text('Travel'), findsOneWidget);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('opens offline from the last loaded list with actions disabled', (tester) async {
+    await pumpScreen(tester);
+    await tester.pumpWidget(const SizedBox());
+
+    await pumpScreen(tester, MockClient((_) async => throw http.ClientException('offline')));
+
+    expect(find.text('Offline, showing the last loaded list'), findsOneWidget);
+    expect(find.text('Travel'), findsOneWidget);
+    expect(find.byTooltip('New category'), findsNothing);
+    final delete = tester.widget<IconButton>(
+      find.ancestor(of: find.byIcon(Icons.delete_outline), matching: find.byType(IconButton)).first,
+    );
+    expect(delete.onPressed, isNull);
+  });
+
+  testWidgets('offers a retry when nothing could be loaded', (tester) async {
+    var isDown = true;
+    final client = MockClient((_) async {
+      if (isDown) return _json({'error': 'internal_server_error'}, 500);
+      return _json({'categories': server.categories});
+    });
+    await pumpScreen(tester, client);
+    expect(find.text('Could not load the categories'), findsWidgets);
+
+    isDown = false;
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Travel'), findsOneWidget);
+  });
+
+  testWidgets('shows that there are no categories', (tester) async {
+    server.categories = [];
+    await pumpScreen(tester);
+
+    expect(find.text('No categories found'), findsOneWidget);
+  });
+
+  Future<void> confirmDeletionOfTravel(WidgetTester tester) async {
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+  }
+
+  group('leaving the form while it saves', () {
+    // The screen below shows a running progress bar, which never settles
+    const beforeTheFormIsGone = Duration(milliseconds: 50);
+    const afterTheFormIsGone = Duration(seconds: 1);
+
+    Future<Completer<http.Response>> saveAndGoBack(WidgetTester tester) async {
+      final answer = Completer<http.Response>();
+      server.onWrite = (_) => answer.future;
+      await pumpScreen(tester);
+
+      await tester.tap(find.text('Travel'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Trips');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pump();
+      return answer;
+    }
+
+    for (final wait in [beforeTheFormIsGone, afterTheFormIsGone]) {
+      testWidgets('publishes an answer after $wait', (tester) async {
+        final answer = await saveAndGoBack(tester);
+        await tester.pump(wait);
+
+        final renamed = _category('travel', 'Trips');
+        server.categories = [...server.categories.take(2), renamed];
+        answer.complete(_json(renamed));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CategoryFormScreen), findsNothing);
+        expect(find.byType(CategoriesScreen), findsOneWidget);
+        expect(find.text('Trips'), findsOneWidget);
+        expect(publisher.published.single['travel']?.name, 'Trips');
+      });
+    }
+
+    testWidgets('still says when it failed', (tester) async {
+      final answer = await saveAndGoBack(tester);
+      await tester.pump(afterTheFormIsGone);
+
+      answer.complete(_json({'error': 'unprocessable_entity', 'message': 'Name taken'}, 422));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Name taken'), findsOneWidget);
+      expect(find.byType(CategoriesScreen), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+  });
+
+  testWidgets('publishes when the user left the screen during a deletion', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump();
+
+    await tester.pumpWidget(const SizedBox());
+    server.remove('travel');
+    answer.complete(http.Response('', 204));
+    await tester.pumpAndSettle();
+
+    expect(publisher.published, [
+      {'travel': null},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('when the answer gets lost', () {
+    testWidgets('a deletion that happened is published', (tester) async {
+      server.onWrite = (_) {
+        server.remove('travel');
+        throw http.ClientException('connection lost');
+      };
+      await pumpScreen(tester);
+      await confirmDeletionOfTravel(tester);
+
+      expect(find.text('Travel'), findsNothing);
+      expect(publisher.published, [
+        {'travel': null},
+      ]);
+    });
+
+    testWidgets('a deletion that did not happen is not', (tester) async {
+      server.onWrite = (_) => throw http.ClientException('connection lost');
+      await pumpScreen(tester);
+      await confirmDeletionOfTravel(tester);
+
+      expect(find.text('Travel'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+
+    testWidgets('a deletion is published once the server can be reached again', (tester) async {
+      server.onWrite = (_) {
+        server.remove('travel');
+        server.onList = () => throw http.ClientException('offline');
+        throw http.ClientException('offline');
+      };
+      await pumpScreen(tester);
+      await confirmDeletionOfTravel(tester);
+      expect(publisher.published, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      server.onList = null;
+      await pumpScreen(tester);
+
+      expect(publisher.published, [
+        {'travel': null},
+      ]);
+    });
+
+    testWidgets('a new category reaches the other screens', (tester) async {
+      server.onWrite = (_) {
+        server.categories = [...server.categories, _category('new', 'Hobby')];
+        throw http.ClientException('connection lost');
+      };
+      await pumpScreen(tester);
+      await tester.tap(find.byTooltip('New category'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Hobby');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No connection to the server'), findsOneWidget);
+      expect(publisher.published, hasLength(1));
+      expect(categoriesProvider.calls, contains('fetch categories'));
+      expect(cache.categories.map((c) => c.id), contains('new'));
+    });
+  });
+
+  testWidgets('a failed reload after a deletion does not bring the category back', (tester) async {
+    server.onWrite = (_) {
+      server.onList = () => _json({'error': 'internal_server_error'}, 500);
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+    await confirmDeletionOfTravel(tester);
+
+    expect(find.text('Travel'), findsNothing);
+    expect(find.text('Food'), findsOneWidget);
+    expect(cache.categories.map((c) => c.id), ['food', 'groceries']);
+    expect(publisher.published, [
+      {'travel': null},
+    ]);
+  });
+
+  testWidgets('a list requested before a deletion does not bring the category back',
+      (tester) async {
+    await pumpScreen(tester);
+    final outdated = server.list();
+    final slowList = Completer<http.Response>();
+    server.onList = () => slowList.future;
+    await tester.fling(find.text('Food'), const Offset(0, 400), 1000);
+    await tester.pump(const Duration(seconds: 1));
+
+    server.onWrite = (_) {
+      server.remove('travel');
+      server.onList = null;
+      return http.Response('', 204);
+    };
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump(const Duration(seconds: 1));
+    slowList.complete(outdated);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Travel'), findsNothing);
+    expect(cache.categories.map((c) => c.id), ['food', 'groceries']);
+    expect(publisher.published, hasLength(1));
+  });
+}

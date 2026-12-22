@@ -46,6 +46,25 @@ void main() {
     expect(matches(TransactionFilter.none, transaction()), isTrue);
   });
 
+  test('drops categories that no longer exist and keeps everything else', () {
+    const filter = TransactionFilter(
+      categoryIds: {'food', 'deleted', TransactionFilter.uncategorizedId},
+      includeSubcategories: false,
+      accountIds: {'checking'},
+      tagIds: {'tag'},
+      minAmount: 1,
+      maxAmount: 2,
+      types: {TransactionType.income},
+      pendingOnly: true,
+    );
+
+    final kept = filter.keepingCategories({'food', 'rent'});
+
+    expect(kept.categoryIds, {'food', TransactionFilter.uncategorizedId});
+    expect(kept.activeGroups, filter.activeGroups);
+    expect(kept.includeSubcategories, isFalse);
+  });
+
   group('date', () {
     final november = TransactionFilter(
       date: DateFilter(

@@ -6,7 +6,11 @@ import 'package:sure_mobile/models/category.dart';
 void main() {
   final food = Category(id: 'food', name: 'Food');
 
-  Future<Future<CategoryChoice?>> openPicker(WidgetTester tester) async {
+  Future<Future<CategoryChoice?>> openPicker(
+    WidgetTester tester, {
+    List<Category>? categories,
+    bool offersUncategorized = true,
+  }) async {
     late Future<CategoryChoice?> choice;
     await tester.pumpWidget(
       MaterialApp(
@@ -15,8 +19,9 @@ void main() {
             onPressed: () {
               choice = showCategoryPicker(
                 context,
-                categories: [food],
+                categories: categories ?? [food],
                 selectedCategoryId: 'food',
+                offersUncategorized: offersUncategorized,
               );
             },
             child: const Text('open'),
@@ -49,6 +54,25 @@ void main() {
     final picked = await choice;
     expect(picked, isNotNull);
     expect(picked?.categoryId, isNull);
+  });
+
+  testWidgets('Uncategorized can be left out', (tester) async {
+    await openPicker(tester, offersUncategorized: false);
+
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Uncategorized'), findsNothing);
+  });
+
+  testWidgets('a subcategory stays available without its parent', (tester) async {
+    final choice = await openPicker(
+      tester,
+      categories: [Category(id: 'groceries', name: 'Groceries', parent: food)],
+    );
+
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+
+    expect((await choice)?.categoryId, 'groceries');
   });
 
   testWidgets('dismissing the sheet returns nothing', (tester) async {

@@ -69,7 +69,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     // so this screen only uses it as a signal that the cache changed.
     _transactionsProvider.addListener(_onCacheMayHaveChanged);
     _categoriesProvider = context.read<CategoriesProvider>();
-    _categoriesProvider.addListener(_cacheCategories);
+    _categoriesProvider.addListener(_onCategoriesChanged);
     _bankSync = context.read<BankSyncController>();
     _bankSyncedAt = _bankSync.lastSyncedAt;
     _bankSync.addListener(_onBankSyncChanged);
@@ -79,7 +79,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   @override
   void dispose() {
     _transactionsProvider.removeListener(_onCacheMayHaveChanged);
-    _categoriesProvider.removeListener(_cacheCategories);
+    _categoriesProvider.removeListener(_onCategoriesChanged);
     _bankSync.removeListener(_onBankSyncChanged);
     _searchController.dispose();
     super.dispose();
@@ -114,7 +114,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     setState(() => _transactions = cached);
   }
 
-  void _cacheCategories() => _categoryCache.save(_categoriesProvider.categories);
+  void _onCategoriesChanged() {
+    _categoryCache.save(_categoriesProvider.categories);
+    if (!_categoriesProvider.hasFetched) return;
+
+    final existingIds = {for (final category in _categoryCache.categories) category.id};
+    setState(() => _filter = _filter.keepingCategories(existingIds));
+  }
 
   List<models.Category> _categoriesOrCached(List<models.Category> fromProvider) =>
       fromProvider.isNotEmpty ? fromProvider : _categoryCache.categories;

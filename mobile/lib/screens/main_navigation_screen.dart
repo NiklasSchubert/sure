@@ -7,9 +7,9 @@ import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
 import '../fork/budget_widget_launch.dart';
+import '../fork/budgets_tab.dart';
 import '../fork/strings/transaction_strings.dart';
 import '../fork/transactions_tab_screen.dart';
-import 'budgets_screen.dart';
 import 'chat_list_screen.dart';
 import 'dashboard_screen.dart';
 import 'intro_screen.dart';
@@ -56,7 +56,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       // fork: Cashew-style tabs; the assistant moves into More
       screens.add(DashboardScreen(key: _dashboardKey));
       screens.add(const TransactionsTabScreen());
-      screens.add(const BudgetsScreen());
+      screens.add(const BudgetsTab());
       screens.add(MoreScreen(onOpenAssistant: _openAssistant));
     }
 

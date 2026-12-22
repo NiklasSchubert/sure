@@ -4,9 +4,11 @@ import '../l10n/app_localizations.dart';
 import '../widgets/sure_list_group.dart';
 import 'bank_sync_scope.dart';
 import 'bills_screen.dart';
+import 'categories_screen.dart';
 import 'recurring_screen.dart';
 import 'strings/assistant_strings.dart';
 import 'strings/bills_strings.dart';
+import 'strings/category_management_strings.dart';
 import 'strings/recurring_strings.dart';
 
 typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
@@ -38,6 +40,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: BillsStrings.of(context).title,
         subtitle: BillsStrings.of(context).moreSubtitle,
         screen: (_) => const BillsScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.category_outlined,
+        title: CategoryManagementStrings.of(context).title,
+        subtitle: CategoryManagementStrings.of(context).moreSubtitle,
+        screen: (_) => const CategoriesScreen(),
       ),
     ];
 
