@@ -896,6 +896,13 @@ RSpec.configure do |config|
             type: :array,
             items: { '$ref' => '#/components/schemas/TagDetail' }
           },
+          TagReplacementRequest: {
+            type: :object,
+            required: %w[replacement_tag_id],
+            properties: {
+              replacement_tag_id: { type: :string, format: :uuid, description: 'Tag that takes the place of the deleted one' }
+            }
+          },
           RuleAction: {
             type: :object,
             required: %w[id action_type created_at updated_at],

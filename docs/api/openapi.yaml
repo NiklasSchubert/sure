@@ -1585,6 +1585,15 @@ components:
       type: array
       items:
         "$ref": "#/components/schemas/TagDetail"
+    TagReplacementRequest:
+      type: object
+      required:
+      - replacement_tag_id
+      properties:
+        replacement_tag_id:
+          type: string
+          format: uuid
+          description: Tag that takes the place of the deleted one
     RuleAction:
       type: object
       required:
@@ -12067,6 +12076,57 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/tags/{tag_id}/replacement":
+    parameters:
+    - name: tag_id
+      in: path
+      description: ID of the tag to delete
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Replace and delete a tag
+      tags:
+      - Tags
+      security:
+      - apiKeyAuth: []
+      description: Deletes the tag and gives everything that carries it the replacement
+        instead. To delete a tag without a replacement, use DELETE /api/v1/tags/{id}.
+      parameters: []
+      responses:
+        '204':
+          description: tag replaced and deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: tag not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: missing or unknown replacement, the tag itself, or tags changed
+            by another request; nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TagReplacementRequest"
+        required: true
   "/api/v1/tags":
     get:
       summary: List tags

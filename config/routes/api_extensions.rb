@@ -22,6 +22,10 @@ resources :categories, only: [ :update, :destroy ], controller: "category_change
   post :merge, on: :collection
 end
 
+resources :tags, only: [] do
+  resource :replacement, only: :create, controller: "tag_replacements"
+end
+
 resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
