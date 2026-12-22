@@ -3311,6 +3311,41 @@ components:
           nullable: true
           allOf:
           - "$ref": "#/components/schemas/SyncResource"
+    PresenceSyncResult:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          enum:
+          - started
+          - fresh
+          - unavailable
+          description: 'started: a sync runs. fresh: the last one is too recent to
+            start another. unavailable: no sync can run on the user''s behalf, so
+            none was started.'
+        sync_id:
+          type: string
+          format: uuid
+          description: The started sync, readable at GET /api/v1/syncs/{id}. Only
+            when started.
+        last_sync_age_seconds:
+          type: integer
+          minimum: 0
+          description: Only when fresh.
+        retry_after_seconds:
+          type: integer
+          minimum: 0
+          description: Seconds until a request without force can start a sync. When
+            started or fresh.
+        reason:
+          type: string
+          enum:
+          - no_public_ip
+          - no_enable_banking_connection
+          - psu_headers_unsatisfiable
+          description: Only when unavailable.
     SyncCollection:
       type: object
       required:
@@ -10506,6 +10541,55 @@ paths:
             first
         '404':
           description: transaction is not split
+  "/api/v1/sync/presence":
+    post:
+      summary: Report that the user is present and sync their banks
+      tags:
+      - Syncs
+      security:
+      - apiKeyAuth: []
+      description: Starts a family sync whose Enable Banking fetches carry the IP
+        address and user agent of this request, so the banks count them as made by
+        the user. At most one sync starts every 30 minutes, or every 2 minutes with
+        force. Nothing is started when the fetches could not be made on the user's
+        behalf.
+      parameters: []
+      responses:
+        '202':
+          description: sync started
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PresenceSyncResult"
+        '200':
+          description: 'no sync started: the last one is fresh, or none is available'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/PresenceSyncResult"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force:
+                  type: boolean
+                  default: false
+                  description: The user asked for the sync, for example by pulling
+                    to refresh.
   "/api/v1/syncs":
     get:
       summary: Lists sync history

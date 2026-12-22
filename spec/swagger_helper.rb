@@ -1806,6 +1806,25 @@ RSpec.configure do |config|
               data: { nullable: true, allOf: [ { '$ref' => '#/components/schemas/SyncResource' } ] }
             }
           },
+          PresenceSyncResult: {
+            type: :object,
+            required: %w[status],
+            properties: {
+              status: {
+                type: :string,
+                enum: %w[started fresh unavailable],
+                description: 'started: a sync runs. fresh: the last one is too recent to start another. unavailable: no sync can run on the user\'s behalf, so none was started.'
+              },
+              sync_id: { type: :string, format: :uuid, description: 'The started sync, readable at GET /api/v1/syncs/{id}. Only when started.' },
+              last_sync_age_seconds: { type: :integer, minimum: 0, description: 'Only when fresh.' },
+              retry_after_seconds: { type: :integer, minimum: 0, description: 'Seconds until a request without force can start a sync. When started or fresh.' },
+              reason: {
+                type: :string,
+                enum: %w[no_public_ip no_enable_banking_connection psu_headers_unsatisfiable],
+                description: 'Only when unavailable.'
+              }
+            }
+          },
           SyncCollection: {
             type: :object,
             required: %w[data meta],

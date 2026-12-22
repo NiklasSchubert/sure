@@ -15,7 +15,15 @@ module EnableBankingItem::Provided
   # We can only provide Psu-Ip-Address (from last_psu_ip stored at request time).
   # If the ASPSP requires other PSU headers we cannot satisfy server-side, we send none
   # to avoid a PSU_HEADER_NOT_PROVIDED error for partially-supplied headers.
+  #
+  # While the user is present in a client, that client's headers are sent instead.
   def build_psu_headers
+    presence = EnableBankingItem::PsuPresence.find(family_id)
+    if presence&.satisfies?(self)
+      Rails.logger.info("Enable Banking fetch for #{aspsp_name} sent as user-present")
+      return presence.headers
+    end
+
     return {} if aspsp_required_psu_headers.blank?
 
     required = aspsp_required_psu_headers.map(&:downcase)

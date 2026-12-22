@@ -8,3 +8,5 @@ resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
 end
+
+post "sync/presence", to: "sync_presences#create"
