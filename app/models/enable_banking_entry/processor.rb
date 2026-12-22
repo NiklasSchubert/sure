@@ -435,7 +435,7 @@ class EnableBankingEntry::Processor
       plain&.entryable.try(:pending?) &&
         !import_adapter.find_scheduled_transaction(date: date, amount: amount, currency: currency) &&
         !import_adapter.find_duplicate_transaction(date: date, amount: amount, currency: currency) &&
-        import_adapter.find_pending_transaction(date: date, amount: amount, currency: currency, source: "enable_banking") == plain
+        import_adapter.find_pending_transaction(date: date, amount: amount, currency: currency, source: "enable_banking", name: name) == plain
     end
 
     # external_ids_for reads the stored entry_reference to tell rows sharing a transaction_id

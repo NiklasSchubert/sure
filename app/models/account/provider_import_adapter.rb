@@ -161,12 +161,13 @@ class Account::ProviderImportAdapter
           end
         end
 
-        # PRIORITY 2: Fallback to EXACT amount match (for SimpleFIN and providers without linking IDs)
+        # PRIORITY 2: Fallback to EXACT amount match (for SimpleFIN and providers without linking IDs),
+        # for Enable Banking then to a close one
         # Only searches backward in time - pending date must be <= posted date
         if pending_match.nil? && allow_heuristic_matching
-          pending_match = find_pending_transaction(date: date, amount: amount, currency: currency, source: source)
+          pending_match = find_pending_transaction(date: date, amount: amount, currency: currency, source: source, name: name)
           if pending_match
-            Rails.logger.info("Reconciling pending→posted via exact amount match: claiming entry #{pending_match.id} (#{pending_match.name}) with new external_id #{external_id}")
+            Rails.logger.info("Reconciling pending→posted via amount match: claiming entry #{pending_match.id} (#{pending_match.name}) with new external_id #{external_id}")
           end
         end
 
@@ -896,12 +897,14 @@ class Account::ProviderImportAdapter
   # Used to reconcile pending→posted when SimpleFIN gives different IDs for the same transaction
   #
   # @param date [Date, String] Posted transaction date
-  # @param amount [BigDecimal, Numeric] Transaction amount (must match exactly)
+  # @param amount [BigDecimal, Numeric] Transaction amount (must match exactly, except for
+  #   Enable Banking, see EnableBankingEntry::FxPendingMatch)
   # @param currency [String] Currency code
   # @param source [String] Provider name (e.g., "simplefin")
   # @param date_window [Integer] Days to search around the posted date (default: 8)
+  # @param name [String, nil] Posted name, to choose between Enable Banking holds of similar amounts
   # @return [Entry, nil] The pending entry, or nil when none or several match
-  def find_pending_transaction(date:, amount:, currency:, source:, date_window: 8)
+  def find_pending_transaction(date:, amount:, currency:, source:, date_window: 8, name: nil)
     date = Date.parse(date.to_s) unless date.is_a?(Date)
 
     # Look for entries that:
@@ -928,7 +931,10 @@ class Account::ProviderImportAdapter
     # so only claim when the match is unambiguous (#2013). Otherwise the posted
     # transaction is imported as a new entry and the pendings stay for the
     # stale-pending cleanup.
-    candidates.size == 1 ? candidates.first : nil
+    return candidates.first if candidates.size == 1
+
+    # None or several: Enable Banking names and close amounts may still tell.
+    EnableBankingEntry::FxPendingMatch.new(account, date: date, amount: amount, currency: currency, name: name).entry if source == "enable_banking"
   end
 
   # Finds a pending transaction using fuzzy amount matching for tip adjustments
