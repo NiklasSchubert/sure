@@ -1847,6 +1847,22 @@ end
     assert_equal false, data["excluded"]
   end
 
+  test "index and show tell a pending bank hold from a booked transaction" do
+    hold = create_transaction(account: @account, amount: 12, name: "Card hold")
+    hold.transaction.update!(extra: { "enable_banking" => { "pending" => true } })
+    booked = create_transaction(account: @account, amount: 34, name: "Booked payment")
+
+    get api_v1_transactions_url, params: { account_id: @account.id, per_page: 100 }, headers: api_headers(@api_key)
+    assert_response :success
+    rows = JSON.parse(response.body)["transactions"].index_by { |row| row["id"] }
+    assert_equal true, rows[hold.entryable_id]["pending"]
+    assert_equal false, rows[booked.entryable_id]["pending"]
+
+    get api_v1_transaction_url(hold.transaction), headers: api_headers(@api_key)
+    assert_response :success
+    assert_equal true, JSON.parse(response.body)["pending"]
+  end
+
   test "index marks split parents and their children" do
     parent = create_transaction(account: @account, amount: 100, name: "Split parent", date: 3.days.ago.to_date)
     parent.split!([

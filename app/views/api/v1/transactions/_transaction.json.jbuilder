@@ -65,6 +65,9 @@ json.split_parent split_parent_ids ? split_parent_ids.include?(transaction.entry
 # on its own.
 json.split_child transaction.entry.split_child?
 
+# A bank hold that is not booked yet; the web list marks it with a badge.
+json.pending transaction.pending?
+
 # Account information
 json.account do
   json.id transaction.entry.account.id
