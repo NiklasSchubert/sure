@@ -171,6 +171,13 @@ class BudgetsProvider with ChangeNotifier {
     );
   }
 
+  /// Drops the other months held in memory. What a changed budget has left can
+  /// carry over into them.
+  void forgetOtherMonths() {
+    final shown = _monthKey(_month);
+    _cache.removeWhere((key, _) => key != shown);
+  }
+
   /// Shows the session-expired state, e.g. when no access token is available.
   void markUnauthorized() {
     _generation++;

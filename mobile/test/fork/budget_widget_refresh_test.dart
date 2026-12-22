@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/budget_widget_refresh.dart';
+import 'package:sure_mobile/models/budget.dart';
 import 'package:sure_mobile/providers/budgets_provider.dart';
 import 'package:sure_mobile/services/budgets_service.dart';
 
@@ -60,6 +61,40 @@ void main() {
     expect(snapshot['startDate'], '2026-10-01');
     expect(saved['budget_widget_logged_out'], isNull);
     expect(redrawn(), receivers);
+  });
+
+  group('after a change', () {
+    final earlierMonth = DateTime(2020);
+
+    Future<void> refreshAfterChange({required DateTime changedMonth, bool? showsCurrent}) =>
+        refreshBudgetWidgetsAfterChange(
+          shown: showsCurrent == null ? null : Budget.fromJson(budgetJson(current: showsCurrent)),
+          changedMonth: changedMonth,
+          accessToken: () async => 'token',
+          service: BudgetsService(client: budgetsMockClient()),
+        );
+
+    for (final (name, showsCurrent) in [('another month', false), ('a month without a budget', null)]) {
+      test('while the screen shows $name, the widgets get the current period', () async {
+        await refreshAfterChange(changedMonth: earlierMonth, showsCurrent: showsCurrent);
+
+        final snapshot = jsonDecode(savedData()[budgetWidgetSnapshotKey] as String) as Map<String, dynamic>;
+        expect(snapshot['startDate'], '2026-10-01');
+        expect(redrawn(), receivers);
+      });
+    }
+
+    test('nothing more is loaded when the screen shows the current period', () async {
+      await refreshAfterChange(changedMonth: earlierMonth, showsCurrent: true);
+
+      expect(calls, isEmpty);
+    });
+
+    test('nothing more is loaded for a later month', () async {
+      await refreshAfterChange(changedMonth: DateTime(2999), showsCurrent: false);
+
+      expect(calls, isEmpty);
+    });
   });
 
   test('a logout drops the numbers and shows both widgets logged out', () async {

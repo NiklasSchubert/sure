@@ -98,6 +98,17 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     await publishBudgetWidgets(_provider);
   }
 
+  Future<void> _reloadAfterChange(DateTime changedMonth) async {
+    _provider.forgetOtherMonths();
+    await _load(forceRefresh: true);
+    if (!mounted) return;
+    await refreshBudgetWidgetsAfterChange(
+      shown: _provider.budget,
+      changedMonth: changedMonth,
+      accessToken: _accessToken,
+    );
+  }
+
   void _changeMonth(VoidCallback change) {
     change();
     setState(() => _filter = _CategoryFilter.all);
@@ -132,23 +143,25 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   }
 
   Future<void> _editTotals(Budget budget) async {
+    final month = _provider.month;
     final saved = await editBudgetTotals(
       context,
       budget: budget,
       accessToken: _accessToken,
       service: _budgetEditService,
     );
-    if (saved && mounted) await _load(forceRefresh: true);
+    if (saved && mounted) await _reloadAfterChange(month);
   }
 
   Future<void> _editCategory(BudgetCategory bc) async {
+    final month = _provider.month;
     final saved = await editBudgetCategoryAmount(
       context,
       budgetCategory: bc,
       accessToken: _accessToken,
       service: _budgetEditService,
     );
-    if (saved && mounted) await _load(forceRefresh: true);
+    if (saved && mounted) await _reloadAfterChange(month);
   }
 
   static String _periodLabel(BuildContext context, DateTime month, Budget? b) {

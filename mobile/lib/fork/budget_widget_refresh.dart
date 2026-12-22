@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../models/budget.dart';
 import '../providers/budgets_provider.dart';
 import '../services/budgets_service.dart';
 import '../services/log_service.dart';
@@ -47,6 +48,23 @@ Future<void> publishBudgetWidgets(BudgetsProvider budgets) async {
     await HomeWidget.saveWidgetData<String>(budgetWidgetSnapshotKey, jsonEncode(snapshot));
     await HomeWidget.saveWidgetData<bool>(_loggedOutKey, null);
   });
+}
+
+/// Brings the widgets up to date after a change to the period that starts in
+/// [changedMonth], as what it has left can carry over into the current one.
+/// [publishBudgetWidgets] has done so already when the current one is [shown].
+Future<void> refreshBudgetWidgetsAfterChange({
+  required Budget? shown,
+  required DateTime changedMonth,
+  required Future<String?> Function() accessToken,
+  BudgetsService? service,
+}) async {
+  final isPublished = shown?.current ?? false;
+  final isLaterMonth = changedMonth.isAfter(DateTime.now());
+  if (!_hasHomeWidgets || isPublished || isLaterMonth) return;
+
+  final token = await accessToken();
+  if (token != null) await refreshBudgetWidgets(accessToken: token, service: service);
 }
 
 /// Shows "Logged out" on the home screen widgets, without the numbers they

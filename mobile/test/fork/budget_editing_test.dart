@@ -28,11 +28,13 @@ void main() {
     WidgetTester tester, {
     int editStatus = 200,
     String currency = 'USD',
+    List<http.Request>? loads,
   }) async {
     final edits = <http.Request>[];
     final provider = BudgetsProvider(
       service: BudgetsService(
         client: budgetsMockClient(
+          log: loads,
           budgets: [budgetJson()..['currency'] = currency],
           categories: [for (final json in octoberCategories()) json..['currency'] = currency],
         ),
@@ -92,6 +94,29 @@ void main() {
     expect(jsonDecode(edits.single.body), {
       'budget_category': {'budgeted_spending': '350.50'},
     });
+  });
+
+  testWidgets('a saved change makes other months load again', (tester) async {
+    final loads = <http.Request>[];
+    await pumpBudgets(tester, loads: loads);
+    Future<int> requestsFor(String tooltip) async {
+      loads.clear();
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+      return loads.length;
+    }
+
+    expect(await requestsFor('Next month'), isPositive);
+    await requestsFor('Previous month');
+    expect(await requestsFor('Next month'), 0);
+    await requestsFor('Previous month');
+
+    await tester.tap(amountLineOf('bc_transport'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(await requestsFor('Next month'), isPositive);
   });
 
   testWidgets('the edit action saves both totals', (tester) async {
