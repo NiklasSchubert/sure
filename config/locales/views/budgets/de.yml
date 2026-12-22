@@ -42,6 +42,11 @@ de:
       of_budget: von %{amount}
       spent: Ausgegeben
       unused: Ungenutzt
+    daily_allowance:
+      per_day:
+        one: "%{amount}/Tag für noch %{count} Tag"
+        other: "%{amount}/Tag für noch %{count} Tage"
+      over_budget: "%{amount} über Budget"
     budget_header:
       today: Heute
     budget_nav:

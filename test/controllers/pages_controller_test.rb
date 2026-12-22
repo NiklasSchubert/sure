@@ -246,6 +246,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "dashboard skips the data queries of hidden widgets" do
+    # The header's daily allowance reads the current budget's own totals.
+    budgets(:one).destroy!
     %w[cashflow_sankey outflows_donut cashflow_donut money_flow spending_trend].each { |key| @user.update_dashboard_section_hidden(key, true) }
     IncomeStatement.any_instance.expects(:income_totals).never
     IncomeStatement.any_instance.expects(:expense_totals).never
@@ -283,6 +285,8 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     # second period's totals; only the widgets sharing the dashboard period
     # are under test here.
     @user.update_dashboard_section_hidden("cashflow_donut", true)
+    # So does the header's daily allowance, for the budget's month.
+    budgets(:one).destroy!
     income_statement = IncomeStatement.new(@family)
     IncomeStatement.stubs(:new).returns(income_statement)
 

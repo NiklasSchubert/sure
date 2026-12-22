@@ -51,6 +51,7 @@ class PagesController < ApplicationController
     @balance_sheet = Current.family.balance_sheet
     @investment_statement = Current.family.investment_statement
     @accounts = Current.user.accessible_accounts.visible.with_attached_logo
+    @current_budget = current_budget
 
     @dashboard_view_params = dashboard_view_params
     @dashboard_sections, @hidden_dashboard_sections = build_dashboard_sections
@@ -165,6 +166,15 @@ class PagesController < ApplicationController
       compare_months = spending_trend_compare_months_param
       compare_months == SPENDING_COMPARE_MONTHS.min ? view_params.delete(:spending_compare_months) : view_params[:spending_compare_months] = compare_months.to_s
       view_params
+    end
+
+    # Looked up rather than bootstrapped, so viewing the dashboard never creates a budget.
+    def current_budget
+      start_date, end_date = Budget.period_for(Date.current, family: Current.family)
+      owner = Current.user if Current.family.personal_budgets?
+      budget = Current.family.budgets.find_by(start_date: start_date, end_date: end_date, user: owner)
+      budget&.current_user = Current.user
+      budget
     end
 
     # Each widget builds its own data, so a hidden widget's builder is never

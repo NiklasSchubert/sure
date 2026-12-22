@@ -26,6 +26,10 @@
         <% else %>
           <p class="text-secondary text-sm"><%= t(".of_budget", amount: budget.budgeted_spending_money.format) %></p>
         <% end %>
+
+        <div class="mt-2">
+          <%= render "budgets/daily_allowance", budget: budget, css_class: "text-xs" %>
+        </div>
       <% else %>
         <div data-donut-chart-target="amount" class="text-subdued text-3xl mb-2 privacy-sensitive whitespace-nowrap">
           <span><%= format_money Money.new(0, budget.currency || budget.family.currency) %></span>

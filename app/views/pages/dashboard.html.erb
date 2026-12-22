@@ -7,6 +7,9 @@
       <p class="text-sm lg:text-base text-secondary">
         <%= t("pages.dashboard.subtitle") %>
       </p>
+      <% if @current_budget && (daily_allowance = render("budgets/daily_allowance", budget: @current_budget)).present? %>
+        <%= link_to daily_allowance, budget_path(@current_budget), class: "block" %>
+      <% end %>
     </div>
 
     <div class="flex items-center gap-2">

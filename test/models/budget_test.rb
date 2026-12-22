@@ -662,6 +662,32 @@ class BudgetTest < ActiveSupport::TestCase
     end
   end
 
+  test "suggested_daily_spending splits what is left over the remaining days" do
+    budget = budgets(:one)
+    budget.stubs(:actual_spending).returns(budget.budgeted_spending - 90)
+
+    travel_to budget.end_date - 2.days do
+      assert_equal({ amount: Money.new(30, budget.currency), days_remaining: 3 }, budget.suggested_daily_spending)
+    end
+
+    travel_to budget.end_date do
+      assert_equal({ amount: Money.new(90, budget.currency), days_remaining: 1 }, budget.suggested_daily_spending)
+    end
+
+    travel_to budget.end_date + 1.day do
+      assert_nil budget.suggested_daily_spending
+    end
+  end
+
+  test "suggested_daily_spending is nil once nothing is left" do
+    budget = budgets(:one)
+
+    [ 0, 1 ].each do |overspent|
+      budget.stubs(:actual_spending).returns(budget.budgeted_spending + overspent)
+      assert_nil budget.suggested_daily_spending
+    end
+  end
+
   test "income methods treat a nil expected_income as zero" do
     budget = budgets(:one)
     budget.update!(expected_income: nil)

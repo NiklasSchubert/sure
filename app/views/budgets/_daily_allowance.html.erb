@@ -1,0 +1,12 @@
+<%# locals: (budget:, css_class: "text-sm") %>
+<% if budget.initialized? && budget.current? %>
+  <% if (daily = budget.suggested_daily_spending) %>
+    <p class="<%= css_class %> text-secondary privacy-sensitive">
+      <%= t("budgets.daily_allowance.per_day", amount: format_money(daily[:amount]), count: daily[:days_remaining]) %>
+    </p>
+  <% elsif budget.available_to_spend.negative? %>
+    <p class="<%= css_class %> text-destructive privacy-sensitive">
+      <%= t("budgets.daily_allowance.over_budget", amount: format_money(budget.available_to_spend_money.abs)) %>
+    </p>
+  <% end %>
+<% end %>

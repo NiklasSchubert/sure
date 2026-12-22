@@ -446,6 +446,15 @@ class Budget < ApplicationRecord
     (budgeted_spending || 0) - actual_spending
   end
 
+  def suggested_daily_spending
+    return nil unless available_to_spend.positive? && current?
+
+    {
+      amount: Money.new(available_to_spend / days_remaining, currency),
+      days_remaining: days_remaining
+    }
+  end
+
   def percent_of_budget_spent
     return 0 unless budgeted_spending > 0
 

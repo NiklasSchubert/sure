@@ -9,6 +9,11 @@ en:
       new_budget: "New budget"
       of_budget: "of %{amount}"
       unused: "Unused"
+    daily_allowance:
+      per_day:
+        one: "%{amount}/day for %{count} more day"
+        other: "%{amount}/day for %{count} more days"
+      over_budget: "%{amount} over budget"
     budget_header:
       today: "Today"
     budget_nav:
