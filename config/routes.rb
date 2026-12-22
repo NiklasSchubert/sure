@@ -823,6 +823,7 @@ Rails.application.routes.draw do
   # API routes
   namespace :api do
     namespace :v1 do
+      draw :api_extensions
       resource :version, only: :show
       namespace :financekit do
         get "capabilities", to: "connections#capabilities"
@@ -850,8 +851,8 @@ Rails.application.routes.draw do
       resources :accounts, only: [ :index, :show ]
       resources :account_statements, only: [ :index, :show, :create ]
       resources :balances, only: [ :index, :show ]
-      resources :budgets, only: [ :index, :show, :update ]
-      resources :budget_categories, only: [ :index, :show, :update ]
+      resources :budgets, only: [ :index, :show ]
+      resources :budget_categories, only: [ :index, :show ]
       resources :categories, only: [ :index, :show, :create ]
       resources :merchants, only: [ :index, :show, :create ] do
         get :logo, on: :member
@@ -864,11 +865,10 @@ Rails.application.routes.draw do
 
       resources :transactions, only: [ :index, :show, :create, :update, :destroy ] do
         resource :split, only: [ :show, :create, :update, :destroy ]
-        resource :transfer_match, only: [ :show, :create, :destroy ]
       end
       resources :trades, only: [ :index, :show, :create, :update, :destroy ]
       resources :holdings, only: [ :index, :show ]
-      resources :transfers, only: [ :index, :show, :update ]
+      resources :transfers, only: [ :index, :show ]
       resources :rejected_transfers, only: [ :index, :show ]
       resources :valuations, only: [ :index, :create, :update, :show ]
       resources :recurring_transactions, only: [ :index, :show, :create, :update, :destroy ]
