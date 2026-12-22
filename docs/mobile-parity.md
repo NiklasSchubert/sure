@@ -133,8 +133,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Categories: edit, delete with replacement, merge | yes | native | P4 | fork | no | maybe |
 | Categories: add defaults, lock, delete all | no | open | | | – | |
 | Tags: create, edit, delete | yes | native | P6 | fork | no | maybe |
-| Merchants: edit, delete, merge, logos | partly, logos only | open | P5 | | – | |
-| Merchants: create one by hand | no, CSV upload only | open | | | – | |
+| Merchants: edit, delete, merge, logos | yes | native | P5 | fork | no | maybe |
+| Merchants: create one by hand | yes | native | P5 | fork | no | maybe |
 | Merchants: improve with AI | no | open | | | – | |
 | Rules: list, switch on and off, reorder, run with preview | partly, read only | open | P17 | | – | |
 | Rules: create and edit | no | open | P18 | | – | |
@@ -214,7 +214,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
 - **Budgets:** create a budget for a month (P7), rollover per category (P7), sharing, personal and household budgets
 - **Categories:** add defaults, lock, delete all
-- **Merchants:** create by hand (P5), improve with AI
+- **Merchants:** improve with AI
 - **Rules:** delete (P17), groups, reset the AI cache
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)
 - **Reports and insights:** print, CSV export, Google Sheets; refresh insights, undo acknowledge (P12)

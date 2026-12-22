@@ -80,7 +80,7 @@ void main() {
     final titles = rowTitles(tester);
     expect(titles.first, 'Assistant');
     expect(titles.indexOf('Recurring'), greaterThan(titles.indexOf('Cash Flow')));
-    expect(titles, containsAllInOrder(['Categories', 'Tags']));
+    expect(titles, containsAllInOrder(['Categories', 'Tags', 'Merchants']));
 
     await tester.tap(find.text('Assistant'));
     expect(openedCount, 1);

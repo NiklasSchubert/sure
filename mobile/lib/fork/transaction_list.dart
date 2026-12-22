@@ -14,6 +14,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
+import 'merchant_logo.dart';
 import 'strings/transaction_strings.dart';
 import 'transaction_filter.dart';
 import 'transaction_meta_store.dart';
@@ -332,7 +333,10 @@ class _TransactionRow extends StatelessWidget {
     } else if (meta.isTransfer) {
       avatar = const TransferAvatar();
     } else {
-      avatar = CategoryAvatar(category: category);
+      avatar = MerchantLogoBadge(
+        merchantId: transaction.merchantId,
+        child: CategoryAvatar(category: category),
+      );
     }
 
     final row = Opacity(

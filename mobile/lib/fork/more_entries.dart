@@ -5,10 +5,12 @@ import '../widgets/sure_list_group.dart';
 import 'bank_sync_scope.dart';
 import 'bills_screen.dart';
 import 'categories_screen.dart';
+import 'merchants_screen.dart';
 import 'recurring_screen.dart';
 import 'strings/assistant_strings.dart';
 import 'strings/bills_strings.dart';
 import 'strings/category_management_strings.dart';
+import 'strings/merchant_strings.dart';
 import 'strings/recurring_strings.dart';
 import 'strings/tag_strings.dart';
 import 'tags_screen.dart';
@@ -54,6 +56,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: TagStrings.of(context).title,
         subtitle: TagStrings.of(context).moreSubtitle,
         screen: (_) => const TagsScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.storefront_outlined,
+        title: MerchantStrings.of(context).title,
+        subtitle: MerchantStrings.of(context).moreSubtitle,
+        screen: (_) => const MerchantsScreen(),
       ),
     ];
 

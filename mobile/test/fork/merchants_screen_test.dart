@@ -1,0 +1,712 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/bank_sync_controller.dart';
+import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/managed_merchant.dart';
+import 'package:sure_mobile/fork/merchant_cache.dart';
+import 'package:sure_mobile/fork/merchant_change_publisher.dart';
+import 'package:sure_mobile/fork/merchant_edit_service.dart';
+import 'package:sure_mobile/fork/merchant_form_screen.dart';
+import 'package:sure_mobile/fork/merchants_screen.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/merchant.dart';
+import 'package:sure_mobile/services/sync_service.dart';
+import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../support/category_fakes.dart';
+import '../support/merchant_fakes.dart';
+
+class _RecordingPublisher extends MerchantChangePublisher {
+  final List<Map<String, String?>> published = [];
+
+  _RecordingPublisher({required super.merchantsProvider, required super.cache})
+      : super(transactionsProvider: FakeTransactionsProvider([]), database: FakeDatabase([]));
+
+  @override
+  Future<void> publish({
+    required String accessToken,
+    required List<ManagedMerchant> merchants,
+    required MerchantReplacements replacements,
+    bool asksServerForTransactions = false,
+  }) {
+    published.add(replacements.map((id, replacement) => MapEntry(id, replacement.merchant?.id)));
+    return super.publish(
+      accessToken: accessToken,
+      merchants: merchants,
+      replacements: replacements,
+      asksServerForTransactions: asksServerForTransactions,
+    );
+  }
+}
+
+Map<String, dynamic> _merchant(String id, String name, {String? source, String? website}) => {
+      'id': id,
+      'name': name,
+      'type': source == null ? 'FamilyMerchant' : 'ProviderMerchant',
+      'color': source == null ? '#e99537' : null,
+      'website_url': website,
+      'logo_url': null,
+      'source': source,
+    };
+
+http.Response _json(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+
+/// Answers like the server, and lets a test answer the writes.
+class _Server {
+  List<Map<String, dynamic>> merchants = [
+    _merchant('bakery', 'Bakery', website: 'bakery.example'),
+    _merchant('zoo', 'Zoo'),
+    _merchant('acme', 'Acme', source: 'enable_banking'),
+  ];
+  final List<http.Request> writes = [];
+  FutureOr<http.Response> Function(http.Request) onWrite = (_) => http.Response('', 204);
+
+  /// Answers instead of the list when set.
+  FutureOr<http.Response> Function()? onList;
+
+  void remove(String id) => merchants = merchants.where((m) => m['id'] != id).toList();
+
+  late final client = MockClient((request) async {
+    if (request.method != 'GET') {
+      writes.add(request);
+      return onWrite(request);
+    }
+    if (request.url.path.endsWith('/transactions')) {
+      return _json({
+        'transactions': <Object>[],
+        'pagination': {'total_count': 7},
+      });
+    }
+    return onList?.call() ?? _json(merchants);
+  });
+}
+
+void main() {
+  late _Server server;
+  late MerchantCache cache;
+  late FakeMerchantsProvider merchantsProvider;
+  late _RecordingPublisher publisher;
+  late BankSyncController bankSync;
+  late SurePullClock surePull;
+  String? token;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    server = _Server();
+    token = 'token';
+    cache = MerchantCache();
+    merchantsProvider = FakeMerchantsProvider([])
+      ..merchants = server.merchants.map(Merchant.fromJson).toList();
+    publisher = _RecordingPublisher(merchantsProvider: merchantsProvider, cache: cache);
+    bankSync = BankSyncController(
+      service: BankSyncService(),
+      accessToken: () async => null,
+      refreshData: () async {},
+      isOnline: () => false,
+    );
+    surePull = SurePullClock(SyncService());
+  });
+
+  tearDown(() {
+    bankSync.dispose();
+    surePull.dispose();
+  });
+
+  Future<void> pumpScreen(WidgetTester tester, [http.Client? client]) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SureTheme.light,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: bankSync),
+            ChangeNotifierProvider.value(value: surePull),
+          ],
+          child: MerchantsScreen(
+            service: MerchantEditService(client: client ?? server.client),
+            cache: cache,
+            publisher: publisher,
+            accessTokenLoader: () async => token,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder rowButton(String name, String tooltip) => find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(ListTile)),
+        matching: find.byTooltip(tooltip),
+      );
+
+  Finder dialogText(String text) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.textContaining(text));
+
+  Finder nameField() => find.byType(TextFormField).first;
+  Finder websiteField() => find.byType(TextFormField).last;
+
+  Future<void> openForm(WidgetTester tester, String name) async {
+    await tester.tap(find.text(name));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> save(WidgetTester tester) async {
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> deleteBakery(WidgetTester tester) async {
+    await tester.tap(rowButton('Bakery', 'Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('lists own merchants before those from providers, and searches', (tester) async {
+    await pumpScreen(tester);
+
+    final tops = [
+      for (final text in ['Your merchants', 'Bakery', 'Zoo', 'Provider merchants', 'Acme'])
+        tester.getTopLeft(find.text(text)).dy,
+    ];
+    expect(tops, [...tops]..sort());
+    expect(find.text('Enable Banking'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'bak');
+    await tester.pump();
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(find.text('Zoo'), findsNothing);
+    expect(find.text('Provider merchants'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'nothing like it');
+    await tester.pump();
+    expect(find.text('No merchants found'), findsOneWidget);
+  });
+
+  testWidgets('creates a merchant', (tester) async {
+    final created = _merchant('new', 'Florist');
+    server.onWrite = (_) {
+      server.merchants = [...server.merchants, created];
+      return _json(created, 201);
+    };
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('New merchant'));
+    await tester.pumpAndSettle();
+    await save(tester);
+    expect(find.text('Enter a name'), findsOneWidget);
+    expect(server.writes, isEmpty);
+
+    await tester.enterText(nameField(), ' Florist ');
+    await tester.enterText(websiteField(), ' florist.example ');
+    await tester.tap(find.byTooltip('#61c9ea'));
+    await save(tester);
+
+    expect(server.writes.single.method, 'POST');
+    expect(jsonDecode(server.writes.single.body), {
+      'merchant': {'name': 'Florist', 'color': '#61c9ea', 'website_url': 'florist.example'},
+    });
+    expect(find.byType(MerchantFormScreen), findsNothing);
+    expect(find.text('Florist'), findsOneWidget);
+    expect(publisher.published, [
+      {'new': 'new'},
+    ]);
+  });
+
+  testWidgets('edits a merchant of the family', (tester) async {
+    server.onWrite = (_) {
+      server.remove('bakery');
+      server.merchants = [...server.merchants, _merchant('bakery', 'Corner Bakery')];
+      return _json(_merchant('bakery', 'Corner Bakery'));
+    };
+    await pumpScreen(tester);
+
+    await openForm(tester, 'Bakery');
+    expect(find.widgetWithText(TextFormField, 'bakery.example'), findsOneWidget);
+    expect(find.textContaining('your own copy'), findsNothing);
+    await tester.enterText(nameField(), 'Corner Bakery');
+    await tester.enterText(websiteField(), '');
+    await save(tester);
+
+    expect(server.writes.single.method, 'PATCH');
+    expect(jsonDecode(server.writes.single.body), {
+      'merchant': {'name': 'Corner Bakery', 'website_url': ''},
+    });
+    expect(publisher.published, [
+      {'bakery': 'bakery'},
+    ]);
+  });
+
+  testWidgets('a provider merchant is replaced by the copy of the family', (tester) async {
+    server.onWrite = (_) {
+      server.remove('acme');
+      server.merchants = [...server.merchants, _merchant('copy', 'Our Acme')];
+      return _json(_merchant('copy', 'Our Acme'));
+    };
+    await pumpScreen(tester);
+
+    await openForm(tester, 'Acme');
+    expect(find.textContaining('your own copy'), findsOneWidget);
+    await tester.enterText(nameField(), 'Our Acme');
+    await save(tester);
+
+    // A website sent along would replace that of a merchant with this name
+    expect(jsonDecode(server.writes.single.body), {
+      'merchant': {'name': 'Our Acme'},
+    });
+    expect(find.text('Acme'), findsNothing);
+    expect(find.text('Our Acme'), findsOneWidget);
+    expect(publisher.published, [
+      {'acme': 'copy'},
+    ]);
+  });
+
+  testWidgets('the form keeps the input when the server refuses it', (tester) async {
+    server.onWrite = (_) => _json({
+          'error': 'unprocessable_entity',
+          'message': 'Name has already been taken',
+          'errors': ['Name has already been taken'],
+        }, 422);
+    await pumpScreen(tester);
+
+    await openForm(tester, 'Zoo');
+    await tester.enterText(nameField(), 'Bakery');
+    await save(tester);
+
+    expect(find.text('Name has already been taken'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Bakery'), findsOneWidget);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('saving twice in a row sends one request', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await openForm(tester, 'Zoo');
+    await tester.enterText(nameField(), 'Animal Park');
+
+    final onPressed = tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!;
+    onPressed();
+    onPressed();
+    await tester.pump();
+    answer.complete(_json(_merchant('zoo', 'Zoo')));
+    await tester.pumpAndSettle();
+
+    expect(server.writes, hasLength(1));
+  });
+
+  testWidgets('deletes after saying what happens', (tester) async {
+    server.onWrite = (_) {
+      server.remove('bakery');
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+
+    await tester.tap(rowButton('Bakery', 'Delete'));
+    await tester.pumpAndSettle();
+    expect(dialogText('Delete "Bakery"?'), findsOneWidget);
+    expect(dialogText('7 transactions'), findsOneWidget);
+    expect(dialogText('bills and recurring transactions are deleted'), findsOneWidget);
+    await tester.tap(dialogText('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
+
+    await deleteBakery(tester);
+    expect(server.writes.single.method, 'DELETE');
+    expect(server.writes.single.url.path, '/api/v1/merchants/bakery');
+    expect(find.text('Bakery'), findsNothing);
+    expect(publisher.published, [
+      {'bakery': null},
+    ]);
+  });
+
+  testWidgets('removing a provider merchant says that it is not deleted', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(rowButton('Acme', 'Remove'));
+    await tester.pumpAndSettle();
+    expect(dialogText('Remove "Acme"?'), findsOneWidget);
+    expect(dialogText('The merchant itself is not deleted'), findsOneWidget);
+    expect(dialogText('bills'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Remove'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.url.path, '/api/v1/merchants/acme');
+  });
+
+  testWidgets('merges the selected merchants after naming them', (tester) async {
+    server.onWrite = (_) {
+      server.remove('bakery');
+      server.remove('acme');
+      return _json(_merchant('zoo', 'Zoo'));
+    };
+    await pumpScreen(tester);
+
+    await tester.tap(find.byTooltip('Merge merchants'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Choose target')).onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.text('Bakery'));
+    await tester.tap(find.text('Acme'));
+    await tester.pump();
+    expect(find.text('2 selected'), findsOneWidget);
+    await tester.tap(find.text('Choose target'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text('Bakery')), findsNothing);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Zoo')));
+    await tester.pumpAndSettle();
+
+    expect(dialogText('Merge into "Zoo"?'), findsOneWidget);
+    expect(dialogText('• Bakery'), findsOneWidget);
+    expect(dialogText('• Acme'), findsOneWidget);
+    expect(dialogText('takes over the transactions, bills and rules'), findsOneWidget);
+    expect(dialogText('Your own merchants among them are deleted'), findsOneWidget);
+    expect(server.writes, isEmpty);
+    await tester.tap(find.widgetWithText(TextButton, 'Merge'));
+    await tester.pumpAndSettle();
+
+    expect(server.writes.single.url.path, '/api/v1/merchants/merge');
+    expect(jsonDecode(server.writes.single.body), {
+      'target_id': 'zoo',
+      'source_ids': ['acme', 'bakery'],
+    });
+    expect(publisher.published, [
+      {'acme': 'zoo', 'bakery': 'zoo'},
+    ]);
+    expect(find.text('Choose target'), findsNothing);
+  });
+
+  testWidgets('a merge that two bills prevent says which', (tester) async {
+    const message = 'Nothing was merged: "Zoo" and "Bakery" both have the bill "Streaming".';
+    server.onWrite = (_) => _json({
+          'error': 'recurring_series_conflict',
+          'message': message,
+          'errors': [message],
+        }, 422);
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('Merge merchants'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bakery'));
+    await tester.pump();
+    await tester.tap(find.text('Choose target'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Zoo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Merge'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(message), findsOneWidget);
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('saving without a change sends nothing', (tester) async {
+    await pumpScreen(tester);
+    await openForm(tester, 'Acme');
+    await save(tester);
+
+    expect(find.byType(MerchantFormScreen), findsNothing);
+    expect(server.writes, isEmpty);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('merging everything leaves no target', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('Merge merchants'));
+    await tester.pumpAndSettle();
+    for (final name in ['Bakery', 'Zoo', 'Acme']) {
+      await tester.tap(find.text(name));
+    }
+    await tester.pump();
+    await tester.tap(find.text('Choose target'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Leave at least one merchant unselected as the target'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  group('on a server without the endpoints', () {
+    const unsupported = 'The server cannot change merchants from the app yet';
+
+    testWidgets('a deletion says so', (tester) async {
+      server.onWrite = (_) => _json({'status': 404, 'error': 'Not Found'}, 404);
+      await pumpScreen(tester);
+      await deleteBakery(tester);
+
+      expect(find.text(unsupported), findsOneWidget);
+      expect(find.text('Bakery'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+
+    testWidgets('a new merchant says so instead of asking for a file', (tester) async {
+      server.onWrite =
+          (_) => _json({'error': 'missing_file', 'message': 'Please provide a CSV file.'}, 422);
+      await pumpScreen(tester);
+      await tester.tap(find.byTooltip('New merchant'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Florist');
+      await save(tester);
+
+      expect(find.text(unsupported), findsOneWidget);
+    });
+  });
+
+  testWidgets('a merchant deleted elsewhere leaves the list', (tester) async {
+    await pumpScreen(tester);
+    server.remove('bakery');
+    server.onWrite = (_) => _json({'error': 'not_found', 'message': 'Merchant not found'}, 404);
+    await deleteBakery(tester);
+
+    expect(find.text('This merchant no longer exists'), findsOneWidget);
+    expect(find.text('Bakery'), findsNothing);
+  });
+
+  testWidgets('opens offline from the last loaded list with actions disabled', (tester) async {
+    await pumpScreen(tester);
+    await tester.pumpWidget(const SizedBox());
+
+    await pumpScreen(tester, MockClient((_) async => throw http.ClientException('offline')));
+
+    expect(find.text('Offline, showing the last loaded list'), findsOneWidget);
+    expect(find.text('Bakery'), findsOneWidget);
+    expect(find.byTooltip('New merchant'), findsNothing);
+    final delete = tester.widget<IconButton>(
+      find.ancestor(of: find.byIcon(Icons.delete_outline), matching: find.byType(IconButton)).first,
+    );
+    expect(delete.onPressed, isNull);
+  });
+
+  testWidgets('offers a retry when nothing could be loaded', (tester) async {
+    server.onList = () => _json({'error': 'internal_server_error'}, 500);
+    await pumpScreen(tester);
+    expect(find.text('Could not load the merchants'), findsWidgets);
+
+    server.onList = null;
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bakery'), findsOneWidget);
+  });
+
+  testWidgets('shows that there are no merchants', (tester) async {
+    server.merchants = [];
+    await pumpScreen(tester);
+
+    expect(find.text('No merchants found'), findsOneWidget);
+  });
+
+  testWidgets('a session that expired meanwhile changes nothing', (tester) async {
+    await pumpScreen(tester);
+    token = null;
+    await deleteBakery(tester);
+
+    expect(server.writes, isEmpty);
+    expect(find.text('Session expired, sign in again'), findsOneWidget);
+    expect(find.byTooltip('New merchant'), findsOneWidget);
+  });
+
+  group('leaving the form while it saves', () {
+    // The screen below shows a running progress bar, which never settles
+    const beforeTheFormIsGone = Duration(milliseconds: 50);
+    const afterTheFormIsGone = Duration(seconds: 1);
+
+    Future<Completer<http.Response>> saveAndGoBack(WidgetTester tester) async {
+      final answer = Completer<http.Response>();
+      server.onWrite = (_) => answer.future;
+      await pumpScreen(tester);
+      await openForm(tester, 'Zoo');
+      await tester.enterText(nameField(), 'Animal Park');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pump();
+      return answer;
+    }
+
+    for (final wait in [beforeTheFormIsGone, afterTheFormIsGone]) {
+      testWidgets('publishes an answer after $wait', (tester) async {
+        final answer = await saveAndGoBack(tester);
+        await tester.pump(wait);
+
+        final renamed = _merchant('zoo', 'Animal Park');
+        server.remove('zoo');
+        server.merchants = [...server.merchants, renamed];
+        answer.complete(_json(renamed));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MerchantFormScreen), findsNothing);
+        expect(find.byType(MerchantsScreen), findsOneWidget);
+        expect(find.text('Animal Park'), findsOneWidget);
+        expect(publisher.published, [
+          {'zoo': 'zoo'},
+        ]);
+      });
+    }
+
+    testWidgets('still says when it failed', (tester) async {
+      final answer = await saveAndGoBack(tester);
+      await tester.pump(afterTheFormIsGone);
+
+      answer.complete(_json({'error': 'unprocessable_entity', 'message': 'Name taken'}, 422));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Name taken'), findsOneWidget);
+      expect(find.byType(MerchantsScreen), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+  });
+
+  testWidgets('publishes when the user left the screen during a deletion', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await tester.tap(rowButton('Bakery', 'Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump();
+
+    await tester.pumpWidget(const SizedBox());
+    server.remove('bakery');
+    answer.complete(http.Response('', 204));
+    await tester.pumpAndSettle();
+
+    expect(publisher.published, [
+      {'bakery': null},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('when the answer gets lost', () {
+    testWidgets('a deletion that happened is published', (tester) async {
+      server.onWrite = (_) {
+        server.remove('bakery');
+        throw http.ClientException('connection lost');
+      };
+      await pumpScreen(tester);
+      await deleteBakery(tester);
+
+      expect(find.text('Bakery'), findsNothing);
+      expect(publisher.published, [
+        {'bakery': null},
+      ]);
+    });
+
+    testWidgets('a deletion that did not happen is not', (tester) async {
+      server.onWrite = (_) => throw http.ClientException('connection lost');
+      await pumpScreen(tester);
+      await deleteBakery(tester);
+
+      expect(find.text('Bakery'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+
+    testWidgets('the copy of a provider merchant is found', (tester) async {
+      server.onWrite = (_) {
+        server.remove('acme');
+        server.merchants = [...server.merchants, _merchant('copy', 'Our Acme')];
+        throw http.ClientException('connection lost');
+      };
+      await pumpScreen(tester);
+      await openForm(tester, 'Acme');
+      await tester.enterText(nameField(), 'Our Acme');
+      await save(tester);
+
+      expect(find.text('No connection to the server'), findsOneWidget);
+      expect(publisher.published, [
+        {'acme': 'copy'},
+      ]);
+    });
+
+    testWidgets('a new merchant reaches the other screens', (tester) async {
+      server.onWrite = (_) {
+        server.merchants = [...server.merchants, _merchant('new', 'Florist')];
+        throw http.ClientException('connection lost');
+      };
+      await pumpScreen(tester);
+      await tester.tap(find.byTooltip('New merchant'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Florist');
+      await save(tester);
+
+      expect(merchantsProvider.calls, contains('fetch merchants'));
+      expect(cache.find('new'), isNotNull);
+    });
+  });
+
+  testWidgets('a deletion is published although the list never arrives', (tester) async {
+    server.onWrite = (_) {
+      server.onList = () => Completer<http.Response>().future;
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+    await deleteBakery(tester);
+
+    expect(find.text('Bakery'), findsNothing);
+    expect(cache.find('bakery'), isNull);
+    expect(publisher.published, [
+      {'bakery': null},
+    ]);
+    expect(merchantsProvider.calls, contains('clear merchants'));
+    // The next change need not wait for it either
+    expect(find.byTooltip('New merchant'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('a failed reload after a deletion does not bring the merchant back', (tester) async {
+    server.onWrite = (_) {
+      server.onList = () => _json({'error': 'internal_server_error'}, 500);
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+    await deleteBakery(tester);
+
+    expect(find.text('Bakery'), findsNothing);
+    expect(cache.merchants.map((m) => m.id), ['zoo', 'acme']);
+  });
+
+  testWidgets('a list requested before a deletion does not bring the merchant back',
+      (tester) async {
+    await pumpScreen(tester);
+    final outdated = _json(server.merchants);
+    final slowList = Completer<http.Response>();
+    server.onList = () => slowList.future;
+    await tester.fling(find.text('Bakery'), const Offset(0, 400), 1000);
+    await tester.pump(const Duration(seconds: 1));
+
+    server.onWrite = (_) {
+      server.remove('bakery');
+      server.onList = null;
+      return http.Response('', 204);
+    };
+    await tester.tap(rowButton('Bakery', 'Delete'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump(const Duration(seconds: 1));
+    slowList.complete(outdated);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bakery'), findsNothing);
+    expect(cache.merchants.map((m) => m.id), ['zoo', 'acme']);
+    expect(publisher.published, hasLength(1));
+  });
+}

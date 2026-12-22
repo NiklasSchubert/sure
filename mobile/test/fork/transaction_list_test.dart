@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/device_locale.dart';
+import 'package:sure_mobile/fork/merchant_logo.dart';
 import 'package:sure_mobile/fork/transaction_list.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
@@ -81,6 +82,27 @@ void main() {
     await tester.longPress(find.text('Shop b'));
 
     expect(longPressed, [synced]);
+  });
+
+  testWidgets('a row carries the badge of its merchant', (tester) async {
+    final withMerchant = OfflineTransaction(
+      id: 'c',
+      localId: 'local-c',
+      accountId: 'checking',
+      name: 'Shop c',
+      date: '2026-11-15',
+      amount: '€10.00',
+      currency: 'EUR',
+      nature: 'expense',
+      merchantId: 'merchant',
+      syncStatus: SyncStatus.synced,
+    );
+    await pumpList(tester, transactions: [withMerchant]);
+
+    expect(
+      tester.widget<MerchantLogoBadge>(find.byType(MerchantLogoBadge)).merchantId,
+      'merchant',
+    );
   });
 
   testWidgets('selecting checks a row in place of its avatar, at the same height',

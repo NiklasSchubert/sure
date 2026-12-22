@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,8 @@ import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
+import 'merchant_cache.dart';
+import 'merchant_edit_service.dart';
 import 'strings/category_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
@@ -50,6 +53,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   late final _storage = widget.storage ?? OfflineStorageService();
   final _metaStore = TransactionMetaStore.instance;
   final _categoryCache = CategoryCache.instance;
+  final _merchantCache = MerchantCache.instance;
+  final _merchantService = MerchantEditService();
   final _searchController = TextEditingController();
   late final TransactionsProvider _transactionsProvider;
   late final CategoriesProvider _categoriesProvider;
@@ -90,6 +95,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   Future<void> _initialLoad() async {
     await _metaStore.load();
     await _categoryCache.load();
+    await _merchantCache.load();
     await _reloadFromCache();
     await _loadCategories();
     final isAccountScreen = widget.account != null;
@@ -108,6 +114,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (syncedAt == _bankSyncedAt) return;
     _bankSyncedAt = syncedAt;
     _reloadFromCache();
+    unawaited(_refreshMerchantLogos());
   }
 
   Future<void> _reloadFromCache() async {
@@ -144,6 +151,14 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final token = await _accessToken();
     if (token == null) return;
     await _categoriesProvider.fetchCategories(accessToken: token);
+    unawaited(_refreshMerchantLogos());
+  }
+
+  Future<void> _refreshMerchantLogos() async {
+    if (!mounted) return;
+    final token = await context.read<AuthProvider>().getValidAccessToken();
+    if (token == null) return;
+    await _merchantCache.refresh(() => _merchantService.fetchAll(accessToken: token));
   }
 
   Future<void> _refreshFromBank() async {
@@ -161,6 +176,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       forceSync: forceSync,
     );
     await _reloadFromCache();
+    if (forceSync) unawaited(_refreshMerchantLogos());
   }
 
   Future<void> _onRowTap(OfflineTransaction transaction) async {
