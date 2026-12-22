@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
 import 'category_avatar.dart';
-import 'fork_strings.dart';
+import 'strings/category_strings.dart';
 
 /// A [category] of null means the user picked "Uncategorized".
 class CategoryChoice {
@@ -61,6 +61,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = CategoryStrings.of(context);
     final needle = _query.trim().toLowerCase();
     final visible = _orderedCategories()
         .where((c) => c.displayName.toLowerCase().contains(needle))
@@ -75,9 +76,9 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: ForkStrings.searchCategories,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: strings.searchCategories,
               ),
               onChanged: (value) => setState(() => _query = value),
             ),
@@ -85,7 +86,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
           if (needle.isEmpty)
             ListTile(
               leading: const CategoryAvatar(category: null, size: 36),
-              title: const Text(ForkStrings.uncategorized),
+              title: Text(strings.uncategorized),
               trailing: widget.selectedCategoryId == null
                   ? const Icon(Icons.check)
                   : null,

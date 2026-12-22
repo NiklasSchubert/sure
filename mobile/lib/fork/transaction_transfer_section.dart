@@ -11,7 +11,7 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
-import 'fork_strings.dart';
+import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_match_service.dart';
 
@@ -60,11 +60,12 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   /// background, since the other side of the transfer can be in any of them.
   /// Returns false when it failed, after saying so.
   Future<bool> _run(Future<void> Function(String accessToken) action) async {
+    final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final transactions = context.read<TransactionsProvider>();
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
     if (accessToken == null) {
-      messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.signInAgain)));
+      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
       return false;
     }
     if (!mounted) return false;
@@ -75,8 +76,8 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       unawaited(transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
       return true;
     } on TransferMatchException catch (e) {
-      final reason = e.isUnauthorized ? ForkStrings.signInAgain : e.message;
-      messenger.showSnackBar(SnackBar(content: Text(reason ?? ForkStrings.transferActionFailed)));
+      final reason = e.isUnauthorized ? strings.signInAgain : e.message;
+      messenger.showSnackBar(SnackBar(content: Text(reason ?? strings.actionFailed)));
       return false;
     } finally {
       if (mounted) setState(() => _isWorking = false);
@@ -119,16 +120,17 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
             targetAccountId: accountId,
           ),
       },
-      ForkStrings.matchedAsTransfer,
+      TransferStrings.of(context).matched,
     );
   }
 
   Future<void> _dismissHint() async {
+    final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final succeeded = await _run(
       (accessToken) => _service.dismissHint(accessToken: accessToken, transactionId: _transactionId),
     );
-    if (succeeded) messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.transferHintDismissed)));
+    if (succeeded) messenger.showSnackBar(SnackBar(content: Text(strings.hintDismissed)));
   }
 
   Future<void> _confirm(String transferId) => _finish(
@@ -137,7 +139,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
           transferId: transferId,
           transactionId: _transactionId,
         ),
-        ForkStrings.transferConfirmed,
+        TransferStrings.of(context).confirmed,
       );
 
   Future<void> _reject(String transferId) => _finish(
@@ -146,7 +148,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
           transferId: transferId,
           transactionId: _transactionId,
         ),
-        ForkStrings.transferRejected,
+        TransferStrings.of(context).rejected,
       );
 
   @override
@@ -154,20 +156,21 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
     if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
 
+    final strings = TransferStrings.of(context);
     final transferId = meta.transferId;
     if (meta.transferPending && transferId != null) {
       return _TransferCard(
-        title: ForkStrings.autoMatchedTransfer,
-        description: ForkStrings.autoMatchedWith(meta.otherAccountName),
+        title: strings.autoMatchedTransfer,
+        description: strings.autoMatchedWith(meta.otherAccountName),
         actions: [
           SureButton(
-            label: ForkStrings.confirm,
+            label: strings.confirm,
             size: SureButtonSize.sm,
             loading: _isWorking,
             onPressed: _isWorking ? null : () => _confirm(transferId),
           ),
           SureButton(
-            label: ForkStrings.reject,
+            label: strings.reject,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
             onPressed: _isWorking ? null : () => _reject(transferId),
@@ -177,13 +180,13 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     }
 
     return _TransferCard(
-      title: ForkStrings.transferSection,
+      title: strings.transfer,
       description: meta.transferHint
-          ? ForkStrings.transferHintDescription
-          : ForkStrings.transferMatchDescription,
+          ? strings.hintDescription
+          : strings.matchDescription,
       actions: [
         SureButton(
-          label: ForkStrings.matchTransfer,
+          label: strings.matchTransfer,
           variant: SureButtonVariant.outline,
           size: SureButtonSize.sm,
           leading: const Icon(Icons.swap_horiz, size: 16),
@@ -192,7 +195,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
         ),
         if (meta.transferHint)
           SureButton(
-            label: ForkStrings.notATransfer,
+            label: strings.notATransfer,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
             onPressed: _isWorking ? null : _dismissHint,
@@ -277,9 +280,9 @@ class _MatchSheetState extends State<_MatchSheet> {
           future: _options,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Padding(
-                padding: EdgeInsets.all(SureSpacing.xl),
-                child: Text(ForkStrings.matchOptionsFailed, textAlign: TextAlign.center),
+              return Padding(
+                padding: const EdgeInsets.all(SureSpacing.xl),
+                child: Text(TransferStrings.of(context).matchOptionsFailed, textAlign: TextAlign.center),
               );
             }
             final options = snapshot.data;
@@ -304,24 +307,25 @@ class _OptionList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransferStrings.of(context);
     final headerStyle = Theme.of(context).textTheme.titleSmall;
     final navigator = Navigator.of(context);
 
     return ListView(
       shrinkWrap: true,
       children: [
-        ListTile(title: Text(ForkStrings.matchingTransactions, style: headerStyle)),
+        ListTile(title: Text(strings.matchingTransactions, style: headerStyle)),
         if (options.candidates.isEmpty)
-          const ListTile(title: Text(ForkStrings.noMatchingTransactionsToPair)),
+          ListTile(title: Text(strings.noMatchingTransactions)),
         for (final candidate in options.candidates)
           ListTile(
             title: Text(candidate.name),
-            subtitle: Text(_candidateDetails(candidate)),
+            subtitle: Text(_candidateDetails(candidate, strings)),
             trailing: Text(candidate.amount),
             onTap: () => navigator.pop(_WithTransaction(candidate.transactionId)),
           ),
         if (options.accounts.isNotEmpty)
-          ListTile(title: Text(ForkStrings.bookOtherSideIn, style: headerStyle)),
+          ListTile(title: Text(strings.bookOtherSideIn, style: headerStyle)),
         for (final account in options.accounts)
           ListTile(
             leading: const Icon(Icons.account_balance_outlined),
@@ -332,11 +336,11 @@ class _OptionList extends StatelessWidget {
     );
   }
 
-  static String _candidateDetails(TransferCandidate candidate) {
+  static String _candidateDetails(TransferCandidate candidate, TransferStrings strings) {
     return [
       candidate.accountName,
-      ForkStrings.daysApart(candidate.daysApart),
-      if (candidate.previouslyRejected) ForkStrings.rejectedBefore,
+      strings.daysApart(candidate.daysApart),
+      if (candidate.previouslyRejected) strings.rejectedBefore,
     ].join(' · ');
   }
 }

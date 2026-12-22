@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
@@ -11,11 +12,11 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'device_locale.dart';
-import 'fork_strings.dart';
-import 'sync_status.dart';
 import 'recurring_cache.dart';
 import 'recurring_series.dart';
 import 'recurring_service.dart';
+import 'strings/recurring_strings.dart';
+import 'sync_status.dart';
 
 class RecurringScreen extends StatefulWidget {
   final RecurringService? service;
@@ -61,17 +62,16 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final loader =
         widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
     final token = await loader();
-    if (token == null) _showMessage(ForkStrings.signInAgain);
+    if (token == null && mounted) _showMessage(RecurringStrings.of(context).signInAgain);
     return token;
   }
 
   void _showMessage(String message) {
-    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _showFailure(RecurringApiException error, String fallback) {
-    _showMessage(error.isUnauthorized ? ForkStrings.signInAgain : fallback);
+    _showMessage(error.isUnauthorized ? RecurringStrings.of(context).signInAgain : fallback);
   }
 
   Future<void> _refresh() async {
@@ -92,7 +92,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     } on RecurringApiException catch (e) {
       if (!mounted) return;
       setState(() => _isOffline = e.isNetworkError);
-      if (!e.isNetworkError) _showFailure(e, ForkStrings.recurringLoadFailed);
+      if (!e.isNetworkError) _showFailure(e, RecurringStrings.of(context).loadFailed);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -115,8 +115,9 @@ class _RecurringScreenState extends State<RecurringScreen> {
     try {
       await action(token);
     } on RecurringApiException catch (e) {
-      if (mounted) setState(() => _isOffline = e.isNetworkError);
-      _showFailure(e, ForkStrings.recurringActionFailed);
+      if (!mounted) return;
+      setState(() => _isOffline = e.isNetworkError);
+      _showFailure(e, RecurringStrings.of(context).actionFailed);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -139,15 +140,15 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(ForkStrings.deleteRecurringQuestion(series.displayName)),
+        title: Text(RecurringStrings.of(context).deleteQuestion(series.displayName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(ForkStrings.cancel),
+            child: Text(AppLocalizations.of(context).commonCancel),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(ForkStrings.delete),
+            child: Text(AppLocalizations.of(context).commonDelete),
           ),
         ],
       ),
@@ -164,6 +165,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = RecurringStrings.of(context);
     final series = _rawSeries.map(RecurringSeries.fromJson).toList();
     final overview = RecurringOverview.from(series, widget.clock());
     final actionsEnabled = !_isOffline && !_isBusy;
@@ -181,7 +183,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final showsSpinner = _isLoading && _rawSeries.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: const SyncStatusTitle(title: ForkStrings.recurring)),
+      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
       body: showsSpinner
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
@@ -193,16 +195,16 @@ class _RecurringScreenState extends State<RecurringScreen> {
                   if (_isOffline) const _OfflineHint(),
                   _DueHeader(centsByCurrency: overview.dueNext30DaysCentsByCurrency),
                   if (!hasActive)
-                    const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: Center(child: Text(ForkStrings.noRecurring)),
+                    Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(child: Text(strings.noRecurring)),
                     ),
-                  _Section(title: ForkStrings.overdue, rows: overview.overdue.map(row)),
-                  _Section(title: ForkStrings.nextSevenDays, rows: overview.nextSevenDays.map(row)),
-                  _Section(title: ForkStrings.later, rows: overview.later.map(row)),
+                  _Section(title: strings.overdue, rows: overview.overdue.map(row)),
+                  _Section(title: strings.nextSevenDays, rows: overview.nextSevenDays.map(row)),
+                  _Section(title: strings.later, rows: overview.later.map(row)),
                   if (overview.dormant.isNotEmpty)
                     ExpansionTile(
-                      title: Text('${ForkStrings.pausedSeries} (${overview.dormant.length})'),
+                      title: Text(strings.pausedSeries(overview.dormant.length)),
                       children: overview.dormant.map(row).toList(),
                     ),
                 ],
@@ -238,7 +240,7 @@ class _OfflineHint extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              ForkStrings.recurringOffline,
+              RecurringStrings.of(context).offline,
               style: TextStyle(color: palette.textSecondary),
             ),
           ),
@@ -255,6 +257,7 @@ class _DueHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = RecurringStrings.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
@@ -275,12 +278,12 @@ class _DueHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            ForkStrings.dueNext30Days,
+            strings.dueNext30Days,
             style: textTheme.labelMedium?.copyWith(color: palette.textSecondary),
           ),
           const SizedBox(height: 4),
           if (totals.isEmpty)
-            Text(ForkStrings.nothingDue, style: textTheme.titleLarge)
+            Text(strings.nothingDue, style: textTheme.titleLarge)
           else
             for (final total in totals)
               Text(total, style: SureMoney.tabular(textTheme.titleLarge)),
@@ -334,12 +337,13 @@ class _SeriesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = RecurringStrings.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
     final nextDate = series.nextExpectedDate;
     final nextDateText =
-        nextDate == null ? ForkStrings.noNextDate : DateFormat.MMMEd(deviceLocale).format(nextDate);
+        nextDate == null ? strings.noNextDate : DateFormat.MMMEd(deviceLocale).format(nextDate);
     final subtitle = [nextDateText, series.accountName].whereType<String>().join(' · ');
 
     final cents = series.amountCents;
@@ -364,7 +368,7 @@ class _SeriesRow extends StatelessWidget {
           if (series.autopay) ...[
             const SizedBox(width: 6),
             Tooltip(
-              message: ForkStrings.autopay,
+              message: strings.autopay,
               child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
             ),
           ],
@@ -387,11 +391,11 @@ class _SeriesRow extends StatelessWidget {
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: _RowAction.pauseOrResume,
-                child: Text(series.isActive ? ForkStrings.pause : ForkStrings.resume),
+                child: Text(series.isActive ? strings.pause : strings.resume),
               ),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: _RowAction.delete,
-                child: Text(ForkStrings.delete),
+                child: Text(AppLocalizations.of(context).commonDelete),
               ),
             ],
           ),

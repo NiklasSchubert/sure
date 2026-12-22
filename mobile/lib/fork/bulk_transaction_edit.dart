@@ -7,7 +7,7 @@ import '../models/offline_transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'category_picker_sheet.dart';
-import 'fork_strings.dart';
+import 'strings/bulk_edit_strings.dart';
 import 'tag_picker_sheet.dart';
 import 'transaction_meta_store.dart';
 
@@ -107,11 +107,12 @@ Future<bool> _updateEach(
   required int skippedCount,
   required _Update update,
 }) async {
+  final strings = BulkEditStrings.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final provider = context.read<TransactionsProvider>();
   final accessToken = await context.read<AuthProvider>().getValidAccessToken();
   if (accessToken == null) {
-    messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.signInAgain)));
+    messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
     return false;
   }
 
@@ -120,7 +121,7 @@ Future<bool> _updateEach(
     if (await update(provider, accessToken, transaction)) updatedCount++;
   }
 
-  final result = ForkStrings.bulkUpdateResult(
+  final result = strings.updateResult(
     updated: updatedCount,
     failed: transactions.length - updatedCount,
     skipped: skippedCount,
@@ -134,9 +135,10 @@ Future<bool> _confirmOverwrite(BuildContext context, List<String> transactionNam
     context: context,
     builder: (context) {
       final l = AppLocalizations.of(context);
+      final strings = BulkEditStrings.of(context);
       return AlertDialog(
-        title: const Text(ForkStrings.overwriteTagsTitle),
-        content: Text(ForkStrings.tagOverwriteWarning(transactionNames)),
+        title: Text(strings.overwriteTagsTitle),
+        content: Text(strings.tagOverwriteWarning(transactionNames)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -144,7 +146,7 @@ Future<bool> _confirmOverwrite(BuildContext context, List<String> transactionNam
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(ForkStrings.apply),
+            child: Text(strings.apply),
           ),
         ],
       );

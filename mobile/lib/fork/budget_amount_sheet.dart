@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/app_localizations.dart';
 import '../utils/amount_parser.dart';
 import 'device_locale.dart';
-import 'fork_strings.dart';
+import 'strings/budget_strings.dart';
 
 class BudgetAmountField {
   final String label;
@@ -106,14 +107,14 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
                 decoration: InputDecoration(
                   labelText: field.label,
                   errorText: _showErrors && _parse(_controllers[index].text) == null
-                      ? ForkStrings.amountNotValid
+                      ? BudgetStrings.of(context).amountNotValid
                       : null,
                 ),
                 onSubmitted: (_) => _save(),
               ),
               const SizedBox(height: 12),
             ],
-            FilledButton(onPressed: _save, child: const Text(ForkStrings.save)),
+            FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
           ],
         ),
       ),

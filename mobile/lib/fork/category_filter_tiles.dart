@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
 import 'category_avatar.dart';
-import 'fork_strings.dart';
+import 'strings/category_strings.dart';
 import 'transaction_filter.dart';
 
 /// Cashew-style category picker: one scrolling row of top-level categories,
@@ -53,6 +53,7 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = CategoryStrings.of(context);
     final parents = widget.categories.where((c) => c.parent == null).toList()..sort(_byName);
     final openParentId = _openParentId;
     final openChildren = openParentId == null ? const <models.Category>[] : _childrenOf(openParentId);
@@ -66,7 +67,7 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
           children: [
             _CategoryTile(
               category: null,
-              label: ForkStrings.uncategorized,
+              label: strings.uncategorized,
               selected: widget.selectedIds.contains(TransactionFilter.uncategorizedId),
               onTap: () => _toggle(TransactionFilter.uncategorizedId),
             ),
@@ -94,7 +95,7 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
         if (anySelectedParentHasChildren)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text(ForkStrings.includeSubcategories),
+            title: Text(strings.includeSubcategories),
             value: widget.includeSubcategories,
             onChanged: widget.onIncludeSubcategoriesChanged,
           ),

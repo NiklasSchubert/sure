@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sure_mobile/fork/fork_strings.dart';
+import 'package:sure_mobile/fork/strings/sync_status_strings.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/transactions_app_bar.dart';
 
@@ -118,24 +118,26 @@ void main() {
     }
 
     testWidgets('shows the status under the title', (tester) async {
-      await pumpWithStatus(tester, ForkStrings.bankSyncing);
+      await pumpWithStatus(tester, 'Syncing bank…');
 
-      expect(find.text(ForkStrings.transactionsTab), findsOneWidget);
+      expect(find.text('Transactions'), findsOneWidget);
       expect(find.text('Syncing bank…'), findsOneWidget);
     });
 
     testWidgets('shows only the title without a status', (tester) async {
       await pumpWithStatus(tester, null);
 
-      expect(find.text(ForkStrings.transactionsTab), findsOneWidget);
+      expect(find.text('Transactions'), findsOneWidget);
       expect(find.textContaining('Bank'), findsNothing);
     });
 
+    const strings = SyncStatusStrings(Locale('en'));
+
     test('words the age of the last sync', () {
-      expect(ForkStrings.bankSyncedAgo(const Duration(seconds: 40)), 'Bank just now');
-      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 12)), 'Bank 12 min ago');
-      expect(ForkStrings.bankSyncedAgo(const Duration(minutes: 135)), 'Bank 2 h ago');
-      expect(ForkStrings.sureSyncedAgo(const Duration(hours: 50)), 'Sure 2 d ago');
+      expect(strings.bankSyncedAgo(const Duration(seconds: 40)), 'Bank just now');
+      expect(strings.bankSyncedAgo(const Duration(minutes: 12)), 'Bank 12 min ago');
+      expect(strings.bankSyncedAgo(const Duration(minutes: 135)), 'Bank 2 h ago');
+      expect(strings.sureSyncedAgo(const Duration(hours: 50)), 'Sure 2 d ago');
     });
 
     group('syncStatusText', () {
@@ -143,6 +145,7 @@ void main() {
 
       test('names both the last download from Sure and the last bank sync', () {
         final status = syncStatusText(
+          strings: strings,
           surePulledAt: now.subtract(const Duration(minutes: 5)),
           bankSyncedAt: now.subtract(const Duration(hours: 2)),
           bankSyncing: false,
@@ -154,6 +157,7 @@ void main() {
 
       test('says the bank is syncing instead of its last sync', () {
         final status = syncStatusText(
+          strings: strings,
           surePulledAt: null,
           bankSyncedAt: now,
           bankSyncing: true,
@@ -165,6 +169,7 @@ void main() {
 
       test('is empty before anything synced', () {
         final status = syncStatusText(
+          strings: strings,
           surePulledAt: null,
           bankSyncedAt: null,
           bankSyncing: false,

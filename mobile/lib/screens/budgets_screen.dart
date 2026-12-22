@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
 import '../fork/budget_widget_refresh.dart';
-import '../fork/fork_strings.dart';
+import '../fork/strings/budget_strings.dart';
 import '../fork/sync_status.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
@@ -179,7 +179,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
         actions: [
           if (provider.budget case final budget?)
             IconButton(
-              tooltip: ForkStrings.editBudget,
+              tooltip: BudgetStrings.of(context).editBudget,
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => _editTotals(budget),
             ),

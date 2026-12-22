@@ -7,7 +7,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sure_chip.dart';
 import 'category_filter_tiles.dart';
 import 'device_locale.dart';
-import 'fork_strings.dart';
+import 'strings/transaction_filter_strings.dart';
 import 'transaction_filter.dart';
 
 /// Names for the ids a filter holds, so chips and the sheet can label them.
@@ -27,30 +27,31 @@ class FilterOptions {
   });
 
   String groupLabel(BuildContext context, TransactionFilter filter, FilterGroup group) {
+    final strings = TransactionFilterStrings.of(context);
     return switch (group) {
-      FilterGroup.date => _dateLabel(filter.date),
+      FilterGroup.date => _dateLabel(filter.date, strings),
       FilterGroup.accounts => _oneOrCount(
           filter.accountIds,
           accountNamesById,
-          ForkStrings.accountCount,
+          strings.accountCount,
         ),
       FilterGroup.categories => _oneOrCount(
           filter.categoryIds,
-          _categoryNamesById,
-          ForkStrings.categoryCount,
+          _categoryNamesById(strings),
+          strings.categoryCount,
         ),
       FilterGroup.type => [
           for (final type in TransactionType.values)
-            if (filter.types.contains(type)) typeLabel(type),
+            if (filter.types.contains(type)) typeLabel(type, strings),
         ].join(', '),
       FilterGroup.amount => _amountLabel(filter.minAmount, filter.maxAmount),
-      FilterGroup.tags => _oneOrCount(filter.tagIds, tagNamesById, ForkStrings.tagCount),
-      FilterGroup.pending => ForkStrings.pendingOnly,
+      FilterGroup.tags => _oneOrCount(filter.tagIds, tagNamesById, strings.tagCount),
+      FilterGroup.pending => strings.pendingOnly,
     };
   }
 
-  Map<String, String> get _categoryNamesById => {
-        TransactionFilter.uncategorizedId: ForkStrings.uncategorized,
+  Map<String, String> _categoryNamesById(TransactionFilterStrings strings) => {
+        TransactionFilter.uncategorizedId: strings.uncategorized,
         for (final category in categories) category.id: category.displayName,
       };
 
@@ -63,9 +64,9 @@ class FilterOptions {
     return namesById[ids.first] ?? count(1);
   }
 
-  static String _dateLabel(DateFilter? date) {
+  static String _dateLabel(DateFilter? date, TransactionFilterStrings strings) {
     if (date == null) return '';
-    if (date.preset != DatePreset.custom) return datePresetLabel(date.preset);
+    if (date.preset != DatePreset.custom) return datePresetLabel(date.preset, strings);
 
     final format = DateFormat.MMMd(deviceLocale);
     return '${format.format(date.range.start)} – ${format.format(date.range.end)}';
@@ -80,18 +81,18 @@ class FilterOptions {
   }
 }
 
-String datePresetLabel(DatePreset preset) => switch (preset) {
-      DatePreset.thisMonth => ForkStrings.thisMonth,
-      DatePreset.lastMonth => ForkStrings.lastMonth,
-      DatePreset.last30Days => ForkStrings.last30Days,
-      DatePreset.thisYear => ForkStrings.thisYear,
-      DatePreset.custom => ForkStrings.customRange,
+String datePresetLabel(DatePreset preset, TransactionFilterStrings strings) => switch (preset) {
+      DatePreset.thisMonth => strings.thisMonth,
+      DatePreset.lastMonth => strings.lastMonth,
+      DatePreset.last30Days => strings.last30Days,
+      DatePreset.thisYear => strings.thisYear,
+      DatePreset.custom => strings.customRange,
     };
 
-String typeLabel(TransactionType type) => switch (type) {
-      TransactionType.income => ForkStrings.income,
-      TransactionType.expense => ForkStrings.expense,
-      TransactionType.transfer => ForkStrings.transfer,
+String typeLabel(TransactionType type, TransactionFilterStrings strings) => switch (type) {
+      TransactionType.income => strings.income,
+      TransactionType.expense => strings.expense,
+      TransactionType.transfer => strings.transfer,
     };
 
 Future<TransactionFilter?> showTransactionFilterSheet(
@@ -190,7 +191,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
 
   String _presetChipLabel(DatePreset preset) {
     final isPickedCustomRange = preset == DatePreset.custom && _date?.preset == preset;
-    if (!isPickedCustomRange) return datePresetLabel(preset);
+    if (!isPickedCustomRange) return datePresetLabel(preset, TransactionFilterStrings.of(context));
 
     final dateOnly = TransactionFilter(date: _date);
     return widget.options.groupLabel(context, dateOnly, FilterGroup.date);
@@ -198,6 +199,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransactionFilterStrings.of(context);
     final options = widget.options;
     final maxHeight = MediaQuery.of(context).size.height * 0.85;
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
@@ -217,7 +219,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
                   _Section(
-                    title: ForkStrings.date,
+                    title: strings.date,
                     children: [
                       for (final preset in DatePreset.values)
                         SureChip(
@@ -228,11 +230,11 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                     ],
                   ),
                   _Section(
-                    title: ForkStrings.type,
+                    title: strings.type,
                     children: [
                       for (final type in TransactionType.values)
                         SureChip(
-                          label: typeLabel(type),
+                          label: typeLabel(type, strings),
                           leading: _TrendDot(trend: _trendOf(type)),
                           selected: _types.contains(type),
                           onSelected: (_) => setState(() => _types = _toggled(_types, type)),
@@ -241,7 +243,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                   ),
                   if (options.accountNamesById.isNotEmpty)
                     _Section(
-                      title: ForkStrings.accounts,
+                      title: strings.accounts,
                       children: [
                         for (final MapEntry(key: id, value: name) in options.accountNamesById.entries)
                           SureChip(
@@ -256,7 +258,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(ForkStrings.categories, style: Theme.of(context).textTheme.titleSmall),
+                        Text(strings.categories, style: Theme.of(context).textTheme.titleSmall),
                         const SizedBox(height: 8),
                         CategoryFilterTiles(
                           categories: options.categories,
@@ -270,25 +272,25 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                     ),
                   ),
                   _Section(
-                    title: ForkStrings.amount,
+                    title: strings.amount,
                     children: [
                       if (options.amountCeiling > 0) _amountSlider(options.amountCeiling),
                       _AmountField(
                         controller: _minController,
-                        label: ForkStrings.minAmount,
+                        label: strings.minAmount,
                         onChanged: (_) => setState(() {}),
                       ),
                       _AmountField(
                         controller: _maxController,
-                        label: ForkStrings.maxAmount,
+                        label: strings.maxAmount,
                         onChanged: (_) => setState(() {}),
                       ),
                     ],
                   ),
                   _Section(
-                    title: ForkStrings.tags,
+                    title: strings.tags,
                     children: [
-                      if (tags.isEmpty) const Text(ForkStrings.noTagsYet),
+                      if (tags.isEmpty) Text(strings.noTagsYet),
                       for (final MapEntry(key: id, value: name) in tags)
                         SureChip(
                           label: name,
@@ -299,7 +301,7 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(ForkStrings.pendingOnly),
+                    title: Text(strings.pendingOnly),
                     value: _pendingOnly,
                     onChanged: (value) => setState(() => _pendingOnly = value),
                   ),
@@ -315,14 +317,14 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => Navigator.of(context).pop(TransactionFilter.none),
-                        child: const Text(ForkStrings.reset),
+                        child: Text(strings.reset),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: FilledButton(
                         onPressed: () => Navigator.of(context).pop(_draft()),
-                        child: const Text(ForkStrings.apply),
+                        child: Text(strings.apply),
                       ),
                     ),
                   ],

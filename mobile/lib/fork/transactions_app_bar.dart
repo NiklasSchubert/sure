@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'fork_strings.dart';
+import '../l10n/app_localizations.dart';
+import 'strings/bulk_edit_strings.dart';
+import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
 
 class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget {
-  final String title;
+  /// Null for the tab that lists every account's transactions.
+  final String? title;
   final bool isSearching;
   final TextEditingController searchController;
   final ValueChanged<String> onQueryChanged;
@@ -17,7 +20,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
 
   const TransactionsAppBar({
     super.key,
-    this.title = ForkStrings.transactionsTab,
+    this.title,
     required this.isSearching,
     required this.searchController,
     required this.onQueryChanged,
@@ -47,22 +50,23 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransactionStrings.of(context);
     return AppBar(
       title: isSearching
           ? TextField(
               controller: searchController,
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: ForkStrings.searchTransactions,
+              decoration: InputDecoration(
+                hintText: strings.searchTransactions,
                 border: InputBorder.none,
               ),
               onChanged: onQueryChanged,
             )
-          : TitleWithStatus(title: title, status: syncStatus),
+          : TitleWithStatus(title: title ?? strings.transactionsTab, status: syncStatus),
       actions: [
         ...actions,
         IconButton(
-          tooltip: ForkStrings.searchTransactions,
+          tooltip: strings.searchTransactions,
           icon: Icon(isSearching ? Icons.close : Icons.search),
           onPressed: onToggleSearch,
         ),
@@ -98,26 +102,28 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final strings = BulkEditStrings.of(context);
     return AppBar(
       leading: IconButton(
-        tooltip: ForkStrings.cancel,
+        tooltip: l.commonCancel,
         icon: const Icon(Icons.close),
         onPressed: onCancel,
       ),
-      title: Text(ForkStrings.selectedCount(selectedCount)),
+      title: Text(strings.selectedCount(selectedCount)),
       actions: [
         IconButton(
-          tooltip: ForkStrings.setCategory,
+          tooltip: strings.setCategory,
           icon: const Icon(Icons.category_outlined),
           onPressed: onSetCategory,
         ),
         IconButton(
-          tooltip: ForkStrings.setTags,
+          tooltip: strings.setTags,
           icon: const Icon(Icons.sell_outlined),
           onPressed: onSetTags,
         ),
         IconButton(
-          tooltip: ForkStrings.delete,
+          tooltip: l.commonDelete,
           icon: const Icon(Icons.delete),
           onPressed: onDelete,
         ),

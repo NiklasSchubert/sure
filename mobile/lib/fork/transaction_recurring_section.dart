@@ -8,8 +8,8 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
-import 'fork_strings.dart';
 import 'recurring_service.dart';
+import 'strings/recurring_strings.dart';
 import 'transaction_meta_store.dart';
 
 /// The web transaction drawer's "Recurring transaction" setting.
@@ -42,6 +42,7 @@ class _TransactionRecurringSectionState
     final transactionId = widget.transaction.id;
     if (transactionId == null) return;
 
+    final strings = RecurringStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _isMarking = true);
     final loadToken = widget.accessTokenLoader ??
@@ -49,13 +50,13 @@ class _TransactionRecurringSectionState
     final token = await loadToken();
     if (token == null) {
       messenger.showSnackBar(
-        const SnackBar(content: Text(ForkStrings.signInAgain)),
+        SnackBar(content: Text(strings.signInAgain)),
       );
       if (mounted) setState(() => _isMarking = false);
       return;
     }
 
-    final (message, isRecurring) = await _requestMarking(token, transactionId);
+    final (message, isRecurring) = await _requestMarking(token, transactionId, strings);
     messenger.showSnackBar(SnackBar(content: Text(message)));
     if (!mounted) return;
     setState(() {
@@ -67,6 +68,7 @@ class _TransactionRecurringSectionState
   Future<(String message, bool isRecurring)> _requestMarking(
     String token,
     String transactionId,
+    RecurringStrings strings,
   ) async {
     try {
       final outcome = await _service.markAsRecurring(
@@ -74,24 +76,24 @@ class _TransactionRecurringSectionState
         transactionId: transactionId,
       );
       return switch (outcome) {
-        MarkRecurringOutcome.created => (ForkStrings.markedAsRecurring, true),
+        MarkRecurringOutcome.created => (strings.markedAsRecurring, true),
         MarkRecurringOutcome.alreadyRecurring => (
-            ForkStrings.alreadyRecurring,
+            strings.alreadyRecurring,
             true
           ),
         MarkRecurringOutcome.transactionNotFound => (
-            ForkStrings.transactionNotFound,
+            strings.transactionNotFound,
             false
           ),
         MarkRecurringOutcome.unsupportedByServer => (
-            ForkStrings.markRecurringUnsupported,
+            strings.markUnsupported,
             false
           ),
       };
     } on RecurringApiException catch (e) {
       final message = e.isUnauthorized
-          ? ForkStrings.signInAgain
-          : ForkStrings.markRecurringFailed;
+          ? strings.signInAgain
+          : strings.markFailed;
       return (message, false);
     }
   }
@@ -101,6 +103,7 @@ class _TransactionRecurringSectionState
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
     if (meta.isTransfer) return const SizedBox.shrink();
 
+    final strings = RecurringStrings.of(context);
     final theme = Theme.of(context);
     final palette = SureColors.of(context).palette;
 
@@ -114,7 +117,7 @@ class _TransactionRecurringSectionState
               const SizedBox(width: SureSpacing.md),
               Expanded(
                 child: Text(
-                  ForkStrings.recurringTransaction,
+                  strings.recurringTransaction,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: palette.textPrimary,
                     fontWeight: SureTokens.weightSemibold,
@@ -125,7 +128,7 @@ class _TransactionRecurringSectionState
           ),
           const SizedBox(height: SureSpacing.sm),
           Text(
-            ForkStrings.recurringTransactionDescription,
+            strings.recurringTransactionDescription,
             style: theme.textTheme.bodySmall?.copyWith(
               color: palette.textSecondary,
             ),
@@ -135,8 +138,8 @@ class _TransactionRecurringSectionState
             alignment: Alignment.centerLeft,
             child: SureButton(
               label: _isRecurring
-                  ? ForkStrings.alreadyRecurring
-                  : ForkStrings.markAsRecurring,
+                  ? strings.alreadyRecurring
+                  : strings.markAsRecurring,
               variant: SureButtonVariant.outline,
               size: SureButtonSize.sm,
               leading: const Icon(Icons.repeat, size: 16),

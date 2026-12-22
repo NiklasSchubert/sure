@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/recurring_cache.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -81,6 +82,8 @@ void main() {
         create: (_) => PrivacyProvider(initialHidden: false),
         child: MaterialApp(
           theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: RecurringScreen(
             service: RecurringService(client: client),
             cache: RecurringCache(),

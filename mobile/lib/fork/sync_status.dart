@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/log_service.dart';
 import '../services/sync_service.dart';
 import 'bank_sync_controller.dart';
-import 'fork_strings.dart';
+import 'strings/sync_status_strings.dart';
 
 /// When the app last downloaded transactions from Sure, kept across restarts
 /// because [SyncService] only knows the current session's.
@@ -60,17 +60,18 @@ class SurePullClock extends ChangeNotifier {
 
 /// "Sure 5 min ago · Bank 2 h ago", or null before either has happened.
 String? syncStatusText({
+  required SyncStatusStrings strings,
   required DateTime? surePulledAt,
   required DateTime? bankSyncedAt,
   required bool bankSyncing,
   required DateTime now,
 }) {
   final parts = [
-    if (surePulledAt != null) ForkStrings.sureSyncedAgo(now.difference(surePulledAt)),
+    if (surePulledAt != null) strings.sureSyncedAgo(now.difference(surePulledAt)),
     if (bankSyncing)
-      ForkStrings.bankSyncing
+      strings.bankSyncing
     else if (bankSyncedAt != null)
-      ForkStrings.bankSyncedAgo(now.difference(bankSyncedAt)),
+      strings.bankSyncedAgo(now.difference(bankSyncedAt)),
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
@@ -80,6 +81,7 @@ String? syncStatusText({
 String? watchSyncStatusText(BuildContext context) {
   final bankSync = context.watch<BankSyncController?>();
   return syncStatusText(
+    strings: SyncStatusStrings.of(context),
     surePulledAt: context.watch<SurePullClock?>()?.lastPulledAt,
     bankSyncedAt: bankSync?.lastSyncedAt,
     bankSyncing: bankSync?.isSyncing ?? false,

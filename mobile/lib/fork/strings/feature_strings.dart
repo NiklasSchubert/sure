@@ -1,0 +1,24 @@
+import 'package:flutter/widgets.dart';
+
+/// Base of each feature's texts, with the words several features share.
+///
+/// They follow the language the app resolved to, not the phone's, so they turn
+/// German together with the rest of the app. Any other language gets English.
+abstract class FeatureStrings {
+  final Locale _locale;
+
+  const FeatureStrings(this._locale);
+
+  FeatureStrings.of(BuildContext context) : _locale = Localizations.localeOf(context);
+
+  @protected
+  String text({required String en, required String de}) => _locale.languageCode == 'de' ? de : en;
+
+  String get apply => text(en: 'Apply', de: 'Anwenden');
+  String get signInAgain => text(
+        en: 'Session expired, sign in again',
+        de: 'Sitzung abgelaufen, melde dich erneut an',
+      );
+  String get transfer => text(en: 'Transfer', de: 'Überweisung');
+  String get uncategorized => text(en: 'Uncategorized', de: 'Nicht kategorisiert');
+}

@@ -21,7 +21,8 @@ import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
-import 'fork_strings.dart';
+import 'strings/category_strings.dart';
+import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
 import 'transaction_deletion.dart';
 import 'transaction_filter.dart';
@@ -122,7 +123,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(ForkStrings.signInAgain)),
+        SnackBar(content: Text(TransactionStrings.of(context).signInAgain)),
       );
     }
     return token;
@@ -230,6 +231,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   Future<void> _changeCategory(OfflineTransaction transaction) async {
     final categories = _categoriesOrCached(_categoriesProvider.categories);
     final messenger = ScaffoldMessenger.of(context);
+    final strings = CategoryStrings.of(context);
 
     final picked = await showCategoryPicker(
       context,
@@ -250,7 +252,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (!updated) {
       final reason = _transactionsProvider.error;
       messenger.showSnackBar(
-        SnackBar(content: Text(reason ?? ForkStrings.categoryChangeFailed)),
+        SnackBar(content: Text(reason ?? strings.changeFailed)),
       );
     }
     await _reloadFromCache();
@@ -345,6 +347,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransactionStrings.of(context);
     final categories =
         _categoriesOrCached(context.watch<CategoriesProvider>().categories);
     final categoriesById = {for (final c in categories) c.id: c};
@@ -381,13 +384,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         for (final month in months)
           listOf(
             visible.where((t) => _isInMonth(t.date, month)).toList(),
-            ForkStrings.noTransactionsThisMonth,
+            strings.noTransactionsThisMonth,
           ),
       ],
     );
 
     // Search results span all months, so the month tabs give way to one list
-    final list = _isFiltering ? listOf(visible, ForkStrings.noMatchingTransactions) : monthPages;
+    final list = _isFiltering ? listOf(visible, strings.noMatchingTransactions) : monthPages;
     final account = widget.account;
 
     return DefaultTabController(
@@ -441,7 +444,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     }
 
     return TransactionsAppBar(
-      title: widget.account?.name ?? ForkStrings.transactionsTab,
+      title: widget.account?.name,
       syncStatus: watchSyncStatusText(context),
       isSearching: _isSearching,
       searchController: _searchController,
@@ -456,7 +459,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       filterBar: filterBar,
       actions: [
         IconButton(
-          tooltip: ForkStrings.filters,
+          tooltip: TransactionStrings.of(context).filters,
           icon: Badge.count(
             count: activeFilterCount,
             isLabelVisible: activeFilterCount > 0,

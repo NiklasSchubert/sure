@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/budget.dart';
 import 'budget_amount_sheet.dart';
 import 'budget_edit_service.dart';
-import 'fork_strings.dart';
+import 'strings/budget_strings.dart';
 
 /// Asks for the budget's totals and saves them. True once saved.
 Future<bool> editBudgetTotals(
@@ -12,12 +12,13 @@ Future<bool> editBudgetTotals(
   required Future<String?> Function() accessToken,
   required BudgetEditService service,
 }) async {
+  final strings = BudgetStrings.of(context);
   final amounts = await showBudgetAmountSheet(
     context,
-    title: ForkStrings.editBudget,
+    title: strings.editBudget,
     fields: [
-      BudgetAmountField(label: ForkStrings.budgetedSpending, initialCents: budget.budgetedSpendingCents),
-      BudgetAmountField(label: ForkStrings.expectedIncome, initialCents: budget.expectedIncomeCents),
+      BudgetAmountField(label: strings.budgetedSpending, initialCents: budget.budgetedSpendingCents),
+      BudgetAmountField(label: strings.expectedIncome, initialCents: budget.expectedIncomeCents),
     ],
   );
   if (amounts == null || !context.mounted) return false;
@@ -39,12 +40,13 @@ Future<bool> editBudgetCategoryAmount(
   required Future<String?> Function() accessToken,
   required BudgetEditService service,
 }) async {
+  final strings = BudgetStrings.of(context);
   final amounts = await showBudgetAmountSheet(
     context,
-    title: ForkStrings.editCategoryBudget(budgetCategory.name),
+    title: strings.editCategoryBudget(budgetCategory.name),
     fields: [
       BudgetAmountField(
-        label: ForkStrings.budgetedSpending,
+        label: strings.budgetedSpending,
         initialCents: budgetCategory.budgetedSpendingCents,
       ),
     ],
@@ -65,10 +67,11 @@ Future<bool> _save(
   Future<String?> Function() accessToken,
   Future<void> Function(String token) write,
 ) async {
+  final strings = BudgetStrings.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final token = await accessToken();
   if (token == null) {
-    messenger.showSnackBar(const SnackBar(content: Text(ForkStrings.signInAgain)));
+    messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
     return false;
   }
 
@@ -76,14 +79,14 @@ Future<bool> _save(
     await write(token);
     return true;
   } on BudgetEditException catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(_failureMessage(e))));
+    messenger.showSnackBar(SnackBar(content: Text(_failureMessage(e, strings))));
     return false;
   }
 }
 
-String _failureMessage(BudgetEditException error) {
-  if (error.isUnauthorized) return ForkStrings.signInAgain;
+String _failureMessage(BudgetEditException error, BudgetStrings strings) {
+  if (error.isUnauthorized) return strings.signInAgain;
   // The server answers a budget shared read-only as not found, like the web
-  if (error.statusCode == 404) return ForkStrings.budgetNotEditable;
-  return error.message ?? ForkStrings.budgetSaveFailed;
+  if (error.statusCode == 404) return strings.notEditable;
+  return error.message ?? strings.saveFailed;
 }

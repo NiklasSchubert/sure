@@ -7,7 +7,7 @@ import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
 import '../fork/budget_widget_launch.dart';
-import '../fork/fork_strings.dart';
+import '../fork/strings/transaction_strings.dart';
 import '../fork/transactions_tab_screen.dart';
 import 'budgets_screen.dart';
 import 'chat_list_screen.dart';
@@ -132,10 +132,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
     if (!introLayout) {
       destinations.add(
-        const NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(Icons.receipt_long),
-          label: ForkStrings.transactionsTab,
+        NavigationDestination(
+          icon: const Icon(Icons.receipt_long_outlined),
+          selectedIcon: const Icon(Icons.receipt_long),
+          label: TransactionStrings.of(context).transactionsTab,
         ),
       );
       destinations.add(

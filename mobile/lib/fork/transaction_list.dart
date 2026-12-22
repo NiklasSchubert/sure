@@ -14,7 +14,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
-import 'fork_strings.dart';
+import 'strings/transaction_strings.dart';
 import 'transaction_filter.dart';
 import 'transaction_meta_store.dart';
 import 'transaction_subtitle.dart';
@@ -101,7 +101,7 @@ class TransactionList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              ForkStrings.transactionCount(transactions.length),
+              TransactionStrings.of(context).transactionCount(transactions.length),
               textAlign: TextAlign.center,
               style: TextStyle(color: secondaryText),
             ),
@@ -286,6 +286,7 @@ class _TransactionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransactionStrings.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final accounts = context.watch<AccountsProvider>().accounts;
     final palette = SureColors.of(context).palette;
@@ -299,8 +300,9 @@ class _TransactionRow extends StatelessWidget {
         .map((a) => a.name)
         .firstOrNull;
     final categoryName =
-        category?.displayName ?? transaction.categoryName ?? ForkStrings.uncategorized;
+        category?.displayName ?? transaction.categoryName ?? strings.uncategorized;
     final subtitle = transactionSubtitle(
+      strings: strings,
       meta: meta,
       isInflow: transaction.isIncome,
       categoryName: categoryName,
@@ -366,11 +368,11 @@ class _TransactionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (meta.pending) const _StatusPill(ForkStrings.pending),
+                        if (meta.pending) _StatusPill(strings.pending),
                         if (meta.transferPending)
-                          const _StatusPill(ForkStrings.autoMatched)
+                          _StatusPill(strings.autoMatched)
                         else if (meta.transferHint)
-                          const _StatusPill(ForkStrings.transferHint),
+                          _StatusPill(strings.transferHint),
                         Flexible(
                           child: Text(
                             subtitle,

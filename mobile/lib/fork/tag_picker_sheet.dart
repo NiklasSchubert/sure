@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'fork_strings.dart';
+import 'strings/bulk_edit_strings.dart';
 
 /// Completes with the picked tag ids, or null when dismissed without applying.
 Future<Set<String>?> showTagPicker(
@@ -40,6 +40,7 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = BulkEditStrings.of(context);
     final byName = widget.tagNamesById.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
     final maxHeight = MediaQuery.of(context).size.height * 0.75;
@@ -55,7 +56,7 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: byName.isEmpty
-                    ? const Text(ForkStrings.noTags)
+                    ? Text(strings.noTags)
                     : Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -74,7 +75,7 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
               padding: const EdgeInsets.all(16),
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(_selectedIds),
-                child: const Text(ForkStrings.apply),
+                child: Text(strings.apply),
               ),
             ),
           ],

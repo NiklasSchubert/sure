@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/bulk_transaction_edit.dart';
-import 'package:sure_mobile/fork/fork_strings.dart';
+import 'package:sure_mobile/fork/strings/bulk_edit_strings.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart' as models;
@@ -146,7 +146,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text(ForkStrings.uncategorized));
+      await tester.tap(find.text('Uncategorized'));
       await tester.pumpAndSettle();
 
       expect(transactions.updates, [
@@ -172,10 +172,10 @@ void main() {
       );
 
       await tester.tap(find.text('Work'));
-      await tester.tap(find.text(ForkStrings.apply));
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
 
-      expect(find.text(ForkStrings.overwriteTagsTitle), findsNothing);
+      expect(find.text('Overwrite tags?'), findsNothing);
       expect(transactions.updates.map((u) => [u.id, u.tagIds]), [
         ['a', ['t1', 't2']],
         ['b', ['t1', 't2']],
@@ -197,7 +197,7 @@ void main() {
       );
 
       await tester.tap(find.text('Work'));
-      await tester.tap(find.text(ForkStrings.apply));
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
 
       expect(
@@ -206,7 +206,7 @@ void main() {
       );
       expect(transactions.updates, isEmpty);
 
-      await tester.tap(find.widgetWithText(TextButton, ForkStrings.apply));
+      await tester.tap(find.widgetWithText(TextButton, 'Apply'));
       await tester.pumpAndSettle();
 
       expect(transactions.updates.map((u) => [u.id, u.tagIds]), [
@@ -226,7 +226,7 @@ void main() {
       );
 
       await tester.tap(find.text('Holiday'));
-      await tester.tap(find.text(ForkStrings.apply));
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -245,12 +245,14 @@ void main() {
   });
 
   test('the overwrite warning names two transactions and counts the rest', () {
+    const strings = BulkEditStrings(Locale('en'));
+
     expect(
-      ForkStrings.tagOverwriteWarning(['Rent', 'Gym', 'Bakery', 'Fuel']),
+      strings.tagOverwriteWarning(['Rent', 'Gym', 'Bakery', 'Fuel']),
       'Applying this action would overwrite tags in the transactions Rent, Gym and 2 more',
     );
     expect(
-      ForkStrings.tagOverwriteWarning(['Rent', 'Gym']),
+      strings.tagOverwriteWarning(['Rent', 'Gym']),
       'Applying this action would overwrite tags in the transactions Rent, Gym',
     );
   });
