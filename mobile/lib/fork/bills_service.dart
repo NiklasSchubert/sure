@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 
 import 'api/fork_api_client.dart';
+import 'bills_payment.dart';
 
 /// Why the server does not serve bills at all, whatever is asked of it.
 enum BillsUnavailable {
@@ -18,10 +19,12 @@ enum BillsUnavailable {
       };
 }
 
-/// Every change answers with the changed occurrence as raw JSON, and every
-/// method throws [ForkApiException].
+/// Every change to a bill answers with the changed occurrence as raw JSON, and
+/// every method throws [ForkApiException].
 class BillsService {
   static const _path = '/api/v1/recurring_occurrences';
+  static const _paymentsPath = '/api/v1/recurring_payments';
+  static const _suggestionsPath = '/api/v1/recurring_suggestions';
 
   final ForkApiClient _api;
 
@@ -66,9 +69,8 @@ class BillsService {
     required String id,
     required DateTime until,
   }) async {
-    final day = until.toIso8601String().split('T').first;
     return _changed(
-      await _api.patch(_action(id, 'snooze'), accessToken: accessToken, body: {'until': day}),
+      await _api.patch(_action(id, 'snooze'), accessToken: accessToken, body: {'until': _day(until)}),
     );
   }
 
@@ -86,6 +88,96 @@ class BillsService {
       ),
     );
   }
+
+  /// Detected bills and income nobody reviewed yet.
+  Future<List<Map<String, dynamic>>> fetchSuggestions({required String accessToken}) {
+    return _api.getAllPages(_suggestionsPath, accessToken: accessToken, key: 'recurring_suggestions');
+  }
+
+  Future<void> confirmSuggestion({required String accessToken, required String id}) async {
+    await _api.post('$_suggestionsPath/${Uri.encodeComponent(id)}/confirm', accessToken: accessToken);
+  }
+
+  Future<void> dismissSuggestion({required String accessToken, required String id}) async {
+    await _api.post('$_suggestionsPath/${Uri.encodeComponent(id)}/dismiss', accessToken: accessToken);
+  }
+
+  /// The transactions that could pay the bill. A [query] searches all of them
+  /// and leaves the ranked ones empty.
+  Future<BillCandidates> fetchCandidates({
+    required String accessToken,
+    required String id,
+    String query = '',
+  }) async {
+    final body = await _api.get(
+      _action(id, 'payment_candidates'),
+      accessToken: accessToken,
+      query: {if (query.isNotEmpty) 'q': query},
+    );
+    if (body is! Map) throw const ForkApiException(200);
+
+    List<BillTransaction> parse(Object? transactions) => [
+          if (transactions is List)
+            ...transactions.map(BillTransaction.tryParse).whereType<BillTransaction>(),
+        ];
+    return (ranked: parse(body['ranked']), others: parse(body['others']));
+  }
+
+  Future<Map<String, dynamic>> linkTransaction({
+    required String accessToken,
+    required String id,
+    required String transactionId,
+  }) async {
+    return _changed(
+      await _api.post(
+        _action(id, 'payments'),
+        accessToken: accessToken,
+        body: {'transaction_id': transactionId},
+      ),
+    );
+  }
+
+  /// Records a payment without a transaction. [amount] is a plain decimal in
+  /// major units of the bill's currency.
+  Future<Map<String, dynamic>> recordPayment({
+    required String accessToken,
+    required String id,
+    required String amount,
+    required DateTime paidOn,
+  }) async {
+    return _changed(
+      await _api.post(
+        _action(id, 'payments'),
+        accessToken: accessToken,
+        body: {'amount': amount, 'paid_on': _day(paidOn)},
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> unlinkPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async {
+    return _changed(await _api.delete(_payment(paymentId), accessToken: accessToken));
+  }
+
+  Future<Map<String, dynamic>> confirmPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async {
+    return _changed(await _api.post('${_payment(paymentId)}/confirm', accessToken: accessToken));
+  }
+
+  Future<Map<String, dynamic>> rejectPayment({
+    required String accessToken,
+    required String paymentId,
+  }) async {
+    return _changed(await _api.post('${_payment(paymentId)}/reject', accessToken: accessToken));
+  }
+
+  static String _day(DateTime date) => date.toIso8601String().split('T').first;
+
+  static String _payment(String id) => '$_paymentsPath/${Uri.encodeComponent(id)}';
 
   static String _action(String id, String action) => '$_path/${Uri.encodeComponent(id)}/$action';
 

@@ -10,10 +10,13 @@ import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/screens/more_screen.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_list_group.dart';
+
+import '../support/category_fakes.dart';
 
 class _SignedOutAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -49,6 +52,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>(create: (_) => _SignedOutAuthProvider()),
           ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: false)),
+          ChangeNotifierProvider<TransactionsProvider>(create: (_) => FakeTransactionsProvider([])),
         ],
         child: MaterialApp(
           theme: SureTheme.light,

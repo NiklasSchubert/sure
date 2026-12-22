@@ -70,6 +70,7 @@ void main() {
             accessTokenLoader: () async => token,
             openLink: openLink ?? (_) async => true,
             clock: () => DateTime(2026, 6, 15),
+            publishLinkedPayment: (_) async {},
           ),
         ),
       ),
@@ -196,7 +197,7 @@ void main() {
     isOnline = false;
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(find.text(strings.actionFailed), findsOneWidget);
+    expect(find.text(strings.outcomeUnknown), findsOneWidget);
 
     // Another failure in between must not take it away
     await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
@@ -235,6 +236,7 @@ void main() {
     var listRequests = 0;
     final client = MockClient((request) async {
       if (request.method != 'GET') return json(paidBill);
+      if (!request.url.path.endsWith('recurring_occurrences')) return json({});
       listRequests++;
       if (listRequests == 2) return olderList.future;
       return listOf([listRequests == 1 ? openBill : paidBill]);
@@ -273,16 +275,18 @@ void main() {
   });
 
   testWidgets('losing the connection during an action keeps the list and blocks changes', (tester) async {
+    var isOnline = true;
     final client = MockClient((request) async {
-      if (request.method == 'GET') return listOf([openBill]);
-      throw http.ClientException('connection lost');
+      if (request.method != 'GET') isOnline = false;
+      if (!isOnline) throw http.ClientException('connection lost');
+      return listOf([openBill]);
     });
     await pumpScreen(tester, client);
     expect(find.text(strings.offline), findsNothing);
 
     await choose(tester, strings.markPaid);
 
-    expect(find.text(strings.actionFailed), findsOneWidget);
+    expect(find.text(strings.outcomeUnknown), findsOneWidget);
     expect(find.text('Undo'), findsNothing);
     expect(find.text(strings.offline), findsOneWidget);
     expect(find.text(strings.thisMonth), findsOneWidget);
@@ -290,6 +294,22 @@ void main() {
     await tester.tap(find.text('Electricity'));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+  });
+
+  testWidgets('a change whose answer got lost shows once the list is reloaded', (tester) async {
+    var bill = openBill;
+    final client = MockClient((request) async {
+      if (request.method == 'GET') return listOf([bill]);
+      bill = paidBill;
+      throw http.ClientException('connection lost');
+    });
+    await pumpScreen(tester, client);
+
+    await choose(tester, strings.markPaid);
+
+    expect(find.text(strings.answerLost), findsOneWidget);
+    expect(find.text(strings.paidThisMonth), findsOneWidget);
+    expect(find.text(strings.offline), findsNothing);
   });
 
   for (final (currency, centsPerUnit, cents, shown, prefilled) in [

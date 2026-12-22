@@ -28,6 +28,23 @@ String formatBillAmount(int cents, String currency, {required int centsPerUnit})
   ).format(cents / centsPerUnit);
 }
 
+/// [cents] as the user would type them.
+String billAmountInput(int cents, {required int centsPerUnit}) {
+  return NumberFormat.decimalPatternDigits(
+    locale: deviceLocale,
+    decimalDigits: _decimalsFor(centsPerUnit),
+  ).format(cents / centsPerUnit);
+}
+
+/// Null when [text] is not a number.
+ParsedAmount? parseBillAmount(String text) {
+  try {
+    return AmountParser.parse(text, locale: deviceLocale);
+  } on FormatException {
+    return null;
+  }
+}
+
 /// Asks for the amount of one due date. Completes with a plain decimal in
 /// major units, or null when dismissed. Null [initialCents] leaves the field
 /// empty.
@@ -76,29 +93,16 @@ class _BillAmountSheetState extends State<_BillAmountSheet> {
 
   String _initialText() {
     final cents = widget.initialCents;
-    if (cents == null) return '';
-    return NumberFormat.decimalPatternDigits(
-      locale: deviceLocale,
-      decimalDigits: _decimalsFor(widget.centsPerUnit),
-    ).format(cents / widget.centsPerUnit);
-  }
-
-  String? _parseAmount() {
-    try {
-      final parsed = AmountParser.parse(_controller.text, locale: deviceLocale);
-      return parsed.value >= 0 ? parsed.canonicalValue : null;
-    } on FormatException {
-      return null;
-    }
+    return cents == null ? '' : billAmountInput(cents, centsPerUnit: widget.centsPerUnit);
   }
 
   void _save() {
-    final amount = _parseAmount();
-    if (amount == null) {
+    final amount = parseBillAmount(_controller.text);
+    if (amount == null || amount.value < 0) {
       setState(() => _showError = true);
       return;
     }
-    Navigator.of(context).pop(amount);
+    Navigator.of(context).pop(amount.canonicalValue);
   }
 
   @override

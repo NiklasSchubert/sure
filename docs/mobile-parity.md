@@ -105,8 +105,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Pause, resume, delete | yes | native | | fork | no | maybe |
 | Upcoming occurrences; mark paid, skip, snooze, reopen, change amount | yes | native | P1 | fork | no | maybe |
 | Create and edit with a schedule | yes | native | P2 | fork | no | maybe |
-| Confirm or dismiss suggestions | partly, setting the status to active confirms, no dismissing | open | P3 | | – | |
-| Match payments, confirm or reject a match | no | open | P3 | | – | |
+| Confirm or dismiss suggestions | yes | native | P3 | fork | no | maybe |
+| Match payments, confirm or reject a match | yes | native | P3 | fork | no | maybe |
 | Calendar, paycheck plan and history | no | open | | | – | |
 | Detect patterns, clean up, switch the feature off | no | open | | | – | |
 | AI review and smart fill | no | open | | | – | |
@@ -211,7 +211,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Accounts:** disable, exclude from reports, set as default (P22), reconcile all, unlink from the provider (P24)
 - **Transactions:** edit date, amount and type; merchant and tags when creating; bulk edit of the other fields; exclude, one-time, investment activity; reconcile status; unlock; duplicate; name suggestions
 - **Transfers:** list and setting for automatic matches; edit or remove a transfer (P11); mark a transfer as recurring
-- **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting (P3); AI review and smart fill; calendar feed
+- **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
 - **Budgets:** create a budget for a month (P7), rollover per category (P7), sharing, personal and household budgets
 - **Categories:** add defaults, lock, delete all
 - **Merchants:** create by hand (P5), improve with AI

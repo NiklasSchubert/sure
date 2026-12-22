@@ -2,16 +2,75 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'bills_amount.dart';
+import 'bills_match_reasons.dart';
 import 'bills_occurrence.dart';
+import 'bills_payment.dart';
 import 'device_locale.dart';
 import 'strings/bills_strings.dart';
 
-enum BillAction { pay, markPaid, skip, snooze, changeAmount, reopen }
+enum BillAction { pay, markPaid, skip, snooze, changeAmount, reopen, linkTransaction, recordPayment }
+
+enum PaymentAction { unlink, confirmMatch, rejectMatch }
+
+sealed class BillChoice {}
+
+class BillActionChoice extends BillChoice {
+  final BillAction action;
+
+  BillActionChoice(this.action);
+}
+
+class PaymentActionChoice extends BillChoice {
+  final PaymentAction action;
+  final BillPayment payment;
+
+  PaymentActionChoice(this.action, this.payment);
+}
+
+/// What paid the bill: the name of the transaction, if it may be told.
+String billPaymentName(BillPayment payment, BillsStrings strings) {
+  final transaction = payment.transaction;
+  if (transaction != null) return transaction.name;
+  return payment.isLinked ? strings.hiddenTransaction : strings.manualPayment;
+}
+
+/// When, from which account and, for a suggestion, why. Names the amount of the
+/// transaction too when it is in another currency than the bill.
+String billPaymentDetails(
+  BillPayment payment,
+  BillsStrings strings, {
+  required BillOccurrence bill,
+  required String Function(String amount) mask,
+}) {
+  final transaction = payment.transaction;
+  final isForeign = transaction != null && transaction.currency != bill.currency;
+  return [
+    DateFormat.yMMMd(deviceLocale).format(payment.paidOn),
+    if (transaction?.accountName case final accountName?) accountName,
+    if (isForeign)
+      mask(
+        formatBillAmount(
+          transaction.cents,
+          transaction.currency,
+          centsPerUnit: transaction.centsPerUnit,
+        ),
+      ),
+    if (transaction != null && payment.isSuggested)
+      ...matchReasonTexts(
+        strings,
+        reasons: payment.matchReasons,
+        bill: bill,
+        transaction: transaction,
+        mask: mask,
+      ),
+  ].join(' · ');
+}
 
 /// When [bill] is due, in the words the list and the sheet share.
 String billDueLabel(BillOccurrence bill, BillsStrings strings, DateTime now) {
@@ -30,13 +89,13 @@ String billDueLabel(BillOccurrence bill, BillsStrings strings, DateTime now) {
 }
 
 /// Shows a bill and completes with what the user wants to do about it.
-Future<BillAction?> showBillSheet(
+Future<BillChoice?> showBillSheet(
   BuildContext context, {
   required BillOccurrence bill,
   required DateTime now,
   required bool changesEnabled,
 }) {
-  return showModalBottomSheet<BillAction>(
+  return showModalBottomSheet<BillChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -71,13 +130,19 @@ class _BillSheet extends StatelessWidget {
     final merchantName = bill.merchantName;
     final accountName = bill.accountName;
 
-    String amount(int cents) => MoneyMasker.mask(
-          formatBillAmount(cents, bill.currency, centsPerUnit: bill.centsPerUnit),
-          hidden: hideAmounts,
-        );
+    final payments = bill.payments;
+
+    String mask(String amount) => MoneyMasker.mask(amount, hidden: hideAmounts);
+    String amount(int cents) =>
+        mask(formatBillAmount(cents, bill.currency, centsPerUnit: bill.centsPerUnit));
+
+    void close(BillChoice choice) {
+      final isClosing = ModalRoute.of(context)?.isCurrent == false;
+      if (!isClosing) Navigator.of(context).pop(choice);
+    }
 
     VoidCallback? choose(BillAction action) =>
-        changesEnabled ? () => Navigator.of(context).pop(action) : null;
+        changesEnabled ? () => close(BillActionChoice(action)) : null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -108,10 +173,25 @@ class _BillSheet extends StatelessWidget {
             if (bill.state == BillState.paused) Text(strings.paused, style: secondary),
             if (bill.autopay) Text(strings.autopay, style: secondary),
             if (!bill.canChange) Text(strings.readOnly, style: secondary),
+            if (payments != null && payments.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(strings.payments, style: textTheme.labelMedium?.merge(secondary)),
+              for (final payment in payments)
+                _PaymentRow(
+                  name: billPaymentName(payment, strings),
+                  details: billPaymentDetails(payment, strings, bill: bill, mask: mask),
+                  amount: amount(payment.cents),
+                  payment: payment,
+                  canChange: payment.isSuggested ? bill.canReviewMatches : bill.canChange,
+                  onChosen: changesEnabled
+                      ? (action) => close(PaymentActionChoice(action, payment))
+                      : null,
+                ),
+            ],
             const SizedBox(height: 16),
             if (bill.paymentUrl != null && !bill.isClosed)
               OutlinedButton.icon(
-                onPressed: () => Navigator.of(context).pop(BillAction.pay),
+                onPressed: () => close(BillActionChoice(BillAction.pay)),
                 icon: const Icon(Icons.open_in_new, size: 18),
                 label: Text(strings.pay),
               ),
@@ -122,9 +202,20 @@ class _BillSheet extends StatelessWidget {
               const SizedBox(height: 4),
               Text(strings.markPaidHint, style: textTheme.bodySmall?.merge(secondary)),
               const SizedBox(height: 8),
+              if (payments != null)
+                OutlinedButton.icon(
+                  onPressed: choose(BillAction.linkTransaction),
+                  icon: const Icon(Icons.link, size: 18),
+                  label: Text(strings.linkTransaction),
+                ),
               Wrap(
                 spacing: 8,
                 children: [
+                  if (payments != null)
+                    TextButton(
+                      onPressed: choose(BillAction.recordPayment),
+                      child: Text(strings.recordPayment),
+                    ),
                   TextButton(onPressed: choose(BillAction.snooze), child: Text(strings.snooze)),
                   TextButton(onPressed: choose(BillAction.changeAmount), child: Text(strings.changeAmount)),
                   TextButton(onPressed: choose(BillAction.skip), child: Text(strings.skip)),
@@ -134,6 +225,69 @@ class _BillSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _PaymentRow extends StatelessWidget {
+  final String name;
+  final String details;
+  final String amount;
+  final BillPayment payment;
+  final bool canChange;
+
+  /// Null while changes are not possible.
+  final ValueChanged<PaymentAction>? onChosen;
+
+  const _PaymentRow({
+    required this.name,
+    required this.details,
+    required this.amount,
+    required this.payment,
+    required this.canChange,
+    required this.onChosen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = BillsStrings.of(context);
+    final choose = onChosen;
+
+    Widget button(PaymentAction action, String label) => TextButton(
+          onPressed: choose == null ? null : () => choose(action),
+          child: Text(label),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(payment.isSuggested ? '${strings.needsReview} · $details' : details),
+          trailing: Text(
+            amount,
+            style: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
+          ),
+        ),
+        if (canChange)
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: payment.isSuggested
+                ? [
+                    button(PaymentAction.rejectMatch, strings.notThisOne),
+                    button(PaymentAction.confirmMatch, strings.linkPayment),
+                  ]
+                : [
+                    button(
+                      PaymentAction.unlink,
+                      payment.isLinked
+                          ? strings.unlink
+                          : AppLocalizations.of(context).commonDelete,
+                    ),
+                  ],
+          ),
+      ],
     );
   }
 }

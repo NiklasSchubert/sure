@@ -6,6 +6,8 @@ import 'package:http/testing.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/bills_service.dart';
 
+import '../support/bills_fixtures.dart';
+
 void main() {
   http.Response json(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
@@ -79,6 +81,82 @@ void main() {
       expect([sent.method, sent.url.path],
           ['PATCH', '/api/v1/recurring_occurrences/b1/override_amount']);
       expect(jsonDecode(sent.body), {'amount': '12.5'});
+    });
+  });
+
+  group('payments', () {
+    Future<http.Request> requestOf(Future<Object?> Function(BillsService service) send) async {
+      late http.Request sent;
+      final client = MockClient((request) async {
+        sent = request;
+        return json({'id': 'b1'});
+      });
+      await send(BillsService(client: client));
+      return sent;
+    }
+
+    test('link and record post to the due date', () async {
+      final linked = await requestOf(
+        (s) => s.linkTransaction(accessToken: 't', id: 'b1', transactionId: 't1'),
+      );
+      final recorded = await requestOf(
+        (s) => s.recordPayment(accessToken: 't', id: 'b1', amount: '12.5', paidOn: DateTime(2026, 6, 3)),
+      );
+
+      expect([linked.method, linked.url.path], ['POST', '/api/v1/recurring_occurrences/b1/payments']);
+      expect(jsonDecode(linked.body), {'transaction_id': 't1'});
+      expect([recorded.method, recorded.url.path], ['POST', '/api/v1/recurring_occurrences/b1/payments']);
+      expect(jsonDecode(recorded.body), {'amount': '12.5', 'paid_on': '2026-06-03'});
+    });
+
+    test('unlink, confirm and reject name the payment', () async {
+      final sent = [
+        await requestOf((s) => s.unlinkPayment(accessToken: 't', paymentId: 'p1')),
+        await requestOf((s) => s.confirmPayment(accessToken: 't', paymentId: 'p1')),
+        await requestOf((s) => s.rejectPayment(accessToken: 't', paymentId: 'p1')),
+      ];
+
+      expect(sent.map((r) => '${r.method} ${r.url.path}'), [
+        'DELETE /api/v1/recurring_payments/p1',
+        'POST /api/v1/recurring_payments/p1/confirm',
+        'POST /api/v1/recurring_payments/p1/reject',
+      ]);
+    });
+
+    test('suggestions are confirmed and dismissed', () async {
+      final sent = [
+        await requestOf((s) => s.confirmSuggestion(accessToken: 't', id: 's1')),
+        await requestOf((s) => s.dismissSuggestion(accessToken: 't', id: 's1')),
+      ];
+
+      expect(sent.map((r) => '${r.method} ${r.url.path}'), [
+        'POST /api/v1/recurring_suggestions/s1/confirm',
+        'POST /api/v1/recurring_suggestions/s1/dismiss',
+      ]);
+    });
+
+    test('candidates leave out what cannot be read and search only with a query', () async {
+      final requests = <Uri>[];
+      final service = BillsService(
+        client: MockClient((request) async {
+          requests.add(request.url);
+          return json({
+            'ranked': [transactionJson('t1'), {'id': 'broken'}],
+            'others': null,
+          });
+        }),
+      );
+
+      final candidates = await service.fetchCandidates(accessToken: 't', id: 'b1');
+      await service.fetchCandidates(accessToken: 't', id: 'b1', query: 'a&b');
+
+      expect(candidates.ranked.map((t) => t.id), ['t1']);
+      expect(candidates.others, isEmpty);
+      expect(requests.first.path, '/api/v1/recurring_occurrences/b1/payment_candidates');
+      expect(requests.map((uri) => uri.queryParameters), [
+        <String, String>{},
+        {'q': 'a&b'},
+      ]);
     });
   });
 

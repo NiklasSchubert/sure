@@ -1,3 +1,5 @@
+import 'bills_payment.dart';
+
 enum BillState { upcoming, due, partial, overdue, paused, paid, skipped, missed }
 
 /// One due date of a bill.
@@ -27,6 +29,9 @@ class BillOccurrence {
   final String? accountName;
   final String? merchantName;
 
+  /// Null when the server does not know about payments yet.
+  final List<BillPayment>? payments;
+
   const BillOccurrence({
     required this.id,
     required this.recurringTransactionId,
@@ -45,6 +50,7 @@ class BillOccurrence {
     required this.canChange,
     required this.accountName,
     required this.merchantName,
+    required this.payments,
   });
 
   /// Null for a row without an id or date, which nothing could be done with, or
@@ -52,9 +58,10 @@ class BillOccurrence {
   static BillOccurrence? tryParse(Map<String, dynamic> json) {
     final id = json['id']?.toString();
     final dueOn = DateTime.tryParse(json['due_on']?.toString() ?? '');
-    final centsPerUnit = _cents(json['minor_unit_conversion']);
+    final centsPerUnit = billInteger(json['minor_unit_conversion']);
     if (id == null || dueOn == null || centsPerUnit < 1) return null;
 
+    final payments = json['payments'];
     return BillOccurrence(
       id: id,
       recurringTransactionId: json['recurring_transaction_id']?.toString() ?? '',
@@ -64,15 +71,18 @@ class BillOccurrence {
       state: BillState.values.asNameMap()[json['state']] ?? BillState.upcoming,
       currency: json['currency']?.toString() ?? '',
       centsPerUnit: centsPerUnit,
-      expectedCents: _cents(json['expected_amount_cents']),
-      paidCents: _cents(json['paid_amount_cents']),
-      remainingCents: _cents(json['remaining_amount_cents']),
+      expectedCents: billInteger(json['expected_amount_cents']),
+      paidCents: billInteger(json['paid_amount_cents']),
+      remainingCents: billInteger(json['remaining_amount_cents']),
       amountOverridden: json['amount_overridden'] == true,
       autopay: json['autopay'] == true,
       paymentUrl: _webUri(json['payment_url']),
       canChange: json['can_change'] == true,
-      accountName: _nameOf(json['account']),
-      merchantName: _nameOf(json['merchant']),
+      accountName: billOwnerName(json['account']),
+      merchantName: billOwnerName(json['merchant']),
+      payments: payments is List
+          ? payments.map(BillPayment.tryParse).whereType<BillPayment>().toList()
+          : null,
     );
   }
 
@@ -82,15 +92,32 @@ class BillOccurrence {
 
   bool get isPartiallyPaid => !isClosed && paidCents > 0;
 
-  static int _cents(Object? cents) => cents is num ? cents.toInt() : 0;
+  /// A payment confirmed for a skipped or missed bill would leave it closed as
+  /// unpaid.
+  bool get canReviewMatches =>
+      canChange && !const {BillState.skipped, BillState.missed}.contains(state);
 
-  static String? _nameOf(Object? owner) => owner is Map ? owner['name']?.toString() : null;
+  Iterable<BillPayment> get suggestedPayments =>
+      (payments ?? const []).where((payment) => payment.isSuggested);
 
   static Uri? _webUri(Object? url) {
     final uri = Uri.tryParse(url?.toString() ?? '');
     final isWebLink = uri != null && uri.host.isNotEmpty && const {'http', 'https'}.contains(uri.scheme);
     return isWebLink ? uri : null;
   }
+}
+
+typedef SuggestedMatch = ({BillOccurrence bill, BillPayment payment});
+
+/// The matches waiting for a decision, the most certain first. Skipping a bill
+/// keeps its suggestions, which nobody needs to decide any more.
+List<SuggestedMatch> suggestedMatches(Iterable<BillOccurrence> occurrences) {
+  final matches = [
+    for (final bill in occurrences)
+      if (bill.canReviewMatches)
+        for (final payment in bill.suggestedPayments) (bill: bill, payment: payment),
+  ];
+  return matches..sort((a, b) => b.payment.confidence.compareTo(a.payment.confidence));
 }
 
 typedef BillTotal = ({int cents, int centsPerUnit});
