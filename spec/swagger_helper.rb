@@ -649,6 +649,49 @@ RSpec.configure do |config|
               }
             }
           },
+          BudgetCopyOption: {
+            type: :object,
+            required: %w[owner target source],
+            properties: {
+              owner: budget_owner_schema,
+              target: {
+                type: :object,
+                description: 'The budget that would be set up.',
+                required: %w[id name start_date end_date],
+                properties: {
+                  id: { type: :string, format: :uuid, nullable: true, description: 'Null while the month has no budget.' },
+                  name: { type: :string },
+                  start_date: { type: :string, format: :date },
+                  end_date: { type: :string, format: :date }
+                }
+              },
+              source: {
+                type: :object,
+                description: 'The last earlier budget of the same owner that was set up.',
+                required: %w[id name start_date end_date],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string },
+                  start_date: { type: :string, format: :date },
+                  end_date: { type: :string, format: :date }
+                }
+              }
+            }
+          },
+          BudgetCopyOptionCollection: {
+            type: :object,
+            required: %w[personal_budgets budget_copies],
+            properties: {
+              personal_budgets: {
+                type: :boolean,
+                description: 'Whether members have budgets of their own next to the household budget.'
+              },
+              budget_copies: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/BudgetCopyOption' }
+              }
+            }
+          },
           Balance: {
             type: :object,
             required: %w[id date currency flows_factor balance balance_cents start_balance start_balance_cents end_balance end_balance_cents account created_at updated_at],

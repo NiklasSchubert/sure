@@ -3,6 +3,7 @@
 resources :budgets, only: :update do
   resources :moves, only: :create, controller: "budget_moves"
 end
+resources :budget_copies, only: [ :index, :create ]
 resources :budget_categories, only: :update
 resources :transfers, only: :update
 

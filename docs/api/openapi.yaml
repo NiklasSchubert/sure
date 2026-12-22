@@ -1117,6 +1117,84 @@ components:
             their parents and the other subcategories of those parents.'
           items:
             "$ref": "#/components/schemas/BudgetCategory"
+    BudgetCopyOption:
+      type: object
+      required:
+      - owner
+      - target
+      - source
+      properties:
+        owner:
+          type: object
+          nullable: true
+          description: 'Null for the household budget. For a personal budget, the
+            family member it belongs to: the caller, or a member who shared their
+            budget with the caller.'
+          required:
+          - id
+          - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        target:
+          type: object
+          description: The budget that would be set up.
+          required:
+          - id
+          - name
+          - start_date
+          - end_date
+          properties:
+            id:
+              type: string
+              format: uuid
+              nullable: true
+              description: Null while the month has no budget.
+            name:
+              type: string
+            start_date:
+              type: string
+              format: date
+            end_date:
+              type: string
+              format: date
+        source:
+          type: object
+          description: The last earlier budget of the same owner that was set up.
+          required:
+          - id
+          - name
+          - start_date
+          - end_date
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            start_date:
+              type: string
+              format: date
+            end_date:
+              type: string
+              format: date
+    BudgetCopyOptionCollection:
+      type: object
+      required:
+      - personal_budgets
+      - budget_copies
+      properties:
+        personal_budgets:
+          type: boolean
+          description: Whether members have budgets of their own next to the household
+            budget.
+        budget_copies:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BudgetCopyOption"
     Balance:
       type: object
       required:
@@ -6529,6 +6607,113 @@ paths:
                       type: string
                       description: Budgeted amount in major units, at least 0. A subcategory's
                         change also moves its parent's amount, as on the web.
+        required: true
+  "/api/v1/budget_copies":
+    get:
+      summary: List the budgets of a month that can be copied from an earlier one
+      tags:
+      - Budgets
+      security:
+      - apiKeyAuth: []
+      description: One entry per budget the caller may edit that is not set up in
+        that month but was in an earlier one. Creates nothing.
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          example: 2026-12
+        description: Month the budget period starts in, as YYYY-MM
+      responses:
+        '200':
+          description: budgets listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetCopyOptionCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: month is not given as YYYY-MM
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Set up the budget of a month from the last one
+      tags:
+      - Budgets
+      security:
+      - apiKeyAuth: []
+      description: Copies the totals, category amounts and rollover switches of the
+        last earlier budget of the same owner that was set up. Creates the budget
+        when the month has none, except for another member's shared budget.
+      parameters: []
+      responses:
+        '201':
+          description: budget set up
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Budget"
+        '400':
+          description: a parameter is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: no such budget, or it is shared without write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: error is already_initialized, no_source or month_out_of_range,
+            or validation_failed when month is not given as YYYY-MM
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - budget_copy
+              properties:
+                budget_copy:
+                  type: object
+                  required:
+                  - month
+                  - owner
+                  properties:
+                    month:
+                      type: string
+                      example: 2026-12
+                      description: Month the budget period starts in, as YYYY-MM
+                    owner:
+                      type: string
+                      description: '"household", or the ID of the member the personal
+                        budget belongs to'
         required: true
   "/api/v1/budgets/{budget_id}/moves":
     parameters:
