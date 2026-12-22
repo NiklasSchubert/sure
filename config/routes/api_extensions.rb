@@ -1,6 +1,8 @@
 # Drawn first inside the api/v1 namespace, so a literal path here wins over an
 # `:id` route in config/routes.rb.
-resources :budgets, only: :update
+resources :budgets, only: :update do
+  resources :moves, only: :create, controller: "budget_moves"
+end
 resources :budget_categories, only: :update
 resources :transfers, only: :update
 

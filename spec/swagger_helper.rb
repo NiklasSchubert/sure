@@ -636,6 +636,19 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          BudgetMoveResult: {
+            type: :object,
+            required: %w[budget budget_categories],
+            properties: {
+              budget: { '$ref' => '#/components/schemas/Budget' },
+              budget_categories: {
+                type: :array,
+                description: 'Every line whose amounts can have changed: both categories, their parents and the ' \
+                             'other subcategories of those parents.',
+                items: { '$ref' => '#/components/schemas/BudgetCategory' }
+              }
+            }
+          },
           Balance: {
             type: :object,
             required: %w[id date currency flows_factor balance balance_cents start_balance start_balance_cents end_balance end_balance_cents account created_at updated_at],

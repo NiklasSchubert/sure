@@ -1103,6 +1103,20 @@ components:
             "$ref": "#/components/schemas/BudgetCategorySummary"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    BudgetMoveResult:
+      type: object
+      required:
+      - budget
+      - budget_categories
+      properties:
+        budget:
+          "$ref": "#/components/schemas/Budget"
+        budget_categories:
+          type: array
+          description: 'Every line whose amounts can have changed: both categories,
+            their parents and the other subcategories of those parents.'
+          items:
+            "$ref": "#/components/schemas/BudgetCategory"
     Balance:
       type: object
       required:
@@ -6515,6 +6529,93 @@ paths:
                       type: string
                       description: Budgeted amount in major units, at least 0. A subcategory's
                         change also moves its parent's amount, as on the web.
+        required: true
+  "/api/v1/budgets/{budget_id}/moves":
+    parameters:
+    - name: budget_id
+      in: path
+      required: true
+      description: Budget ID
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: Move budgeted money between two categories
+      tags:
+      - Budgets
+      security:
+      - apiKeyAuth: []
+      description: Lowers what one category of the budget has allocated and raises
+        another by the same amount. A parent category can only give what its subcategories
+        do not hold.
+      parameters: []
+      responses:
+        '200':
+          description: money moved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetMoveResult"
+        '400':
+          description: a parameter is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: budget not found or shared without write access, or a category
+            of another budget
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: error is insufficient_funds, non_positive_amount, same_category
+            or parent_child, or validation_failed when amount is not a number with
+            at most 4 decimals
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - budget_move
+              properties:
+                budget_move:
+                  type: object
+                  required:
+                  - from_id
+                  - to_id
+                  - amount
+                  properties:
+                    from_id:
+                      type: string
+                      format: uuid
+                      description: Budget category that gives the money
+                    to_id:
+                      type: string
+                      format: uuid
+                      description: Budget category that receives it
+                    amount:
+                      type: string
+                      description: Amount in major units, above 0, with at most 4
+                        decimals
         required: true
   "/api/v1/budgets":
     get:
