@@ -814,6 +814,34 @@ RSpec.configure do |config|
               }
             }
           },
+          CategoryUpdateRequest: {
+            type: :object,
+            required: %w[category],
+            properties: {
+              category: {
+                type: :object,
+                properties: {
+                  name: { type: :string, description: 'Category name, unique within the family' },
+                  color: { type: :string, description: 'Hex color code. Passed on to subcategories. Ignored for a category with a parent, which takes over the color of the parent when it is saved.' },
+                  icon: { type: :string, description: 'Lucide icon name (e.g. "coffee"). An empty value keeps the current icon.' },
+                  parent_id: { type: :string, format: :uuid, nullable: true, description: 'Parent category ID, or null to make it a top-level category' }
+                }
+              }
+            }
+          },
+          CategoryMergeRequest: {
+            type: :object,
+            required: %w[target_id source_ids],
+            properties: {
+              target_id: { type: :string, format: :uuid, description: 'Category that stays' },
+              source_ids: {
+                type: :array,
+                minItems: 1,
+                items: { type: :string, format: :uuid },
+                description: 'Categories that are merged into the target and deleted'
+              }
+            }
+          },
           Merchant: {
             type: :object,
             required: %w[id name],

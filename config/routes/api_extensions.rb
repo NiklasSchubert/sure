@@ -17,6 +17,10 @@ resources :recurring_occurrences, only: :index do
   end
 end
 
+resources :categories, only: [ :update, :destroy ], controller: "category_changes" do
+  post :merge, on: :collection
+end
+
 resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]

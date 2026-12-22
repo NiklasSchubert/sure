@@ -1434,6 +1434,48 @@ components:
               nullable: true
               description: Parent category ID. Must belong to the same family. Categories
                 support up to 2 levels of nesting.
+    CategoryUpdateRequest:
+      type: object
+      required:
+      - category
+      properties:
+        category:
+          type: object
+          properties:
+            name:
+              type: string
+              description: Category name, unique within the family
+            color:
+              type: string
+              description: Hex color code. Passed on to subcategories. Ignored for
+                a category with a parent, which takes over the color of the parent
+                when it is saved.
+            icon:
+              type: string
+              description: Lucide icon name (e.g. "coffee"). An empty value keeps
+                the current icon.
+            parent_id:
+              type: string
+              format: uuid
+              nullable: true
+              description: Parent category ID, or null to make it a top-level category
+    CategoryMergeRequest:
+      type: object
+      required:
+      - target_id
+      - source_ids
+      properties:
+        target_id:
+          type: string
+          format: uuid
+          description: Category that stays
+        source_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+          description: Categories that are merged into the target and deleted
     Merchant:
       type: object
       required:
@@ -7129,8 +7171,8 @@ paths:
     parameters:
     - name: id
       in: path
-      required: true
       description: Category ID
+      required: true
       schema:
         type: string
     get:
@@ -7152,6 +7194,144 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Update a category
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Changes the attributes that are sent. Works while categories are
+        locked.
+      parameters: []
+      responses:
+        '200':
+          description: category updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CategoryDetail"
+        '400':
+          description: missing category payload
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: category not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: duplicate name, invalid color or parent not allowed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CategoryUpdateRequest"
+        required: true
+    delete:
+      summary: Delete a category
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Moves the transactions to the replacement, or leaves them uncategorized
+        without one. Subcategories become top-level categories, and the budget amounts
+        of the category are deleted.
+      parameters:
+      - name: replacement_category_id
+        in: query
+        required: false
+        description: Category that takes over the transactions
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: category deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: category not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown replacement, or the category itself; nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/categories/merge":
+    post:
+      summary: Merge categories
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Moves transactions, budget amounts and subcategories of the sources
+        to the target and deletes the sources. Budget amounts for the same month are
+        added up. A category with subcategories cannot be merged into a subcategory.
+      parameters: []
+      responses:
+        '200':
+          description: categories merged, answers with the target
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CategoryDetail"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown category, or merge not allowed; nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CategoryMergeRequest"
+        required: true
   "/api/v1/chats":
     get:
       summary: List chats
