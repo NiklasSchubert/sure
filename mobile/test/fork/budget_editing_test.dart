@@ -27,10 +27,16 @@ void main() {
   Future<List<http.Request>> pumpBudgets(
     WidgetTester tester, {
     int editStatus = 200,
+    String currency = 'USD',
   }) async {
     final edits = <http.Request>[];
     final provider = BudgetsProvider(
-      service: BudgetsService(client: budgetsMockClient()),
+      service: BudgetsService(
+        client: budgetsMockClient(
+          budgets: [budgetJson()..['currency'] = currency],
+          categories: [for (final json in octoberCategories()) json..['currency'] = currency],
+        ),
+      ),
       clock: () => DateTime(2026, 10, 19),
     );
     final editClient = MockClient((request) async {
@@ -115,6 +121,55 @@ void main() {
     expect(jsonDecode(edits.single.body), {
       'budget_category': {'budgeted_spending': '1234.50'},
     });
+  });
+
+  for (final (currency, prefilled, typed, sent) in [
+    ('JPY', '30000', '35000', '35000'),
+    ('HUF', '30000', '35000', '35000'),
+    ('KWD', '30.000', '35.125', '35.125'),
+  ]) {
+    testWidgets('$currency amounts keep their size', (tester) async {
+      final edits = await pumpBudgets(tester, currency: currency);
+
+      for (final (input, expected) in [(null, prefilled), (typed, sent)]) {
+        await tester.tap(amountLineOf('bc_transport'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, prefilled), findsOneWidget);
+        if (input != null) await tester.enterText(find.byType(TextField), input);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(jsonDecode(edits.last.body), {
+          'budget_category': {'budgeted_spending': expected},
+        });
+      }
+    });
+  }
+
+  testWidgets('the totals follow the currency too', (tester) async {
+    final edits = await pumpBudgets(tester, currency: 'JPY');
+
+    await tester.tap(find.byTooltip('Edit budget'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(jsonDecode(edits.single.body), {
+      'budget': {'budgeted_spending': '200000', 'expected_income': '500000'},
+    });
+  });
+
+  testWidgets('decimals the currency does not have are not sent', (tester) async {
+    final edits = await pumpBudgets(tester, currency: 'JPY');
+
+    await tester.tap(amountLineOf('bc_transport'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '0.5');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(edits, isEmpty);
+    expect(find.text('Enter an amount without decimal places'), findsOneWidget);
   });
 
   testWidgets('a negative amount is not sent', (tester) async {

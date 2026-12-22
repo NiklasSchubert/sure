@@ -20,5 +20,20 @@ class BudgetStrings extends FeatureStrings {
         de: 'Dieses Budget ist nur zum Ansehen mit dir geteilt',
       );
 
+  String amountTooPrecise(int decimals) => switch (decimals) {
+        0 => text(
+            en: 'Enter an amount without decimal places',
+            de: 'Gib einen Betrag ohne Nachkommastellen ein',
+          ),
+        1 => text(
+            en: 'Enter at most 1 decimal place',
+            de: 'Gib höchstens 1 Nachkommastelle ein',
+          ),
+        _ => text(
+            en: 'Enter at most $decimals decimal places',
+            de: 'Gib höchstens $decimals Nachkommastellen ein',
+          ),
+      };
+
   String editCategoryBudget(String name) => text(en: 'Budget for $name', de: 'Budget für $name');
 }

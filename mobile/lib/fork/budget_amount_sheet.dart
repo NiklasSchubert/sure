@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
-import '../utils/amount_parser.dart';
-import 'device_locale.dart';
+import 'budget_money.dart';
 import 'strings/budget_strings.dart';
 
 class BudgetAmountField {
@@ -15,26 +13,32 @@ class BudgetAmountField {
   const BudgetAmountField({required this.label, required this.initialCents});
 }
 
-/// Asks for one amount per field, in major units. Completes with null when
-/// dismissed; otherwise every amount is a number of at least 0.
-Future<List<double>?> showBudgetAmountSheet(
+/// Asks for one amount in [currency] per field. Completes with null when
+/// dismissed.
+Future<List<BudgetMoney>?> showBudgetAmountSheet(
   BuildContext context, {
   required String title,
+  required String currency,
   required List<BudgetAmountField> fields,
 }) {
-  return showModalBottomSheet<List<double>>(
+  return showModalBottomSheet<List<BudgetMoney>>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _BudgetAmountSheet(title: title, fields: fields),
+    builder: (context) => _BudgetAmountSheet(title: title, currency: currency, fields: fields),
   );
 }
 
 class _BudgetAmountSheet extends StatefulWidget {
   final String title;
+  final String currency;
   final List<BudgetAmountField> fields;
 
-  const _BudgetAmountSheet({required this.title, required this.fields});
+  const _BudgetAmountSheet({
+    required this.title,
+    required this.currency,
+    required this.fields,
+  });
 
   @override
   State<_BudgetAmountSheet> createState() => _BudgetAmountSheetState();
@@ -60,24 +64,26 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
     super.dispose();
   }
 
-  String _initialText(int? cents) {
-    if (cents == null) return '';
-    return NumberFormat.decimalPatternDigits(locale: deviceLocale, decimalDigits: 2).format(cents / 100);
-  }
+  String _initialText(int? cents) =>
+      cents == null ? '' : BudgetMoney(cents, widget.currency).input;
 
-  double? _parse(String text) {
-    if (text.trim().isEmpty) return 0;
-    try {
-      final parsed = AmountParser.parse(text, locale: deviceLocale).value;
-      return parsed >= 0 ? parsed : null;
-    } on FormatException {
-      return null;
-    }
+  BudgetAmountInput _parse(String text) => text.trim().isEmpty
+      ? BudgetMoney(0, widget.currency)
+      : BudgetMoney.parse(text, widget.currency);
+
+  String? _errorText(String text) {
+    final strings = BudgetStrings.of(context);
+    return switch (_parse(text)) {
+      BudgetMoney() => null,
+      BudgetAmountProblem.invalid => strings.amountNotValid,
+      BudgetAmountProblem.tooPrecise =>
+        strings.amountTooPrecise(BudgetMoney.decimalsOf(widget.currency)),
+    };
   }
 
   void _save() {
     final amounts = [for (final controller in _controllers) _parse(controller.text)];
-    final valid = amounts.whereType<double>().toList();
+    final valid = amounts.whereType<BudgetMoney>().toList();
     if (valid.length != amounts.length) {
       setState(() => _showErrors = true);
       return;
@@ -106,9 +112,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: field.label,
-                  errorText: _showErrors && _parse(_controllers[index].text) == null
-                      ? BudgetStrings.of(context).amountNotValid
-                      : null,
+                  errorText: _showErrors ? _errorText(_controllers[index].text) : null,
                 ),
                 onSubmitted: (_) => _save(),
               ),

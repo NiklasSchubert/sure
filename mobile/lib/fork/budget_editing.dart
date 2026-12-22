@@ -16,6 +16,7 @@ Future<bool> editBudgetTotals(
   final amounts = await showBudgetAmountSheet(
     context,
     title: strings.editBudget,
+    currency: budget.currency,
     fields: [
       BudgetAmountField(label: strings.budgetedSpending, initialCents: budget.budgetedSpendingCents),
       BudgetAmountField(label: strings.expectedIncome, initialCents: budget.expectedIncomeCents),
@@ -44,6 +45,7 @@ Future<bool> editBudgetCategoryAmount(
   final amounts = await showBudgetAmountSheet(
     context,
     title: strings.editCategoryBudget(budgetCategory.name),
+    currency: budgetCategory.currency,
     fields: [
       BudgetAmountField(
         label: strings.budgetedSpending,
