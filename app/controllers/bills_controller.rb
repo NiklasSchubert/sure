@@ -26,16 +26,7 @@ class BillsController < ApplicationController
 
     @view = %w[all calendar paycheck].include?(params[:view]) ? params[:view] : "overview"
 
-    # An upgraded instance can arrive with series but no occurrence rows,
-    # because nothing under the old build ever materialized them. One inline,
-    # idempotent generation covers every view. The cache is a cost gate, not
-    # correctness -- the none? probe stays authoritative; the guard only stops
-    # an all-ended-series family from re-running generation on every GET.
-    cache_key = "bills:materialized:#{Current.family.id}"
-    if Current.family.recurring_occurrences.none? && !Rails.cache.read(cache_key)
-      materialize_missing_occurrences
-      Rails.cache.write(cache_key, true, expires_in: 12.hours)
-    end
+    bills_overview.materialize_missing_occurrences
 
     case @view
     when "all"
@@ -470,29 +461,21 @@ class BillsController < ApplicationController
                          .sum(:allocated_amount)
     end
 
-    # Open occurrences through the horizon plus everything closed this
-    # month, for every payable series (bills, subscriptions, and debt
-    # payments alike). Inactive series ride along so their leftover open
-    # occurrences can render as Dormant instead of haunting Past Due.
+    def bills_overview
+      @bills_overview ||= RecurringTransaction::BillsOverview.new(Current.family, user: Current.user)
+    end
+
     def payable_series_ids
-      Current.family.recurring_transactions
-             .where(status: %w[active inactive])
-             .obligations(%w[CreditCard Loan])
-             .accessible_by(Current.user)
-             .select(:id)
+      bills_overview.payable_series_ids
     end
 
     def payable_occurrences
       # Price changes ride along because bills_attention_reason asks every
       # row whether its amount changed recently, and recurrence rules because
-      # every row's subline names its schedule. Closed rows count from their
-      # snoozed date, the one index lists them by.
-      Current.family.recurring_occurrences
-             .where(recurring_transaction_id: payable_series_ids)
-             .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} >= ? OR status = 'scheduled'", Date.current.beginning_of_month)
-             .where("due_on <= ?", Date.current + 90)
-             .includes(recurring_transaction: [ { merchant: { logo_attachment: :blob } }, :recurring_price_changes, :recurrence_rules ])
-             .to_a
+      # every row's subline names its schedule.
+      bills_overview.occurrences
+                    .includes(recurring_transaction: [ { merchant: { logo_attachment: :blob } }, :recurring_price_changes, :recurrence_rules ])
+                    .to_a
     end
 
     def preload_allocation_sums(occurrences)
@@ -628,15 +611,6 @@ class BillsController < ApplicationController
              .accessible_by(Current.user)
              .suggested
              .not_typed_income
-    end
-
-    # Family-wide, not user-scoped: occurrence materialization is the same
-    # machinery the sync job runs, and a partial per-user generation would
-    # leave the family half-materialized forever.
-    def materialize_missing_occurrences
-      Current.family.recurring_transactions.active.find_each do |series|
-        RecurringTransaction::OccurrenceGenerator.new(series).generate!
-      end
     end
 
     # Only occurrences the overview lists: open rows and this month's paid ones.
