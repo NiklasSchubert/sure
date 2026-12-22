@@ -5,5 +5,6 @@ resources :budget_categories, only: :update
 resources :transfers, only: :update
 
 resources :transactions, only: [] do
+  post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
 end
