@@ -182,25 +182,14 @@ class RecurringTransactionsController < ApplicationController
   # the dialog never opens. Drop the layout for frame requests, as `categories#merge`
   # does, and keep it for a direct visit to the URL.
   def edit
-    assign_frequency_form_state
+    series_editor.assign_frequency_form_state
     @sibling_count = sibling_scope.count
 
     render layout: dialog_layout
   end
 
   def update
-    @recurring_transaction.assign_attributes(recurring_transaction_params)
-    apply_editable_identity
-    apply_frequency_preset
-
-    if @recurring_transaction.typed_installment? && @recurring_transaction.end_after_count.present?
-      @recurring_transaction.end_mode = "after_count"
-      @recurring_transaction.anchor_date ||= @recurring_transaction.last_occurrence_date
-    end
-
-    # apply_editable_identity flags a bad account id; save would wipe that
-    # error while validating, so it is checked first.
-    if @recurring_transaction.errors.none? && @recurring_transaction.save
+    if series_editor.update(edited_attributes)
       applied = apply_payment_url_to_siblings
 
       flash[:notice] = if applied.positive?
@@ -240,18 +229,7 @@ class RecurringTransactionsController < ApplicationController
   def destroy
     income = @recurring_transaction.typed_income?
 
-    # A detected row is removed by tombstoning it rather than deleting it: the
-    # pattern is still in the bank data, so a hard delete lasts only until the
-    # next sync rebuilds it. `ended` is the marker dismissing a suggestion
-    # already leaves, and the Identifier will not claim or recreate one.
-    #
-    # A hand-declared bill has no pattern behind it, so nothing would bring it
-    # back and it is deleted outright.
-    if @recurring_transaction.manual?
-      @recurring_transaction.destroy!
-    else
-      @recurring_transaction.update!(status: "ended")
-    end
+    series_editor.remove!
 
     flash[:notice] = t(income ? "recurring_transactions.deleted_income" : "recurring_transactions.deleted")
     # Back to a visited /bills/:id would reopen, or 404 on, what was just removed.
@@ -387,12 +365,18 @@ class RecurringTransactionsController < ApplicationController
       series.account_id.nil? || Account.writable_by(Current.user).where(id: series.account_id).exists?
     end
 
-    # name, amount and account are handled by apply_editable_identity rather
-    # than listed here: the account has to be one this user can actually reach,
-    # and the amount carries the series' sign convention. Neither survives a
-    # raw permit.
+    # The account is resolved by the editor to one this user can write to, so it
+    # is handed over beside the permitted fields rather than among them.
+    def edited_attributes
+      fields = params.require(:recurring_transaction)
+      return recurring_transaction_params unless fields.key?(:account_id)
+
+      recurring_transaction_params.merge(account_id: fields[:account_id])
+    end
+
     def recurring_transaction_params
       params.require(:recurring_transaction).permit(
+        :name, :amount,
         :payment_url, :autopay, :notes, :bank_reference, :reference_only, :bill_type, :category_id,
         :renews_on, :trial_ends_on, :cancelled_on, :end_after_count,
         :frequency_preset, :frequency_day_of_month, :frequency_second_day_of_month,
@@ -421,86 +405,8 @@ class RecurringTransactionsController < ApplicationController
       RecurringTransaction::DeclaredBill.save(@recurring_transaction)
     end
 
-    # Pre-fills the frequency picker's virtual attributes from the series'
-    # rules so the form shows the current cadence.
-    def assign_frequency_form_state
-      detection = RecurringTransaction::FrequencyPreset.detect(@recurring_transaction)
-
-      @recurring_transaction.frequency_preset = detection.key
-      @recurring_transaction.frequency_day_of_month = detection.day_of_month
-      @recurring_transaction.frequency_second_day_of_month = detection.second_day_of_month
-      @recurring_transaction.frequency_weekday = detection.weekday
-      @recurring_transaction.frequency_month_of_year = detection.month_of_year
-      @recurring_transaction.frequency_interval = detection.interval
-      @recurring_transaction.frequency_interval_unit = detection.interval_unit
-      # Switching to Once starts from the date the bill is next due, not its
-      # first due date, which is long past for an older bill.
-      @recurring_transaction.frequency_once_on = detection.once_on || @recurring_transaction.next_due_date
-    end
-
-    # A bill outliving its own price is the normal case, and the only way to
-    # record a rise used to be delete-and-recreate, which takes the occurrences
-    # and allocations with it. So name, amount and account are editable, but
-    # resolved rather than mass-assigned:
-    #
-    #   account  must be one this user can reach, or a crafted account_id
-    #            would point a bill at another family's account
-    #   amount   is stored negative for income, so assigning the raw field
-    #            would flip a paycheck into a bill
-    #
-    # first_due_on stays create-only. It seeds the schedule and does nothing on
-    # a persisted series, so offering it would be a field that silently fails.
-    # The day a bill falls due is edited through the frequency picker.
-    #
-    # Currency deliberately does not follow the account: it shapes the schedule
-    # and is tied to existing allocations, and the allocator already converts
-    # cross-currency payments.
-    def apply_editable_identity
-      attrs = params.require(:recurring_transaction)
-
-      @recurring_transaction.name = attrs[:name] if attrs.key?(:name)
-
-      if attrs[:amount].present?
-        magnitude = attrs[:amount].to_d.abs
-        # Checked on the input: assigning it already rounded to the column.
-        if RecurringTransaction.storable_amount?(magnitude)
-          @recurring_transaction.amount =
-            @recurring_transaction.typed_income? ? -magnitude : magnitude
-        else
-          @recurring_transaction.errors.add(:base, t("recurring_transactions.create.amount_too_precise"))
-        end
-      end
-
-      if attrs.key?(:account_id)
-        # Blank means "any account"; a present id that does not resolve must
-        # not silently detach the bill from its account. Writable, not merely
-        # visible: attaching a series to an account changes what that
-        # account's owners see, so a read-only share cannot be a destination.
-        if attrs[:account_id].blank?
-          @recurring_transaction.account = nil
-        elsif (account = Account.writable_by(Current.user).find_by(id: attrs[:account_id]))
-          @recurring_transaction.account = account
-        else
-          @recurring_transaction.errors.add(:account, :invalid)
-        end
-      end
-    end
-
-    def apply_frequency_preset
-      changed = RecurringTransaction::FrequencyPreset.apply(
-        @recurring_transaction,
-        preset: @recurring_transaction.frequency_preset,
-        day_of_month: @recurring_transaction.frequency_day_of_month,
-        second_day_of_month: @recurring_transaction.frequency_second_day_of_month,
-        weekday: @recurring_transaction.frequency_weekday,
-        month_of_year: @recurring_transaction.frequency_month_of_year,
-        interval: @recurring_transaction.frequency_interval,
-        interval_unit: @recurring_transaction.frequency_interval_unit,
-        once_on: @recurring_transaction.frequency_once_on
-      )
-
-      # A hand-set cadence is intent, not a guess for detection to correct.
-      @recurring_transaction.pin_schedule if changed
+    def series_editor
+      RecurringTransaction::Editor.new(@recurring_transaction, user: Current.user)
     end
 
     # One merchant routinely owns several bills (three separate Twitch subscriptions,
