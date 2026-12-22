@@ -1163,7 +1163,7 @@ RSpec.configure do |config|
             type: :object,
             required: %w[id recurring_transaction_id name bill_type due_on effective_due_on snoozed_until status state currency minor_unit_conversion
                          expected_amount expected_amount_cents paid_amount paid_amount_cents remaining_amount remaining_amount_cents
-                         amount_overridden autopay payment_url can_change account merchant],
+                         amount_overridden autopay payment_url can_change account merchant payments],
             properties: {
               id: { type: :string, format: :uuid },
               recurring_transaction_id: { type: :string, format: :uuid },
@@ -1201,11 +1201,115 @@ RSpec.configure do |config|
               can_change: { type: :boolean, description: 'Whether the caller may change the occurrence: the account is writable, or there is none.' },
               account: { '$ref' => '#/components/schemas/Account', nullable: true },
               merchant: { '$ref' => '#/components/schemas/Merchant', nullable: true },
+              payments: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/RecurringPayment' },
+                description: 'Confirmed payments and suggested ones, oldest first. Only confirmed ones count in paid_amount. ' \
+                             'Leaves out suggestions whose transaction the caller may not see.'
+              },
               recorded_payment_id: {
                 type: :string,
                 format: :uuid,
-                description: 'Only in the answer to mark_paid, when it recorded a payment. Pass it to reopen as discard_payment_id to undo.'
+                description: 'Only in the answer to mark_paid and to recording a payment. Pass the one of mark_paid to reopen as discard_payment_id to undo.'
               }
+            }
+          },
+          RecurringPayment: {
+            type: :object,
+            required: %w[id state paid_on amount amount_cents linked match_confidence match_reasons transaction],
+            properties: {
+              id: { type: :string, format: :uuid },
+              state: { type: :string, enum: %w[suggested confirmed], description: 'A suggested payment waits for confirm or reject.' },
+              paid_on: { type: :string, format: :date },
+              amount: { type: :string, description: 'What the payment settles of the occurrence, in the currency of the occurrence' },
+              amount_cents: { type: :integer, description: 'Amount in currency minor units, scaled by minor_unit_conversion of the occurrence' },
+              linked: { type: :boolean, description: 'Whether a transaction is linked, even if the caller may not see it.' },
+              match_confidence: { type: :number, nullable: true, description: '0 to 1, only for payments found by matching' },
+              match_reasons: { '$ref' => '#/components/schemas/RecurringMatchReasons' },
+              transaction: {
+                allOf: [ { '$ref' => '#/components/schemas/RecurringPaymentTransaction' } ],
+                nullable: true,
+                description: 'Null when none is linked, or when its account is not shared with the caller.'
+              }
+            }
+          },
+          RecurringMatchReasons: {
+            type: :array,
+            items: { type: :string, enum: Api::V1::BillChanges::MATCH_REASONS },
+            description: 'What speaks for the match: the same merchant, a known name, the same transfer, the bank reference ' \
+                         'in the note, or an amount or date near the expected one.'
+          },
+          RecurringPaymentTransaction: {
+            type: :object,
+            required: %w[id name date amount amount_cents currency minor_unit_conversion account],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              date: { type: :string, format: :date },
+              amount: { type: :string },
+              amount_cents: { type: :integer, description: 'Amount in minor units of its own currency. Positive is an outflow, negative an inflow.' },
+              currency: { type: :string },
+              minor_unit_conversion: { type: :integer, description: 'Minor units in one unit of the currency; divide the *_cents values by it.' },
+              account: { '$ref' => '#/components/schemas/Account' }
+            }
+          },
+          RecurringPaymentCandidate: {
+            allOf: [
+              { '$ref' => '#/components/schemas/RecurringPaymentTransaction' },
+              {
+                type: :object,
+                required: %w[match_reasons remaining_amount remaining_amount_cents],
+                properties: {
+                  match_reasons: { '$ref' => '#/components/schemas/RecurringMatchReasons' },
+                  remaining_amount: { type: :string, nullable: true },
+                  remaining_amount_cents: {
+                    type: :integer,
+                    nullable: true,
+                    description: 'What other bills leave of the transaction. Null when none uses it, 0 when it cannot be linked.'
+                  }
+                }
+              }
+            ]
+          },
+          RecurringPaymentCandidates: {
+            type: :object,
+            required: %w[ranked others],
+            properties: {
+              ranked: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/RecurringPaymentCandidate' },
+                description: 'Likely payments, best first. Empty when searching.'
+              },
+              others: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/RecurringPaymentCandidate' },
+                description: 'Up to 15 further transactions around the due date, or the ones found, by nearness of the amount.'
+              }
+            }
+          },
+          RecurringSuggestion: {
+            allOf: [
+              { '$ref' => '#/components/schemas/RecurringTransaction' },
+              {
+                type: :object,
+                required: %w[display_name minor_unit_conversion can_change],
+                properties: {
+                  display_name: { type: :string, nullable: true, description: 'The name, or that of the merchant when it has none.' },
+                  minor_unit_conversion: { type: :integer, description: 'Minor units in one unit of the currency; divide the *_cents values by it.' },
+                  can_change: { type: :boolean, description: 'Whether the caller may confirm or dismiss it.' }
+                }
+              }
+            ]
+          },
+          RecurringSuggestionCollection: {
+            type: :object,
+            required: %w[recurring_suggestions pagination],
+            properties: {
+              recurring_suggestions: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/RecurringSuggestion' }
+              },
+              pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
           RecurringOccurrenceCollection: {

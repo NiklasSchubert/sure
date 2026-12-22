@@ -16,6 +16,23 @@ resources :recurring_occurrences, only: :index do
     patch :snooze
     patch :override_amount
   end
+
+  resources :payments, only: :create, controller: "recurring_payments"
+  resources :payment_candidates, only: :index, controller: "recurring_payment_candidates"
+end
+
+resources :recurring_payments, only: :destroy do
+  member do
+    post :confirm
+    post :reject
+  end
+end
+
+resources :recurring_suggestions, only: :index do
+  member do
+    post :confirm
+    post :dismiss
+  end
 end
 
 resources :categories, only: [ :update, :destroy ], controller: "category_changes" do

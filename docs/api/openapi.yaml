@@ -2175,6 +2175,7 @@ components:
       - can_change
       - account
       - merchant
+      - payments
       properties:
         id:
           type: string
@@ -2269,11 +2270,183 @@ components:
         merchant:
           "$ref": "#/components/schemas/Merchant"
           nullable: true
+        payments:
+          type: array
+          items:
+            "$ref": "#/components/schemas/RecurringPayment"
+          description: Confirmed payments and suggested ones, oldest first. Only confirmed
+            ones count in paid_amount. Leaves out suggestions whose transaction the
+            caller may not see.
         recorded_payment_id:
           type: string
           format: uuid
-          description: Only in the answer to mark_paid, when it recorded a payment.
-            Pass it to reopen as discard_payment_id to undo.
+          description: Only in the answer to mark_paid and to recording a payment.
+            Pass the one of mark_paid to reopen as discard_payment_id to undo.
+    RecurringPayment:
+      type: object
+      required:
+      - id
+      - state
+      - paid_on
+      - amount
+      - amount_cents
+      - linked
+      - match_confidence
+      - match_reasons
+      - transaction
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          enum:
+          - suggested
+          - confirmed
+          description: A suggested payment waits for confirm or reject.
+        paid_on:
+          type: string
+          format: date
+        amount:
+          type: string
+          description: What the payment settles of the occurrence, in the currency
+            of the occurrence
+        amount_cents:
+          type: integer
+          description: Amount in currency minor units, scaled by minor_unit_conversion
+            of the occurrence
+        linked:
+          type: boolean
+          description: Whether a transaction is linked, even if the caller may not
+            see it.
+        match_confidence:
+          type: number
+          nullable: true
+          description: 0 to 1, only for payments found by matching
+        match_reasons:
+          "$ref": "#/components/schemas/RecurringMatchReasons"
+        transaction:
+          allOf:
+          - "$ref": "#/components/schemas/RecurringPaymentTransaction"
+          nullable: true
+          description: Null when none is linked, or when its account is not shared
+            with the caller.
+    RecurringMatchReasons:
+      type: array
+      items:
+        type: string
+        enum:
+        - merchant
+        - name
+        - transfer
+        - reference
+        - amount
+        - date
+      description: 'What speaks for the match: the same merchant, a known name, the
+        same transfer, the bank reference in the note, or an amount or date near the
+        expected one.'
+    RecurringPaymentTransaction:
+      type: object
+      required:
+      - id
+      - name
+      - date
+      - amount
+      - amount_cents
+      - currency
+      - minor_unit_conversion
+      - account
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+        amount_cents:
+          type: integer
+          description: Amount in minor units of its own currency. Positive is an outflow,
+            negative an inflow.
+        currency:
+          type: string
+        minor_unit_conversion:
+          type: integer
+          description: Minor units in one unit of the currency; divide the *_cents
+            values by it.
+        account:
+          "$ref": "#/components/schemas/Account"
+    RecurringPaymentCandidate:
+      allOf:
+      - "$ref": "#/components/schemas/RecurringPaymentTransaction"
+      - type: object
+        required:
+        - match_reasons
+        - remaining_amount
+        - remaining_amount_cents
+        properties:
+          match_reasons:
+            "$ref": "#/components/schemas/RecurringMatchReasons"
+          remaining_amount:
+            type: string
+            nullable: true
+          remaining_amount_cents:
+            type: integer
+            nullable: true
+            description: What other bills leave of the transaction. Null when none
+              uses it, 0 when it cannot be linked.
+    RecurringPaymentCandidates:
+      type: object
+      required:
+      - ranked
+      - others
+      properties:
+        ranked:
+          type: array
+          items:
+            "$ref": "#/components/schemas/RecurringPaymentCandidate"
+          description: Likely payments, best first. Empty when searching.
+        others:
+          type: array
+          items:
+            "$ref": "#/components/schemas/RecurringPaymentCandidate"
+          description: Up to 15 further transactions around the due date, or the ones
+            found, by nearness of the amount.
+    RecurringSuggestion:
+      allOf:
+      - "$ref": "#/components/schemas/RecurringTransaction"
+      - type: object
+        required:
+        - display_name
+        - minor_unit_conversion
+        - can_change
+        properties:
+          display_name:
+            type: string
+            nullable: true
+            description: The name, or that of the merchant when it has none.
+          minor_unit_conversion:
+            type: integer
+            description: Minor units in one unit of the currency; divide the *_cents
+              values by it.
+          can_change:
+            type: boolean
+            description: Whether the caller may confirm or dismiss it.
+    RecurringSuggestionCollection:
+      type: object
+      required:
+      - recurring_suggestions
+      - pagination
+      properties:
+        recurring_suggestions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/RecurringSuggestion"
+        pagination:
+          "$ref": "#/components/schemas/Pagination"
     RecurringOccurrenceCollection:
       type: object
       required:
@@ -10855,6 +11028,403 @@ paths:
                   minimum: 0
                   description: In major units of the currency of the occurrence
         required: true
+  "/api/v1/recurring_occurrences/{id}/payment_candidates":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List transactions that could be the payment
+      tags:
+      - Recurring Payments
+      security:
+      - apiKeyAuth: []
+      description: Transactions of the account of the bill, or of every visible account
+        when it has none, in its currency and direction. Those the matcher recognizes
+        come first.
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: Searches names and notes regardless of the date
+        schema:
+          type: string
+      responses:
+        '200':
+          description: candidates listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringPaymentCandidates"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: preview features off (feature_disabled), or switched off for
+            the family (recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_occurrences/{id}/payments":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Record a payment
+      tags:
+      - Recurring Payments
+      security:
+      - apiKeyAuth: []
+      description: Links a transaction, or records a payment without one. The occurrence
+        closes once its payments cover it. A linked transaction without a category
+        gets the one of the bill if the caller may annotate it.
+      parameters: []
+      responses:
+        '201':
+          description: payment recorded
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: payment not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid amount or date (validation_failed), already closed
+            (invalid_state), no such transaction (transaction_not_found), or one that
+            cannot pay it (already_allocated, entry_exhausted, split_counterpart_allocated,
+            over_allocation, missing_rate)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transaction_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                amount:
+                  type: number
+                  nullable: true
+                  description: In major units of the currency of the occurrence. Required
+                    without a transaction; with one it defaults to what the transaction
+                    can cover.
+                paid_on:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Defaults to the date of the transaction, or today.
+        required: true
+  "/api/v1/recurring_payments/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: Payment ID
+      required: true
+      schema:
+        type: string
+    delete:
+      summary: Unlink a payment
+      tags:
+      - Recurring Payments
+      security:
+      - apiKeyAuth: []
+      description: Removes the payment but not its transaction, which keeps its category.
+        Reopens an occurrence that its payments had closed; one marked paid by a user
+        stays closed.
+      responses:
+        '200':
+          description: unlinked
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: payment not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_payments/{id}/confirm":
+    parameters:
+    - name: id
+      in: path
+      description: Payment ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Confirm a suggested payment
+      tags:
+      - Recurring Payments
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: confirmed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: payment not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: not a suggestion any more, or the bill was skipped (error is
+            invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_payments/{id}/reject":
+    parameters:
+    - name: id
+      in: path
+      description: Payment ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Reject a suggested payment
+      tags:
+      - Recurring Payments
+      security:
+      - apiKeyAuth: []
+      description: The transaction is not suggested for this bill again.
+      responses:
+        '200':
+          description: rejected
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: payment not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: not a suggestion any more (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_suggestions":
+    get:
+      summary: List detected bills and income that nobody reviewed yet
+      tags:
+      - Recurring Suggestions
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: suggestions listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringSuggestionCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: preview features off (feature_disabled), or switched off for
+            the family (recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_suggestions/{id}/confirm":
+    parameters:
+    - name: id
+      in: path
+      description: Recurring transaction ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Confirm a suggestion
+      tags:
+      - Recurring Suggestions
+      security:
+      - apiKeyAuth: []
+      description: Makes it an active bill or income and links the payments it already
+        had.
+      responses:
+        '200':
+          description: confirmed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringSuggestion"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: suggestion not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: not a suggestion any more (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_suggestions/{id}/dismiss":
+    parameters:
+    - name: id
+      in: path
+      description: Recurring transaction ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Dismiss a suggestion
+      tags:
+      - Recurring Suggestions
+      security:
+      - apiKeyAuth: []
+      description: Ends it. The pattern is not suggested again.
+      responses:
+        '200':
+          description: dismissed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringSuggestion"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: suggestion not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: not a suggestion any more (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/recurring_transactions":
     get:
       summary: List recurring transactions

@@ -4,16 +4,13 @@
 class Api::V1::RecurringOccurrencesController < Api::V1::BaseController
   include Pagy::Backend
   include Api::V1::RecurringFeatureGuard
+  include Api::V1::BillChanges
 
   before_action :ensure_read_scope, only: :index
   before_action :ensure_write_scope, except: :index
   before_action :ensure_recurring_enabled
   before_action :set_occurrence, except: :index
   before_action :ensure_series_writable, except: :index
-
-  rescue_from ActiveRecord::RecordInvalid, with: :render_invalid_occurrence
-
-  helper_method :occurrence_state, :can_change?
 
   # GET /api/v1/recurring_occurrences
   def index
@@ -68,21 +65,12 @@ class Api::V1::RecurringOccurrencesController < Api::V1::BaseController
 
   private
 
-    def ensure_write_scope
-      authorize_scope!(:write)
-    end
-
     def set_occurrence
-      @occurrence = current_resource_owner.family.recurring_occurrences
-                                          .joins(:recurring_transaction)
-                                          .merge(RecurringTransaction.accessible_by(current_resource_owner))
-                                          .find(params[:id])
+      @occurrence = accessible_occurrences.find(params[:id])
     end
 
-    # Accountless series carry no account gate.
     def ensure_series_writable
-      account = @occurrence.recurring_transaction.account
-      require_api_account_permission!(account, :write, resource: "bill") if account
+      require_series_write_permission!(@occurrence.recurring_transaction)
     end
 
     # The overview shows closed rows only inside this month.
@@ -92,25 +80,8 @@ class Api::V1::RecurringOccurrencesController < Api::V1::BaseController
                                      .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} <= ?", Date.current.end_of_month)
 
       occurrences.open_status.or(closed_this_month)
-                 .includes(recurring_transaction: %i[account merchant])
+                 .includes(recurring_transaction: %i[account merchant], allocations: { entry: :account })
                  .order(Arel.sql(RecurringOccurrence::EFFECTIVE_DUE_ON_SQL), :id)
-    end
-
-    # The model changes a row in any state: marking a skipped one paid would
-    # record a payment and leave it skipped. The web only offers what fits.
-    def change_occurrence(from:)
-      changed = @occurrence.with_lock do
-        next false unless @occurrence.scheduled? == (from == :open)
-
-        yield
-        true
-      end
-      return render :show if changed
-
-      render_json({
-        error: "invalid_state",
-        message: from == :open ? "This bill is already closed" : "This bill is already open"
-      }, status: :unprocessable_entity)
     end
 
     # Reopening alone keeps the payment mark_paid recorded, so the bill would be
@@ -127,31 +98,5 @@ class Api::V1::RecurringOccurrencesController < Api::V1::BaseController
     # follow its bill. A client undoing the closing asks to have it unpinned.
     def restore_amount?
       ActiveModel::Type::Boolean.new.cast(params[:restore_amount])
-    end
-
-    def render_invalid_occurrence(exception)
-      render_json({
-        error: "validation_failed",
-        message: "The bill could not be changed",
-        errors: exception.record.errors.full_messages
-      }, status: :unprocessable_entity)
-    end
-
-    def occurrence_state(occurrence)
-      return occurrence.status unless occurrence.scheduled?
-      return "paused" unless occurrence.recurring_transaction.active?
-      return "overdue" if occurrence.overdue?
-      return "partial" if occurrence.partially_paid?
-
-      occurrence.derived_state.to_s
-    end
-
-    def can_change?(occurrence)
-      account_id = occurrence.recurring_transaction.account_id
-      account_id.nil? || writable_account_ids.include?(account_id)
-    end
-
-    def writable_account_ids
-      @writable_account_ids ||= current_resource_owner.family.accounts.writable_by(current_resource_owner).pluck(:id).to_set
     end
 end

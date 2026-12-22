@@ -25,7 +25,7 @@ end
 json.amount_overridden recurring_occurrence.expected_amount.present?
 json.autopay series.autopay
 json.payment_url series.payment_url
-json.can_change can_change?(recurring_occurrence)
+json.can_change can_change?(series)
 
 if series.account.present?
   json.account do
@@ -44,4 +44,9 @@ if series.merchant.present?
   end
 else
   json.merchant nil
+end
+
+payments = visible_payments(recurring_occurrence).sort_by { |payment| [ payment.paid_on, payment.created_at ] }
+json.payments payments do |payment|
+  json.partial! "api/v1/recurring_payments/recurring_payment", payment: payment
 end
