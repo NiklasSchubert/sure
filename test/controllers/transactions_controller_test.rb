@@ -1534,7 +1534,7 @@ end
     outside = connection.open_transactions
     seen = {}
 
-    TransactionsController.any_instance.stubs(:mark_recurring_blocked_message)
+    RecurringTransaction::Marker.any_instance.stubs(:blocked_message)
       .with { seen[:check] = [ connection.open_transactions, entry_lock_held?(entry) ]; true }.returns(nil)
     RecurringTransaction.stubs(:create_from_transaction)
       .with { seen[:create] = [ connection.open_transactions, entry_lock_held?(entry) ]; true }.returns(true)

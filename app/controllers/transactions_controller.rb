@@ -507,20 +507,8 @@ class TransactionsController < ApplicationController
       # Check if a recurring transaction already exists for this pattern.
       # The UI disables the button ahead of time using the same lookup, but
       # this guard remains as the authoritative check (e.g. stale page, direct
-      # POST). The check and the create hold the entry lock the Allocator and
-      # the add-bill form take, so neither can slip in between them.
-      blocked = nil
-      Entry.transaction do
-        RecurringTransaction::Allocator.lock_entry!(transaction.entry)
-        blocked = mark_recurring_blocked_message(transaction)
-        RecurringTransaction.create_from_transaction(transaction) unless blocked
-      end
-
-      if blocked
-        flash[:alert] = blocked
-        redirect_back_or_to transactions_path
-        return
-      end
+      # POST).
+      RecurringTransaction::Marker.new(transaction, user: Current.user).mark!
 
       respond_to do |format|
         format.html do
@@ -528,6 +516,9 @@ class TransactionsController < ApplicationController
           redirect_back_or_to transactions_path
         end
       end
+    rescue RecurringTransaction::Marker::AlreadyRecurringError => e
+      flash[:alert] = e.message
+      redirect_back_or_to transactions_path
     rescue ActiveRecord::RecordInvalid => e
       respond_to do |format|
         format.html do
@@ -604,22 +595,10 @@ class TransactionsController < ApplicationController
         "#{Current.family.recurring_transaction_merchants_version}/#{Current.account_share_version}"
     end
 
-    def covering_series_for(entry)
-      Current.family.recurring_transactions.accessible_by(Current.user).covering(entry)
-    end
-
-    def mark_recurring_blocked_message(transaction)
-      if covering_series_for(transaction.entry)
-        t("recurring_transactions.already_covered")
-      elsif RecurringTransaction.identity_taken_by(transaction)
-        t("recurring_transactions.already_exists")
-      end
-    end
-
     def assign_mark_recurring_state
       return unless can_edit_entry? && !@entry.split_child?
 
-      blocked = mark_recurring_blocked_message(@entry.transaction)
+      blocked = RecurringTransaction::Marker.new(@entry.transaction, user: Current.user).blocked_message
 
       @mark_recurring_href = mark_as_recurring_transaction_path(@entry.transaction)
       @mark_recurring_subtitle_class = blocked ? "text-subdued" : "text-secondary"
