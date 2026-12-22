@@ -20,14 +20,12 @@ class Api::V1::SyncPresencesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "starts a family sync and remembers who is present" do
-    freeze_time do
-      assert_enqueued_with(job: SyncJob) { report_presence }
-      assert_response :accepted
-      assert_equal(
-        { "status" => "started", "sync_id" => @family.syncs.ordered.first.id, "retry_after_seconds" => 1800 },
-        response.parsed_body
-      )
-    end
+    assert_enqueued_with(job: SyncJob) { report_presence }
+    assert_response :accepted
+    assert_equal(
+      { "status" => "started", "sync_id" => @family.syncs.ordered.first.id, "retry_after_seconds" => 1800 },
+      response.parsed_body
+    )
 
     assert_equal({ "Psu-Ip-Address" => PUBLIC_IP, "Psu-User-Agent" => USER_AGENT }, @item.build_psu_headers)
   end
