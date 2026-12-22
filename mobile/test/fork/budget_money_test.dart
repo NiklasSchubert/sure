@@ -59,6 +59,12 @@ void main() {
     }
   });
 
+  test('formats with the decimals of the currency', () {
+    expect(const BudgetMoney(500, 'JPY').format(), endsWith('500'));
+    expect(const BudgetMoney(50000, 'EUR').format(), endsWith('500.00'));
+    expect(const BudgetMoney(7, 'MGA').format(), endsWith('1.4'));
+  });
+
   test('refuses what is no amount', () {
     for (final text in ['', 'abc', '-5', '99999999999999999999']) {
       expect(BudgetMoney.parse(text, 'EUR'), BudgetAmountProblem.invalid, reason: text);

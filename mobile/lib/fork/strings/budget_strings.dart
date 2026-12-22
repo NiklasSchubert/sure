@@ -36,4 +36,39 @@ class BudgetStrings extends FeatureStrings {
       };
 
   String editCategoryBudget(String name) => text(en: 'Budget for $name', de: 'Budget für $name');
+
+  String get noClearAnswer => text(
+        en: 'No clear answer from the server, the change may have gone through. Check the budget before you try again.',
+        de: 'Keine eindeutige Antwort vom Server, die Änderung kann trotzdem angekommen sein. Sieh dir das Budget an, bevor du es noch einmal versuchst.',
+      );
+
+  String get moveMoney => text(en: 'Move money', de: 'Geld verschieben');
+  String get move => text(en: 'Move', de: 'Verschieben');
+  String get moveFrom => text(en: 'From', de: 'Von');
+  String get moveTo => text(en: 'To', de: 'Nach');
+  String get moveAmount => text(en: 'Amount', de: 'Betrag');
+  String get chooseCategory => text(en: 'Choose a category', de: 'Wähl eine Kategorie');
+  String get moneyMoved => text(en: 'Money moved', de: 'Geld verschoben');
+  String get moveAmountNotValid => text(
+        en: 'Enter an amount greater than zero',
+        de: 'Gib einen Betrag größer als null ein',
+      );
+  String get moveTooMuch => text(
+        en: 'That is more than this category can give',
+        de: 'Das ist mehr, als diese Kategorie abgeben kann',
+      );
+  String get sourceHasLess => text(
+        en: 'This category has less to give by now. Check the budget and try again.',
+        de: 'Diese Kategorie kann inzwischen weniger abgeben. Sieh dir das Budget an und versuch es noch einmal.',
+      );
+  String get moveFailed => text(
+        en: 'Could not move the money',
+        de: 'Das Geld konnte nicht verschoben werden',
+      );
+  String get moveUnsupported => text(
+        en: 'The server cannot move money between categories yet',
+        de: 'Der Server kann noch kein Geld zwischen Kategorien verschieben',
+      );
+
+  String available(String amount) => text(en: '$amount available', de: '$amount verfügbar');
 }

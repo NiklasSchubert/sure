@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
+import '../fork/budget_move_service.dart';
+import '../fork/budget_move_sheet.dart';
 import '../fork/budget_widget_refresh.dart';
 import '../fork/strings/budget_strings.dart';
 import '../fork/sync_status.dart';
@@ -33,6 +35,7 @@ class BudgetsScreen extends StatefulWidget {
     this.provider,
     this.accessTokenLoader,
     this.budgetEditService,
+    this.budgetMoveService,
   });
 
   /// Injected for tests; otherwise the screen owns its provider.
@@ -43,6 +46,7 @@ class BudgetsScreen extends StatefulWidget {
 
   /// Injected for tests.
   final BudgetEditService? budgetEditService;
+  final BudgetMoveService? budgetMoveService;
 
   @override
   State<BudgetsScreen> createState() => _BudgetsScreenState();
@@ -158,10 +162,26 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final saved = await editBudgetCategoryAmount(
       context,
       budgetCategory: bc,
+      categories: _provider.categories,
+      onMoveMoney: () => _moveMoney(bc),
       accessToken: _accessToken,
       service: _budgetEditService,
     );
     if (saved && mounted) await _reloadAfterChange(month);
+  }
+
+  void _moveMoney(BudgetCategory bc) {
+    final month = _provider.month;
+    showBudgetMoveSheet(
+      context,
+      opened: bc,
+      categories: _provider.categories,
+      accessToken: _accessToken,
+      service: widget.budgetMoveService,
+      onChanged: () {
+        if (mounted) _reloadAfterChange(month);
+      },
+    );
   }
 
   static String _periodLabel(BuildContext context, DateTime month, Budget? b) {

@@ -13,19 +13,32 @@ class BudgetAmountField {
   const BudgetAmountField({required this.label, required this.initialCents});
 }
 
+class BudgetSheetAction {
+  final String label;
+  final VoidCallback onSelected;
+
+  const BudgetSheetAction({required this.label, required this.onSelected});
+}
+
 /// Asks for one amount in [currency] per field. Completes with null when
-/// dismissed.
+/// dismissed or left through [action].
 Future<List<BudgetMoney>?> showBudgetAmountSheet(
   BuildContext context, {
   required String title,
   required String currency,
   required List<BudgetAmountField> fields,
+  BudgetSheetAction? action,
 }) {
   return showModalBottomSheet<List<BudgetMoney>>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _BudgetAmountSheet(title: title, currency: currency, fields: fields),
+    builder: (context) => _BudgetAmountSheet(
+      title: title,
+      currency: currency,
+      fields: fields,
+      action: action,
+    ),
   );
 }
 
@@ -33,11 +46,13 @@ class _BudgetAmountSheet extends StatefulWidget {
   final String title;
   final String currency;
   final List<BudgetAmountField> fields;
+  final BudgetSheetAction? action;
 
   const _BudgetAmountSheet({
     required this.title,
     required this.currency,
     required this.fields,
+    required this.action,
   });
 
   @override
@@ -91,6 +106,11 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
     Navigator.of(context).pop(valid);
   }
 
+  void _leaveThrough(BudgetSheetAction action) {
+    Navigator.of(context).pop();
+    action.onSelected();
+  }
+
   @override
   Widget build(BuildContext context) {
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
@@ -119,6 +139,8 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
               const SizedBox(height: 12),
             ],
             FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
+            if (widget.action case final action?)
+              TextButton(onPressed: () => _leaveThrough(action), child: Text(action.label)),
           ],
         ),
       ),

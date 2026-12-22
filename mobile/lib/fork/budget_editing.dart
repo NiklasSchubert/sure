@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/budget.dart';
 import 'budget_amount_sheet.dart';
 import 'budget_edit_service.dart';
+import 'budget_move_rules.dart';
 import 'strings/budget_strings.dart';
 
 /// Asks for the budget's totals and saves them. True once saved.
@@ -35,13 +36,17 @@ Future<bool> editBudgetTotals(
 }
 
 /// Asks for one category's budgeted amount and saves it. True once saved.
+/// Offers to move money instead when one of [categories] allows it.
 Future<bool> editBudgetCategoryAmount(
   BuildContext context, {
   required BudgetCategory budgetCategory,
+  required List<BudgetCategory> categories,
+  required VoidCallback onMoveMoney,
   required Future<String?> Function() accessToken,
   required BudgetEditService service,
 }) async {
   final strings = BudgetStrings.of(context);
+  final canMoveMoney = BudgetMoveRules(categories).canInvolve(budgetCategory);
   final amounts = await showBudgetAmountSheet(
     context,
     title: strings.editCategoryBudget(budgetCategory.name),
@@ -52,6 +57,9 @@ Future<bool> editBudgetCategoryAmount(
         initialCents: budgetCategory.budgetedSpendingCents,
       ),
     ],
+    action: canMoveMoney
+        ? BudgetSheetAction(label: strings.moveMoney, onSelected: onMoveMoney)
+        : null,
   );
   if (amounts == null || !context.mounted) return false;
 

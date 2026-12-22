@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/budget_move_service.dart';
+import 'package:sure_mobile/providers/budgets_provider.dart';
+import 'package:sure_mobile/screens/budgets_screen.dart';
+import 'package:sure_mobile/services/budgets_service.dart';
+import 'package:sure_mobile/services/preferences_service.dart';
+
+import '../support/budget_fixtures.dart';
+import 'support/budget_screen_harness.dart';
+
+void main() {
+  late List<http.Request> loads;
+  late List<http.Request> moves;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PreferencesService.resetForTest();
+    loads = [];
+    moves = [];
+  });
+
+  Future<void> openFrom(
+    WidgetTester tester,
+    String categoryId, {
+    Future<http.Response> Function()? answer,
+    bool hidden = false,
+  }) async {
+    final moveClient = MockClient((request) async {
+      moves.add(request);
+      return answer == null ? http.Response('{}', 200) : await answer();
+    });
+    await pumpBudgetScreen(
+      tester,
+      BudgetsScreen(
+        provider: BudgetsProvider(
+          service: BudgetsService(client: budgetsMockClient(log: loads)),
+          clock: () => DateTime(2026, 10, 19),
+        ),
+        accessTokenLoader: () async => 'token',
+        budgetMoveService: BudgetMoveService(client: moveClient),
+      ),
+      hidden: hidden,
+    );
+    // The amount line is the only underlined text of a row
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(ValueKey('budget-category-$categoryId')),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && w.style?.decoration == TextDecoration.underline,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move money'));
+    await tester.pumpAndSettle();
+    loads.clear();
+  }
+
+  Future<void> choose(WidgetTester tester, String field, String category) async {
+    await tester.tap(find.byKey(ValueKey('budget-move-$field')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(category).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> submit(WidgetTester tester, String amount) async {
+    await tester.enterText(find.byType(TextField), amount);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('moves money from the opened category and reloads the budget', (tester) async {
+    await openFrom(tester, 'bc_transport');
+    expect(find.text(r'$300.00 available'), findsOneWidget);
+
+    await choose(tester, 'target', 'Gifts');
+    await tester.enterText(find.byType(TextField), '50,25');
+    await tester.pump();
+    expect(find.text(r'$300.00 → $249.75'), findsOneWidget);
+    expect(find.text(r'$0.00 → $50.25'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+    await tester.pumpAndSettle();
+
+    expect(moves.single.method, 'POST');
+    expect(moves.single.url.path, '/api/v1/budgets/budget_oct/moves');
+    expect(jsonDecode(moves.single.body), {
+      'budget_move': {'from_id': 'bc_transport', 'to_id': 'bc_gifts', 'amount': '50.25'},
+    });
+    expect(find.text('Money moved'), findsOneWidget);
+    expect(find.byKey(const ValueKey('budget-move-source')), findsNothing);
+    expect(loads.map((r) => r.url.path), contains('/api/v1/budgets/budget_oct'));
+  });
+
+  testWidgets('an overspent category is the one to receive', (tester) async {
+    await openFrom(tester, 'bc_groceries');
+    expect(find.textContaining(' available'), findsNothing);
+
+    await choose(tester, 'source', 'Transport');
+    await submit(tester, '120');
+
+    expect(jsonDecode(moves.single.body), {
+      'budget_move': {'from_id': 'bc_transport', 'to_id': 'bc_groceries', 'amount': '120.00'},
+    });
+  });
+
+  testWidgets('a target that no longer fits the source is cleared', (tester) async {
+    await openFrom(tester, 'bc_groceries');
+
+    await choose(tester, 'source', 'Food');
+    await submit(tester, '10');
+
+    expect(moves, isEmpty);
+    expect(find.text('Choose a category'), findsOneWidget);
+  });
+
+  testWidgets('sends nothing without a target or a possible amount', (tester) async {
+    await openFrom(tester, 'bc_transport');
+
+    await submit(tester, '0');
+    expect(find.text('Choose a category'), findsOneWidget);
+    expect(find.text('Enter an amount greater than zero'), findsOneWidget);
+
+    await choose(tester, 'target', 'Gifts');
+    await submit(tester, '300.01');
+    expect(find.text('That is more than this category can give'), findsOneWidget);
+    expect(find.text(r'$300.00 → $300.00'), findsOneWidget);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets('masks every amount while amounts are hidden', (tester) async {
+    await openFrom(tester, 'bc_transport', hidden: true);
+    await choose(tester, 'target', 'Gifts');
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.pump();
+
+    expect(find.text(r'$•••• available'), findsOneWidget);
+    expect(find.text(r'$•••• → $••••'), findsNWidgets(2));
+    expect(find.textContaining(RegExp(r'\$\d')), findsNothing);
+  });
+
+  testWidgets('says when an amount has decimals the currency lacks', (tester) async {
+    await openFrom(tester, 'bc_transport');
+    await choose(tester, 'target', 'Gifts');
+
+    await submit(tester, '0.005');
+
+    expect(find.text('Enter at most 2 decimal places'), findsOneWidget);
+    expect(moves, isEmpty);
+  });
+
+  testWidgets('pressing Move twice moves once', (tester) async {
+    final answer = Completer<http.Response>();
+    await openFrom(tester, 'bc_transport', answer: () => answer.future);
+    await choose(tester, 'target', 'Gifts');
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.pump();
+
+    final move = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Move')).onPressed;
+    move?.call();
+    move?.call();
+    answer.complete(http.Response('{}', 200));
+    await tester.pumpAndSettle();
+
+    expect(moves, hasLength(1));
+  });
+
+  for (final (name, status, message) in [
+    ('succeeds', 200, 'Money moved'),
+    ('fails', 403, 'Could not move the money'),
+  ]) {
+    testWidgets('dismissed while the move $name, only the sheet closes', (tester) async {
+      final answer = Completer<http.Response>();
+      await openFrom(tester, 'bc_transport', answer: () => answer.future);
+      await choose(tester, 'target', 'Gifts');
+      await tester.enterText(find.byType(TextField), '50');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('budget-move-source')), findsOneWidget);
+      answer.complete(http.Response('{}', status));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('budget-move-source')), findsNothing);
+      expect(find.byType(BudgetsScreen), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(loads, status == 200 ? isNotEmpty : isEmpty);
+    });
+  }
+
+  const unclear =
+      'No clear answer from the server, the change may have gone through. Check the budget before you try again.';
+  for (final (name, answer, message) in [
+    ('no connection', () async => throw http.ClientException('offline'), unclear),
+    ('a server error', () async => http.Response('{"error":"Internal oops"}', 500), unclear),
+    ('a success that cannot be read', () async => http.Response('<html>', 200), unclear),
+    (
+      'less left than the sheet knew',
+      () async => http.Response('{"error":"insufficient_funds","message":"x"}', 422),
+      'This category has less to give by now. Check the budget and try again.',
+    ),
+  ]) {
+    testWidgets('$name closes the sheet and reloads the budget', (tester) async {
+      await openFrom(tester, 'bc_transport', answer: answer);
+      await choose(tester, 'target', 'Gifts');
+      await submit(tester, '50');
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.byKey(const ValueKey('budget-move-source')), findsNothing);
+      expect(loads.map((r) => r.url.path), contains('/api/v1/budgets/budget_oct'));
+    });
+  }
+
+  final serverMessage = jsonEncode({'error': 'parent_child', 'message': 'Not between those two'});
+  for (final (name, answer, message) in [
+    (
+      'a refusal shows why',
+      () async => http.Response(serverMessage, 422),
+      'Not between those two',
+    ),
+    (
+      'a budget shared read-only says so',
+      () async => http.Response('{"error":"record_not_found"}', 404),
+      'This budget is shared with you read-only',
+    ),
+    (
+      'a server without the endpoint says so',
+      () async => http.Response('{"status":404,"error":"Not Found"}', 404),
+      'The server cannot move money between categories yet',
+    ),
+  ]) {
+    testWidgets('$name and keeps the sheet open', (tester) async {
+      await openFrom(tester, 'bc_transport', answer: answer);
+      await choose(tester, 'target', 'Gifts');
+      await submit(tester, '50');
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.widgetWithText(TextField, '50'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNotNull);
+      expect(loads, isEmpty);
+    });
+  }
+}

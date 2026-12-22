@@ -93,4 +93,13 @@ class BudgetMoney implements BudgetAmountInput {
     final usesComma = NumberFormat.decimalPattern(deviceLocale).symbols.DECIMAL_SEP == ',';
     return usesComma ? amount.replaceFirst('.', ',') : amount;
   }
+
+  /// With the currency symbol, for display only.
+  String format() {
+    return NumberFormat.simpleCurrency(
+      locale: deviceLocale,
+      name: currency,
+      decimalDigits: decimalsOf(currency),
+    ).format(cents / _minorUnitsOf(currency));
+  }
 }
