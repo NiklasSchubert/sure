@@ -43,6 +43,10 @@ resources :tags, only: [] do
   resource :replacement, only: :create, controller: "tag_replacements"
 end
 
+resources :merchants, only: [ :index, :create, :update, :destroy ], controller: "merchant_changes" do
+  post :merge, on: :collection
+end
+
 resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]

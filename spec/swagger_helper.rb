@@ -859,8 +859,38 @@ RSpec.configure do |config|
               name: { type: :string },
               logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos use GET /api/v1/merchants/{id}/logo with normal API read authentication and a blob-checksum version query. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' },
               type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant] },
+              color: { type: :string, nullable: true, description: 'Hex color code, null for a ProviderMerchant. Only from the list and from create, update and merge.' },
+              website_url: { type: :string, nullable: true, description: 'Only from the list and from create, update and merge' },
+              source: { type: :string, nullable: true, description: 'Where a ProviderMerchant comes from (e.g. "plaid"), null for a FamilyMerchant. Only from the list and from create, update and merge.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          MerchantWriteRequest: {
+            type: :object,
+            required: %w[merchant],
+            properties: {
+              merchant: {
+                type: :object,
+                properties: {
+                  name: { type: :string, description: 'Merchant name, unique within the family. Required on create.' },
+                  color: { type: :string, description: 'Hex color code. A new merchant without one gets a random color, an existing one keeps its color.' },
+                  website_url: { type: :string, nullable: true, description: 'Website the logo is taken from. An empty value removes it.' }
+                }
+              }
+            }
+          },
+          MerchantMergeRequest: {
+            type: :object,
+            required: %w[target_id source_ids],
+            properties: {
+              target_id: { type: :string, format: :uuid, description: 'Merchant that stays' },
+              source_ids: {
+                type: :array,
+                minItems: 1,
+                items: { type: :string, format: :uuid },
+                description: 'Merchants that are merged into the target'
+              }
             }
           },
           MerchantImportResult: {

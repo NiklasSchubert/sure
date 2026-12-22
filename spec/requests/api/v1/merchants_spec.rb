@@ -51,7 +51,7 @@ RSpec.describe 'API V1 Merchants', type: :request do
       end
     end
 
-    post 'Import merchants from CSV' do
+    post 'Import merchants from CSV, or create one from JSON' do
       tags 'Merchants'
       security [ { apiKeyAuth: [] } ]
       consumes 'multipart/form-data'
@@ -77,7 +77,10 @@ RSpec.describe 'API V1 Merchants', type: :request do
       end
 
       response '201', 'merchants imported' do
-        schema '$ref' => '#/components/schemas/MerchantImportResult'
+        schema oneOf: [
+          { '$ref' => '#/components/schemas/MerchantDetail' },
+          { '$ref' => '#/components/schemas/MerchantImportResult' }
+        ]
 
         run_test!
       end
