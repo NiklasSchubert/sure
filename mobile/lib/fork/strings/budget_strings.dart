@@ -71,4 +71,29 @@ class BudgetStrings extends FeatureStrings {
       );
 
   String available(String amount) => text(en: '$amount available', de: '$amount verfügbar');
+
+  String get setUpBudget => text(en: 'Set up a budget', de: 'Budget einrichten');
+  String get household => text(en: 'Household', de: 'Haushalt');
+  String get copyBudget => text(en: 'Copy budget', de: 'Budget übernehmen');
+  String get alreadySetUp => text(
+        en: 'This budget has already been set up',
+        de: 'Dieses Budget ist bereits eingerichtet',
+      );
+  String get copyFailed => text(
+        en: 'Could not copy the budget',
+        de: 'Das Budget konnte nicht übernommen werden',
+      );
+  String get copyUnsupported => text(
+        en: 'The server cannot copy budgets yet',
+        de: 'Der Server kann noch keine Budgets übernehmen',
+      );
+
+  String copyOffer({required String target, required String source}) => text(
+        en: 'You can copy the budget for $target from $source.',
+        de: 'Du kannst das Budget für $target aus $source übernehmen.',
+      );
+  String budgetCopied(String source) => text(
+        en: 'Budget copied from $source',
+        de: 'Budget aus $source übernommen',
+      );
 }

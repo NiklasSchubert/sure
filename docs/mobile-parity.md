@@ -118,8 +118,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | Monthly budget with its categories and their transactions | yes | native | | upstream | – | |
 | Edit totals and category amounts | yes | native | | fork | no | maybe |
-| Move money between categories, copy last month | no | open | P7 | | – | |
-| Create a budget for a month | no | open | | | – | |
+| Move money between categories, copy last month | yes | native | P7 | fork | no | maybe |
+| Create a budget for a month | partly, by copying an earlier month | partly, by copying an earlier month | | fork | no | |
 | Carry over what is left, per category (rollover) | partly, read only | open | | | – | |
 | Budget sharing, personal and household budgets | no, shared budgets can be read | open | | | – | |
 | Goals: list, detail, create, edit, pause, complete, archive | no | open | P15 | | – | |

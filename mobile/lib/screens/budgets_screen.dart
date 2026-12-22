@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/budget_copy_offer.dart';
+import '../fork/budget_copy_service.dart';
 import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
 import '../fork/budget_move_service.dart';
@@ -36,6 +38,7 @@ class BudgetsScreen extends StatefulWidget {
     this.accessTokenLoader,
     this.budgetEditService,
     this.budgetMoveService,
+    this.budgetCopyService,
   });
 
   /// Injected for tests; otherwise the screen owns its provider.
@@ -47,6 +50,7 @@ class BudgetsScreen extends StatefulWidget {
   /// Injected for tests.
   final BudgetEditService? budgetEditService;
   final BudgetMoveService? budgetMoveService;
+  final BudgetCopyService? budgetCopyService;
 
   @override
   State<BudgetsScreen> createState() => _BudgetsScreenState();
@@ -102,9 +106,11 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     await publishBudgetWidgets(_provider);
   }
 
-  Future<void> _reloadAfterChange(DateTime changedMonth) async {
+  Future<void> _reloadAfterChange(DateTime changedMonth, {String? setUpBudgetId}) async {
     _provider.forgetOtherMonths();
     await _load(forceRefresh: true);
+    if (!mounted) return;
+    if (setUpBudgetId != null && _provider.month == changedMonth) await _selectBudget(setUpBudgetId);
     if (!mounted) return;
     await refreshBudgetWidgetsAfterChange(
       shown: _provider.budget,
@@ -181,6 +187,22 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       onChanged: () {
         if (mounted) _reloadAfterChange(month);
       },
+    );
+  }
+
+  Widget _copyOffer(BudgetsProvider provider, {required Widget? fallback}) {
+    final month = provider.month;
+    return BudgetCopyOffer(
+      // Every load brings a new list
+      key: ValueKey((provider.monthBudgets, provider.budget?.id)),
+      month: month,
+      budgetId: provider.budget?.id,
+      accessToken: _accessToken,
+      service: widget.budgetCopyService,
+      onChanged: (budgetId) {
+        if (mounted) _reloadAfterChange(month, setUpBudgetId: budgetId);
+      },
+      fallback: fallback,
     );
   }
 
@@ -325,13 +347,16 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     if (budget == null) {
       final locale = Localizations.localeOf(context).toString();
       return [
-        _message(
-          context,
-          icon: Icons.pie_chart_outline,
-          title: l.budgetsNoBudgetTitle(
-            DateFormat.yMMMM(locale).format(provider.month),
+        _copyOffer(
+          provider,
+          fallback: _message(
+            context,
+            icon: Icons.pie_chart_outline,
+            title: l.budgetsNoBudgetTitle(
+              DateFormat.yMMMM(locale).format(provider.month),
+            ),
+            body: l.budgetsNoBudgetMessage,
           ),
-          body: l.budgetsNoBudgetMessage,
         ),
       ];
     }
@@ -416,17 +441,20 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
 
     widgets.add(BudgetSummaryCard(budget: budget, hideAmounts: hideAmounts));
 
-    if (!budget.initialized) {
-      widgets.add(const SizedBox(height: SureSpacing.lg));
-      widgets.add(
-        _message(
-          context,
-          icon: Icons.tune,
-          title: null,
-          body: l.budgetsNotSetUpMessage,
-        ),
-      );
-    }
+    if (!budget.initialized) widgets.add(const SizedBox(height: SureSpacing.lg));
+    widgets.add(
+      _copyOffer(
+        provider,
+        fallback: budget.initialized
+            ? null
+            : _message(
+                context,
+                icon: Icons.tune,
+                title: null,
+                body: l.budgetsNotSetUpMessage,
+              ),
+      ),
+    );
 
     widgets.addAll(_buildCategories(context, provider, budget, hideAmounts));
     return widgets;
