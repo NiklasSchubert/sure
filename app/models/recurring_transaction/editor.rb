@@ -24,6 +24,15 @@ class RecurringTransaction
       series.errors.none? && series.save
     end
 
+    # Lists read the cached next_expected_date, which a new cadence alone
+    # leaves on the old date until the next payment is matched.
+    def refresh_next_expected_date!
+      return unless @cadence_changed
+
+      upcoming = series.next_open_occurrence&.effective_due_on || first_date_from_anchor
+      series.update_columns(next_expected_date: upcoming) if upcoming
+    end
+
     # A detected row is removed by tombstoning it rather than deleting it: the
     # pattern is still in the bank data, so a hard delete lasts only until the
     # next sync rebuilds it. `ended` is the marker dismissing a suggestion
@@ -57,6 +66,13 @@ class RecurringTransaction
     end
 
     private
+      # The anchor of a declared bill is its first due date, and rules alone
+      # know nothing of it.
+      def first_date_from_anchor
+        day_before_anchor = series.anchor_date&.yesterday
+        series.schedule.first_occurrence_after([ Date.current, day_before_anchor ].compact.max)
+      end
+
       # A bill outliving its own price is the normal case, and the only way to
       # record a rise used to be delete-and-recreate, which takes the occurrences
       # and allocations with it. So name, amount and account are editable, but
@@ -104,7 +120,7 @@ class RecurringTransaction
       end
 
       def apply_frequency
-        changed = FrequencyPreset.apply(
+        @cadence_changed = FrequencyPreset.apply(
           series,
           preset: series.frequency_preset,
           day_of_month: series.frequency_day_of_month,
@@ -117,7 +133,7 @@ class RecurringTransaction
         )
 
         # A hand-set cadence is intent, not a guess for detection to correct.
-        series.pin_schedule if changed
+        series.pin_schedule if @cadence_changed
       end
 
       def apply_installment_plan

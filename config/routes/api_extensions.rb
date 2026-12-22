@@ -6,6 +6,7 @@ end
 resources :budget_copies, only: [ :index, :create ]
 resources :budget_categories, only: :update
 resources :transfers, only: :update
+resources :declared_bills, only: [ :show, :create, :update, :destroy ]
 
 resources :recurring_occurrences, only: :index do
   member do

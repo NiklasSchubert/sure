@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+json.partial! "api/v1/recurring_transactions/recurring_transaction", recurring_transaction: @recurring_transaction
+
+json.display_name @recurring_transaction.display_name
+json.amount_decimal @recurring_transaction.amount.to_s("F")
+json.next_due_date @recurring_transaction.next_due_date
+json.bank_reference @recurring_transaction.bank_reference
+json.reference_only @recurring_transaction.reference_only
+json.frequency_preset @recurring_transaction.frequency_preset
+json.frequency_day_of_month @recurring_transaction.frequency_day_of_month
+json.frequency_second_day_of_month @recurring_transaction.frequency_second_day_of_month
+json.frequency_weekday @recurring_transaction.frequency_weekday
+json.frequency_month_of_year @recurring_transaction.frequency_month_of_year
+json.frequency_interval @recurring_transaction.frequency_interval
+json.frequency_interval_unit @recurring_transaction.frequency_interval_unit
+json.frequency_once_on @recurring_transaction.frequency_once_on

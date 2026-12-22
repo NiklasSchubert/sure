@@ -2055,6 +2055,79 @@ components:
         updated_at:
           type: string
           format: date-time
+    DeclaredBill:
+      allOf:
+      - "$ref": "#/components/schemas/RecurringTransaction"
+      - type: object
+        required:
+        - display_name
+        - amount_decimal
+        - next_due_date
+        - reference_only
+        - frequency_preset
+        properties:
+          display_name:
+            type: string
+            description: The bill's own name, or its merchant's when it has none
+          amount_decimal:
+            type: string
+            description: Exact stored amount as an unrounded, locale-independent decimal
+              string. Negative for income.
+          next_due_date:
+            type: string
+            format: date
+          bank_reference:
+            type: string
+            nullable: true
+          reference_only:
+            type: boolean
+          frequency_preset:
+            type: string
+            enum:
+            - once
+            - monthly
+            - weekly
+            - biweekly
+            - semimonthly
+            - quarterly
+            - semiannual
+            - annual
+            - interval
+            - custom
+            description: custom is a schedule no preset can express; sending it back
+              keeps the schedule
+          frequency_day_of_month:
+            type: integer
+            nullable: true
+            description: "-1 means the last day of the month."
+          frequency_second_day_of_month:
+            type: integer
+            nullable: true
+            description: For semimonthly
+          frequency_weekday:
+            type: integer
+            nullable: true
+            description: 0 is Sunday.
+          frequency_month_of_year:
+            type: integer
+            nullable: true
+          frequency_interval:
+            type: integer
+            nullable: true
+            description: For interval
+          frequency_interval_unit:
+            type: string
+            enum:
+            - weekly
+            - monthly
+            - yearly
+            nullable: true
+          frequency_once_on:
+            type: string
+            format: date
+            nullable: true
+            description: The date of a one-off. For any other schedule, the date switching
+              to once would start from.
     RecurringTransactionCollection:
       type: object
       required:
@@ -7540,6 +7613,371 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '422':
           description: no assistant message available
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/declared_bills":
+    post:
+      summary: Create a recurring bill or income
+      tags:
+      - Declared Bills
+      security:
+      - apiKeyAuth: []
+      description: Creates an active recurring transaction with a schedule. The first
+        due date gives the day, weekday and month the frequency needs.
+      parameters: []
+      responses:
+        '201':
+          description: bill created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeclaredBill"
+        '400':
+          description: declared_bill is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, preview features off (feature_disabled) or recurring
+            transactions off (recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: a field is invalid, or the bill already exists
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                declared_bill:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    amount:
+                      type: string
+                      description: Positive decimal with at most 4 decimal places;
+                        the sign for income is set by the server
+                    account_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: An account the user can write to; blank for any
+                        account
+                    category_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: Ignored for income
+                    payment_url:
+                      type: string
+                      nullable: true
+                      description: Only http and https are accepted; a bare host is
+                        stored as https.
+                    autopay:
+                      type: boolean
+                    notes:
+                      type: string
+                      nullable: true
+                    bank_reference:
+                      type: string
+                      nullable: true
+                      description: Stable text from the payment note, 3 to 100 characters.
+                        Needs an account.
+                    reference_only:
+                      type: boolean
+                      description: Match payments by the bank reference alone
+                    frequency_interval:
+                      type: integer
+                      minimum: 1
+                      maximum: 99
+                      description: For interval
+                    frequency_interval_unit:
+                      type: string
+                      enum:
+                      - weekly
+                      - monthly
+                      - yearly
+                      description: For interval
+                    currency:
+                      type: string
+                      description: Defaults to the account's currency, then the family's
+                    first_due_on:
+                      type: string
+                      format: date
+                    frequency_preset:
+                      type: string
+                      enum:
+                      - once
+                      - monthly
+                      - weekly
+                      - biweekly
+                      - semimonthly
+                      - quarterly
+                      - semiannual
+                      - annual
+                      - interval
+                      default: monthly
+                    is_income:
+                      type: boolean
+                      default: false
+                  required:
+                  - name
+                  - amount
+                  - first_due_on
+              required:
+              - declared_bill
+        required: true
+  "/api/v1/declared_bills/{id}":
+    parameters:
+    - name: id
+      in: path
+      description: Recurring transaction ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show a recurring bill or income for editing
+      tags:
+      - Declared Bills
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: bill found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeclaredBill"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: preview features off (feature_disabled) or recurring transactions
+            off (recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: bill not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Update a recurring bill or income
+      tags:
+      - Declared Bills
+      security:
+      - apiKeyAuth: []
+      description: Changes the given fields only. A new amount applies to what is
+        due from now on. The currency cannot change. A changed schedule is kept from
+        automatic detection. The frequency_ details need frequency_preset beside them.
+      parameters: []
+      responses:
+        '200':
+          description: bill updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeclaredBill"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, preview features
+            off or recurring transactions off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: bill not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: a field is invalid; nothing is saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                declared_bill:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    amount:
+                      type: string
+                      description: Positive decimal with at most 4 decimal places;
+                        the sign for income is set by the server
+                    account_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: An account the user can write to; blank for any
+                        account
+                    category_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: Ignored for income
+                    payment_url:
+                      type: string
+                      nullable: true
+                      description: Only http and https are accepted; a bare host is
+                        stored as https.
+                    autopay:
+                      type: boolean
+                    notes:
+                      type: string
+                      nullable: true
+                    bank_reference:
+                      type: string
+                      nullable: true
+                      description: Stable text from the payment note, 3 to 100 characters.
+                        Needs an account.
+                    reference_only:
+                      type: boolean
+                      description: Match payments by the bank reference alone
+                    frequency_interval:
+                      type: integer
+                      minimum: 1
+                      maximum: 99
+                      description: For interval
+                    frequency_interval_unit:
+                      type: string
+                      enum:
+                      - weekly
+                      - monthly
+                      - yearly
+                      description: For interval
+                    bill_type:
+                      type: string
+                      enum:
+                      - bill
+                      - subscription
+                      - installment
+                      - other
+                      description: Fixed for income and transfers
+                    end_after_count:
+                      type: integer
+                      nullable: true
+                      minimum: 1
+                      maximum: 600
+                      description: Number of payments of an installment plan
+                    renews_on:
+                      type: string
+                      format: date
+                      nullable: true
+                    trial_ends_on:
+                      type: string
+                      format: date
+                      nullable: true
+                    cancelled_on:
+                      type: string
+                      format: date
+                      nullable: true
+                    frequency_preset:
+                      type: string
+                      enum:
+                      - once
+                      - monthly
+                      - weekly
+                      - biweekly
+                      - semimonthly
+                      - quarterly
+                      - semiannual
+                      - annual
+                      - interval
+                      - custom
+                      description: custom keeps the schedule as it is
+                    frequency_day_of_month:
+                      type: integer
+                      minimum: -1
+                      maximum: 31
+                      description: "-1 means the last day of the month."
+                    frequency_second_day_of_month:
+                      type: integer
+                      minimum: -1
+                      maximum: 31
+                      description: For semimonthly
+                    frequency_weekday:
+                      type: integer
+                      minimum: 0
+                      maximum: 6
+                      description: 0 is Sunday. Needed for weekly and biweekly.
+                    frequency_month_of_year:
+                      type: integer
+                      minimum: 1
+                      maximum: 12
+                      description: For annual and yearly intervals
+                    frequency_once_on:
+                      type: string
+                      format: date
+                      description: For once. Fixed once the payment is recorded.
+              required:
+              - declared_bill
+        required: true
+    delete:
+      summary: Delete a recurring bill or income
+      tags:
+      - Declared Bills
+      security:
+      - apiKeyAuth: []
+      description: Deletes a manual one. A detected one gets the status ended instead,
+        so that detection does not suggest it again.
+      responses:
+        '200':
+          description: bill deleted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or no write access to the account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: bill not found
           content:
             application/json:
               schema:

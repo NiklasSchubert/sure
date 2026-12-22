@@ -1105,6 +1105,42 @@ RSpec.configure do |config|
               updated_at: { type: :string, format: :'date-time' }
             }
           },
+          DeclaredBill: {
+            allOf: [
+              { '$ref' => '#/components/schemas/RecurringTransaction' },
+              {
+                type: :object,
+                required: %w[display_name amount_decimal next_due_date reference_only frequency_preset],
+                properties: {
+                  display_name: { type: :string, description: "The bill's own name, or its merchant's when it has none" },
+                  amount_decimal: {
+                    type: :string,
+                    description: 'Exact stored amount as an unrounded, locale-independent decimal string. Negative for income.'
+                  },
+                  next_due_date: { type: :string, format: :date },
+                  bank_reference: { type: :string, nullable: true },
+                  reference_only: { type: :boolean },
+                  frequency_preset: {
+                    type: :string,
+                    enum: %w[once monthly weekly biweekly semimonthly quarterly semiannual annual interval custom],
+                    description: 'custom is a schedule no preset can express; sending it back keeps the schedule'
+                  },
+                  frequency_day_of_month: { type: :integer, nullable: true, description: '-1 means the last day of the month.' },
+                  frequency_second_day_of_month: { type: :integer, nullable: true, description: 'For semimonthly' },
+                  frequency_weekday: { type: :integer, nullable: true, description: '0 is Sunday.' },
+                  frequency_month_of_year: { type: :integer, nullable: true },
+                  frequency_interval: { type: :integer, nullable: true, description: 'For interval' },
+                  frequency_interval_unit: { type: :string, enum: %w[weekly monthly yearly], nullable: true },
+                  frequency_once_on: {
+                    type: :string,
+                    format: :date,
+                    nullable: true,
+                    description: 'The date of a one-off. For any other schedule, the date switching to once would start from.'
+                  }
+                }
+              }
+            ]
+          },
           RecurringTransactionCollection: {
             type: :object,
             required: %w[recurring_transactions pagination],
