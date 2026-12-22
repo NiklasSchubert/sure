@@ -50,6 +50,7 @@ class EnableBankingAccount::Transactions::Processor
 
     # Pre-fetch external_ids that must not be re-imported.
     # One query per category per sync; O(1) Set lookup per transaction — avoids N+1.
+    auto_claimed_ids = Set.new
     excluded_ids = if enable_banking_account.current_account
       account_id = enable_banking_account.current_account.id
 
@@ -78,6 +79,8 @@ class EnableBankingAccount::Transactions::Processor
       #    by the amount/date heuristic. Their old external_ids are stored in
       #    extra["auto_claimed_pending_ids"] so they are not re-imported as new pending entries
       #    on subsequent syncs (the stored raw payload still contains the old pending data).
+      #    A booked row under such an id is a movement of its own, whose pending entry
+      #    another booking claimed, so only pending rows are skipped for these.
       auto_claimed_ids = Transaction.joins(:entry)
                                     .where(entries: { account_id: account_id })
                                     .where("transactions.extra ? 'auto_claimed_pending_ids'")
@@ -110,7 +113,7 @@ class EnableBankingAccount::Transactions::Processor
                                   .compact
                                   .to_set
 
-      manually_merged_ids | auto_claimed_ids | superseded_ids
+      manually_merged_ids | superseded_ids
     else
       Set.new
     end
@@ -121,7 +124,8 @@ class EnableBankingAccount::Transactions::Processor
       begin
         ext_id = external_ids[index]
 
-        if ext_id && excluded_ids.include?(ext_id)
+        claimed_while_pending = auto_claimed_ids.include?(ext_id) && pending_row?(transaction_data)
+        if ext_id && (excluded_ids.include?(ext_id) || claimed_while_pending)
           Rails.logger.info("EnableBankingAccount::Transactions::Processor - Skipping re-import of manually merged pending transaction: #{ext_id}")
           skipped_count += 1
           next
@@ -199,6 +203,12 @@ class EnableBankingAccount::Transactions::Processor
       @external_ids ||= EnableBankingEntry::Processor.external_ids_for(
         enable_banking_account.raw_transactions_payload, account: enable_banking_account.current_account
       )
+    end
+
+    # Rows stored by older versions carry the flag under extra only.
+    def pending_row?(transaction_data)
+      EnableBankingEntry::Processor.pending_payload?(transaction_data) ||
+        transaction_data.with_indifferent_access.dig(:extra, :enable_banking, :pending).present?
     end
 
     # Rows keeping their plain id go first, so a pending entry under a shared

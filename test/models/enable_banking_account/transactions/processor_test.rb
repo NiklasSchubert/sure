@@ -35,6 +35,18 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     }
   end
 
+  def raw_booked_transaction(transaction_id:, creditor:)
+    raw_pending_transaction(transaction_id: transaction_id).except(:_pending).merge(
+      booking_date: 1.day.ago.to_date.to_s, creditor: { name: creditor }, status: "BOOK"
+    )
+  end
+
+  def process_payload(rows)
+    @enable_banking_account.update!(raw_transactions_payload: rows)
+    result = EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
+    assert_equal 0, result[:failed]
+  end
+
   # Same movement before and after the ASPSP assigns it an entry_reference. The
   # stored payload is never pruned, so both rows reach the processor in one batch.
   def raw_identifierless_transaction(amount: "31.00")
@@ -368,6 +380,41 @@ class EnableBankingAccount::Transactions::ProcessorTest < ActiveSupport::TestCas
     assert_no_difference "@account.entries.count" do
       EnableBankingAccount::Transactions::Processor.new(@enable_banking_account).process
     end
+  end
+
+  test "imports the booking of a hold that an unrelated booking claimed" do
+    hold = raw_pending_transaction(transaction_id: "X").merge(creditor: { name: "Shop A" })
+    unrelated = raw_booked_transaction(transaction_id: "Z", creditor: "Shop Z")
+    own_booking = raw_booked_transaction(transaction_id: "X", creditor: "Shop A")
+
+    process_payload([ hold ])
+    process_payload([ hold, unrelated ])
+    claimed = @account.entries.find_by!(external_id: "enable_banking_Z")
+    assert_equal [ "enable_banking_X" ], claimed.transaction.extra["auto_claimed_pending_ids"]
+
+    assert_difference("@account.entries.count", 1) { process_payload([ own_booking, unrelated ]) }
+    booked = @account.entries.find_by!(external_id: "enable_banking_X")
+    assert_equal "Shop A", booked.name
+    assert_not booked.transaction.pending?
+    assert_not_equal claimed, booked
+
+    assert_no_difference("@account.entries.count") { process_payload([ own_booking, unrelated ]) }
+  end
+
+  test "a claimed hold and its booking sent again on every sync stay one entry" do
+    hold = raw_pending_transaction(transaction_id: "HOLD").merge(creditor: { name: "Shop A" })
+    # As older versions stored the flag
+    hold_flagged_in_extra = hold.except(:_pending).merge(extra: { enable_banking: { pending: true } })
+    booking = raw_booked_transaction(transaction_id: "BOOKED", creditor: "Shop A")
+
+    assert_difference("@account.entries.count", 1) { process_payload([ hold ]) }
+    assert_no_difference "@account.entries.count" do
+      process_payload([ hold, booking ])
+      process_payload([ hold, booking ])
+      process_payload([ hold_flagged_in_extra, booking ])
+      process_payload([ booking ])
+    end
+    assert_not @account.entries.find_by!(external_id: "enable_banking_BOOKED").transaction.pending?
   end
 
   test "does not re-import when both manual_merge and auto_claimed_pending_ids exclusions are present" do
