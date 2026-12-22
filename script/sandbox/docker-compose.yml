@@ -1,0 +1,67 @@
+# Used through ./run, which sets the variables and the project name.
+services:
+  app:
+    image: ${SANDBOX_IMAGE}
+    build:
+      context: ${WORKTREE}
+      dockerfile: .devcontainer/Dockerfile
+      args:
+        RUBY_VERSION: ${RUBY_VERSION}
+    user: ${HOST_USER}
+    init: true
+    # Same paths as on the host, because a worktree's .git file holds an
+    # absolute path into the main checkout.
+    working_dir: ${WORKTREE}
+    volumes:
+      - ${WORKTREE}:${WORKTREE}
+      - ${GIT_COMMON_DIR}:${GIT_COMMON_DIR}:ro
+      - ${GEM_CACHE}:/bundle
+      - ./entrypoint:/sandbox-entrypoint:ro
+    entrypoint: /sandbox-entrypoint
+    environment:
+      BUNDLE_PATH: /bundle
+      DB_HOST: db
+      HOME: /tmp
+      PARALLEL_WORKERS: ${PARALLEL_WORKERS:-3}
+      PLAID_CLIENT_ID: foo
+      PLAID_SECRET: bar
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      RAILS_ENV: test
+      REDIS_URL: redis://redis:6379/1
+      RUBOCOP_CACHE_ROOT: ${WORKTREE}/tmp/rubocop
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: pgvector/pgvector:pg16-trixie
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    tmpfs: /var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      # Over TCP, because the temporary server during initialisation only
+      # listens on the socket.
+      test: pg_isready --host 127.0.0.1 --username postgres
+      interval: 10s
+      start_period: 60s
+      start_interval: 500ms
+
+  redis:
+    image: redis:latest
+    command: redis-server --save ""
+    tmpfs: /data
+    healthcheck:
+      test: redis-cli ping
+      interval: 10s
+      start_period: 60s
+      start_interval: 500ms
+
+  selenium:
+    image: selenium/standalone-chromium:latest
+    profiles: [browser]
+    shm_size: 2gb

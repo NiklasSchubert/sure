@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Runs a command in a Ruby container with Postgres and Redis of its own for the
+# git worktree in the current directory. See docs/fork-testing.md.
+set -euo pipefail
+
+usage() {
+  cat >&2 <<USAGE
+Usage: $0 [--browser] COMMAND [ARGS...]   run COMMAND in the current worktree
+       $0 --down                          remove the worktree's containers and network
+USAGE
+  exit 64
+}
+
+sandbox_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+WORKTREE=$(git rev-parse --show-toplevel)
+GIT_COMMON_DIR=$(git rev-parse --path-format=absolute --git-common-dir)
+RUBY_VERSION=$(<"$WORKTREE/.ruby-version")
+
+# Compiled gems only fit the Ruby and Debian they were built on, so the gem
+# cache is keyed like the image.
+toolchain=$(cat "$WORKTREE/.ruby-version" "$WORKTREE/.devcontainer/Dockerfile" | sha256sum | cut -c1-12)
+SANDBOX_IMAGE="sure-sandbox:$toolchain"
+GEM_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/sure-sandbox/$toolchain"
+
+worktree_name=$(basename "$WORKTREE" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' '-')
+path_hash=$(printf %s "$WORKTREE" | sha256sum | cut -c1-6)
+project="sure-sandbox-$worktree_name-$path_hash"
+
+HOST_USER="$(id -u):$(id -g)"
+export WORKTREE GIT_COMMON_DIR RUBY_VERSION SANDBOX_IMAGE GEM_CACHE HOST_USER
+
+compose=(docker compose --project-name "$project" --file "$sandbox_dir/docker-compose.yml")
+
+run_options=(--rm)
+case "${1:-}" in
+  --down) exec "${compose[@]}" --profile browser down --volumes --remove-orphans ;;
+  --browser)
+    shift
+    "${compose[@]}" --progress quiet up --detach --wait selenium
+    run_options+=(--env SELENIUM_REMOTE_URL=http://selenium:4444)
+    ;;
+  -*) usage ;;
+esac
+[[ $# -gt 0 ]] || usage
+
+# Docker would create a missing mount source as root.
+mkdir -p "$GEM_CACHE"
+docker image inspect "$SANDBOX_IMAGE" >/dev/null 2>&1 || "${compose[@]}" build app >&2
+
+[[ -t 0 && -t 1 ]] || run_options+=(--no-TTY)
+exec "${compose[@]}" --progress quiet run "${run_options[@]}" app "$@"

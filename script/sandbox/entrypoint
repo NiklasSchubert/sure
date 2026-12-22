@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Brings gems, test database and Tailwind build up to date, then runs the command.
+set -euo pipefail
+
+prepare() {
+  bundle check >/dev/null 2>&1 || flock "$BUNDLE_PATH/.install.lock" bundle install
+
+  exec 9>tmp/sandbox-prepare.lock
+  flock 9
+
+  local loaded_schema current_schema
+  loaded_schema=$(psql "postgres://$POSTGRES_USER:$POSTGRES_PASSWORD@$DB_HOST/sure_test" --tuples-only --no-align \
+    --command "SELECT value FROM ar_internal_metadata WHERE key = 'schema_sha1'" 2>/dev/null) || true
+  current_schema=$(sha1sum db/schema.rb | cut -d' ' -f1)
+  [[ "$loaded_schema" == "$current_schema" ]] || bin/rails db:test:prepare
+
+  [[ -f app/assets/builds/tailwind.css ]] || bin/rails test:prepare
+
+  exec 9>&-
+}
+
+# stdout belongs to the command.
+prepare >&2
+
+exec "$@"
