@@ -579,6 +579,22 @@ void main() {
     ]);
   });
 
+  testWidgets('a deletion reaches the other screens before the list is loaded again',
+      (tester) async {
+    await pumpScreen(tester);
+    server.onList = () => Completer<http.Response>().future;
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(categoriesProvider.calls, contains('clear categories'));
+    expect(cache.categories.map((c) => c.id), ['food', 'groceries']);
+    // Lets the request time out
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('a list requested before a deletion does not bring the category back',
       (tester) async {
     await pumpScreen(tester);

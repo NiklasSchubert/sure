@@ -108,14 +108,29 @@ class CategoryChangePublisher {
         if (!replacements.containsKey(key)) key: value,
     };
     await _replaceInCachedTransactions(replacements);
-
-    // A load that is still running would bring back the old list
-    await _providerIdle();
     await _cache.replace(categories);
     categoryRevision.value++;
 
+    // Side by side, so that a slow server does not keep old data on screen
+    await Future.wait([
+      _reloadProvider(accessToken, categories),
+      _reloadTransactions(accessToken, replacements),
+    ]);
+  }
+
+  Future<void> _reloadProvider(String accessToken, List<models.Category> categories) async {
+    final hasOutdatedLoad = _categoriesProvider.isLoading;
     _categoriesProvider.clear();
+    if (hasOutdatedLoad) {
+      // It brings back the old list, also to the cache
+      await _providerIdle();
+      await _cache.replace(categories);
+      _categoriesProvider.clear();
+    }
     await _categoriesProvider.fetchCategories(accessToken: accessToken);
+  }
+
+  Future<void> _reloadTransactions(String accessToken, CategoryReplacements replacements) async {
     await _transactionsProvider.fetchTransactions(accessToken: accessToken);
 
     // A sync that was already running can write the old category back

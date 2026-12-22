@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/category_cache.dart';
@@ -122,13 +124,22 @@ void main() {
     categoriesProvider.isLoading = true;
     final publishing = publish({'food': null});
     await pumpEventQueue();
-    expect(calls, isEmpty);
+    expect(calls, isNot(contains('fetch categories')));
 
     await cache.save([food, travel]);
     categoriesProvider.finishLoading();
     await publishing;
 
     expect(calls, containsAllInOrder(['clear categories', 'fetch categories']));
+    expect(cache.categories.map((c) => c.id), ['travel']);
+  });
+
+  test('a slow server does not keep the old data on screen', () async {
+    categoriesProvider.fetching = Completer<void>().future;
+    unawaited(publish({'food': null}));
+    await pumpEventQueue();
+
+    expect(calls, containsAll(['clear categories', 'reload transactions', 'sync transactions']));
     expect(cache.categories.map((c) => c.id), ['travel']);
   });
 

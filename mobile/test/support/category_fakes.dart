@@ -50,6 +50,9 @@ class FakeCategoriesProvider extends ChangeNotifier implements CategoriesProvide
   @override
   bool hasFetched = true;
 
+  /// Holds back [fetchCategories] when set.
+  Future<void>? fetching;
+
   FakeCategoriesProvider(this.calls);
 
   void finishLoading() {
@@ -63,6 +66,7 @@ class FakeCategoriesProvider extends ChangeNotifier implements CategoriesProvide
   @override
   Future<void> fetchCategories({required String accessToken}) async {
     calls.add('fetch categories');
+    await fetching;
   }
 
   @override

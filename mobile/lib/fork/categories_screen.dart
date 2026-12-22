@@ -121,22 +121,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _publishChange(String token, CategoryReplacements replacements) async {
     _latestLoad++;
-    var current = withReplacements(_categories, replacements);
-    if (mounted) setState(() => _categories = current);
+    final known = withReplacements(_categories, replacements);
+    if (mounted) setState(() => _categories = known);
+
+    await _publisher.publish(
+      accessToken: token,
+      categories: known,
+      replacements: replacements,
+    );
 
     try {
-      current = await _service.fetchAll(accessToken: token);
-      if (mounted) setState(() => _categories = current);
+      final fetched = await _service.fetchAll(accessToken: token);
+      if (mounted) setState(() => _categories = fetched);
+      await _cache.replace(fetched);
     } on ForkApiException catch (e) {
       // The change itself is saved, so go on with what is known about it
       if (mounted) setState(() => _isOffline = e.isNetworkError);
     }
-
-    await _publisher.publish(
-      accessToken: token,
-      categories: current,
-      replacements: replacements,
-    );
     if (mounted) setState(() => _isBusy = false);
   }
 
