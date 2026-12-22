@@ -1933,6 +1933,143 @@ components:
             "$ref": "#/components/schemas/RecurringTransaction"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    RecurringOccurrence:
+      type: object
+      required:
+      - id
+      - recurring_transaction_id
+      - name
+      - bill_type
+      - due_on
+      - effective_due_on
+      - snoozed_until
+      - status
+      - state
+      - currency
+      - minor_unit_conversion
+      - expected_amount
+      - expected_amount_cents
+      - paid_amount
+      - paid_amount_cents
+      - remaining_amount
+      - remaining_amount_cents
+      - amount_overridden
+      - autopay
+      - payment_url
+      - can_change
+      - account
+      - merchant
+      properties:
+        id:
+          type: string
+          format: uuid
+        recurring_transaction_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The name of the bill, or its merchant when it has none.
+        bill_type:
+          type: string
+          enum:
+          - bill
+          - subscription
+          - installment
+          - income
+          - transfer
+          - other
+        due_on:
+          type: string
+          format: date
+        effective_due_on:
+          type: string
+          format: date
+          description: The later of due_on and snoozed_until. Lists and the state
+            go by it.
+        snoozed_until:
+          type: string
+          format: date
+          nullable: true
+        status:
+          type: string
+          enum:
+          - scheduled
+          - paid
+          - skipped
+          - missed
+        state:
+          type: string
+          enum:
+          - upcoming
+          - due
+          - partial
+          - overdue
+          - paused
+          - paid
+          - skipped
+          - missed
+          description: The status, with an open occurrence told apart by its dates
+            and payments. Overdue starts after the grace period and wins over partial;
+            paused means the bill is not active.
+        currency:
+          type: string
+        minor_unit_conversion:
+          type: integer
+          description: 'Minor units in one unit of the currency; divide the *_cents
+            values by it. Not always a power of ten, and other currency tables may
+            differ: HUF has 1 here.'
+        expected_amount:
+          type: string
+        expected_amount_cents:
+          type: integer
+          description: Expected amount in currency minor units
+        paid_amount:
+          type: string
+        paid_amount_cents:
+          type: integer
+          description: Sum of the confirmed payments in currency minor units
+        remaining_amount:
+          type: string
+        remaining_amount_cents:
+          type: integer
+          description: What is left to pay in currency minor units, never negative
+        amount_overridden:
+          type: boolean
+          description: Whether the occurrence has an expected amount of its own instead
+            of following the bill. Set by override_amount, and by a payment, closing
+            or a later price change.
+        autopay:
+          type: boolean
+        payment_url:
+          type: string
+          nullable: true
+        can_change:
+          type: boolean
+          description: 'Whether the caller may change the occurrence: the account
+            is writable, or there is none.'
+        account:
+          "$ref": "#/components/schemas/Account"
+          nullable: true
+        merchant:
+          "$ref": "#/components/schemas/Merchant"
+          nullable: true
+        recorded_payment_id:
+          type: string
+          format: uuid
+          description: Only in the answer to mark_paid, when it recorded a payment.
+            Pass it to reopen as discard_payment_id to undo.
+    RecurringOccurrenceCollection:
+      type: object
+      required:
+      - recurring_occurrences
+      - pagination
+      properties:
+        recurring_occurrences:
+          type: array
+          items:
+            "$ref": "#/components/schemas/RecurringOccurrence"
+        pagination:
+          "$ref": "#/components/schemas/Pagination"
     Transaction:
       type: object
       required:
@@ -9478,6 +9615,333 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_occurrences":
+    get:
+      summary: List the occurrences of the Bills overview
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      description: Open occurrences of bills due up to 90 days ahead, and those paid
+        or skipped this month, by effective due date. Needs preview features enabled
+        for the user.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: occurrences listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrenceCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: preview features off (feature_disabled), or switched off for
+            the family (recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_occurrences/{id}/mark_paid":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Mark an occurrence as paid
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      description: Records a payment without a transaction for what is left, and closes
+        the occurrence.
+      responses:
+        '200':
+          description: marked as paid
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: already closed (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_occurrences/{id}/skip":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Skip an occurrence
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: skipped
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: already closed (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_occurrences/{id}/reopen":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Reopen a paid or skipped occurrence
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      description: Payments stay on the occurrence, so one that was paid opens with
+        nothing left to pay unless discard_payment_id names the payment mark_paid
+        recorded. The expected amount stays too, unless restore_amount is true.
+      parameters: []
+      responses:
+        '200':
+          description: reopened
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: already open (error is invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                discard_payment_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                  description: A payment without a transaction to remove along with
+                    reopening, from recorded_payment_id. Any other id is ignored.
+                restore_amount:
+                  type: boolean
+                  description: Lets the occurrence follow the amount of its bill again,
+                    which marking paid and skipping end. To undo either, send true
+                    if amount_overridden was false before.
+  "/api/v1/recurring_occurrences/{id}/snooze":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Snooze an occurrence
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      description: Moves the effective due date without changing the schedule. A date
+        up to due_on ends the snooze.
+      parameters: []
+      responses:
+        '200':
+          description: snoozed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid date (validation_failed), or already closed (invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - until
+              properties:
+                until:
+                  type: string
+                  format: date
+        required: true
+  "/api/v1/recurring_occurrences/{id}/override_amount":
+    parameters:
+    - name: id
+      in: path
+      description: Occurrence ID
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Change the expected amount of one occurrence
+      tags:
+      - Recurring Occurrences
+      security:
+      - apiKeyAuth: []
+      description: The bill and its other occurrences keep their amount.
+      parameters: []
+      responses:
+        '200':
+          description: amount changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringOccurrence"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no write access to the account, or bills switched
+            off
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: occurrence not found (error is record_not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: blank or invalid amount (validation_failed), or already closed
+            (invalid_state)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - amount
+              properties:
+                amount:
+                  type: number
+                  minimum: 0
+                  description: In major units of the currency of the occurrence
+        required: true
   "/api/v1/recurring_transactions":
     get:
       summary: List recurring transactions

@@ -1032,6 +1032,66 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          RecurringOccurrence: {
+            type: :object,
+            required: %w[id recurring_transaction_id name bill_type due_on effective_due_on snoozed_until status state currency minor_unit_conversion
+                         expected_amount expected_amount_cents paid_amount paid_amount_cents remaining_amount remaining_amount_cents
+                         amount_overridden autopay payment_url can_change account merchant],
+            properties: {
+              id: { type: :string, format: :uuid },
+              recurring_transaction_id: { type: :string, format: :uuid },
+              name: { type: :string, description: 'The name of the bill, or its merchant when it has none.' },
+              bill_type: { type: :string, enum: %w[bill subscription installment income transfer other] },
+              due_on: { type: :string, format: :date },
+              effective_due_on: { type: :string, format: :date, description: 'The later of due_on and snoozed_until. Lists and the state go by it.' },
+              snoozed_until: { type: :string, format: :date, nullable: true },
+              status: { type: :string, enum: %w[scheduled paid skipped missed] },
+              state: {
+                type: :string,
+                enum: %w[upcoming due partial overdue paused paid skipped missed],
+                description: 'The status, with an open occurrence told apart by its dates and payments. Overdue ' \
+                             'starts after the grace period and wins over partial; paused means the bill is not active.'
+              },
+              currency: { type: :string },
+              minor_unit_conversion: {
+                type: :integer,
+                description: 'Minor units in one unit of the currency; divide the *_cents values by it. Not always a ' \
+                             'power of ten, and other currency tables may differ: HUF has 1 here.'
+              },
+              expected_amount: { type: :string },
+              expected_amount_cents: { type: :integer, description: 'Expected amount in currency minor units' },
+              paid_amount: { type: :string },
+              paid_amount_cents: { type: :integer, description: 'Sum of the confirmed payments in currency minor units' },
+              remaining_amount: { type: :string },
+              remaining_amount_cents: { type: :integer, description: 'What is left to pay in currency minor units, never negative' },
+              amount_overridden: {
+                type: :boolean,
+                description: 'Whether the occurrence has an expected amount of its own instead of following the bill. ' \
+                             'Set by override_amount, and by a payment, closing or a later price change.'
+              },
+              autopay: { type: :boolean },
+              payment_url: { type: :string, nullable: true },
+              can_change: { type: :boolean, description: 'Whether the caller may change the occurrence: the account is writable, or there is none.' },
+              account: { '$ref' => '#/components/schemas/Account', nullable: true },
+              merchant: { '$ref' => '#/components/schemas/Merchant', nullable: true },
+              recorded_payment_id: {
+                type: :string,
+                format: :uuid,
+                description: 'Only in the answer to mark_paid, when it recorded a payment. Pass it to reopen as discard_payment_id to undo.'
+              }
+            }
+          },
+          RecurringOccurrenceCollection: {
+            type: :object,
+            required: %w[recurring_occurrences pagination],
+            properties: {
+              recurring_occurrences: {
+                type: :array,
+                items: { '$ref' => '#/components/schemas/RecurringOccurrence' }
+              },
+              pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
           Transaction: {
             type: :object,
             required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child pending transfer_hint account tags created_at updated_at],

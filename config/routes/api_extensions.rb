@@ -4,6 +4,16 @@ resources :budgets, only: :update
 resources :budget_categories, only: :update
 resources :transfers, only: :update
 
+resources :recurring_occurrences, only: :index do
+  member do
+    post :mark_paid
+    post :skip
+    post :reopen
+    patch :snooze
+    patch :override_amount
+  end
+end
+
 resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
