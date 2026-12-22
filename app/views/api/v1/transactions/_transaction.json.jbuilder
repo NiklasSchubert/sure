@@ -143,6 +143,11 @@ end
 # the user can write to could make this one a transfer.
 json.transfer_hint transfer_hint_ids.include?(transaction.id)
 
+# The web list's "Duplicate?" hint. Read from the loaded row, so it costs no
+# query; a suggested transaction deleted since still counts, as on the web. A
+# hold a sync booked keeps its suggestion, but has nothing left to merge.
+json.possible_duplicate transaction.pending? && transaction.has_potential_duplicate?
+
 # Additional metadata
 json.created_at transaction.created_at.iso8601
 json.updated_at transaction.updated_at.iso8601

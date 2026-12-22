@@ -1863,6 +1863,30 @@ end
     assert_equal true, JSON.parse(response.body)["pending"]
   end
 
+  test "index and show tell a hold with an open duplicate suggestion" do
+    booked = create_transaction(account: @account, amount: 13, name: "Booked")
+    match = { "entry_id" => booked.id }
+    suggested, dismissed = [ match, match.merge("dismissed" => true) ].map do |potential_match|
+      create_transaction(account: @account, amount: 12, name: "Hold").tap do |hold|
+        hold.transaction.update!(extra: { "simplefin" => { "pending" => true }, "potential_posted_match" => potential_match })
+      end
+    end
+    claimed = create_transaction(account: @account, amount: 12, name: "Hold the bank booked itself")
+    claimed.transaction.update!(extra: { "potential_posted_match" => match })
+
+    get api_v1_transactions_url, params: { account_id: @account.id, per_page: 100 }, headers: api_headers(@api_key)
+    assert_response :success
+    rows = JSON.parse(response.body)["transactions"].index_by { |row| row["id"] }
+    assert_equal true, rows[suggested.entryable_id]["possible_duplicate"]
+    assert_equal false, rows[dismissed.entryable_id]["possible_duplicate"]
+    assert_equal false, rows[booked.entryable_id]["possible_duplicate"]
+    assert_equal false, rows[claimed.entryable_id]["possible_duplicate"]
+
+    get api_v1_transaction_url(suggested.transaction), headers: api_headers(@api_key)
+    assert_response :success
+    assert_equal true, JSON.parse(response.body)["possible_duplicate"]
+  end
+
   test "index marks split parents and their children" do
     parent = create_transaction(account: @account, amount: 100, name: "Split parent", date: 3.days.ago.to_date)
     parent.split!([

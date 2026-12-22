@@ -1389,7 +1389,7 @@ RSpec.configure do |config|
           },
           Transaction: {
             type: :object,
-            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child pending transfer_hint account tags created_at updated_at],
+            required: %w[id entry_id date amount amount_decimal currency name classification kind excluded split_parent split_child pending transfer_hint possible_duplicate account tags created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               entry_id: {
@@ -1459,6 +1459,10 @@ RSpec.configure do |config|
                 type: :boolean,
                 description: 'Whether an opposite transaction in another account the user can write to could make this one a transfer; the web list then shows a "Transfer?" hint.'
               },
+              possible_duplicate: {
+                type: :boolean,
+                description: 'Whether this pending transaction has probably been booked as another one, which the user has not dismissed; the web list then shows a "Duplicate?" hint. GET /api/v1/transactions/{transaction_id}/pending_duplicate returns that transaction.'
+              },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1517,6 +1521,40 @@ RSpec.configure do |config|
                 properties: {
                   counterpart_transaction_id: { type: :string, format: :uuid, description: 'A candidate transaction to pair with.' },
                   target_account_id: { type: :string, format: :uuid, description: 'An account to book the missing side in.' }
+                }
+              }
+            }
+          },
+          PendingDuplicate: {
+            type: :object,
+            required: %w[transaction in_transfer can_merge can_dismiss suggestion candidates pagination],
+            properties: {
+              transaction: { '$ref' => '#/components/schemas/TransferTransactionSide' },
+              in_transfer: { type: :boolean, description: 'Whether the transaction is one side of a transfer, also an unconfirmed one. Merging deletes that transfer and its fee transactions.' },
+              can_merge: { type: :boolean, description: 'Whether the transaction is pending and the user may merge it.' },
+              can_dismiss: { type: :boolean, description: 'Whether the user may dismiss the suggestion.' },
+              suggestion: {
+                allOf: [ { '$ref' => '#/components/schemas/TransferTransactionSide' } ],
+                nullable: true,
+                description: 'The posted transaction this one has probably been booked as. Null without a suggestion, or when it was dismissed.'
+              },
+              candidates: {
+                type: :array,
+                description: 'Posted transactions of the same account and currency to merge with, newest first, without the fees of its own transfer. Empty unless the transaction is pending.',
+                items: { '$ref' => '#/components/schemas/TransferTransactionSide' }
+              },
+              pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
+          PendingDuplicateMergeRequest: {
+            type: :object,
+            required: %w[pending_duplicate],
+            properties: {
+              pending_duplicate: {
+                type: :object,
+                required: %w[posted_transaction_id],
+                properties: {
+                  posted_transaction_id: { type: :string, format: :uuid, description: 'The suggested transaction or one of the candidates.' }
                 }
               }
             }
