@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../widgets/sure_list_group.dart';
+import 'bank_sync_scope.dart';
+import 'recurring_screen.dart';
+import 'strings/assistant_strings.dart';
+import 'strings/recurring_strings.dart';
+
+typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
+
+class _MoreEntry {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final WidgetBuilder screen;
+
+  const _MoreEntry({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.screen,
+  });
+}
+
+/// In the order More lists them, below upstream's own rows.
+List<_MoreEntry> _entries(BuildContext context) => [
+      _MoreEntry(
+        icon: Icons.event_repeat,
+        title: RecurringStrings.of(context).title,
+        subtitle: RecurringStrings.of(context).moreSubtitle,
+        screen: (_) => const RecurringScreen(),
+      ),
+    ];
+
+List<Widget> forkMoreRows(BuildContext context, IconBadgeBuilder iconBadge) => [
+      for (final entry in _entries(context))
+        SureListRow(
+          leading: iconBadge(context, entry.icon),
+          title: entry.title,
+          subtitle: entry.subtitle,
+          showChevron: true,
+          onTap: () => Navigator.push(context, BankSyncScope.route(context, entry.screen)),
+        ),
+    ];
+
+Widget assistantMoreRow(
+  BuildContext context,
+  IconBadgeBuilder iconBadge,
+  VoidCallback openAssistant,
+) {
+  return SureListRow(
+    leading: iconBadge(context, Icons.chat_bubble_outline),
+    title: AppLocalizations.of(context).navAssistant,
+    subtitle: AssistantStrings.of(context).moreSubtitle,
+    showChevron: true,
+    onTap: openAssistant,
+  );
+}

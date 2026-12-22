@@ -3,10 +3,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_list_group.dart';
-import '../fork/bank_sync_scope.dart';
-import '../fork/strings/assistant_strings.dart';
-import '../fork/strings/recurring_strings.dart';
-import '../fork/recurring_screen.dart';
+import '../fork/more_entries.dart';
 import 'calendar_screen.dart';
 import 'cash_flow_screen.dart';
 
@@ -30,13 +27,7 @@ class MoreScreen extends StatelessWidget {
             SureListGroup(
               children: [
                 if (onOpenAssistant case final openAssistant?)
-                  SureListRow(
-                    leading: _iconBadge(context, Icons.chat_bubble_outline),
-                    title: l.navAssistant,
-                    subtitle: AssistantStrings.of(context).moreSubtitle,
-                    showChevron: true,
-                    onTap: openAssistant,
-                  ),
+                  assistantMoreRow(context, _iconBadge, openAssistant),
                 SureListRow(
                   leading: _iconBadge(context, Icons.calendar_month),
                   title: l.moreCalendar,
@@ -65,21 +56,7 @@ class MoreScreen extends StatelessWidget {
                     );
                   },
                 ),
-                SureListRow(
-                  leading: _iconBadge(context, Icons.event_repeat),
-                  title: RecurringStrings.of(context).title,
-                  subtitle: RecurringStrings.of(context).moreSubtitle,
-                  showChevron: true,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      BankSyncScope.route(
-                        context,
-                        (context) => const RecurringScreen(),
-                      ),
-                    );
-                  },
-                ),
+                ...forkMoreRows(context, _iconBadge),
               ],
             ),
           ],
