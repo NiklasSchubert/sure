@@ -10,6 +10,8 @@ import 'strings/assistant_strings.dart';
 import 'strings/bills_strings.dart';
 import 'strings/category_management_strings.dart';
 import 'strings/recurring_strings.dart';
+import 'strings/tag_strings.dart';
+import 'tags_screen.dart';
 
 typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
 
@@ -46,6 +48,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: CategoryManagementStrings.of(context).title,
         subtitle: CategoryManagementStrings.of(context).moreSubtitle,
         screen: (_) => const CategoriesScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.sell_outlined,
+        title: TagStrings.of(context).title,
+        subtitle: TagStrings.of(context).moreSubtitle,
+        screen: (_) => const TagsScreen(),
       ),
     ];
 

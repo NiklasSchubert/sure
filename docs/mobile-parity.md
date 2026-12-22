@@ -132,7 +132,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Categories: create | yes | native | P4 | fork | no | maybe |
 | Categories: edit, delete with replacement, merge | yes | native | P4 | fork | no | maybe |
 | Categories: add defaults, lock, delete all | no | open | | | – | |
-| Tags: create, edit, delete | partly, delete has no replacement | open | P6 | | – | |
+| Tags: create, edit, delete | yes | native | P6 | fork | no | maybe |
 | Merchants: edit, delete, merge, logos | partly, logos only | open | P5 | | – | |
 | Merchants: create one by hand | no, CSV upload only | open | | | – | |
 | Merchants: improve with AI | no | open | | | – | |

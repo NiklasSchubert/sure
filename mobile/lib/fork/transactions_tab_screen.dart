@@ -24,6 +24,7 @@ import 'device_locale.dart';
 import 'strings/category_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
+import 'tag_cache.dart';
 import 'transaction_deletion.dart';
 import 'transaction_filter.dart';
 import 'transaction_filter_sheet.dart';
@@ -37,15 +38,16 @@ import 'transfer_pairs.dart';
 /// that account's transactions under its balance.
 class TransactionsTabScreen extends StatefulWidget {
   final Account? account;
+  final OfflineStorageService? storage;
 
-  const TransactionsTabScreen({super.key, this.account});
+  const TransactionsTabScreen({super.key, this.account, this.storage});
 
   @override
   State<TransactionsTabScreen> createState() => _TransactionsTabScreenState();
 }
 
 class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
-  final _storage = OfflineStorageService();
+  late final _storage = widget.storage ?? OfflineStorageService();
   final _metaStore = TransactionMetaStore.instance;
   final _categoryCache = CategoryCache.instance;
   final _searchController = TextEditingController();
@@ -111,7 +113,10 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   Future<void> _reloadFromCache() async {
     final cached = await _storage.getTransactions(accountId: widget.account?.id);
     if (!mounted) return;
-    setState(() => _transactions = cached);
+    setState(() {
+      _transactions = cached;
+      _filter = _filter.keepingTagsOf(cached);
+    });
   }
 
   void _onCategoriesChanged() {
@@ -211,14 +216,17 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final token = await _accessToken();
     if (token == null || !mounted) return;
     await tagsProvider.fetchTags(accessToken: token);
+    await TagCache.instance.load();
     if (!mounted) return;
 
+    // Not fetched while a change to the tags is being published
+    final tags = tagsProvider.hasFetched ? tagsProvider.tags : TagCache.instance.tags;
     final changed = await setTagsOnTransactions(
       context,
       transactions: _selectedTransactions,
       tagNamesById: {
         ...cachedTagNamesById,
-        for (final tag in tagsProvider.tags) tag.id: tag.name,
+        for (final tag in tags) tag.id: tag.name,
       },
     );
     await _finishSelecting(changed);
@@ -327,7 +335,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       options: options,
     );
     if (picked == null || !mounted) return;
-    setState(() => _filter = picked);
+    // A tag can be gone since the sheet opened
+    setState(() => _filter = picked.keepingTagsOf(_transactions));
   }
 
   List<DateTime> _monthRange(List<OfflineTransaction> transactions) {

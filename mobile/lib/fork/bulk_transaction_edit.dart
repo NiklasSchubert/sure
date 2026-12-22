@@ -8,6 +8,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'category_picker_sheet.dart';
 import 'strings/bulk_edit_strings.dart';
+import 'tag_creation.dart';
 import 'tag_picker_sheet.dart';
 import 'transaction_meta_store.dart';
 
@@ -78,6 +79,7 @@ Future<bool> setTagsOnTransactions(
     context,
     tagNamesById: tagNamesById,
     selectedIds: sharedTagIds,
+    onNewTag: (onCreated) => openNewTagForm(context, onCreated: onCreated),
   );
   if (picked == null || !context.mounted) return false;
 

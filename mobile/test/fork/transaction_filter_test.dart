@@ -65,6 +65,25 @@ void main() {
     expect(kept.includeSubcategories, isFalse);
   });
 
+  test('drops tags that no transaction has any more and keeps everything else', () {
+    const filter = TransactionFilter(
+      categoryIds: {'food'},
+      includeSubcategories: false,
+      accountIds: {'checking'},
+      tagIds: {'trip', 'deleted'},
+      minAmount: 1,
+      maxAmount: 2,
+      types: {TransactionType.income},
+      pendingOnly: true,
+    );
+
+    final kept = filter.keepingTagsOf([transaction(), transaction(tagIds: ['trip', 'work'])]);
+
+    expect(kept.tagIds, {'trip'});
+    expect(kept.activeGroups, filter.activeGroups);
+    expect(kept.includeSubcategories, isFalse);
+  });
+
   group('date', () {
     final november = TransactionFilter(
       date: DateFilter(

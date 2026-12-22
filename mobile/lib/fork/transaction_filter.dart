@@ -128,6 +128,22 @@ class TransactionFilter {
     );
   }
 
+  /// Without the tags that none of [transactions] has, which nothing could match.
+  TransactionFilter keepingTagsOf(Iterable<Transaction> transactions) {
+    final usedIds = {for (final transaction in transactions) ...transaction.tagIds};
+    return TransactionFilter(
+      date: date,
+      accountIds: accountIds,
+      categoryIds: categoryIds,
+      includeSubcategories: includeSubcategories,
+      types: types,
+      minAmount: minAmount,
+      maxAmount: maxAmount,
+      tagIds: tagIds.intersection(usedIds),
+      pendingOnly: pendingOnly,
+    );
+  }
+
   bool matches(
     Transaction transaction, {
     required TransactionMeta meta,

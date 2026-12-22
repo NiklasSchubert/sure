@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/bank_sync_controller.dart';
+import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/fork/tag_cache.dart';
+import 'package:sure_mobile/fork/transaction_meta_store.dart';
+import 'package:sure_mobile/fork/transactions_tab_screen.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/account.dart';
+import 'package:sure_mobile/models/offline_transaction.dart';
+import 'package:sure_mobile/models/transaction_tag.dart';
+import 'package:sure_mobile/providers/accounts_provider.dart';
+import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/categories_provider.dart';
+import 'package:sure_mobile/providers/privacy_provider.dart';
+import 'package:sure_mobile/providers/tags_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
+import 'package:sure_mobile/services/offline_storage_service.dart';
+import 'package:sure_mobile/services/sync_service.dart';
+import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../support/category_fakes.dart';
+import '../support/tag_fakes.dart';
+
+class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
+  @override
+  Future<String?> getValidAccessToken() async => 'token';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAccountsProvider extends ChangeNotifier implements AccountsProvider {
+  @override
+  List<Account> get accounts => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CachedTransactionsProvider extends FakeTransactionsProvider {
+  _CachedTransactionsProvider() : super([]);
+
+  @override
+  bool get isLoading => false;
+
+  void announceChange() => notifyListeners();
+}
+
+class _FakeStorage implements OfflineStorageService {
+  List<OfflineTransaction> transactions = [];
+
+  @override
+  Future<List<OfflineTransaction>> getTransactions({String? accountId}) async => transactions;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+OfflineTransaction _transaction(String name, {Map<String, String> tags = const {}}) {
+  final today = DateTime.now().toIso8601String().substring(0, 10);
+  return OfflineTransaction(
+    id: name,
+    localId: 'local-$name',
+    accountId: 'checking',
+    name: name,
+    date: today,
+    amount: '€10.00',
+    currency: 'EUR',
+    nature: 'expense',
+    tagIds: tags.keys.toList(),
+    tagNames: tags.values.toList(),
+    syncStatus: SyncStatus.synced,
+  );
+}
+
+void main() {
+  late _FakeStorage storage;
+  late _CachedTransactionsProvider transactionsProvider;
+  late FakeTagsProvider tagsProvider;
+
+  // The store is shared and loads once, which must not happen inside a widget
+  // test: no later one could await it.
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await TransactionMetaStore.instance.load();
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    storage = _FakeStorage()
+      ..transactions = [
+        _transaction('Hotel', tags: {'trip': 'Trip'}),
+        _transaction('Bakery'),
+      ];
+    transactionsProvider = _CachedTransactionsProvider();
+    tagsProvider = FakeTagsProvider([]);
+  });
+
+  Future<void> pumpTab(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+
+    final bankSync = BankSyncController(
+      service: BankSyncService(),
+      accessToken: () async => null,
+      refreshData: () async {},
+      isOnline: () => false,
+    );
+    final surePull = SurePullClock(SyncService());
+    addTearDown(bankSync.dispose);
+    addTearDown(surePull.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
+          ChangeNotifierProvider<AccountsProvider>.value(value: _FakeAccountsProvider()),
+          ChangeNotifierProvider<CategoriesProvider>.value(value: FakeCategoriesProvider([])),
+          ChangeNotifierProvider<TagsProvider>.value(value: tagsProvider),
+          ChangeNotifierProvider<TransactionsProvider>.value(value: transactionsProvider),
+          ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: false)),
+          ChangeNotifierProvider.value(value: bankSync),
+          ChangeNotifierProvider.value(value: surePull),
+        ],
+        child: MaterialApp(
+          theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: TransactionsTabScreen(storage: storage),
+        ),
+      ),
+    );
+    // Lets the screen go on after the store that was loaded outside the test
+    await tester.runAsync(() async {});
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseTripInFilterSheet(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trip'));
+    await tester.pump();
+  }
+
+  Future<void> applyFilter(WidgetTester tester) async {
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> deleteTrip(WidgetTester tester) async {
+    storage.transactions = [_transaction('Hotel'), _transaction('Bakery')];
+    transactionsProvider.announceChange();
+    await tester.pumpAndSettle();
+  }
+
+  group('filtering by a tag', () {
+    testWidgets('ends when the tag is deleted', (tester) async {
+      await pumpTab(tester);
+      await chooseTripInFilterSheet(tester);
+      await applyFilter(tester);
+      expect(find.text('Hotel'), findsOneWidget);
+      expect(find.text('Bakery'), findsNothing);
+
+      await deleteTrip(tester);
+      expect(find.text('Hotel'), findsOneWidget);
+      expect(find.text('Bakery'), findsOneWidget);
+    });
+
+    testWidgets('does not start with a tag deleted while the sheet was open', (tester) async {
+      await pumpTab(tester);
+      await chooseTripInFilterSheet(tester);
+      await deleteTrip(tester);
+      await applyFilter(tester);
+
+      expect(find.text('Hotel'), findsOneWidget);
+      expect(find.text('Bakery'), findsOneWidget);
+    });
+  });
+
+  group('setting tags', () {
+    setUp(() async {
+      await TagCache.instance.replace([TransactionTag(id: 'garden', name: 'Garden')]);
+      storage.transactions = [_transaction('Bakery')];
+    });
+
+    Future<void> openPicker(WidgetTester tester) async {
+      await pumpTab(tester);
+      await tester.longPress(find.text('Bakery'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Set tags'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('offers the last known tags until they are fetched', (tester) async {
+      tagsProvider.hasFetched = false;
+      await openPicker(tester);
+
+      expect(find.text('Garden'), findsOneWidget);
+    });
+
+    testWidgets('offers none when there are none', (tester) async {
+      tagsProvider.hasFetched = true;
+      await openPicker(tester);
+
+      expect(find.text('Garden'), findsNothing);
+      expect(find.text('No tags yet'), findsOneWidget);
+    });
+  });
+}

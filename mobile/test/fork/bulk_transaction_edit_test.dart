@@ -1,14 +1,34 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/bank_sync_controller.dart';
+import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/bulk_transaction_edit.dart';
 import 'package:sure_mobile/fork/strings/bulk_edit_strings.dart';
+import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/fork/tag_cache.dart';
+import 'package:sure_mobile/fork/tag_change_publisher.dart';
+import 'package:sure_mobile/fork/tag_creation.dart';
+import 'package:sure_mobile/fork/tag_edit_service.dart';
+import 'package:sure_mobile/fork/tag_form_screen.dart';
+import 'package:sure_mobile/fork/tag_picker_sheet.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/tags_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
+import 'package:sure_mobile/services/sync_service.dart';
+import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../support/category_fakes.dart';
+import '../support/tag_fakes.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -86,6 +106,49 @@ void main() {
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async => changed = await start(context),
+                child: const Text('start'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pumpAndSettle();
+  }
+
+  /// With what screens that open other screens need.
+  Future<void> pumpInScope(
+    WidgetTester tester,
+    Future<void> Function(BuildContext context) start,
+  ) async {
+    final bankSync = BankSyncController(
+      service: BankSyncService(),
+      accessToken: () async => null,
+      refreshData: () async {},
+      isOnline: () => false,
+    );
+    final surePull = SurePullClock(SyncService());
+    addTearDown(bankSync.dispose);
+    addTearDown(surePull.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
+          ChangeNotifierProvider<TagsProvider>.value(value: FakeTagsProvider([])),
+          ChangeNotifierProvider<TransactionsProvider>.value(value: FakeTransactionsProvider([])),
+          ChangeNotifierProvider.value(value: bankSync),
+          ChangeNotifierProvider.value(value: surePull),
+        ],
+        child: MaterialApp(
+          theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => start(context),
                 child: const Text('start'),
               ),
             ),
@@ -213,6 +276,108 @@ void main() {
         ['a', ['t2']],
         ['b', ['t2']],
       ]);
+    });
+
+    group('creating a tag from the picker', () {
+      late List<String> calls;
+      late List<Map<String, String>> serverTags;
+      late http.Response Function() onCreate;
+      late Set<String>? picked;
+
+      const garden = {'id': 't3', 'name': 'Garden', 'color': '#e99537'};
+
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+        calls = [];
+        serverTags = [];
+        picked = null;
+      });
+
+      Future<void> pumpPicker(WidgetTester tester) async {
+        final cache = TagCache();
+        final service = TagEditService(
+          client: MockClient((request) async {
+            if (request.method == 'GET') return http.Response(jsonEncode(serverTags), 200);
+            return onCreate();
+          }),
+        );
+        final publisher = TagChangePublisher(
+          tagsProvider: FakeTagsProvider(calls),
+          transactionsProvider: FakeTransactionsProvider(calls),
+          service: service,
+          cache: cache,
+          database: FakeDatabase([]),
+        );
+        await pumpInScope(
+          tester,
+          (context) async => picked = await showTagPicker(
+            context,
+            tagNamesById: tagNamesById,
+            selectedIds: {'t1'},
+            cache: cache,
+            onNewTag: (onCreated) => openNewTagForm(
+              context,
+              onCreated: onCreated,
+              service: service,
+              publisher: publisher,
+            ),
+          ),
+        );
+      }
+
+      Future<void> saveGarden(WidgetTester tester) async {
+        await tester.tap(find.text('New tag'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), 'Garden');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+      }
+
+      FilterChip gardenChip(WidgetTester tester) =>
+          tester.widget<FilterChip>(find.widgetWithText(FilterChip, 'Garden'));
+
+      testWidgets('selects it at once', (tester) async {
+        onCreate = () => http.Response(jsonEncode(garden), 201);
+        await pumpPicker(tester);
+        expect(find.text('Garden'), findsNothing);
+        await saveGarden(tester);
+
+        expect(gardenChip(tester).selected, isTrue);
+        expect(calls, contains('fetch tags'));
+        await tester.tap(find.text('Apply'));
+        await tester.pumpAndSettle();
+        expect(picked, {'t1', 't3'});
+      });
+
+      testWidgets('offers it when only the answer got lost', (tester) async {
+        onCreate = () {
+          serverTags = [garden];
+          throw http.ClientException('connection lost');
+        };
+        await pumpPicker(tester);
+        await saveGarden(tester);
+        expect(find.text('No connection to the server'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+
+        expect(gardenChip(tester).selected, isFalse);
+        expect(find.text('Holiday'), findsOneWidget);
+      });
+
+      testWidgets('is offered when setting tags on transactions', (tester) async {
+        await pumpInScope(
+          tester,
+          (context) => setTagsOnTransactions(
+            context,
+            transactions: [_transaction('a')],
+            tagNamesById: tagNamesById,
+          ),
+        );
+        await tester.tap(find.text('New tag'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TagFormScreen), findsOneWidget);
+      });
     });
 
     testWidgets('cancelling the warning changes nothing', (tester) async {
