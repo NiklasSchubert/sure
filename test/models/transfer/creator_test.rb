@@ -685,6 +685,35 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     end
   end
 
+  test "a fee uses the family's fees category whatever language the request asks for" do
+    @family.categories.fees.destroy_all
+    fees = @family.categories.create!(name: I18n.t("models.category.defaults.fees", locale: :en))
+
+    transfer = I18n.with_locale(:de) do
+      assert_no_difference "Category.count" do
+        Transfer::Creator.new(
+          family: @family, source_account_id: @source_account.id, destination_account_id: @destination_account.id,
+          date: @date, amount: @amount, source_fee_amount: 2, destination_fee_amount: 1
+        ).create
+      end
+    end
+
+    assert_equal [ fees ], transfer.fee_transactions.map(&:category).uniq
+  end
+
+  test "a fee creates the category in the request's language when the family has none" do
+    @family.categories.fees.destroy_all
+
+    transfer = I18n.with_locale(:de) do
+      Transfer::Creator.new(
+        family: @family, source_account_id: @source_account.id, destination_account_id: @destination_account.id,
+        date: @date, amount: @amount, source_fee_amount: 2
+      ).create
+    end
+
+    assert_equal I18n.t("models.category.defaults.fees", locale: :de), transfer.fee_transactions.sole.category.name
+  end
+
   test "a fee transfer that loses the race to create the fees category uses the winner's" do
     name = I18n.t("models.category.defaults.fees")
     @family.categories.where(name: name).destroy_all

@@ -293,9 +293,10 @@ class Transfer::Creator
 
     # Looked up before the transfer is saved, in its own savepoint: two first
     # fee transfers can race to create the category, and the loser reads the
-    # winner's row instead of failing the transfer.
+    # winner's row instead of failing the transfer. An existing category counts
+    # in whatever language it was created.
     def fees_category
-      @fees_category ||= begin
+      @fees_category ||= family.categories.fees.order(:created_at).first || begin
         name = I18n.t("models.category.defaults.fees")
         begin
           Category.transaction(requires_new: true) { family.categories.find_or_create_by!(name: name) }

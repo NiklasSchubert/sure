@@ -705,6 +705,20 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_match(/FROM "transfers".*FOR UPDATE/, locking.first)
   end
 
+  test "a fee added in another language uses the family's fees category" do
+    categories = families(:dylan_family).categories
+    categories.fees.destroy_all
+    fees = categories.create!(name: I18n.t("models.category.defaults.fees", locale: :en))
+    users(:family_admin).update!(locale: "de")
+    transfer = transfers(:one)
+
+    assert_no_difference "Category.count" do
+      patch transfer_url(transfer), params: { transfer: { source_fee_amount: 2 } }
+    end
+
+    assert_equal fees, transfer.reload.fee_transactions.sole.category
+  end
+
   test "a category chosen in the transfer editor is locked as the user's" do
     transfer = transfers(:one)
     category = families(:dylan_family).investment_contributions_category
