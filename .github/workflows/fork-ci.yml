@@ -3,7 +3,12 @@ name: Fork CI
 on:
   push:
     branches:
-      - 'wp/**'
+      - fork
+      # To check a branch before it reaches fork
+      - 'ci/**'
+    paths-ignore:
+      - 'docs/mobile-*.md'
+      - 'docs/fork-*.md'
 
 permissions:
   contents: read
@@ -13,8 +18,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Find untested server changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      server: ${{ steps.compare.outputs.server }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Compared with a green ancestor rather than the previous push, whose run
+      # may have failed or been cancelled before the Rails tests were through.
+      - name: Compare with the last green ancestor
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green_commits="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fork-ci.yml/runs?status=success&per_page=100" \
+            --jq '.workflow_runs[].head_sha')"
+
+          for commit in $green_commits; do
+            git merge-base --is-ancestor "$commit" HEAD 2> /dev/null || continue
+            if git diff --quiet "$commit" HEAD -- . ':!mobile/lib' ':!mobile/test' ':!docs/mobile-*.md' ':!docs/fork-*.md'; then
+              echo "Only the app or fork docs changed since $commit, where everything passed"
+              echo "server=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
+          echo "server=true" >> "$GITHUB_OUTPUT"
+
   rails:
     name: Rails
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     uses: ./.github/workflows/ci.yml
 
   flutter:

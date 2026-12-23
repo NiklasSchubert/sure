@@ -6,7 +6,8 @@ on:
       - 'v*-[0-9]+'
     # Branch pushes only prove that the image builds. GitHub ignores `paths` for tags.
     branches:
-      - 'wp/**'
+      - fork
+      - 'ci/**'
     paths:
       - '.github/workflows/fork-image.yml'
       - '.dockerignore'
