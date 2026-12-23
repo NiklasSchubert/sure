@@ -21,12 +21,13 @@ class BudgetSheetAction {
 }
 
 /// Asks for one amount in [currency] per field. Completes with null when
-/// dismissed or left through [action].
+/// dismissed or left through [action]. [setting] saves itself.
 Future<List<BudgetMoney>?> showBudgetAmountSheet(
   BuildContext context, {
   required String title,
   required String currency,
   required List<BudgetAmountField> fields,
+  Widget? setting,
   BudgetSheetAction? action,
 }) {
   return showModalBottomSheet<List<BudgetMoney>>(
@@ -37,6 +38,7 @@ Future<List<BudgetMoney>?> showBudgetAmountSheet(
       title: title,
       currency: currency,
       fields: fields,
+      setting: setting,
       action: action,
     ),
   );
@@ -46,12 +48,14 @@ class _BudgetAmountSheet extends StatefulWidget {
   final String title;
   final String currency;
   final List<BudgetAmountField> fields;
+  final Widget? setting;
   final BudgetSheetAction? action;
 
   const _BudgetAmountSheet({
     required this.title,
     required this.currency,
     required this.fields,
+    required this.setting,
     required this.action,
   });
 
@@ -115,7 +119,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
   Widget build(BuildContext context) {
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
 
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
       child: SafeArea(
         top: false,
@@ -138,6 +142,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
               ),
               const SizedBox(height: 12),
             ],
+            if (widget.setting case final setting?) ...[setting, const SizedBox(height: 12)],
             FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
             if (widget.action case final action?)
               TextButton(onPressed: () => _leaveThrough(action), child: Text(action.label)),

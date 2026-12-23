@@ -8,6 +8,7 @@ import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
 import '../fork/budget_move_service.dart';
 import '../fork/budget_move_sheet.dart';
+import '../fork/budget_rollover_service.dart';
 import '../fork/budget_widget_refresh.dart';
 import '../fork/strings/budget_strings.dart';
 import '../fork/sync_status.dart';
@@ -38,6 +39,7 @@ class BudgetsScreen extends StatefulWidget {
     this.accessTokenLoader,
     this.budgetEditService,
     this.budgetMoveService,
+    this.budgetRolloverService,
     this.budgetCopyService,
   });
 
@@ -50,6 +52,7 @@ class BudgetsScreen extends StatefulWidget {
   /// Injected for tests.
   final BudgetEditService? budgetEditService;
   final BudgetMoveService? budgetMoveService;
+  final BudgetRolloverService? budgetRolloverService;
   final BudgetCopyService? budgetCopyService;
 
   @override
@@ -170,8 +173,12 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       budgetCategory: bc,
       categories: _provider.categories,
       onMoveMoney: () => _moveMoney(bc),
+      onRolloverChanged: () {
+        if (mounted) _reloadAfterChange(month);
+      },
       accessToken: _accessToken,
       service: _budgetEditService,
+      rolloverService: widget.budgetRolloverService,
     );
     if (saved && mounted) await _reloadAfterChange(month);
   }

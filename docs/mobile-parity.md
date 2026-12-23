@@ -120,7 +120,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Edit totals and category amounts | yes | native | | fork | no | maybe |
 | Move money between categories, copy last month | yes | native | P7 | fork | no | maybe |
 | Create a budget for a month | partly, by copying an earlier month | partly, by copying an earlier month | | fork | no | |
-| Carry over what is left, per category (rollover) | partly, read only | open | | | – | |
+| Carry over what is left, per category (rollover) | yes | native | P28 | fork | no | maybe |
 | Budget sharing, personal and household budgets | no, shared budgets can be read | open | | | – | |
 | Goals: list, detail, create, edit, pause, complete, archive | no | open | P15 | | – | |
 | Goals: pledges, spending from a goal | no | open | P16 | | – | |
@@ -212,7 +212,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Transactions:** edit date, amount and type; merchant and tags when creating; bulk edit of the other fields; exclude, one-time, investment activity; reconcile status; unlock; duplicate; name suggestions
 - **Transfers:** list and setting for automatic matches; edit or remove a transfer (P11); mark a transfer as recurring
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
-- **Budgets:** create a budget for a month (P7), rollover per category (P7), sharing, personal and household budgets
+- **Budgets:** create an empty budget for a month, sharing, personal and household budgets
 - **Categories:** add defaults, lock, delete all
 - **Merchants:** improve with AI
 - **Rules:** delete (P17), groups, reset the AI cache

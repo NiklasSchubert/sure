@@ -72,6 +72,28 @@ class BudgetStrings extends FeatureStrings {
 
   String available(String amount) => text(en: '$amount available', de: '$amount verfügbar');
 
+  String get rollover => text(en: 'Rollover', de: 'Übertrag');
+  String get rolloverExplanation => text(
+        en: 'Carries what is left of this category into the next month. Also applies to all later months.',
+        de: 'Überträgt nicht ausgegebenes Geld dieser Kategorie in den nächsten Monat. Gilt auch für alle späteren Monate.',
+      );
+  String get rolloverWhileShared => text(
+        en: 'Nothing is carried as long as this category shares its parent\'s budget.',
+        de: 'Solange diese Kategorie das Budget der Oberkategorie teilt, wird nichts übertragen.',
+      );
+  String get rolloverFailed => text(
+        en: 'Could not change the rollover',
+        de: 'Der Übertrag konnte nicht geändert werden',
+      );
+  String get rolloverUnclear => text(
+        en: 'No clear answer from the server, the rollover may have changed. You can switch it again.',
+        de: 'Keine eindeutige Antwort vom Server, der Übertrag kann trotzdem geändert sein. Du kannst ihn noch einmal umschalten.',
+      );
+  String get rolloverUnsupported => text(
+        en: 'The server cannot change the rollover from the app yet',
+        de: 'Der Server kann den Übertrag noch nicht über die App ändern',
+      );
+
   String get setUpBudget => text(en: 'Set up a budget', de: 'Budget einrichten');
   String get household => text(en: 'Household', de: 'Haushalt');
   String get copyBudget => text(en: 'Copy budget', de: 'Budget übernehmen');
