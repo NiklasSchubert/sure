@@ -23,6 +23,7 @@ import 'spending_comparison_period.dart';
 import 'strings/server_texts.dart';
 import 'strings/spending_comparison_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'transaction_filter.dart';
 import 'transactions_tab_screen.dart';
 
@@ -192,7 +193,7 @@ class _SpendingComparisonScreenState extends State<SpendingComparisonScreen> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(SureSpacing.xl),
+          padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
           children: [
             _PeriodPicker(period: _period, today: widget.clock(), onChanged: _show),
             const SizedBox(height: SureSpacing.lg),

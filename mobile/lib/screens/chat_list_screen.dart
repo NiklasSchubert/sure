@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/system_bar_inset.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import 'chat_conversation_screen.dart';
@@ -279,7 +280,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
           final chatListView = RefreshIndicator(
             onRefresh: _handleRefresh,
             child: ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(top: 8, bottom: floatingButtonClearance)
+                  .aboveSystemBar(context),
               itemCount: chatProvider.chats.length,
               itemBuilder: (context, index) {
                 final chat = chatProvider.chats[index];

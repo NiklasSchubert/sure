@@ -8,6 +8,7 @@ import '../theme/sure_colors.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'paged_entries.dart';
+import 'system_bar_inset.dart';
 import 'strings/account_entry_strings.dart';
 
 /// Says that the balance of an account is not up to date yet. Empty otherwise.
@@ -126,7 +127,7 @@ class AccountEntriesView<T> extends StatelessWidget {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         // Room for the button that floats above the last entry
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, floatingButtonClearance).aboveSystemBar(context),
         children: [
           if (paged.isLoading) const LinearProgressIndicator(),
           if (error != null)

@@ -19,6 +19,7 @@ import 'recurring_form_fields.dart';
 import 'security_search_sheet.dart';
 import 'strings/trade_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// What the web's header calls [trade]: its label, or else its side.
@@ -467,7 +468,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).aboveSystemBar(context),
             children: [
               if (trade == null)
                 // One child, so a problem shown here does not shift the fields below

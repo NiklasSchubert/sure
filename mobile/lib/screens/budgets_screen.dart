@@ -14,6 +14,7 @@ import '../fork/budget_widget_refresh.dart';
 import '../fork/session.dart';
 import '../fork/strings/budget_strings.dart';
 import '../fork/sync_status.dart';
+import '../fork/system_bar_inset.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
@@ -263,7 +264,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             SureSpacing.md,
             SureSpacing.xl,
             SureSpacing.huge,
-          ),
+          ).aboveSystemBar(context),
           children: [
             _buildMonthHeader(context, provider),
             ..._buildBody(context, provider, hideAmounts),

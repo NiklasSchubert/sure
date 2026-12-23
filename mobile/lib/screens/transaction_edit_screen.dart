@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/system_bar_inset.dart';
 import '../fork/transaction_deletion.dart';
 import '../fork/transaction_duplicate_section.dart';
 import '../fork/transaction_edit_saver.dart';
@@ -393,7 +394,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, _saveButtonClearance),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, _saveButtonClearance)
+              .aboveSystemBar(context),
           children: [
             if (isSplitChild) ...[
               SplitNoticeBanner(

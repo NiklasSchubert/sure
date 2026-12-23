@@ -17,6 +17,7 @@ import 'merchant_logo.dart';
 import 'merchant_merge.dart';
 import 'strings/merchant_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 class MerchantsScreen extends StatefulWidget {
   final MerchantEditService? service;
@@ -378,7 +379,11 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
             canChange,
           ),
           // Keeps the last row clear of the add button
-          const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+          SliverPadding(
+            padding: _selectedIds == null
+                ? const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context)
+                : const EdgeInsets.only(bottom: 24),
+          ),
         ],
       ),
     );

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../fork/minor_units.dart';
 import '../fork/strings/server_texts.dart';
+import '../fork/system_bar_inset.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
 import '../providers/auth_provider.dart';
@@ -258,7 +259,7 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
             SureSpacing.md,
             SureSpacing.xl,
             SureSpacing.huge,
-          ),
+          ).aboveSystemBar(context),
           children: [
             _PeriodSelector(selected: _period, onSelected: _selectPeriod),
             const SizedBox(height: SureSpacing.xl),

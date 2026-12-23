@@ -28,6 +28,7 @@ import 'minor_units.dart';
 import 'recurring_service.dart';
 import 'strings/bills_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 Future<bool> _openInBrowser(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
@@ -641,7 +642,7 @@ class _BillsScreenState extends State<BillsScreen> {
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
         children: [
           if (_isOffline)
             _ListHint(icon: Icons.cloud_off, text: strings.offline)
@@ -716,7 +717,7 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32).aboveSystemBar(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

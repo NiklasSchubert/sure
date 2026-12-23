@@ -18,6 +18,7 @@ import 'phone_files.dart';
 import 'recurring_service.dart';
 import 'strings/account_statement_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 enum _Action { linkSuggestion, linkOther, reject, unlink, delete }
 
@@ -330,7 +331,9 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
           ),
           ..._buildGroup(strings.unassignedTitle, unassigned, strings, canChange),
           ..._buildGroup(strings.linkedTitle, linked, strings, canChange),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+          SliverPadding(
+            padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
+          ),
         ],
       ),
     );
@@ -389,7 +392,7 @@ class _StatementSheet extends StatelessWidget {
 
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 24).aboveSystemBar(context),
       children: [
         ListTile(
           title: Text(statement.filename, style: Theme.of(context).textTheme.titleMedium),

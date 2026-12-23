@@ -8,6 +8,7 @@ import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
+import 'system_bar_inset.dart';
 import 'strings/import_export_strings.dart';
 
 typedef OpenLink = Future<bool> Function(Uri uri);
@@ -168,7 +169,7 @@ Future<AccountChoice?> chooseAccount(
       final strings = ImportExportStrings.of(sheetContext);
       return ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 24).aboveSystemBar(sheetContext),
         children: [
           ListTile(
             title: Text(strings.chooseAccount, style: Theme.of(sheetContext).textTheme.titleMedium),

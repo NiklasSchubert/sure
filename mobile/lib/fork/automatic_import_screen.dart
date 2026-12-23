@@ -13,6 +13,7 @@ import 'import_preview_view.dart';
 import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 /// One transaction import: what it will do, and once published what became of
 /// it.
@@ -310,7 +311,7 @@ class _Notice extends StatelessWidget {
     final action = this.action;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24).aboveSystemBar(context),
         child: Column(
           children: [
             if (icon == null) const CircularProgressIndicator() else Icon(icon, size: 48),

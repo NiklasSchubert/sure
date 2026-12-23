@@ -15,6 +15,7 @@ import 'device_locale.dart';
 import 'minor_units.dart';
 import 'strings/valuation_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// Updates an account's balance, or edits an earlier update, [valuation].
@@ -229,7 +230,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).aboveSystemBar(context),
             children: [
               if (isNew) ...[
                 if (currentBalance != null)

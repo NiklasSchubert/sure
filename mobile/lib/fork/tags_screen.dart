@@ -10,6 +10,7 @@ import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
 import 'strings/tag_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'tag_cache.dart';
 import 'tag_change_publisher.dart';
 import 'tag_delete_dialog.dart';
@@ -234,7 +235,7 @@ class _TagsScreenState extends State<TagsScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         // Keeps the last row clear of the add button
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
         children: [
           if (_isOffline)
             ListTile(leading: const Icon(Icons.cloud_off), title: Text(strings.offline)),

@@ -8,6 +8,7 @@ import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
 import 'strings/category_management_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -158,7 +159,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).aboveSystemBar(context),
             children: [
               Center(child: CategoryAvatar(category: preview, size: 72)),
               const SizedBox(height: 16),

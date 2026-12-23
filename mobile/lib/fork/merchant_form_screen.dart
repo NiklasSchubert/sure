@@ -10,6 +10,7 @@ import 'merchant_edit_service.dart';
 import 'merchant_logo.dart';
 import 'strings/merchant_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -141,7 +142,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).aboveSystemBar(context),
             children: [
               Center(child: _buildAvatar()),
               const SizedBox(height: 16),

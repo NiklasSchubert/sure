@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
 import '../fork/strings/new_transaction_strings.dart';
+import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../fork/transaction_label_fields.dart';
 import '../fork/unsaved_edits_guard.dart';
@@ -323,7 +324,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     right: 24,
                     top: 16,
                     bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                  ),
+                  ).aboveSystemBar(context),
                   child: Form(
                     key: _formKey,
                     child: Column(

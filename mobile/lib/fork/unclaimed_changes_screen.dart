@@ -6,6 +6,7 @@ import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../services/accounts_service.dart';
 import 'session.dart';
+import 'system_bar_inset.dart';
 import 'strings/unsent_changes_strings.dart';
 
 /// Asks what to do with changes an earlier sign-in left unsent, before anything
@@ -79,7 +80,7 @@ class _UnclaimedChangesScreenState extends State<UnclaimedChangesScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(strings.title)),
       body: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24).aboveSystemBar(context),
         children: [
           Text(
             strings.found(changes.transactions.length, hasTransfer: changes.transfer != null),

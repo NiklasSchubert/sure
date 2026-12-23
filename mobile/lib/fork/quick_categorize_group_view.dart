@@ -13,6 +13,7 @@ import 'category_avatar.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'quick_categorize_service.dart';
+import 'system_bar_inset.dart';
 import 'strings/quick_categorize_strings.dart';
 
 /// One group with its rule option and a checkbox for each transaction.
@@ -330,7 +331,7 @@ class CategorizeNotice extends StatelessWidget {
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SureSpacing.huge),
+        padding: const EdgeInsets.all(SureSpacing.huge).aboveSystemBar(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

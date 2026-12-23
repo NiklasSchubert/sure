@@ -6,6 +6,7 @@ import '../fork/amount_input.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/system_bar_inset.dart';
 import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
@@ -397,7 +398,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(SureSpacing.xl),
+          padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
           children: [
             if (!isOnline) ...[
               SplitNoticeBanner(

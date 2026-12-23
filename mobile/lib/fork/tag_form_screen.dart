@@ -8,6 +8,7 @@ import 'api/fork_api_client.dart';
 import 'category_avatar.dart';
 import 'strings/tag_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 import 'tag_dot.dart';
 import 'tag_edit_service.dart';
 import 'unsaved_edits_guard.dart';
@@ -113,7 +114,7 @@ class _TagFormScreenState extends State<TagFormScreen> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(16).aboveSystemBar(context),
             children: [
               Center(child: TagDot(color: _color, radius: 24)),
               const SizedBox(height: 16),

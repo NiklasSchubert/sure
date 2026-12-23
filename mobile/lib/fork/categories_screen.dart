@@ -19,6 +19,7 @@ import 'category_merge.dart';
 import 'strings/category_management_strings.dart';
 import 'strings/category_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 class CategoriesScreen extends StatefulWidget {
   final CategoryEditService? service;
@@ -346,7 +347,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         // Keeps the last row clear of the add button
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: _selectedIds == null
+            ? const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context)
+            : const EdgeInsets.only(bottom: 24),
         children: [
           if (_isOffline)
             ListTile(leading: const Icon(Icons.cloud_off), title: Text(strings.offline)),

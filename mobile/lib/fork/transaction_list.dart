@@ -18,6 +18,7 @@ import 'merchant_logo.dart';
 import 'minor_units.dart';
 import 'strings/transaction_reporting_strings.dart';
 import 'strings/transaction_strings.dart';
+import 'system_bar_inset.dart';
 import 'transaction_filter.dart';
 import 'transaction_meta_store.dart';
 import 'transaction_subtitle.dart';
@@ -98,7 +99,7 @@ class TransactionList extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 96).aboveSystemBar(context),
         children: [
           _TotalsBar(transactions: transactions),
           for (final MapEntry(key: date, value: dayTransactions)

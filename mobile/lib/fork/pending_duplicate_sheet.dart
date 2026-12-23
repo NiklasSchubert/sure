@@ -10,6 +10,7 @@ import 'api/fork_api_client.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'pending_duplicate_service.dart';
+import 'system_bar_inset.dart';
 import 'strings/pending_duplicate_strings.dart';
 
 String pendingDuplicateFailure(
@@ -237,7 +238,7 @@ class _BookingSheetState extends State<_BookingSheet> {
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16).aboveSystemBar(context),
         children: [
           Text(strings.chooseBooking, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),

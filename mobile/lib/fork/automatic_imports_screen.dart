@@ -17,6 +17,7 @@ import 'phone_files.dart';
 import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 String importStatusText(ImportStatus status, AutomaticImportStrings strings) => switch (status) {
       ImportStatus.pending => strings.waiting,
@@ -257,7 +258,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: const EdgeInsets.symmetric(vertical: 16).aboveSystemBar(context),
         children: [
           if (error != null)
             OutdatedNotice(message: strings.failure(error, fallback: strings.loadFailed)),

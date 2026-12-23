@@ -8,6 +8,7 @@ import 'category_picker_sheet.dart';
 import 'form_sheet.dart';
 import 'recurring_form_fields.dart';
 import 'strings/transfer_strings.dart';
+import 'system_bar_inset.dart';
 import 'transfer_service.dart';
 import 'transfer_tags_field.dart';
 import 'unsaved_edits_guard.dart';
@@ -136,7 +137,7 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
       hasUnsavedEdits: () => _changes().isNotEmpty,
       staysOpen: _isSaving,
       child: SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: keyboardInset),
+        padding: EdgeInsets.only(bottom: keyboardInset).aboveSystemBar(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

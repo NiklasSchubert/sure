@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../l10n/app_localizations.dart';
 import '../models/account.dart';
@@ -219,7 +220,7 @@ class _BudgetCategoryTransactionsScreenState
     final palette = SureColors.of(context).palette;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(SureSpacing.xxxl),
+      padding: const EdgeInsets.all(SureSpacing.xxxl).aboveSystemBar(context),
       children: [
         const SizedBox(height: SureSpacing.huge * 2),
         Icon(icon, size: 56, color: palette.textSubdued),

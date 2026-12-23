@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
@@ -284,7 +285,7 @@ class _CashFlowCategoryTransactionsScreenState
     } else if (_transactions.isEmpty) {
       body = ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(SureSpacing.xxxl),
+        padding: const EdgeInsets.all(SureSpacing.xxxl).aboveSystemBar(context),
         children: [
           const SizedBox(height: SureSpacing.huge),
           SureIcon(
@@ -321,7 +322,7 @@ class _CashFlowCategoryTransactionsScreenState
           SureSpacing.md,
           SureSpacing.xl,
           SureSpacing.huge,
-        ),
+        ).aboveSystemBar(context),
         children: [
           SureListGroup(
             header:

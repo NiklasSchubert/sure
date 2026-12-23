@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/sure_icon.dart';
 import 'strings/category_management_strings.dart';
+import 'system_bar_inset.dart';
 
 /// The icons the web offers for categories, all bundled with the app.
 const categoryIcons = [
@@ -62,7 +63,7 @@ class _CategoryIconSheet extends StatelessWidget {
           const SizedBox(height: 8),
           Expanded(
             child: GridView.builder(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16).aboveSystemBar(context),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: _tileExtent,
               ),

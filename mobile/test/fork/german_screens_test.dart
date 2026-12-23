@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -71,6 +69,7 @@ import '../support/fake_sqflite.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart' show cachedTransaction, manualOrigin, recordMeta;
+import 'support/app_fonts.dart';
 import 'support/automatic_import_fixtures.dart';
 import 'support/fake_phone_files.dart';
 import 'support/transfer_fixtures.dart';
@@ -188,29 +187,13 @@ class _ImportService extends AutomaticImportService {
   }
 }
 
-/// Without the app's own font every letter is a square, and all texts overflow.
-Future<void> _loadFonts() async {
-  final fonts = {
-    'Geist': ['Regular', 'Medium', 'SemiBold', 'Bold'].map((weight) => 'Geist-$weight'),
-    'Geist Mono': ['GeistMono-Regular'],
-  };
-  for (final MapEntry(key: family, value: files) in fonts.entries) {
-    final loader = FontLoader(family);
-    for (final file in files) {
-      final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
-      loader.addFont(Future.value(ByteData.sublistView(bytes)));
-    }
-    await loader.load();
-  }
-}
-
 void main() {
   const germany = Locale('de', 'DE');
   late _FakeAuth auth;
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
-    await _loadFonts();
+    await loadAppFonts();
     await TransactionMetaStore.instance.load();
     await DownloadedAccounts.instance.load();
     DownloadedAccounts.instance.add(null);

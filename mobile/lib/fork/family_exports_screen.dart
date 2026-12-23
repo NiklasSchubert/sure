@@ -13,6 +13,7 @@ import 'phone_files.dart';
 import 'recurring_service.dart';
 import 'strings/family_export_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 enum _Delivery { save, share }
 
@@ -270,7 +271,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
         children: [
           if (error != null)
             OutdatedNotice(message: strings.failure(error, fallback: strings.loadFailed)),

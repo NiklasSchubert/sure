@@ -5,6 +5,7 @@ import '../fork/device_locale.dart';
 import '../fork/downloaded_accounts.dart';
 import '../fork/minor_units.dart';
 import '../fork/not_downloaded_view.dart';
+import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
@@ -539,6 +540,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : _isNotDownloaded
                     ? SingleChildScrollView(
+                        padding: EdgeInsets.zero.aboveSystemBar(context),
                         child: Center(
                           child: NotDownloadedView(
                             isOpening: false,
@@ -574,7 +576,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(8).aboveSystemBar(context),
         child: Column(
           children: [
             // Weekday headers

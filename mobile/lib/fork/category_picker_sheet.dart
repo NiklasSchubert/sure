@@ -25,10 +25,13 @@ Future<CategoryChoice?> showCategoryPicker(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _CategoryPickerSheet(
-      categories: categories,
-      selectedCategoryId: selectedCategoryId,
-      offersUncategorized: offersUncategorized,
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: _CategoryPickerSheet(
+        categories: categories,
+        selectedCategoryId: selectedCategoryId,
+        offersUncategorized: offersUncategorized,
+      ),
     ),
   );
 }

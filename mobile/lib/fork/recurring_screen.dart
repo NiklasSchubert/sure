@@ -19,6 +19,7 @@ import 'recurring_series.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 class RecurringScreen extends StatefulWidget {
   final RecurringService? service;
@@ -273,7 +274,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
               onRefresh: _refresh,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 32),
+                padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
                 children: [
                   if (_isOffline) const _OfflineHint(),
                   _DueHeader(centsByCurrency: overview.dueNext30DaysCentsByCurrency),

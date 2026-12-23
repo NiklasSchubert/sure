@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'account_trade.dart';
+import 'system_bar_inset.dart';
 import 'api/fork_api_client.dart';
 import 'strings/trade_strings.dart';
 
@@ -119,7 +120,7 @@ class _SecuritySearchSheetState extends State<_SecuritySearchSheet> {
       constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
       child: ListView(
         shrinkWrap: true,
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + media.viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + media.viewInsets.bottom).aboveSystemBar(context),
         children: [
           TextField(
             controller: _queryController,

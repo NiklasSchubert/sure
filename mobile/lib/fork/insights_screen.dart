@@ -21,6 +21,7 @@ import 'insights_service.dart';
 import 'recurring_service.dart';
 import 'strings/insight_strings.dart';
 import 'sync_status.dart';
+import 'system_bar_inset.dart';
 
 class InsightsScreen extends StatefulWidget {
   final InsightsFeed? feed;
@@ -333,7 +334,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       onRefresh: _reload,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(SureSpacing.xl),
+        padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
         children: [
           if (_isOffline || isOutdated)
             _Hint(text: _isOffline ? strings.offline : strings.outdated),
@@ -501,7 +502,7 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SureSpacing.huge),
+        padding: const EdgeInsets.all(SureSpacing.huge).aboveSystemBar(context),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
