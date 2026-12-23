@@ -207,6 +207,13 @@ class Rule < ApplicationRecord
       .where("LOWER(rule_actions.value) IN (?)", from_ids)
       .update_all(value: to.to_s, updated_at: Time.current)
 
+    # Splits keep a merchant per row in JSON. Replaced in SQL, so that a rule
+    # saved at the same time does not lose its other values.
+    from_pattern = from_ids.join("|")
+    Rule::Action.where(rule_id: rule_ids, action_type: "split_transaction")
+      .where("rule_actions.value ~* ?", from_pattern)
+      .update_all([ "value = REGEXP_REPLACE(value, ?, ?, 'gi'), updated_at = ?", from_pattern, to.to_s, Time.current ])
+
     # update_all skips the callback that re-takes an email rule's baseline when
     # its conditions change. Without it, a merge would email the target
     # merchant's past transactions as new matches.

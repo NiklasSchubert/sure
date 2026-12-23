@@ -36,6 +36,23 @@ class Merchant::MergerTest < ActiveSupport::TestCase
     assert_equal @target.id, rule.actions.first.value
   end
 
+  test "merge! points the rows of split rules at the target merchant" do
+    other = merchants(:one)
+    rows = [ @source.id, other.id, nil ].each_with_index.map do |merchant_id, index|
+      { "name" => "Row #{index}", "type" => "percentage", "share" => [ "50", "30", "20" ][index], "merchant_id" => merchant_id }
+    end
+    rule = @family.rules.build(resource_type: "transaction")
+    rule.conditions.build(condition_type: "transaction_name", operator: "like", value: "bundle")
+    rule.actions.build(action_type: "split_transaction", value: { splits: rows }.to_json)
+    rule.save!
+
+    merge! @source
+
+    action = rule.reload.actions.first
+    assert_equal [ rows[0].merge("merchant_id" => @target.id), rows[1], rows[2] ], JSON.parse(action.value)["splits"]
+    assert action.valid?
+  end
+
   test "merge! re-takes the notification baseline of an email rule matching the source merchant" do
     target_entry = create_transaction(merchant: @target)
     rule = @family.rules.build(resource_type: "transaction", active: true)
