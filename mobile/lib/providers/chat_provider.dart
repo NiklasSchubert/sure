@@ -392,8 +392,8 @@ class ChatProvider with ChangeNotifier {
     }
   }
 
-  /// Update chat title
-  Future<void> updateChatTitle({
+  /// Update chat title. Returns false when that failed.
+  Future<bool> updateChatTitle({
     required String accessToken,
     required String chatId,
     required String title,
@@ -427,12 +427,12 @@ class ChatProvider with ChangeNotifier {
         }
 
         notifyListeners();
+        return true;
       }
     } catch (e) {
       _log.warning('ChatProvider', 'updateChatTitle failed: ${e.runtimeType}');
-      _errorMessage = 'Something went wrong. Please try again.';
-      notifyListeners();
     }
+    return false;
   }
 
   /// Delete a chat

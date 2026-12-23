@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+import '../fork/busy.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
@@ -38,6 +39,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   ChatProvider? _chatProvider;
   bool _listenerAdded = false;
   bool _isSendInFlight = false;
+  bool _isSavingTitle = false; // fork
 
   @override
   void initState() {
@@ -181,6 +183,11 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         content: content,
       );
 
+      // fork: keep an undelivered message, unless another one was begun
+      if (!delivered && mounted && _messageController.text.isEmpty) {
+        _messageController.text = content;
+      }
+
       if (delivered && shouldUpdateTitle) {
         await chatProvider.updateChatTitle(
           accessToken: accessToken,
@@ -205,6 +212,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   Future<void> _editTitle() async {
+    if (_isSavingTitle) return;
     final chatProvider = Provider.of<ChatProvider>(context, listen: false);
     final currentTitle = chatProvider.currentChat?.title ?? '';
 
@@ -243,14 +251,18 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         mounted) {
       if (_chatId == null) return;
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final messenger = ScaffoldMessenger.of(context);
+      final failed = translated(context, 'Failed to update chat');
+      setState(() => _isSavingTitle = true);
       final accessToken = await authProvider.getValidAccessToken();
-      if (accessToken != null) {
-        await chatProvider.updateChatTitle(
-          accessToken: accessToken,
-          chatId: _chatId!,
-          title: newTitle,
-        );
-      }
+      final isSaved = accessToken != null &&
+          await chatProvider.updateChatTitle(
+            accessToken: accessToken,
+            chatId: _chatId!,
+            title: newTitle,
+          );
+      if (!isSaved) messenger.showSnackBar(SnackBar(content: Text(failed)));
+      if (mounted) setState(() => _isSavingTitle = false);
     }
   }
 
@@ -284,7 +296,9 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                   ),
                   if (_chatId != null) ...[
                     const SizedBox(width: 4),
-                    const Icon(Icons.edit, size: 18),
+                    _isSavingTitle
+                        ? const BusySpinner(size: 18)
+                        : const Icon(Icons.edit, size: 18),
                   ],
                 ],
               ),
@@ -293,10 +307,15 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ),
         actions: [
           if (widget.chatId != null)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: () => _loadChat(forceRefresh: true),
-              tooltip: l.chatConversationRefreshTooltip,
+            BusyAction(
+              action: () => _loadChat(forceRefresh: true),
+              builder: (_, refresh) => IconButton(
+                icon: refresh == null
+                    ? const BusySpinner()
+                    : const Icon(Icons.refresh),
+                onPressed: refresh,
+                tooltip: l.chatConversationRefreshTooltip,
+              ),
             ),
         ],
       ),
@@ -378,6 +397,17 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         },
                       ),
               ),
+
+              // fork: what went wrong with a message, its answer or a refresh
+              if (chatProvider.errorMessage case final error?
+                  when chatProvider.currentChat != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Text(
+                    translated(context, error),
+                    style: TextStyle(color: colorScheme.error),
+                  ),
+                ),
 
               // Message input
               Container(

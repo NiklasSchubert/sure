@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../fork/busy.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/system_bar_inset.dart';
 import '../providers/auth_provider.dart';
@@ -18,6 +19,7 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   bool _isSelectionMode = false;
   final Set<String> _selectedChatIds = {};
+  bool _isDeleting = false; // fork
 
   @override
   void initState() {
@@ -39,7 +41,49 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   Future<void> _handleRefresh() async {
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
     await _loadChats();
+    if (!mounted) return;
+    // fork: without a list, the page itself says what is wrong
+    final error = chatProvider.errorMessage;
+    if (error == null || chatProvider.chats.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(translated(context, error))),
+    );
+  }
+
+  /// fork: Returns false after saying that [chatIds] are not all deleted.
+  Future<bool> _delete(
+    List<String> chatIds,
+    Future<bool> Function(String accessToken) request,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final locale = Localizations.localeOf(context);
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+    setState(() => _isDeleting = true);
+    try {
+      final accessToken = await authProvider.getValidAccessToken();
+      if (accessToken == null) {
+        await authProvider.logout();
+        return false;
+      }
+      final isDone = await request(accessToken) &&
+          chatProvider.chats.every((chat) => !chatIds.contains(chat.id));
+      if (!isDone) {
+        final failed =
+            chatIds.length == 1 ? 'Failed to delete chat' : 'Failed to delete chats';
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(translatedTo(locale, failed)),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return isDone;
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
   }
 
   void _toggleSelectionMode() {
@@ -73,7 +117,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   Future<void> _deleteSelectedChats() async {
     final l = AppLocalizations.of(context);
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final chatProvider = Provider.of<ChatProvider>(context, listen: false);
 
     final confirmed = await showDialog<bool>(
@@ -99,20 +142,18 @@ class _ChatListScreenState extends State<ChatListScreen> {
       },
     );
 
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || _isDeleting) return;
 
-    final accessToken = await authProvider.getValidAccessToken();
-    if (accessToken == null) {
-      await authProvider.logout();
-      return;
-    }
-
-    final success = await chatProvider.deleteMultipleChats(
-      accessToken: accessToken,
-      chatIds: _selectedChatIds.toList(),
+    final chatIds = _selectedChatIds.toList();
+    final success = await _delete(
+      chatIds,
+      (accessToken) => chatProvider.deleteMultipleChats(
+        accessToken: accessToken,
+        chatIds: chatIds,
+      ),
     );
 
-    if (!mounted) return;
+    if (!success || !mounted) return;
 
     setState(() {
       _isSelectionMode = false;
@@ -121,10 +162,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          success ? l.chatListDeletedSuccess : l.chatListDeleteFailed,
-        ),
-        backgroundColor: success ? Colors.green : Colors.red,
+        content: Text(l.chatListDeletedSuccess),
+        backgroundColor: Colors.green,
       ),
     );
   }
@@ -173,8 +212,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
         actions: [
           if (_isSelectionMode) ...[
             IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: _selectedChatIds.isNotEmpty ? _deleteSelectedChats : null,
+              icon: _isDeleting ? const BusySpinner() : const Icon(Icons.delete),
+              onPressed: _selectedChatIds.isNotEmpty && !_isDeleting
+                  ? _deleteSelectedChats
+                  : null,
             ),
             IconButton(
               icon: const Icon(Icons.select_all),
@@ -193,12 +234,17 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ] else ...[
             Padding(
               padding: const EdgeInsets.only(top: 12, right: 12),
-              child: InkWell(
-                onTap: _handleRefresh,
-                child: const SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: Icon(Icons.refresh),
+              child: BusyAction(
+                action: _handleRefresh,
+                builder: (_, refresh) => InkWell(
+                  onTap: refresh,
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: refresh == null
+                        ? const Center(child: BusySpinner())
+                        : const Icon(Icons.refresh),
+                  ),
                 ),
               ),
             ),
@@ -295,13 +341,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     color: Colors.red,
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: 16),
-                    child: const Icon(
-                      Icons.delete,
-                      color: Colors.white,
-                    ),
+                    child: _isDeleting
+                        ? const BusySpinner(color: Colors.white)
+                        : const Icon(Icons.delete, color: Colors.white),
                   ),
                   confirmDismiss: (direction) async {
-                    return await showDialog<bool>(
+                    if (_isDeleting) return false;
+                    final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) {
                         final l = AppLocalizations.of(context);
@@ -321,16 +367,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
                         );
                       },
                     );
-                  },
-                  onDismissed: (direction) async {
-                    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-                    final accessToken = await authProvider.getValidAccessToken();
-                    if (accessToken != null) {
-                      await chatProvider.deleteChat(
+                    if (confirmed != true || !mounted) return false;
+                    await _delete(
+                      [chat.id],
+                      (accessToken) => chatProvider.deleteChat(
                         accessToken: accessToken,
                         chatId: chat.id,
-                      );
-                    }
+                      ),
+                    );
+                    // fork: the row leaves with the chat, or slides back
+                    return false;
                   },
                   child: ListTile(
                     leading: _isSelectionMode
