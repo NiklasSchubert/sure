@@ -6549,6 +6549,192 @@ components:
         error:
           type: string
 paths:
+  "/api/v1/account_statements/{id}/link":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Link a statement to an account
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: Needs an admin or member with write access to the account. Without
+        account_id the suggested account is taken.
+      parameters: []
+      responses:
+        '200':
+          description: statement changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no account given or suggested
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account_id:
+                  type: string
+                  format: uuid
+  "/api/v1/account_statements/{id}/unlink":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Unlink a statement from its account
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: Looks for a new suggestion. Needs write access to the linked account.
+      responses:
+        '200':
+          description: statement changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_statements/{id}/reject":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Reject the suggested account of a statement
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: The statement stays in the inbox without a suggestion.
+      responses:
+        '200':
+          description: statement changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_statements/{id}":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    delete:
+      summary: Delete a statement and its file
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: Needs write access to the linked account.
+      responses:
+        '204':
+          description: statement deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use the Statement Vault
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: an import uses the statement
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Show a statement
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: statement found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementResponse"
+        '403':
+          description: guests cannot use the Statement Vault
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: statement not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/account_statements":
     get:
       summary: List statements in the Statement Vault
@@ -6705,39 +6891,6 @@ paths:
                   description: Account to link the statement to
         required: true
         description: Statement file (.pdf, .csv or .xlsx)
-  "/api/v1/account_statements/{id}":
-    parameters:
-    - name: id
-      in: path
-      format: uuid
-      required: true
-      schema:
-        type: string
-    get:
-      summary: Show a statement
-      tags:
-      - Account Statements
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: statement found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/AccountStatementResponse"
-        '403':
-          description: guests cannot use the Statement Vault
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: statement not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/accounts/{account_id}/trades":
     parameters:
     - name: account_id

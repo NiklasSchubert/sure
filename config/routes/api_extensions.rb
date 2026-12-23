@@ -86,3 +86,11 @@ post "sync/presence", to: "sync_presences#create"
 resources :family_exports, only: :destroy, controller: "family_export_changes" do
   post :cancel, on: :member
 end
+
+resources :account_statements, only: :destroy, controller: "account_statement_changes" do
+  member do
+    patch :link
+    patch :unlink
+    patch :reject
+  end
+end
