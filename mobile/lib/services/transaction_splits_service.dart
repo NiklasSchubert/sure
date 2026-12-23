@@ -166,6 +166,7 @@ class TransactionSplitsService {
     }
     return {
       'success': false,
+      'status_code': response.statusCode,
       'error': TransactionsService.errorMessageFromResponseBody(
         response.body,
         fallback: fallback,

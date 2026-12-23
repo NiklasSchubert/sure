@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/transaction_cache_prune.dart';
 import 'package:sure_mobile/fork/transaction_deletion.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -13,7 +14,8 @@ import 'package:sure_mobile/providers/transaction_splits_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/transaction_splits_service.dart';
 
-import 'support/transfer_fixtures.dart' show FakeAccountsProvider;
+import '../support/fake_sqflite.dart';
+import 'support/transfer_fixtures.dart' show FakeAccountsProvider, FakeConnectivity;
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -39,6 +41,11 @@ class _RecordingTransactionsProvider extends TransactionsProvider {
 const _notSplit = '{"error":"not_found","message":"Transaction is not split"}';
 
 void main() {
+  setUp(() {
+    FakeSqflite.install();
+    Session.reset();
+  });
+
   OfflineTransaction transaction({bool? splitChild}) => OfflineTransaction(
         id: 'tx_1',
         localId: 'local_tx_1',
@@ -136,5 +143,72 @@ void main() {
     expect(lookups, isEmpty);
     expect(transactions.deletedIds, isEmpty);
     expect(deleted, isFalse);
+  });
+
+  testWidgets('one the server cannot be asked about waits and can be undone', (tester) async {
+    Map<String, Object?> cached() => FakeSqflite.instance.transactions.single;
+    FakeSqflite.instance.transactions = [transaction(splitChild: false).toDatabaseMap()];
+    final requests = <String>[];
+    bool? isDeleted;
+
+    await http.runWithClient(() async {
+      final provider = TransactionsProvider()..setConnectivityService(FakeConnectivity());
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
+            ChangeNotifierProvider<TransactionsProvider>.value(value: provider),
+            ChangeNotifierProvider(create: (_) => TransactionSplitsProvider()),
+            ChangeNotifierProvider<AccountsProvider>.value(value: FakeAccountsProvider([])),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () async => isDeleted =
+                      await confirmAndDeleteTransaction(context, transaction(splitChild: false)),
+                  child: const Text('start'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('start'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(isDeleted, isTrue);
+      expect(cached()['sync_status'], 'pending_delete');
+      expect(find.textContaining('once Sure can be reached'), findsOneWidget);
+      expect(find.text('Transaction deleted'), findsNothing);
+      expect(wasRemovedHere('tx_1'), isFalse);
+      expect(requests, everyElement(isNot(contains('recalculation'))));
+
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(cached()['sync_status'], 'synced');
+      expect(find.text('Transaction restored'), findsOneWidget);
+    }, () => MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          throw http.ClientException('refused');
+        }));
+  });
+
+  testWidgets('a split the server fails to look up is still not deleted', (tester) async {
+    lookups = [];
+    final splits = TransactionSplitsProvider(
+      service: TransactionSplitsService(
+        client: MockClient((_) async => http.Response('{"error":"internal_server_error"}', 500)),
+      ),
+    );
+    expect(
+      await splits.checkBeforeDelete(accessToken: 't', transactionId: 'tx_1'),
+      SplitDeleteStatus.unknown,
+    );
   });
 }

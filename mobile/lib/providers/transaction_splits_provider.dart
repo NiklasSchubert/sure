@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../fork/pending_uploads.dart' show isUndecided;
 import '../models/transaction.dart';
 import '../models/transaction_split.dart';
 import '../services/connectivity_service.dart';
@@ -58,6 +59,9 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
   /// been confirmed by the server in this session.
   final Set<String> _known = {};
   final Set<String> _failedLookups = {};
+
+  /// fork: lookups the server gave no answer to.
+  final Set<String> _unansweredLookups = {};
 
   /// In-flight lookups per transaction; a count, so one of two overlapping
   /// lookups finishing does not hide the other's loading state.
@@ -187,12 +191,16 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
         }
         _known.add(transactionId);
         _failedLookups.remove(transactionId);
+        _unansweredLookups.remove(transactionId);
         return true;
       }
       _log.error(
         'TransactionSplitsProvider',
         'loadSplit failed: ${result['error'] ?? 'no error message'}',
       );
+      isUndecided(result)
+          ? _unansweredLookups.add(transactionId)
+          : _unansweredLookups.remove(transactionId);
       _allowEditingAfterFailedLookup(transactionId);
       return false;
     } catch (e) {
@@ -256,6 +264,7 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
   /// row may have been split on the web or another device since it was last
   /// seen), otherwise only when it is not known yet. A failed lookup returns
   /// [SplitDeleteStatus.unknown] so the caller blocks the delete. Offline,
+  /// or when the server cannot be reached,
   /// only splits already known on this device are blocked, so offline delete
   /// keeps working. Callers also block rows the index flags as split parents
   /// (`split_parent`); split children carry no such flag.
@@ -270,7 +279,9 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
         accessToken: accessToken,
         transactionId: transactionId,
       );
-      if (!ok) return SplitDeleteStatus.unknown;
+      // fork: without an answer it is like being offline
+      final isUnreachable = _unansweredLookups.contains(transactionId);
+      if (!ok && !isUnreachable) return SplitDeleteStatus.unknown;
     }
     if (isSplitParent(transactionId) || isSplitChild(transactionId)) {
       return SplitDeleteStatus.split;
@@ -392,6 +403,7 @@ class TransactionSplitsProvider with ChangeNotifier implements SplitLookup {
     _parentByChild.clear();
     _known.clear();
     _failedLookups.clear();
+    _unansweredLookups.clear();
     _flaggedLookupFailed.clear();
     _notify();
   }

@@ -398,6 +398,41 @@ class TransactionsProvider with ChangeNotifier {
     }
   }
 
+  /// fork: what the server gives no answer to waits like a deletion made
+  /// offline. False when it refused any.
+  Future<bool> _deleteOnServer(
+      String accessToken, List<String> transactionIds) async {
+    final session = Session.current;
+    final answers = await Future.wait([
+      for (final id in transactionIds)
+        _transactionsService.deleteTransaction(
+          accessToken: accessToken,
+          transactionId: id,
+        ),
+    ]);
+
+    String? refusal;
+    for (final (index, answer) in answers.indexed) {
+      final id = transactionIds[index];
+      final isGone = answer['success'] == true || answer['status_code'] == 404;
+      if (isGone) {
+        await _offlineStorage.deleteTransactionByServerId(id);
+      } else if (isUndecided(answer)) {
+        await _offlineStorage.markTransactionForDeletion(id);
+      } else {
+        refusal ??= answer['error']?.toString() ?? 'Failed to delete transaction';
+      }
+    }
+
+    final updatedTransactions =
+        await _offlineStorage.getTransactions(accountId: _currentAccountId);
+    if (session.isOver) return false;
+    _transactions = updatedTransactions;
+    _error = refusal;
+    notifyListeners();
+    return refusal == null;
+  }
+
   /// Delete a transaction
   Future<bool> deleteTransaction({
     required String accessToken,
@@ -407,23 +442,7 @@ class TransactionsProvider with ChangeNotifier {
       final isOnline = _connectivityService?.isOnline ?? false;
 
       if (isOnline) {
-        // Try to delete on server
-        final result = await _transactionsService.deleteTransaction(
-          accessToken: accessToken,
-          transactionId: transactionId,
-        );
-
-        if (result['success'] == true) {
-          // Delete from local storage
-          await _offlineStorage.deleteTransactionByServerId(transactionId);
-          _transactions.removeWhere((t) => t.id == transactionId);
-          notifyListeners();
-          return true;
-        } else {
-          _error = result['error'] as String? ?? 'Failed to delete transaction';
-          notifyListeners();
-          return false;
-        }
+        return await _deleteOnServer(accessToken, [transactionId]);
       } else {
         // Offline - mark for deletion and sync later
         _log.info('TransactionsProvider',
@@ -458,25 +477,7 @@ class TransactionsProvider with ChangeNotifier {
       final isOnline = _connectivityService?.isOnline ?? false;
 
       if (isOnline) {
-        final result = await _transactionsService.deleteMultipleTransactions(
-          accessToken: accessToken,
-          transactionIds: transactionIds,
-        );
-
-        if (result['success'] == true) {
-          // Delete from local storage
-          for (final id in transactionIds) {
-            await _offlineStorage.deleteTransactionByServerId(id);
-          }
-          _transactions.removeWhere((t) => transactionIds.contains(t.id));
-          notifyListeners();
-          return true;
-        } else {
-          _error =
-              result['error'] as String? ?? 'Failed to delete transactions';
-          notifyListeners();
-          return false;
-        }
+        return await _deleteOnServer(accessToken, transactionIds);
       } else {
         // Offline - mark all for deletion and sync later
         _log.info('TransactionsProvider',

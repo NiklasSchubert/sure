@@ -10,7 +10,9 @@ import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'account_recalculation.dart';
 import 'session.dart';
+import 'strings/unreachable_strings.dart';
 import 'transaction_cache_prune.dart';
+import 'unsent_changes.dart';
 
 /// Split parents and children can't be deleted like plain transactions: the
 /// server refuses a child, and deleting a parent cascades to its children.
@@ -92,12 +94,12 @@ Future<bool> confirmAndDeleteTransaction(
     accessToken: token,
     transactionId: transaction.id!,
   );
-  if (deleted) publishDeletion(token);
-  final message = deleted
-      ? l.transactionsListDeletedSuccess
-      : l.transactionsListSingleDeleteFailed;
-  messenger.showSnackBar(SnackBar(content: Text(message)));
-  return deleted;
+  if (!deleted) {
+    messenger.showSnackBar(SnackBar(content: Text(l.transactionsListSingleDeleteFailed)));
+    return false;
+  }
+  await publishDeletion(token, l.transactionsListDeletedSuccess);
+  return true;
 }
 
 /// Asks first, then deletes every synced transaction in [transactions].
@@ -128,30 +130,66 @@ Future<bool> confirmAndDeleteTransactions(
     accessToken: token,
     transactionIds: [for (final transaction in transactions) transaction.id!],
   );
-  if (deleted) publishDeletion(token);
-  final message = deleted
-      ? l.transactionsListDeletedMulti(transactions.length)
-      : l.transactionsListDeleteFailed;
-  messenger.showSnackBar(SnackBar(content: Text(message)));
-  return deleted;
+  if (!deleted) {
+    messenger.showSnackBar(SnackBar(content: Text(l.transactionsListDeleteFailed)));
+    return false;
+  }
+  await publishDeletion(token, l.transactionsListDeletedMulti(transactions.length));
+  return true;
 }
 
-/// Offline, a deletion waits for the next sync and changes no balance yet.
-void Function(String accessToken) _afterDeletionOf(
+/// Says what became of the deletion, and brings the balances up to date. One
+/// that waits for the server changes no balance yet and can be undone.
+Future<void> Function(String accessToken, String deletedMessage) _afterDeletionOf(
   BuildContext context,
   List<OfflineTransaction> transactions,
 ) {
+  final l = AppLocalizations.of(context);
+  final strings = UnreachableStrings.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final transactionsProvider = context.read<TransactionsProvider>();
   final recalculations = AccountRecalculations.maybeOf(context);
-  final splits = context.read<TransactionSplitsProvider>();
-  final accountIds = {for (final transaction in transactions) transaction.accountId};
   final session = Session.current;
-  return (accessToken) {
-    if (session.isOver || !splits.isOnline) return;
-    for (final transaction in transactions) {
+
+  Future<void> undo(List<OfflineTransaction> waiting) async {
+    var isUndone = true;
+    for (final transaction in waiting) {
+      final isRestored = await transactionsProvider.undoPendingTransaction(
+        localId: transaction.localId,
+        syncStatus: SyncStatus.pendingDelete,
+      );
+      isUndone = isUndone && isRestored;
+    }
+    final message = isUndone ? l.transactionsListUndoRestored : l.transactionsListUndoFailed;
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  return (accessToken, deletedMessage) async {
+    final waitingIds = {
+      for (final change in await loadUnsentChanges())
+        if (change.syncStatus == SyncStatus.pendingDelete) change.id,
+    };
+    if (session.isOver) return;
+
+    final waiting = transactions.where((t) => waitingIds.contains(t.id)).toList();
+    final gone = transactions.where((t) => !waitingIds.contains(t.id));
+    for (final transaction in gone) {
       // Keeps an older answer from bringing it back
       rememberMerge(removedId: transaction.id!, survivor: null);
     }
-    unawaited(recalculations?.recalculate(accessToken: accessToken, accountIds: accountIds));
+    if (gone.isNotEmpty) {
+      final accountIds = {for (final transaction in gone) transaction.accountId};
+      unawaited(recalculations?.recalculate(accessToken: accessToken, accountIds: accountIds));
+    }
+
+    messenger.showSnackBar(
+      waiting.isEmpty
+          ? SnackBar(content: Text(deletedMessage))
+          : SnackBar(
+              content: Text(strings.deletedLater(waiting.length)),
+              action: SnackBarAction(label: l.commonUndo, onPressed: () => undo(waiting)),
+            ),
+    );
   };
 }
 

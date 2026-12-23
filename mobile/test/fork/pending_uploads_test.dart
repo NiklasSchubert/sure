@@ -204,6 +204,60 @@ void main() {
     expect(server.serverIdsByLocalId, hasLength(2));
   });
 
+  group('deleting online', () {
+    const rows = ['one', 'two', 'three'];
+
+    Future<TransactionsProvider> deleteAll() => online(() async {
+          final provider = TransactionsProvider()..setConnectivityService(FakeConnectivity());
+          await provider.deleteMultipleTransactions(
+            accessToken: 't',
+            transactionIds: [for (final row in rows) 'server-$row'],
+          );
+          return provider;
+        });
+
+    setUp(() {
+      FakeSqflite.instance.transactions = [
+        for (final row in rows)
+          {..._queued(row, status: SyncStatus.pendingDelete), 'sync_status': 'synced'},
+      ];
+    });
+
+    test('waits for what the server gives no answer to, which can be undone', () async {
+      server.instead = (request) => switch (request) {
+            'DELETE server-one' => throw http.ClientException('refused'),
+            'DELETE server-two' => http.Response('<html>', 502),
+            _ => jsonResponse({'message': 'deleted'}),
+          };
+      final provider = await deleteAll();
+      expect(provider.error, isNull);
+      expect(statuses(), {'one': 'pending_delete', 'two': 'pending_delete'});
+
+      expect(
+        await provider.undoPendingTransaction(
+          localId: 'one',
+          syncStatus: SyncStatus.pendingDelete,
+        ),
+        isTrue,
+      );
+      server.instead = (_) => jsonResponse({'message': 'deleted'});
+      server.requests.clear();
+      await online(() => SyncService().syncPendingTransactions('t'));
+      expect(server.requests, ['DELETE server-two']);
+      expect(statuses(), {'one': 'synced'});
+    });
+
+    test('keeps what the server refuses, and drops what is gone already', () async {
+      server.instead = (request) => switch (request) {
+            'DELETE server-one' => jsonResponse({'error': 'No permission'}, 403),
+            _ => jsonResponse({'error': 'not_found'}, 404),
+          };
+      final provider = await deleteAll();
+      expect(provider.error, 'No permission');
+      expect(statuses(), {'one': 'synced'});
+    });
+  });
+
   test('without a connection nothing is tried', () async {
     FakeSqflite.instance.transactions = [_queued('new')];
     await online(() async {
