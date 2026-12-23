@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/category.dart' as models;
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
+import '../services/database_helper.dart';
+import '../services/log_service.dart';
 import '../services/offline_storage_service.dart';
 
 /// What one paginated `GET /api/v1/transactions` run returned.
@@ -31,46 +36,102 @@ class ServerTransactionSnapshot {
   bool get complete => serverIds.length == reportedTotalCount;
 }
 
-/// Per transaction a merge on this device deleted, the one that took its
-/// place, null when the answer got lost.
-final _survivorsByRemovedId = <String, Transaction?>{};
+typedef _AssignedCategory = ({models.Category? category});
 
-void rememberMerge({required String removedId, required Transaction? survivor}) {
-  _survivorsByRemovedId[removedId] = survivor;
-}
+/// The last change to a transaction on this device: what the server answered
+/// to an edit, a category given to it since, or both.
+typedef _LocalChange = ({int number, Transaction? saved, _AssignedCategory? assigned});
 
-/// Per transaction edited on this device, the server's answer to the last edit.
-final _editsById = <String, ({int number, Transaction saved})>{};
-int _editCount = 0;
+final _changesById = <String, _LocalChange>{};
+int _changeCount = 0;
 
-/// Grows with every edit, so that a sync can tell which it may have missed.
-int get rememberedEditCount => _editCount;
+/// Per transaction a merge on this device deleted, the id of the one that took
+/// its place, null when the answer got lost.
+final _survivorIdsByRemovedId = <String, String?>{};
+
+/// Grows with every change, so that a sync can tell which it may have missed.
+int get rememberedEditCount => _changeCount;
 
 void rememberEdit(Transaction saved) {
   final id = saved.id;
   if (id == null) return;
-  _editsById[id] = (number: ++_editCount, saved: saved);
+  _changesById[id] = (number: ++_changeCount, saved: saved, assigned: null);
+}
 
-  final removedIds = [
-    for (final MapEntry(key: removedId, value: survivor) in _survivorsByRemovedId.entries)
-      if (survivor?.id == id) removedId,
-  ];
-  for (final removedId in removedIds) {
-    _survivorsByRemovedId[removedId] = saved;
+void rememberMerge({required String removedId, required Transaction? survivor}) {
+  if (survivor != null) rememberEdit(survivor);
+  _survivorIdsByRemovedId[removedId] = survivor?.id;
+}
+
+/// Remembers the category the server has just given to the transactions with
+/// these ids, or taken from them when it is null, and writes it to the cache.
+/// Never throws.
+Future<void> cacheAssignedCategory(
+  Iterable<String> transactionIds,
+  models.Category? category, {
+  DatabaseHelper? database,
+}) async {
+  final ids = transactionIds.toList();
+  for (final id in ids) {
+    _changesById[id] = (
+      number: ++_changeCount,
+      saved: _changesById[id]?.saved,
+      assigned: (category: category),
+    );
+  }
+  for (final id in ids) {
+    await _writeAssignedCategory(id, database);
   }
 }
 
-Future<void> _restoreEdits(
+// Reads the category last, as another change can replace it meanwhile
+Future<void> _writeAssignedCategory(String id, DatabaseHelper? database) async {
+  final helper = database ?? DatabaseHelper.instance;
+  try {
+    final row = await helper.getTransactionByServerId(id);
+    final assigned = _changesById[id]?.assigned;
+    if (row == null || assigned == null) return;
+
+    final newCategory = {
+      'category_id': assigned.category?.id,
+      'category_name': assigned.category?.name,
+    };
+    // SQLite leaves the other columns alone, the store on the web does not
+    await helper.updateTransaction(
+      row['local_id'] as String,
+      kIsWeb ? {...row, ...newCategory} : newCategory,
+    );
+  } catch (e) {
+    LogService.instance.warning(
+      'TransactionCache',
+      'Could not update a cached category: ${e.runtimeType}',
+    );
+  }
+}
+
+Future<void> _restoreChange(
+  String id,
+  OfflineStorageService storage,
+  DatabaseHelper? database,
+) async {
+  final saved = _changesById[id]?.saved;
+  if (saved != null) await storage.upsertTransactionFromServer(saved);
+  if (_changesById[id]?.assigned != null) await _writeAssignedCategory(id, database);
+}
+
+Future<void> _restoreChanges(
   OfflineStorageService storage,
   ServerTransactionSnapshot snapshot,
+  DatabaseHelper? database,
 ) async {
   final editCountAtStart = snapshot.editCountAtStart;
   if (editCountAtStart == null) return;
 
-  final edits = [..._editsById.entries];
-  for (final MapEntry(key: id, value: edit) in edits) {
-    final mayBeOutdated = edit.number > editCountAtStart && snapshot.serverIds.contains(id);
-    if (mayBeOutdated) await storage.upsertTransactionFromServer(edit.saved);
+  // Another change can be remembered while this waits for the storage
+  final changes = [..._changesById.entries];
+  for (final MapEntry(key: id, value: change) in changes) {
+    final mayBeOutdated = change.number > editCountAtStart && snapshot.serverIds.contains(id);
+    if (mayBeOutdated) await _restoreChange(id, storage, database);
   }
 }
 
@@ -79,13 +140,13 @@ Future<void> _restoreEdits(
 Future<void> _restoreMerges(
   OfflineStorageService storage,
   ServerTransactionSnapshot snapshot,
+  DatabaseHelper? database,
 ) async {
-  // Another merge can be remembered while this waits for the storage
-  final merges = [..._survivorsByRemovedId.entries];
-  for (final MapEntry(key: removedId, value: survivor) in merges) {
+  final merges = [..._survivorIdsByRemovedId.entries];
+  for (final MapEntry(key: removedId, value: survivorId) in merges) {
     if (!snapshot.serverIds.contains(removedId)) continue;
     await storage.deleteTransactionByServerId(removedId);
-    if (survivor != null) await storage.upsertTransactionFromServer(survivor);
+    if (survivorId != null) await _restoreChange(survivorId, storage, database);
   }
 }
 
@@ -113,10 +174,11 @@ bool _inScope(OfflineTransaction transaction, String? accountId) {
 
 Future<int> pruneStaleTransactions(
   OfflineStorageService storage,
-  ServerTransactionSnapshot snapshot,
-) async {
-  await _restoreEdits(storage, snapshot);
-  await _restoreMerges(storage, snapshot);
+  ServerTransactionSnapshot snapshot, {
+  DatabaseHelper? database,
+}) async {
+  await _restoreChanges(storage, snapshot, database);
+  await _restoreMerges(storage, snapshot, database);
   if (!snapshot.complete) return 0;
 
   final cached = await storage.getTransactions(accountId: snapshot.accountId);

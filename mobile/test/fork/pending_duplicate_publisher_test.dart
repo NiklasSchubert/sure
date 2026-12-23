@@ -144,6 +144,28 @@ void main() {
     expect(storage.rows['booked']?.date, '2026-11-01');
   });
 
+  test('the survivor replaces an edit from before the merge in a sync older than both', () async {
+    final editCountAtStart = rememberedEditCount;
+    rememberEdit(transaction('booked', date: '2026-11-01'));
+    await publisher.publishRemoval(
+      accessToken: 't',
+      removedId: 'hold',
+      booked: transaction('booked', date: '2026-11-12'),
+    );
+
+    // Its page with the booking was loaded after the merge
+    await pruneStaleTransactions(
+      storage,
+      ServerTransactionSnapshot(
+        fetched: [transaction('booked')],
+        reportedTotalCount: null,
+        editCountAtStart: editCountAtStart,
+      ),
+    );
+
+    expect(storage.rows['booked']?.date, '2026-11-12');
+  });
+
   test('another merge during the end of a sync does not break it', () async {
     await publisher.publishRemoval(accessToken: 't', removedId: 'hold');
     storage.beforeDelete = () => rememberMerge(removedId: 'other-hold', survivor: null);

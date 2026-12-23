@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
+import '../fork/transaction_cache_prune.dart';
 import '../models/transaction.dart';
 import '../models/offline_transaction.dart';
 import '../services/transactions_service.dart';
@@ -370,6 +371,7 @@ class TransactionsProvider with ChangeNotifier {
                 tagIds: tagIds,
               );
 
+        rememberEdit(transactionToCache);
         await _offlineStorage.upsertTransactionFromServer(
           transactionToCache,
           accountId: transaction.accountId,
