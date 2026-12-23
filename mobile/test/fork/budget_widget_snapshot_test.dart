@@ -28,7 +28,7 @@ void main() {
       'startDate': '2026-10-01',
       'endDate': '2026-10-31',
       'lines': [
-        {'id': budgetWidgetTotalLineId, 'name': 'Total', 'spentCents': 9000, 'availableCents': 304091},
+        {'id': budgetWidgetTotalLineId, 'spentCents': 9000, 'availableCents': 304091},
         {'id': 'food', 'name': 'Food', 'spentCents': 12000, 'availableCents': 28000},
       ],
     });

@@ -1,5 +1,7 @@
 package am.sure.mobile.widget
 
+import am.sure.mobile.R
+import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONException
 import org.json.JSONObject
@@ -9,12 +11,15 @@ import java.util.TimeZone
 /** One budget the app published: the whole budget or one category's. */
 internal data class BudgetLine(
     val id: String,
-    val name: String,
+    private val categoryName: String,
     val spentMinor: Long,
     val availableMinor: Long,
 ) {
     val budgetMinor: Long get() = spentMinor + availableMinor
     val isOver: Boolean get() = availableMinor < 0
+
+    fun name(context: Context): String =
+        if (id == BudgetWidgetStore.TOTAL_LINE_ID) context.getString(R.string.budget_widget_total) else categoryName
 
     /** Share of the budget spent: 1 at the budget, more once over it. */
     val spentShare: Float
@@ -73,7 +78,7 @@ internal object BudgetWidgetStore {
                 val line = lines.getJSONObject(index)
                 BudgetLine(
                     id = line.getString("id"),
-                    name = line.getString("name"),
+                    categoryName = line.optString("name"),
                     spentMinor = line.getLong("spentCents"),
                     availableMinor = line.getLong("availableCents"),
                 )

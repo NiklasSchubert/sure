@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="budget_arc_widget_label">Budgetbogen</string>
+    <string name="budget_bar_widget_label">Budgetbalken</string>
+    <string name="budget_arc_widget_description">Was von einem Budget übrig ist, als Bogen</string>
+    <string name="budget_bar_widget_description">Was von einem Budget übrig ist, als Balken</string>
+    <string name="budget_widget_choose">In diesem Widget anzeigen</string>
+    <string name="budget_widget_total">Gesamt</string>
+    <string name="budget_widget_logged_out">Abgemeldet</string>
+    <string name="budget_widget_no_data">Öffne Sure, um dein Budget zu laden</string>
+    <string name="budget_widget_left_of">übrig von %1$s</string>
+    <string name="budget_widget_over">über %1$s</string>
+    <plurals name="budget_widget_daily_allowance">
+        <item quantity="one">Du kannst heute %1$s ausgeben</item>
+        <item quantity="other">Du kannst noch %2$d Tage lang %1$s pro Tag ausgeben</item>
+    </plurals>
+    <plurals name="budget_widget_spent_of">
+        <item quantity="one">%1$s / %2$s für noch %3$d Tag</item>
+        <item quantity="other">%1$s / %2$s für noch %3$d Tage</item>
+    </plurals>
+</resources>

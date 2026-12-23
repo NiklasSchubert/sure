@@ -67,7 +67,7 @@ internal data class BudgetWidgetModel(
             }
 
             return BudgetWidgetModel(
-                name = line.name,
+                name = line.name(context),
                 amount = money.exact(abs(line.availableMinor)),
                 caption = caption,
                 startDate = dates.format(Date(epochDayToMillis(snapshot.startDay))),

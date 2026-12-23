@@ -34,7 +34,7 @@ class BudgetWidgetConfigActivity : Activity() {
         val prefs = HomeWidgetPlugin.getData(this)
         val lines = BudgetWidgetStore.snapshot(prefs)?.lines.orEmpty()
         val choices = lines.ifEmpty {
-            listOf(BudgetLine(BudgetWidgetStore.TOTAL_LINE_ID, getString(R.string.budget_widget_total), 0, 0))
+            listOf(BudgetLine(BudgetWidgetStore.TOTAL_LINE_ID, "", 0, 0))
         }
 
         // A full page rather than a dialog over a see-through window: Android
@@ -43,7 +43,7 @@ class BudgetWidgetConfigActivity : Activity() {
         setContentView(
             ListView(this).apply {
                 fitsSystemWindows = true
-                adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, choices.map { it.name })
+                adapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, choices.map { it.name(context) })
                 setOnItemClickListener { _, _, index, _ ->
                     BudgetWidgetStore.setLineId(prefs, appWidgetId, choices[index].id)
                     refreshWidget(context, appWidgetId)

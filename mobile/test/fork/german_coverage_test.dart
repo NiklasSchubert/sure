@@ -60,6 +60,23 @@ Set<String> _errorTexts(String code) {
   };
 }
 
+Map<String, String> _androidTexts(String folder) {
+  final xml = File('android/app/src/main/res/$folder/strings_budget_widget.xml').readAsStringSync();
+  final texts = <String, String>{};
+  for (final string in RegExp(r'<string name="(\w+)">(.*?)</string>').allMatches(xml)) {
+    texts[string[1]!] = string[2]!;
+  }
+  for (final plural in RegExp(r'<plurals name="(\w+)">(.*?)</plurals>', dotAll: true).allMatches(xml)) {
+    for (final item in RegExp(r'quantity="(\w+)">(.*?)<').allMatches(plural[2]!)) {
+      texts['${plural[1]}.${item[1]}'] = item[2]!;
+    }
+  }
+  return texts;
+}
+
+Set<String> _formatArguments(String text) =>
+    RegExp(r'%\d\$[sd]').allMatches(text).map((match) => match[0]!).toSet();
+
 List<File> _dartFiles(String folder) => Directory(folder)
     .listSync(recursive: true)
     .whereType<File>()
@@ -278,6 +295,17 @@ void main() {
     expect(serverCategoryName(context, 'Uncategorized'), 'Nicht kategorisiert');
     for (final own in ['Property', 'Loan', 'Transactions', 'Pending']) {
       expect(serverCategoryName(context, own), own);
+    }
+  });
+
+  test('the home screen widgets have every text in German, with the same arguments', () {
+    final english = _androidTexts('values');
+    final german = _androidTexts('values-de');
+
+    expect(english, isNotEmpty);
+    expect(german.keys.toSet(), english.keys.toSet());
+    for (final MapEntry(:key, :value) in english.entries) {
+      expect(_formatArguments(german[key]!), _formatArguments(value), reason: key);
     }
   });
 }
