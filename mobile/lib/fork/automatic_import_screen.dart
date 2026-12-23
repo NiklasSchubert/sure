@@ -11,6 +11,7 @@ import 'busy.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'import_preview_view.dart';
+import 'open_link.dart';
 import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
@@ -35,7 +36,7 @@ class AutomaticImportScreen extends StatefulWidget {
     required this.service,
     required this.follower,
     this.accessTokenLoader,
-    this.openLink = openInBrowser,
+    this.openLink = openLinkOutside,
   });
 
   @override

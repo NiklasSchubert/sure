@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/account.dart';
@@ -15,8 +13,6 @@ import 'system_bar_inset.dart';
 import 'strings/import_export_strings.dart';
 
 typedef OpenLink = Future<bool> Function(Uri uri);
-
-Future<bool> openInBrowser(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
 String formatFileSize(int bytes) {
   const bytesPerKilobyte = 1024;
@@ -65,12 +61,8 @@ mixin ServerScreen<T extends StatefulWidget> on State<T> {
   /// Opens a page of the web app, or says that it could not.
   Future<void> openPage(OpenLink openLink, Uri page) async {
     final failed = ImportExportStrings.of(context).openWebFailed;
-    try {
-      if (await openLink(page)) return;
-    } on PlatformException {
-      // Told below, like a link nothing on the phone opens
-    }
-    showMessage(failed);
+    final opened = await openLink(page);
+    if (!opened) showMessage(failed);
   }
 }
 

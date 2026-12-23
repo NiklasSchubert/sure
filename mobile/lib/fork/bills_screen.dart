@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
@@ -26,12 +24,11 @@ import 'bills_service.dart';
 import 'bills_suggestion.dart';
 import 'busy.dart';
 import 'minor_units.dart';
+import 'open_link.dart';
 import 'recurring_service.dart';
 import 'strings/bills_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
-
-Future<bool> _openInBrowser(Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication);
 
 enum _Reload { failed, withoutSuggestions, complete }
 
@@ -48,7 +45,7 @@ class BillsScreen extends StatefulWidget {
     this.service,
     this.cache,
     this.accessTokenLoader,
-    this.openLink = _openInBrowser,
+    this.openLink = openLinkOutside,
     this.clock = DateTime.now,
     this.publishLinkedPayment,
   });
@@ -536,12 +533,8 @@ class _BillsScreenState extends State<BillsScreen> {
     if (url == null) return;
 
     final failed = BillsStrings.of(context).openLinkFailed;
-    try {
-      final opened = await widget.openLink(url);
-      if (!opened) _showMessage(failed);
-    } on PlatformException {
-      _showMessage(failed);
-    }
+    final opened = await widget.openLink(url);
+    if (!opened) _showMessage(failed);
   }
 
   Future<void> _markPaid(BillOccurrence bill) async {

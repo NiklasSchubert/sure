@@ -15,6 +15,7 @@ import 'device_locale.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'phone_files.dart';
+import 'open_link.dart';
 import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
@@ -43,7 +44,7 @@ class AutomaticImportsScreen extends StatefulWidget {
     this.follower,
     this.files = const PhoneFiles(),
     this.accessTokenLoader,
-    this.openLink = openInBrowser,
+    this.openLink = openLinkOutside,
   });
 
   @override
