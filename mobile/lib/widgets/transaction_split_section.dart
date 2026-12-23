@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
@@ -61,10 +62,12 @@ class TransactionSplitSection extends StatefulWidget {
     super.key,
     required this.transaction,
     this.onChanged,
+    this.hasUnsavedEdits,
   });
 
   final OfflineTransaction transaction;
   final ValueChanged<bool>? onChanged;
+  final bool Function()? hasUnsavedEdits;
 
   @override
   State<TransactionSplitSection> createState() =>
@@ -223,6 +226,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
     required SplitEditorTarget target,
     TransactionSplit? existing,
   }) async {
+    if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -239,6 +243,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
   }
 
   Future<void> _confirmUnsplit(TransactionSplit split) async {
+    if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final l = AppLocalizations.of(context);
     final palette = SureColors.of(context).palette;
     final messenger = ScaffoldMessenger.of(context);

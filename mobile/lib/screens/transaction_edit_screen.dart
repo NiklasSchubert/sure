@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../fork/transaction_deletion.dart';
 import '../fork/transaction_duplicate_section.dart';
+import '../fork/transaction_edit_saver.dart';
+import '../fork/transaction_figures.dart';
+import '../fork/transaction_figures_section.dart';
 import '../fork/transaction_recurring_section.dart';
 import '../fork/transaction_transfer_section.dart';
 import '../models/category.dart' as models;
@@ -14,7 +17,6 @@ import '../providers/categories_provider.dart';
 import '../providers/merchants_provider.dart';
 import '../providers/tags_provider.dart';
 import '../providers/transaction_splits_provider.dart';
-import '../providers/transactions_provider.dart';
 import '../widgets/transaction_split_section.dart';
 import '../l10n/app_localizations.dart';
 
@@ -41,6 +43,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   String? _selectedCategoryId;
   String? _selectedMerchantId;
   late Set<String> _selectedTagIds;
+  late final _figures = TransactionFigures.of(context, widget.transaction);
+  late final _saver = TransactionEditSaver.of(context);
   bool _isSaving = false;
 
   @override
@@ -60,6 +64,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   void dispose() {
     _nameController.dispose();
     _notesController.dispose();
+    _figures.dispose();
     super.dispose();
   }
 
@@ -91,7 +96,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
     final id = widget.transaction.id;
-    if (!_formKey.currentState!.validate() || id == null) {
+    if (_isSaving || !_formKey.currentState!.validate() || id == null) {
       return;
     }
     // Re-check: the API rejects direct edits to split children.
@@ -106,10 +111,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     });
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final transactionsProvider = Provider.of<TransactionsProvider>(
-      context,
-      listen: false,
-    );
+    final saver = _saver;
     final accessToken = await authProvider.getValidAccessToken();
 
     if (accessToken == null) {
@@ -130,16 +132,17 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     // Empty notes intentionally clear the server-side note.
     final notesText = _notesController.text.trim();
 
-    final success = await transactionsProvider.updateTransaction(
+    final success = await saver.save(
       accessToken: accessToken,
       transaction: widget.transaction,
-      name: _nameController.text.trim(),
-      notes: notesText,
-      categoryId: _selectedCategoryId,
-      clearCategory: _selectedCategoryId == null,
-      merchantId: _selectedMerchantId,
-      clearMerchant: _selectedMerchantId == null,
-      tagIds: _selectedTagIds.toList(),
+      edits: TransactionEdits(
+        figures: _figures,
+        name: _nameController.text.trim(),
+        notes: notesText,
+        categoryId: _selectedCategoryId,
+        merchantId: _selectedMerchantId,
+        tagIds: _selectedTagIds,
+      ),
     );
 
     if (!mounted) return;
@@ -148,19 +151,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       _isSaving = false;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          success
-              ? l.transactionEditUpdated
-              : transactionsProvider.error ?? l.transactionEditUpdateFailed,
-        ),
-        backgroundColor: success ? Colors.green : Colors.red,
-      ),
-    );
-
     if (success) {
-      Navigator.pop(context, true);
+      saver.leavePage();
     }
   }
 
@@ -183,7 +175,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       _notesController.text != (widget.transaction.notes ?? '') ||
       _selectedCategoryId != widget.transaction.categoryId ||
       _selectedMerchantId != widget.transaction.merchantId ||
-      !setEquals(_selectedTagIds, widget.transaction.tagIds.toSet());
+      !setEquals(_selectedTagIds, widget.transaction.tagIds.toSet()) ||
+      _figures.hasChanges;
 
   Future<void> _delete() async {
     final deleted = await confirmAndDeleteTransaction(context, widget.transaction);
@@ -431,6 +424,13 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            TransactionFiguresSection(
+              key: const ValueKey('figures-section'),
+              figures: _figures,
+              isEditable: canEdit,
+              isSaving: _isSaving,
+            ),
+            const SizedBox(height: 16),
             Consumer<CategoriesProvider>(
               builder: (context, categoriesProvider, _) {
                 return DropdownButtonFormField<String?>(
@@ -478,6 +478,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               // Keeps its state, and its lookup, when the banner above goes
               key: const ValueKey('split-section'),
               transaction: widget.transaction,
+              hasUnsavedEdits: () => _hasUnsavedEdits,
               // After a split write the list behind this screen is reloading;
               // close when this transaction itself was replaced or removed.
               onChanged: (removed) {
@@ -497,6 +498,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 key: const ValueKey('transfer-section'),
                 transaction: widget.transaction,
                 onTransferChanged: () => Navigator.pop(context, true),
+                hasUnsavedEdits: () => _hasUnsavedEdits,
               ),
             ],
             if (isSynced && !isSplitChild) ...[

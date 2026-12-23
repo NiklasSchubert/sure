@@ -14,6 +14,7 @@ import '../widgets/sure_card.dart';
 import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_match_service.dart';
+import 'unsaved_edits_guard.dart';
 
 /// The web's transfer hint, "Match transfer" dialog and auto-match review for
 /// one transaction.
@@ -23,12 +24,16 @@ class TransactionTransferSection extends StatefulWidget {
   /// Fires once the transaction was matched, or its auto-match confirmed or
   /// rejected.
   final VoidCallback onTransferChanged;
+
+  /// Whether the page holds edits, which closing it would lose.
+  final bool Function()? hasUnsavedEdits;
   final TransferMatchService? service;
 
   const TransactionTransferSection({
     super.key,
     required this.transaction,
     required this.onTransferChanged,
+    this.hasUnsavedEdits,
     this.service,
   });
 
@@ -85,6 +90,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   }
 
   Future<void> _finish(Future<void> Function(String accessToken) action, String doneMessage) async {
+    if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final messenger = ScaffoldMessenger.of(context);
     final succeeded = await _run(action);
     if (!succeeded) return;
@@ -93,6 +99,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   }
 
   Future<void> _match() async {
+    if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final choice = await showModalBottomSheet<_MatchChoice>(
       context: context,
       isScrollControlled: true,

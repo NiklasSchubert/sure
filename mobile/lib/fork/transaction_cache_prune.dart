@@ -8,6 +8,7 @@ class ServerTransactionSnapshot {
     required Iterable<Transaction> fetched,
     required this.reportedTotalCount,
     this.accountId,
+    this.editCountAtStart,
   }) : serverIds = {
           for (final transaction in fetched)
             if (transaction.id != null) transaction.id!,
@@ -22,6 +23,9 @@ class ServerTransactionSnapshot {
   /// The account the fetch was scoped to; null for all accounts.
   final String? accountId;
 
+  /// [rememberedEditCount] when the fetch began.
+  final int? editCountAtStart;
+
   /// Rows shifting between pages while paginating show up as duplicate ids,
   /// so distinct ids must match the total, not the fetched row count.
   bool get complete => serverIds.length == reportedTotalCount;
@@ -33,6 +37,41 @@ final _survivorsByRemovedId = <String, Transaction?>{};
 
 void rememberMerge({required String removedId, required Transaction? survivor}) {
   _survivorsByRemovedId[removedId] = survivor;
+}
+
+/// Per transaction edited on this device, the server's answer to the last edit.
+final _editsById = <String, ({int number, Transaction saved})>{};
+int _editCount = 0;
+
+/// Grows with every edit, so that a sync can tell which it may have missed.
+int get rememberedEditCount => _editCount;
+
+void rememberEdit(Transaction saved) {
+  final id = saved.id;
+  if (id == null) return;
+  _editsById[id] = (number: ++_editCount, saved: saved);
+
+  final removedIds = [
+    for (final MapEntry(key: removedId, value: survivor) in _survivorsByRemovedId.entries)
+      if (survivor?.id == id) removedId,
+  ];
+  for (final removedId in removedIds) {
+    _survivorsByRemovedId[removedId] = saved;
+  }
+}
+
+Future<void> _restoreEdits(
+  OfflineStorageService storage,
+  ServerTransactionSnapshot snapshot,
+) async {
+  final editCountAtStart = snapshot.editCountAtStart;
+  if (editCountAtStart == null) return;
+
+  final edits = [..._editsById.entries];
+  for (final MapEntry(key: id, value: edit) in edits) {
+    final mayBeOutdated = edit.number > editCountAtStart && snapshot.serverIds.contains(id);
+    if (mayBeOutdated) await storage.upsertTransactionFromServer(edit.saved);
+  }
 }
 
 // An answer that still has the deleted transaction is older than the merge, so
@@ -76,6 +115,7 @@ Future<int> pruneStaleTransactions(
   OfflineStorageService storage,
   ServerTransactionSnapshot snapshot,
 ) async {
+  await _restoreEdits(storage, snapshot);
   await _restoreMerges(storage, snapshot);
   if (!snapshot.complete) return 0;
 

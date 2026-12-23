@@ -292,6 +292,7 @@ class SyncService with ChangeNotifier {
     required String accessToken,
     String? accountId,
   }) async {
+    final editCountAtStart = rememberedEditCount;
     final telemetrySpan = TelemetryService.instance.startSpan(
       'sync.transactions_fetch',
       'Mobile transaction fetch',
@@ -457,6 +458,7 @@ class SyncService with ChangeNotifier {
           fetched: allTransactions,
           reportedTotalCount: reportedTotalCount,
           accountId: accountId,
+          editCountAtStart: editCountAtStart,
         ),
       );
       _log.info('SyncService', 'Pruned $prunedCount stale transactions');

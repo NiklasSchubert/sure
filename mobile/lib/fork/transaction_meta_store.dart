@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/log_service.dart';
+import '../services/transactions_service.dart';
 
 /// Server fields upstream's offline cache drops. Kept beside the cache instead of
 /// in it so the fork does not have to thread new fields through every upstream
@@ -28,6 +29,11 @@ class TransactionMeta {
   /// The web's "Duplicate?" hint: the pending transaction has probably been booked.
   final bool possibleDuplicate;
 
+  /// The web's `Entry#linked?`, except for transactions created in this app:
+  /// those carry its idempotency key where others have the bank's id. Null
+  /// when cached before this was recorded.
+  final bool? isLinked;
+
   const TransactionMeta({
     this.kind,
     this.excluded = false,
@@ -38,6 +44,7 @@ class TransactionMeta {
     this.transferPending = false,
     this.transferHint = false,
     this.possibleDuplicate = false,
+    this.isLinked,
   });
 
   static const unknown = TransactionMeta();
@@ -59,7 +66,14 @@ class TransactionMeta {
       transferPending: transferStatus == 'pending',
       transferHint: json['transfer_hint'] == true,
       possibleDuplicate: json['possible_duplicate'] == true,
+      isLinked: _isLinked(json),
     );
+  }
+
+  static bool? _isLinked(Map<String, dynamic> json) {
+    if (!json.containsKey('external_id')) return null;
+    final externalId = json['external_id']?.toString().trim() ?? '';
+    return externalId.isNotEmpty && json['source'] != TransactionsService.mobileIdempotencySource;
   }
 
   factory TransactionMeta.fromStored(Map<String, dynamic> json) {
@@ -73,6 +87,7 @@ class TransactionMeta {
       transferPending: json['tp'] == true,
       transferHint: json['h'] == true,
       possibleDuplicate: json['d'] == true,
+      isLinked: json['l'] as bool?,
     );
   }
 
@@ -86,6 +101,7 @@ class TransactionMeta {
         if (transferPending) 'tp': true,
         if (transferHint) 'h': true,
         if (possibleDuplicate) 'd': true,
+        if (isLinked != null) 'l': isLinked,
       };
 
   bool get isTransfer => _movementKinds.contains(kind);
@@ -105,7 +121,8 @@ class TransactionMeta {
       other.transferId == transferId &&
       other.transferPending == transferPending &&
       other.transferHint == transferHint &&
-      other.possibleDuplicate == possibleDuplicate;
+      other.possibleDuplicate == possibleDuplicate &&
+      other.isLinked == isLinked;
 
   @override
   int get hashCode => Object.hash(
@@ -118,6 +135,7 @@ class TransactionMeta {
         transferPending,
         transferHint,
         possibleDuplicate,
+        isLinked,
       );
 }
 

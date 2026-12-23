@@ -83,6 +83,20 @@ void main() {
       expect(TransactionMeta.fromStored(hinted.toStored()), hinted);
     });
 
+    test('tells the bank\'s transactions from those created here', () {
+      final fromBank = TransactionMeta.fromApiJson({'external_id': 'b1', 'source': 'plaid'});
+      final fromApp = TransactionMeta.fromApiJson({'external_id': 'l1', 'source': 'sure_mobile'});
+      final byHand = TransactionMeta.fromApiJson({'external_id': null, 'source': null});
+      final beforeThisField = TransactionMeta.fromStored({'k': 'standard'});
+
+      expect(fromBank.isLinked, isTrue);
+      expect(fromApp.isLinked, isFalse);
+      expect(byHand.isLinked, isFalse);
+      expect(beforeThisField.isLinked, isNull);
+      expect(TransactionMeta.fromStored(fromBank.toStored()), fromBank);
+      expect(TransactionMeta.fromStored(byHand.toStored()), byHand);
+    });
+
     test('has no other account without a transfer or without its account', () {
       final unmatched = TransactionMeta.fromApiJson({'kind': 'funds_movement', 'transfer': null});
       final accountless = TransactionMeta.fromApiJson({
