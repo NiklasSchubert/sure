@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 
 import '../models/offline_transaction.dart';
 import '../providers/auth_provider.dart';
+import '../providers/privacy_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
+import '../utils/money_masker.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
@@ -359,6 +361,11 @@ class _OptionList extends StatelessWidget {
     final strings = TransferStrings.of(context);
     final headerStyle = Theme.of(context).textTheme.titleSmall;
     final navigator = Navigator.of(context);
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    String money(TransferCandidate candidate) => MoneyMasker.mask(
+          formatMinorUnits(-candidate.amountCents, candidate.currency),
+          hidden: hideAmounts,
+        );
 
     return ListView(
       shrinkWrap: true,
@@ -370,7 +377,7 @@ class _OptionList extends StatelessWidget {
           ListTile(
             title: Text(candidate.name),
             subtitle: Text(_candidateDetails(candidate, strings)),
-            trailing: Text(formatMinorUnits(-candidate.amountCents, candidate.currency)),
+            trailing: Text(money(candidate)),
             onTap: () => navigator.pop(_WithTransaction(candidate.transactionId)),
           ),
         if (options.accounts.isNotEmpty)

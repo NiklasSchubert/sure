@@ -10,6 +10,7 @@ import 'package:sure_mobile/fork/transaction_transfer_section.dart';
 import 'package:sure_mobile/fork/transfer_match_service.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -96,6 +97,7 @@ void main() {
     WidgetTester tester, {
     required Map<String, dynamic> recorded,
     required http.Response Function(http.Request request) respond,
+    bool hideAmounts = false,
   }) async {
     TransactionMetaStore.instance.record(recorded);
     requests = [];
@@ -113,6 +115,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
           ChangeNotifierProvider<TransactionsProvider>.value(value: transactions),
+          ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: hideAmounts)),
         ],
         child: MaterialApp(
           theme: SureTheme.light,
@@ -180,6 +183,21 @@ void main() {
     });
     expect(changedCount, 1);
     expect(TransactionMetaStore.instance.get('tx-1').isConfirmedTransfer, isTrue);
+  });
+
+  testWidgets('hides the amounts of the candidates with all others', (tester) async {
+    await pumpSection(
+      tester,
+      recorded: _transactionJson(),
+      respond: (_) => http.Response(jsonEncode(_options), 200),
+      hideAmounts: true,
+    );
+
+    await tester.tap(find.text('Match transfer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('From checking'), findsOneWidget);
+    expect(find.textContaining('250'), findsNothing);
   });
 
   testWidgets('books the other side in a picked account', (tester) async {
