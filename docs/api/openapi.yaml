@@ -544,6 +544,7 @@ components:
       - body
       - priority
       - status
+      - subject
       properties:
         id:
           type: string
@@ -568,6 +569,43 @@ components:
         generated_at:
           type: string
           format: date-time
+          nullable: true
+        subject:
+          "$ref": "#/components/schemas/InsightSubject"
+    InsightSubject:
+      type: object
+      description: What the insight is about, for linking to it. Fields that do not
+        apply to its type are null or empty.
+      required:
+      - account_id
+      - categories
+      - start_date
+      - end_date
+      properties:
+        account_id:
+          type: string
+          format: uuid
+          nullable: true
+        categories:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+        start_date:
+          type: string
+          format: date
+          nullable: true
+        end_date:
+          type: string
+          format: date
           nullable: true
     InsightCollection:
       type: object
@@ -10489,6 +10527,73 @@ paths:
                   type: string
                   description: CSV imports only. Column value that marks an amount
                     as an inflow when using custom_column strategy
+  "/api/v1/insights/{id}/unacknowledge":
+    patch:
+      summary: Undo the acknowledgement of an insight
+      tags:
+      - Insights
+      description: Returns an acknowledged insight to the feed as read. An insight
+        that is not acknowledged, such as one that expired meanwhile, stays as it
+        is. Requires read_write scope and preview access.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+      responses:
+        '204':
+          description: acknowledgement undone
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, member access or preview features required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: insight not found or not visible to the family
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/insights/refresh":
+    post:
+      summary: Generate insights now
+      tags:
+      - Insights
+      description: Queues the nightly generation for the family. The feed changes
+        once the job has run, usually within a minute; each insight it confirms gets
+        a new generated_at. Requires read_write scope and preview access.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: generation queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, member access or preview features required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/insights":
     get:
       summary: List proactive insights

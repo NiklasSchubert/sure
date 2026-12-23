@@ -54,4 +54,9 @@ resources :transactions, only: [] do
   resource :transfer_match, only: [ :show, :create, :destroy ]
 end
 
+resources :insights, only: [], controller: "insight_changes" do
+  post :refresh, on: :collection
+  patch :unacknowledge, on: :member
+end
+
 post "sync/presence", to: "sync_presences#create"

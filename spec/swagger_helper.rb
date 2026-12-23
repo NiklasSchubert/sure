@@ -387,7 +387,7 @@ RSpec.configure do |config|
           },
           Insight: {
             type: :object,
-            required: %w[id type title body priority status],
+            required: %w[id type title body priority status subject],
             properties: {
               id: { type: :string, format: :uuid },
               type: { type: :string },
@@ -395,7 +395,29 @@ RSpec.configure do |config|
               body: { type: :string },
               priority: { type: :string, enum: %w[high medium low] },
               status: { type: :string, enum: %w[active read] },
-              generated_at: { type: :string, format: :'date-time', nullable: true }
+              generated_at: { type: :string, format: :'date-time', nullable: true },
+              subject: { '$ref' => '#/components/schemas/InsightSubject' }
+            }
+          },
+          InsightSubject: {
+            type: :object,
+            description: 'What the insight is about, for linking to it. Fields that do not apply to its type are null or empty.',
+            required: %w[account_id categories start_date end_date],
+            properties: {
+              account_id: { type: :string, format: :uuid, nullable: true },
+              categories: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string }
+                  }
+                }
+              },
+              start_date: { type: :string, format: :date, nullable: true },
+              end_date: { type: :string, format: :date, nullable: true }
             }
           },
           InsightCollection: {

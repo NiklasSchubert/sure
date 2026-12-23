@@ -53,7 +53,8 @@ class Api::V1::InsightsController < Api::V1::BaseController
         body: insight.body,
         priority: insight.priority,
         status: insight.status,
-        generated_at: insight.generated_at&.iso8601
+        generated_at: insight.generated_at&.iso8601,
+        subject: Insight::Subject.new(insight).as_json
       }
     end
 end
