@@ -11,6 +11,7 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
+import 'busy.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'recurring_cache.dart';
@@ -43,7 +44,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
   late final RecurringService _service = widget.service ?? RecurringService();
   late final RecurringCache _cache = widget.cache ?? RecurringCache();
 
-  List<Map<String, dynamic>> _rawSeries = const [];
+  // Null until a list was loaded, now or earlier
+  List<Map<String, dynamic>>? _rawSeries;
 
   // Counts loads and local changes, so that a load older than what is shown
   // can be told apart
@@ -53,6 +55,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
   bool _isLoading = true;
   bool _isOffline = false;
   bool _isBusy = false;
+  String? _changingId;
 
   @override
   void initState() {
@@ -117,7 +120,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
   Future<void> _replaceSeries(
     List<Map<String, dynamic>> Function(List<Map<String, dynamic>>) change,
   ) {
-    return _show(change(_rawSeries), step: ++_step);
+    return _show(change(_rawSeries ?? const []), step: ++_step);
   }
 
   Future<void> _show(List<Map<String, dynamic>> series, {required int step}) {
@@ -127,26 +130,39 @@ class _RecurringScreenState extends State<RecurringScreen> {
     return _cacheWrites = _cacheWrites.then((_) => _cache.save(series));
   }
 
-  Future<void> _runAction(Future<void> Function(String token) action) async {
+  Future<void> _changeSeries(
+    RecurringSeries series,
+    Future<void> Function(String token) action,
+  ) async {
     if (_isBusy || !mounted) return;
 
-    setState(() => _isBusy = true);
+    final strings = RecurringStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _isBusy = true;
+      _changingId = series.id;
+    });
     try {
       final token = await _accessToken();
       if (token == null) return;
       await action(token);
     } on ForkApiException catch (e) {
-      if (!mounted) return;
-      _showFailure(e, RecurringStrings.of(context).actionFailed);
+      final reason = e.isUnauthorized ? strings.signInAgain : strings.actionFailed;
+      messenger.showSnackBar(SnackBar(content: Text(reason)));
       // The change may have been made although its answer got lost
-      if (!e.isUnauthorized) await _refresh();
+      if (mounted && !e.isUnauthorized) await _refresh();
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) {
+        setState(() {
+          _isBusy = false;
+          _changingId = null;
+        });
+      }
     }
   }
 
   Future<void> _setStatus(RecurringSeries series, String status) {
-    return _runAction((token) async {
+    return _changeSeries(series, (token) async {
       final updated = await _service.setStatus(
         accessToken: token,
         id: series.id,
@@ -225,7 +241,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     );
     if (confirmed != true) return;
 
-    await _runAction((token) async {
+    await _changeSeries(series, (token) async {
       await _service.delete(accessToken: token, id: series.id);
       await _replaceSeries(
         (all) => all.where((s) => s['id'] != series.id).toList(),
@@ -236,9 +252,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = RecurringStrings.of(context);
-    final series = _rawSeries.map(RecurringSeries.fromJson).toList();
+    final rawSeries = _rawSeries;
+    final series = [...?rawSeries?.map(RecurringSeries.fromJson)];
     final overview = RecurringOverview.from(series, widget.clock());
-    final actionsEnabled = !_isOffline && !_isBusy;
+    final hasList = rawSeries != null;
+    final actionsEnabled = hasList && !_isOffline && !_isBusy;
     final hasActive = overview.overdue.isNotEmpty ||
         overview.nextSevenDays.isNotEmpty ||
         overview.later.isNotEmpty;
@@ -246,12 +264,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
     _SeriesRow row(RecurringSeries s) => _SeriesRow(
           series: s,
           actionsEnabled: actionsEnabled,
+          isChanging: _changingId == s.id,
           onEdit: () => _edit(s),
           onPauseOrResume: () => _setStatus(s, s.isActive ? 'inactive' : 'active'),
           onDelete: () => _delete(s),
         );
-
-    final showsSpinner = _isLoading && _rawSeries.isEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -260,7 +277,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
           PopupMenuButton<bool>(
             icon: const Icon(Icons.add),
             tooltip: strings.add,
-            enabled: actionsEnabled && !showsSpinner,
+            enabled: actionsEnabled,
             onSelected: (isIncome) => _create(isIncome: isIncome),
             itemBuilder: (_) => [
               PopupMenuItem(value: false, child: Text(strings.newBill)),
@@ -269,32 +286,54 @@ class _RecurringScreenState extends State<RecurringScreen> {
           ),
         ],
       ),
-      body: showsSpinner
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
-                children: [
-                  if (_isOffline) const _OfflineHint(),
-                  _DueHeader(centsByCurrency: overview.dueNext30DaysCentsByCurrency),
-                  if (!hasActive)
-                    Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Center(child: Text(strings.noRecurring)),
-                    ),
-                  _Section(title: strings.overdue, rows: overview.overdue.map(row)),
-                  _Section(title: strings.nextSevenDays, rows: overview.nextSevenDays.map(row)),
-                  _Section(title: strings.later, rows: overview.later.map(row)),
-                  if (overview.dormant.isNotEmpty)
-                    ExpansionTile(
-                      title: Text(strings.pausedSeries(overview.dormant.length)),
-                      children: overview.dormant.map(row).toList(),
-                    ),
-                ],
-              ),
+      body: hasList ? _list(strings, overview, row, hasActive: hasActive) : _unloaded(strings),
+    );
+  }
+
+  Widget _unloaded(RecurringStrings strings) {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    return LoadFailedView(
+      message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
+      onRetry: _refresh,
+    );
+  }
+
+  Widget _list(
+    RecurringStrings strings,
+    RecurringOverview overview,
+    Widget Function(RecurringSeries series) row, {
+    required bool hasActive,
+  }) {
+    return Column(
+      children: [
+        if (_isBusy || _isLoading) const LinearProgressIndicator(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
+              children: [
+                if (_isOffline) const _OfflineHint(),
+                _DueHeader(centsByCurrency: overview.dueNext30DaysCentsByCurrency),
+                if (!hasActive)
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Center(child: Text(strings.noRecurring)),
+                  ),
+                _Section(title: strings.overdue, rows: overview.overdue.map(row)),
+                _Section(title: strings.nextSevenDays, rows: overview.nextSevenDays.map(row)),
+                _Section(title: strings.later, rows: overview.later.map(row)),
+                if (overview.dormant.isNotEmpty)
+                  ExpansionTile(
+                    title: Text(strings.pausedSeries(overview.dormant.length)),
+                    children: overview.dormant.map(row).toList(),
+                  ),
+              ],
             ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -404,6 +443,7 @@ enum _RowAction { edit, pauseOrResume, delete }
 class _SeriesRow extends StatelessWidget {
   final RecurringSeries series;
   final bool actionsEnabled;
+  final bool isChanging;
   final VoidCallback onEdit;
   final VoidCallback onPauseOrResume;
   final VoidCallback onDelete;
@@ -411,6 +451,7 @@ class _SeriesRow extends StatelessWidget {
   const _SeriesRow({
     required this.series,
     required this.actionsEnabled,
+    required this.isChanging,
     required this.onEdit,
     required this.onPauseOrResume,
     required this.onDelete,
@@ -482,6 +523,7 @@ class _SeriesRow extends StatelessWidget {
           ),
           PopupMenuButton<_RowAction>(
             enabled: actionsEnabled,
+            icon: isChanging ? const BusySpinner() : null,
             onSelected: (action) => switch (action) {
               _RowAction.edit => onEdit(),
               _RowAction.pauseOrResume => onPauseOrResume(),

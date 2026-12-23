@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/recurring_cache.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
@@ -19,6 +20,8 @@ import 'package:sure_mobile/providers/categories_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../support/feedback.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 
@@ -121,6 +124,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  http.Response listAnswer() =>
+      http.Response(jsonEncode({'recurring_transactions': serverList}), 200, headers: _jsonHeaders);
+
   testWidgets('groups active series and sums what is due in 30 days', (tester) async {
     await pumpScreen(tester, serverClient());
 
@@ -194,6 +200,76 @@ void main() {
 
     expect(sentStatuses, ['inactive', 'active']);
     expect(find.text('Paused (1)'), findsOneWidget);
+  });
+
+  group('while a pause is on its way', () {
+    late Completer<http.Response> answer;
+
+    Future<void> pauseGym(WidgetTester tester) async {
+      answer = Completer();
+      var patches = 0;
+      await pumpScreen(
+        tester,
+        MockClient((request) {
+          if (request.method == 'GET') return Future.value(listAnswer());
+          patches++;
+          expect(patches, 1);
+          return answer.future;
+        }),
+      );
+      await tester.tap(find.descendant(
+        of: find.widgetWithText(ListTile, 'Gym'),
+        matching: find.byTooltip('Show menu'),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pause'));
+      await pumpAnimations(tester);
+    }
+
+    testWidgets('its row shows that, and the list what became of it', (tester) async {
+      await pauseGym(tester);
+      expect(spinnerIn<ListTile>('Gym'), findsOneWidget);
+      expect(find.byType(BusySpinner), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      answer.complete(http.Response('{"error":"unprocessable_entity"}', 422));
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+      expect(find.text('Could not update the recurring transaction'), findsOneWidget);
+    });
+
+    testWidgets('the user can leave and is told when it failed', (tester) async {
+      await pauseGym(tester);
+      await leaveScreen(tester);
+      answer.complete(http.Response('{"error":"unprocessable_entity"}', 422));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not update the recurring transaction'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a failed first load is no empty list and can be tried again', (tester) async {
+    Future<http.Response> Function(http.Request request) answer =
+        (_) async => http.Response('{}', 500);
+    await pumpScreen(tester, MockClient((request) => answer(request)));
+    expect(find.text('Nothing due'), findsNothing);
+    expect(find.widgetWithText(LoadFailedView, 'Could not load recurring transactions'), findsOneWidget);
+
+    answer = (_) async => throw http.ClientException('offline');
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('You are offline and no recurring transactions have been loaded yet'),
+      findsOneWidget,
+    );
+
+    final list = Completer<http.Response>();
+    answer = (_) => list.future;
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(spinnerIn<OutlinedButton>('Try Again'), findsOneWidget);
+    list.complete(listAnswer());
+    await tester.pumpAndSettle();
+    expect(find.text('Gym'), findsOneWidget);
   });
 
   testWidgets('opens offline from the last loaded list with actions disabled', (tester) async {

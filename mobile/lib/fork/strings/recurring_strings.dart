@@ -36,6 +36,10 @@ class RecurringStrings extends FeatureStrings {
         en: 'Offline, showing the last loaded list',
         de: 'Offline, zuletzt geladene Liste',
       );
+  String get offlineWithoutList => text(
+        en: 'You are offline and no recurring transactions have been loaded yet',
+        de: 'Du bist offline und es wurden noch keine wiederkehrenden Transaktionen geladen',
+      );
   String get loadFailed => text(
         en: 'Could not load recurring transactions',
         de: 'Wiederkehrende Transaktionen konnten nicht geladen werden',
