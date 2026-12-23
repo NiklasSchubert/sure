@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/busy.dart';
 import '../fork/device_locale.dart';
 import '../fork/downloaded_accounts.dart';
 import '../fork/minor_units.dart';
 import '../fork/not_downloaded_view.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../models/account.dart';
@@ -32,7 +34,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Account? _selectedAccount;
   DateTime _currentMonth = DateTime.now();
   Map<String, double> _dailyChanges = {};
-  bool _isLoading = false;
+  // fork: from the start, so that nothing passes for an empty month
+  bool _isLoading = true;
+  String? _loadError;
   String _accountType = 'asset'; // 'asset' or 'liability'
   DateTime? _selectedDate; // Track selected date for tap interaction
   List<Transaction> _transactions = []; // Store transactions for filtering
@@ -46,6 +50,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _loadInitialData() async {
+    if (!mounted) return;
     final accountsProvider = context.read<AccountsProvider>();
     final authProvider = context.read<AuthProvider>();
 
@@ -58,12 +63,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
       );
     }
 
+    if (!mounted) return;
+    if (accountsProvider.accounts.isEmpty) {
+      final error = accountsProvider.errorMessage;
+      final isRefused = error == 'unauthorized';
+      if (isRefused) await authProvider.signOutIfRefused();
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadError = isRefused ? 'Failed to fetch accounts' : error;
+      });
+      return;
+    }
+
     if (accountsProvider.accounts.isNotEmpty) {
       // Select first account of the selected type
       final filteredAccounts = _getFilteredAccounts(accountsProvider.accounts);
       setState(() {
         _selectedAccount =
             filteredAccounts.isNotEmpty ? filteredAccounts.first : null;
+        _isLoading = _selectedAccount != null;
+        _loadError = null;
       });
       if (_selectedAccount != null) {
         await _loadTransactionsForAccount();
@@ -412,6 +432,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       _transactions = [];
                       _selectedDate =
                           null; // Clear selection when changing account type
+                      // fork: an older load is about the other type
+                      _isLoading = false;
                     });
                     if (_selectedAccount != null) {
                       _loadTransactionsForAccount();
@@ -537,23 +559,35 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
           // Calendar
           Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _isNotDownloaded
-                    ? SingleChildScrollView(
-                        padding: EdgeInsets.zero.aboveSystemBar(context),
-                        child: Center(
-                          child: NotDownloadedView(
-                            isOpening: false,
-                            onLoad: _loadTransactionsForAccount,
-                          ),
-                        ),
-                      )
-                    : _buildCalendar(colorScheme, hideAmounts),
+            child: _buildContent(colorScheme, hideAmounts),
           ),
         ],
       ),
     );
+  }
+
+  Widget _buildContent(ColorScheme colorScheme, bool hideAmounts) {
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
+
+    final loadError = _loadError;
+    if (loadError != null) {
+      return LoadFailedView(
+        message: translated(context, loadError),
+        onRetry: _loadInitialData,
+      );
+    }
+    if (_isNotDownloaded) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.zero.aboveSystemBar(context),
+        child: Center(
+          child: NotDownloadedView(
+            isOpening: false,
+            onLoad: _loadTransactionsForAccount,
+          ),
+        ),
+      );
+    }
+    return _buildCalendar(colorScheme, hideAmounts);
   }
 
   Widget _buildCalendar(ColorScheme colorScheme, bool hideAmounts) {
