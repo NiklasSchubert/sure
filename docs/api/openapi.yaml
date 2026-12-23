@@ -15401,6 +15401,76 @@ paths:
               properties:
                 undo_token:
                   type: string
+  "/api/v1/transactions/{transaction_id}/reporting":
+    parameters:
+    - name: transaction_id
+      in: path
+      required: true
+      description: Transaction ID
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: Exclude a transaction or mark it as one-time
+      tags:
+      - Transactions
+      security:
+      - apiKeyAuth: []
+      description: Sets how budgets and reports treat the transaction. Pass one or
+        both fields; one left out stays as it is. On a booked transaction a change
+        is kept when the account syncs with its bank; on a pending one it can be lost
+        once the bank books it. Needs full control over the account. Returns the transaction.
+      parameters: []
+      responses:
+        '200':
+          description: transaction updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Transaction"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope, or no full control over the account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transaction not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: error is split_parent for excluded on a split transaction,
+            split_child for one_time on a part of a split, or validation_failed when
+            no field is given or one is not a boolean
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                excluded:
+                  type: boolean
+                  description: Whether to leave the transaction out of budgets and
+                    reports. Not available for a transaction that has been split.
+                one_time:
+                  type: boolean
+                  description: true sets the kind to one_time, whatever it was. false
+                    makes a one-time transaction standard and leaves every other kind
+                    alone. Not available for a part of a split.
+        required: true
   "/api/v1/transactions":
     get:
       summary: List transactions

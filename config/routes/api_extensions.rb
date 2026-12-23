@@ -62,6 +62,7 @@ resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
   resource :pending_duplicate, only: [ :show, :create, :destroy ]
+  resource :reporting, only: :update, controller: "transaction_reporting"
 end
 
 resources :valuations, only: :destroy, controller: "valuation_deletions"
