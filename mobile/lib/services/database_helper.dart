@@ -446,6 +446,74 @@ class DatabaseHelper {
     );
   }
 
+  /// fork: writes the rows [merge] makes of the cached ones with [serverIds],
+  /// so that nothing can change them in between.
+  Future<void> mergeTransactions({
+    required Set<String> serverIds,
+    required List<Map<String, dynamic>> Function(
+            List<Map<String, dynamic>> cached)
+        merge,
+  }) async {
+    if (serverIds.isEmpty) return;
+    if (_useInMemoryStore) {
+      _ensureWebStoreReady();
+      final cached = _memoryTransactions.values
+          .where((transaction) => serverIds.contains(transaction['server_id']))
+          .toList();
+      for (final transaction in merge(cached)) {
+        _memoryTransactions[transaction['local_id'] as String] = transaction;
+      }
+      return;
+    }
+    final db = await database;
+    await db.transaction((txn) async {
+      final cached = await txn.query(
+        'transactions',
+        where: 'server_id IN (${List.filled(serverIds.length, '?').join(', ')})',
+        whereArgs: [...serverIds],
+        orderBy: 'rowid',
+      );
+      final written = merge(cached);
+      if (written.isEmpty) return;
+
+      final cachedLocalIds = {for (final row in cached) row['local_id']};
+      final batch = txn.batch();
+      for (final transaction in written) {
+        final localId = transaction['local_id'];
+        if (cachedLocalIds.contains(localId)) {
+          batch.update(
+            'transactions',
+            transaction,
+            where: 'local_id = ?',
+            whereArgs: [localId],
+          );
+        } else {
+          batch.insert('transactions', transaction);
+        }
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
+  /// fork: deletes the transactions with any of these [values] in one go.
+  Future<void> deleteTransactionsWhere(
+      String column, Iterable<String> values) async {
+    if (values.isEmpty) return;
+    if (_useInMemoryStore) {
+      _ensureWebStoreReady();
+      final outdated = values.toSet();
+      _memoryTransactions
+          .removeWhere((_, transaction) => outdated.contains(transaction[column]));
+      return;
+    }
+    final db = await database;
+    final batch = db.batch();
+    for (final value in values) {
+      batch.delete('transactions', where: '$column = ?', whereArgs: [value]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> clearTransactions() async {
     if (_useInMemoryStore) {
       _ensureWebStoreReady();

@@ -4,7 +4,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common/src/factory.dart';
 
 /// The app's local database without the plugin. It answers only the
-/// `column = ?` queries of DatabaseHelper. The app keeps the first database it
+/// `column = ?` and `column IN (?, …)` queries of DatabaseHelper. The app keeps the first database it
 /// opens, so all tests of a file share [instance].
 class FakeSqflite implements SqfliteDatabaseFactory, Database {
   static final instance = FakeSqflite._();
@@ -15,10 +15,14 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     if (databaseFactoryOrNull == null) databaseFactory = instance;
     instance.transactions = [];
     instance.accounts = [];
+    instance.trips = 0;
   }
 
   List<Map<String, Object?>> transactions = [];
   List<Map<String, Object?>> accounts = [];
+
+  /// How often rows were read or written, a batch being one time.
+  int trips = 0;
 
   @override
   Future<String> getDatabasesPath() async => '/databases';
@@ -28,7 +32,8 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
 
   static bool _matches(Map<String, Object?> row, String? where, List<Object?>? whereArgs) {
     if (where == null) return true;
-    return row[where.split(' ').first] == whereArgs?.single;
+    final value = row[where.split(' ').first];
+    return where.contains(' IN ') ? whereArgs!.contains(value) : value == whereArgs?.single;
   }
 
   @override
@@ -44,6 +49,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     int? limit,
     int? offset,
   }) async {
+    trips++;
     if (table != 'transactions') return accounts;
     return [
       for (final row in transactions)
@@ -58,6 +64,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     String? nullColumnHack,
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
+    trips++;
     if (table != 'transactions') {
       accounts = [...accounts.where((row) => row['id'] != values['id']), values];
       return 1;
@@ -77,6 +84,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     List<Object?>? whereArgs,
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
+    trips++;
     transactions = [
       for (final row in transactions)
         if (_matches(row, where, whereArgs)) {...row, ...values} else row,
@@ -86,6 +94,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
 
   @override
   Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) async {
+    trips++;
     if (table != 'transactions') {
       accounts = [];
       return 1;
@@ -101,12 +110,43 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   Batch batch() => _FakeBatch(this);
 
   @override
+  Future<T> transaction<T>(Future<T> Function(Transaction txn) action, {bool? exclusive}) =>
+      action(_FakeTransaction(this));
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// Inserts at once instead of on commit.
+class _FakeTransaction implements Transaction {
+  final FakeSqflite _database;
+
+  _FakeTransaction(this._database);
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) =>
+      _database.query(table, where: where, whereArgs: whereArgs);
+
+  @override
+  Batch batch() => _FakeBatch(_database);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeBatch implements Batch {
   final FakeSqflite _database;
+  final _operations = <Future<void> Function()>[];
 
   _FakeBatch(this._database);
 
@@ -117,11 +157,31 @@ class _FakeBatch implements Batch {
     String? nullColumnHack,
     ConflictAlgorithm? conflictAlgorithm,
   }) =>
-      _database.insert(table, values);
+      _operations.add(() => _database.insert(table, values));
 
   @override
-  Future<List<Object?>> commit({bool? exclusive, bool? noResult, bool? continueOnError}) async =>
-      const [];
+  void update(
+    String table,
+    Map<String, Object?> values, {
+    String? where,
+    List<Object?>? whereArgs,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) =>
+      _operations.add(() => _database.update(table, values, where: where, whereArgs: whereArgs));
+
+  @override
+  void delete(String table, {String? where, List<Object?>? whereArgs}) =>
+      _operations.add(() => _database.delete(table, where: where, whereArgs: whereArgs));
+
+  @override
+  Future<List<Object?>> commit({bool? exclusive, bool? noResult, bool? continueOnError}) async {
+    final tripsBefore = _database.trips;
+    for (final operation in _operations) {
+      await operation();
+    }
+    _database.trips = tripsBefore + 1;
+    return const [];
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

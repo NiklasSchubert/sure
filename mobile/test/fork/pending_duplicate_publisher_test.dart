@@ -21,7 +21,8 @@ class _FakeStorage implements OfflineStorageService {
       ];
 
   @override
-  Future<void> deleteTransaction(String localId) async => rows.remove(localId);
+  Future<void> deleteTransactions(Iterable<String> localIds) async =>
+      localIds.toList().forEach(rows.remove);
 
   @override
   Future<void> deleteTransactionByServerId(String serverId) async {

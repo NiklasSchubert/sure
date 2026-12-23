@@ -1,4 +1,5 @@
 import 'package:uuid/uuid.dart';
+import '../fork/server_rows.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
 import '../models/account.dart';
@@ -137,6 +138,12 @@ class OfflineStorageService {
     await _dbHelper.deleteTransactionByServerId(serverId);
   }
 
+  Future<void> deleteTransactions(Iterable<String> localIds) =>
+      _dbHelper.deleteTransactionsWhere('local_id', localIds);
+
+  Future<void> deleteTransactionsByServerIds(Iterable<String> serverIds) =>
+      _dbHelper.deleteTransactionsWhere('server_id', serverIds);
+
   /// Mark a transaction for pending deletion (offline delete)
   Future<void> markTransactionForDeletion(String serverId) async {
     _log.info('OfflineStorage', 'Marking transaction for pending deletion');
@@ -200,113 +207,46 @@ class OfflineStorageService {
     return false;
   }
 
-  Future<void> syncTransactionsFromServer(
-      List<Transaction> serverTransactions) async {
-    _log.info('OfflineStorage',
-        'syncTransactionsFromServer called with ${serverTransactions.length} transactions from server');
-
-    // Use upsert logic instead of clear + insert to preserve recently uploaded transactions
-    _log.info('OfflineStorage',
-        'Upserting all transactions from server (preserving pending/failed)');
-
-    int upsertedCount = 0;
-    int emptyAccountIdCount = 0;
-    for (final transaction in serverTransactions) {
-      if (transaction.id != null) {
-        if (transaction.accountId.isEmpty) {
-          emptyAccountIdCount++;
-        }
-        await upsertTransactionFromServer(transaction);
-        upsertedCount++;
-      }
-    }
-
-    _log.info(
-        'OfflineStorage', 'Upserted $upsertedCount transactions from server');
-    if (emptyAccountIdCount > 0) {
-      _log.error('OfflineStorage',
-          'WARNING: $emptyAccountIdCount transactions had EMPTY accountId!');
-    }
-  }
-
   Future<void> upsertTransactionFromServer(
     Transaction transaction, {
     String? accountId,
+  }) =>
+      upsertTransactionsFromServer([transaction], accountId: accountId);
+
+  // fork: few enough per database transaction that a read or a write of the
+  // user gets its turn in between, and within SQLite's limit of variables
+  static const _rowsPerWrite = 500;
+
+  /// [accountId] stands in where the server names no account. Stops early once
+  /// [isAbandoned].
+  Future<void> upsertTransactionsFromServer(
+    List<Transaction> serverTransactions, {
+    String? accountId,
+    bool Function()? isAbandoned,
   }) async {
-    if (transaction.id == null) {
-      _log.warning('OfflineStorage', 'Skipping transaction with null ID');
-      return;
-    }
-
-    // If accountId is provided and transaction.accountId is empty, use the provided one
-    final effectiveAccountId =
-        transaction.accountId.isEmpty && accountId != null
-            ? accountId
-            : transaction.accountId;
-
-    // Log if transaction has empty accountId
-    if (transaction.accountId.isEmpty) {
-      final fallbackApplied = accountId != null && accountId.isNotEmpty;
+    final withoutAccount =
+        serverTransactions.where((t) => t.accountId.isEmpty).length;
+    if (withoutAccount > 0) {
       _log.warning(
         'OfflineStorage',
-        'Transaction has empty accountId from server; fallbackApplied=$fallbackApplied',
+        '$withoutAccount transactions have an empty accountId from server; fallbackGiven=${accountId != null}',
       );
     }
 
-    // Check if we already have this transaction
-    final existing = await getTransactionByServerId(transaction.id!);
-
-    if (existing != null) {
-      // Update existing transaction, preserving its accountId if effectiveAccountId is empty
-      final finalAccountId =
-          effectiveAccountId.isEmpty ? existing.accountId : effectiveAccountId;
-
-      if (finalAccountId.isEmpty) {
-        _log.error(
-          'OfflineStorage',
-          'CRITICAL: Updating transaction with EMPTY accountId; operation=update fallbackApplied=false existingAccountIdPresent=false',
-        );
-      }
-
-      final updated = existing.mergeServerTransaction(
-        transaction,
-        accountId: finalAccountId,
+    for (var start = 0;
+        start < serverTransactions.length;
+        start += _rowsPerWrite) {
+      if (isAbandoned?.call() ?? false) return;
+      final chunk = serverTransactions.skip(start).take(_rowsPerWrite).toList();
+      await _dbHelper.mergeTransactions(
+        serverIds: chunk.map((t) => t.id).nonNulls.toSet(),
+        merge: (cached) => rowsToWrite(
+          chunk,
+          cached: cached,
+          accountId: accountId,
+          newLocalId: _uuid.v4,
+        ),
       );
-      await _dbHelper.updateTransaction(
-          existing.localId, updated.toDatabaseMap());
-    } else {
-      // Insert new transaction
-      if (effectiveAccountId.isEmpty) {
-        _log.error(
-          'OfflineStorage',
-          'CRITICAL: Inserting transaction with EMPTY accountId; operation=insert fallbackApplied=false',
-        );
-      }
-
-      final offlineTransaction = OfflineTransaction(
-        id: transaction.id,
-        localId: _uuid.v4(),
-        accountId: effectiveAccountId,
-        name: transaction.name,
-        date: transaction.date,
-        amount: transaction.amount,
-        currency: transaction.currency,
-        nature: transaction.nature,
-        notes: transaction.notes,
-        categoryId: transaction.categoryId,
-        categoryName: transaction.categoryName,
-        merchantId: transaction.merchantId,
-        merchantName: transaction.merchantName,
-        tagIds: transaction.tagIds,
-        tagNames: transaction.tagNames,
-        amountDecimal: transaction.amountDecimal,
-        kind: transaction.kind,
-        excluded: transaction.excluded,
-        splitParent: transaction.splitParent,
-        splitChild: transaction.splitChild,
-        syncStatus: SyncStatus.synced,
-      );
-      await _dbHelper.insertTransaction(offlineTransaction.toDatabaseMap());
     }
   }
 

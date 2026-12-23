@@ -447,30 +447,11 @@ class SyncService with ChangeNotifier {
 
       // Update local cache with server data
       _log.info('SyncService', '========== UPDATING LOCAL CACHE ==========');
-      if (accountId == null) {
-        _log.info('SyncService', 'Full sync - upserting all transactions');
-        await _offlineStorage.syncTransactionsFromServer(allTransactions);
-      } else {
-        _log.info(
-          'SyncService',
-          'Partial sync - upserting ${allTransactions.length} transactions',
-        );
-        // Partial sync - upsert transactions
-        int upsertCount = 0;
-        for (final transaction in allTransactions) {
-          await _offlineStorage.upsertTransactionFromServer(
-            transaction,
-            accountId: accountId,
-          );
-          upsertCount++;
-          if (upsertCount % 50 == 0) {
-            _log.info('SyncService',
-                'Upserted $upsertCount/${allTransactions.length} transactions');
-          }
-        }
-        _log.info(
-            'SyncService', 'Completed upserting $upsertCount transactions');
-      }
+      await _offlineStorage.upsertTransactionsFromServer(
+        allTransactions,
+        accountId: accountId,
+        isAbandoned: () => session.isOver,
+      );
 
       final prunedCount = await pruneStaleTransactions(
         _offlineStorage,

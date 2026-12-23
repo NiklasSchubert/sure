@@ -234,9 +234,7 @@ Future<int> pruneStaleTransactions(
   DatabaseHelper? database,
 }) async {
   if (_isForEmptiedCache(snapshot)) {
-    for (final id in snapshot.serverIds) {
-      await storage.deleteTransactionByServerId(id);
-    }
+    await storage.deleteTransactionsByServerIds(snapshot.serverIds);
     return snapshot.serverIds.length;
   }
   await _restoreChanges(storage, snapshot, database);
@@ -248,8 +246,6 @@ Future<int> pruneStaleTransactions(
     cached.where((transaction) => !_changedSince(snapshot, transaction.id)),
     snapshot,
   );
-  for (final localId in staleLocalIds) {
-    await storage.deleteTransaction(localId);
-  }
+  await storage.deleteTransactions(staleLocalIds);
   return staleLocalIds.length;
 }
