@@ -170,18 +170,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       return true;
     } on ForkApiException catch (e) {
       if (mounted) setState(() => _isBusy = false);
-      if (_mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         _publisher.expect(expected);
         unawaited(_load(token));
       }
       rethrow;
     }
-  }
-
-  // No answer, a gateway's error or an unreadable body
-  static bool _mayHaveSucceeded(ForkApiException error) {
-    final statusCode = error.statusCode;
-    return statusCode == null || statusCode < 300 || statusCode >= 500;
   }
 
   Future<void> _changeFromList(

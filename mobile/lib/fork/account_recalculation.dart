@@ -8,7 +8,6 @@ import 'package:provider/provider.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
-import 'recurring_service.dart';
 import 'session.dart';
 
 /// The server's background job that updates an account's balances and holdings.
@@ -165,7 +164,7 @@ class AccountRecalculations extends ChangeNotifier {
       follow(isConfirmed: true);
       return answer;
     } on ForkApiException catch (e) {
-      if (!RecurringService.mayHaveSucceeded(e)) rethrow;
+      if (!e.mayHaveSucceeded) rethrow;
       follow(isConfirmed: false);
       throw const UnconfirmedWriteException();
     }
@@ -285,7 +284,7 @@ class AccountRecalculations extends ChangeNotifier {
 
         note(await _service.start(accessToken: accessToken, accountId: accountId));
       } on ForkApiException catch (e) {
-        if (!RecurringService.mayHaveSucceeded(e)) return false;
+        if (!e.mayHaveSucceeded) return false;
       }
     }
     return false;

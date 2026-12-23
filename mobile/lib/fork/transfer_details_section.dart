@@ -14,7 +14,6 @@ import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'minor_units.dart';
-import 'recurring_service.dart';
 import 'strings/tag_strings.dart';
 import 'strings/transfer_strings.dart';
 import 'transfer_edit_sheet.dart';
@@ -234,7 +233,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
         await _publishRemoval(around, accessToken);
         return strings.alreadyGone;
       }
-      if (RecurringService.mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         await around.publisher.publishUnanswered(accessToken: accessToken);
         return strings.maybeUpdated;
       }

@@ -7,7 +7,6 @@ import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
-import 'recurring_service.dart';
 import 'strings/transaction_edit_strings.dart';
 import 'transaction_edit_publisher.dart';
 import 'transaction_edit_service.dart';
@@ -123,7 +122,7 @@ class TransactionEditSaver {
       await publisher.publish(accessToken: accessToken, before: transaction, saved: saved);
       return _succeed();
     } on ForkApiException catch (e) {
-      if (RecurringService.mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         return _checkOutcome(
           accessToken: accessToken,
           transaction: transaction,

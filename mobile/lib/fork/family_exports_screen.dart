@@ -11,7 +11,6 @@ import 'device_locale.dart';
 import 'family_export.dart';
 import 'import_export_widgets.dart';
 import 'phone_files.dart';
-import 'recurring_service.dart';
 import 'strings/family_export_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -113,7 +112,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     try {
       if (token != null) await action(token, strings);
     } on ForkApiException catch (e) {
-      final isUncertain = RecurringService.mayHaveSucceeded(e);
+      final isUncertain = e.mayHaveSucceeded;
       showMessage(isUncertain ? strings.noAnswer : strings.failure(e));
       if (mounted) unawaited(_load(token!));
     } finally {

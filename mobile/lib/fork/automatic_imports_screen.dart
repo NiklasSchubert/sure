@@ -16,7 +16,6 @@ import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'phone_files.dart';
 import 'open_link.dart';
-import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -193,7 +192,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
   ) async {
     final refusal = strings.refusal(error);
     if (refusal == null) {
-      final isUncertain = RecurringService.mayHaveSucceeded(error);
+      final isUncertain = error.mayHaveSucceeded;
       showMessage(isUncertain ? strings.uploadUncertain : strings.failure(error));
       return null;
     }

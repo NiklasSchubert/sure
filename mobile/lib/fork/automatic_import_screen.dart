@@ -12,7 +12,6 @@ import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'import_preview_view.dart';
 import 'open_link.dart';
-import 'recurring_service.dart';
 import 'strings/automatic_import_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -117,7 +116,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       // Even when the user leaves meanwhile, it was asked for
       if (token != null) await widget.follower.publish(accessToken: token, id: widget.id);
     } on ForkApiException catch (e) {
-      final isUncertain = RecurringService.mayHaveSucceeded(e);
+      final isUncertain = e.mayHaveSucceeded;
       showMessage(isUncertain ? strings.publishUncertain : strings.failure(e));
       if (mounted && !isUncertain) unawaited(_load());
     } finally {
@@ -146,7 +145,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     } on ForkApiException catch (e) {
       // Gone already, as after an earlier try whose answer got lost
       if (e.errorCode == 'record_not_found') return _leave();
-      showMessage(RecurringService.mayHaveSucceeded(e) ? strings.noAnswer : strings.failure(e));
+      showMessage(e.mayHaveSucceeded ? strings.noAnswer : strings.failure(e));
       if (mounted) unawaited(_load());
     } finally {
       if (mounted) setState(() => _isBusy = _isDiscarding = false);

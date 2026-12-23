@@ -155,17 +155,11 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       return true;
     } on ForkApiException catch (e) {
       if (mounted) setState(() => _isBusy = false);
-      if (_mayHaveSucceeded(e)) _publisher.expect(expected);
+      if (e.mayHaveSucceeded) _publisher.expect(expected);
       // A refusal can also mean that the list is outdated
       if (!e.isUnauthorized) unawaited(_load(token));
       rethrow;
     }
-  }
-
-  // No answer, a gateway's error or an unreadable body
-  static bool _mayHaveSucceeded(ForkApiException error) {
-    final statusCode = error.statusCode;
-    return statusCode == null || statusCode < 300 || statusCode >= 500;
   }
 
   Future<void> _changeFromList(

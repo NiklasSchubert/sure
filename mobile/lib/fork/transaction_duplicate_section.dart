@@ -14,7 +14,6 @@ import 'api/fork_api_client.dart';
 import 'pending_duplicate_publisher.dart';
 import 'pending_duplicate_service.dart';
 import 'pending_duplicate_sheet.dart';
-import 'recurring_service.dart';
 import 'strings/pending_duplicate_strings.dart';
 import 'transaction_meta_store.dart';
 
@@ -282,7 +281,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     }
 
     final strings = around.strings;
-    if (RecurringService.mayHaveSucceeded(error)) {
+    if (error.mayHaveSucceeded) {
       _isMergeUnconfirmed = true;
       final stillExists = await _reloadSuggestion(around, accessToken, isAfterWrite: true);
       if (stillExists) around.say(strings.mergeFailed);
@@ -321,7 +320,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     if (error.errorCode == 'no_suggestion') return true;
 
     final strings = around.strings;
-    if (RecurringService.mayHaveSucceeded(error)) {
+    if (error.mayHaveSucceeded) {
       final stillExists = await _reloadSuggestion(around, accessToken, isAfterWrite: true);
       if (!stillExists) return false;
       final isDismissed = !_meta.possibleDuplicate;

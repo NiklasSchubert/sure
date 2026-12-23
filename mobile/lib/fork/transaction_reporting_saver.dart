@@ -9,7 +9,6 @@ import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import 'api/fork_api_client.dart';
-import 'recurring_service.dart';
 import 'strings/transaction_reporting_strings.dart';
 import 'transaction_edit_publisher.dart';
 import 'transaction_edit_service.dart';
@@ -95,7 +94,7 @@ class TransactionReportingSaver {
       await _publish(saved, token: token, id: id, before: before);
       return (current: saved, failure: null);
     } on ForkApiException catch (e) {
-      if (RecurringService.mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         return _checkOutcome(changed, isOn, token: token, id: id, before: before);
       }
       final isOutdated = e.statusCode == 404 || e.statusCode == 422;

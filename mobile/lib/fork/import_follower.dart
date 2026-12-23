@@ -14,7 +14,6 @@ import 'bills_payment_publisher.dart';
 import 'budget_widget_refresh.dart';
 import 'category_change_publisher.dart';
 import 'category_edit_service.dart';
-import 'recurring_service.dart';
 import 'session.dart';
 import 'tag_change_publisher.dart';
 
@@ -139,7 +138,7 @@ class ImportFollower extends ChangeNotifier {
       final published = await _service.publish(accessToken: accessToken, id: id);
       follow(accessToken: accessToken, import: published);
     } on ForkApiException catch (e) {
-      if (!RecurringService.mayHaveSucceeded(e)) rethrow;
+      if (!e.mayHaveSucceeded) rethrow;
       final import = await _tryToFetch(accessToken, id);
       final hasArrived =
           import?.status == ImportStatus.importing || import?.status == ImportStatus.complete;

@@ -40,6 +40,13 @@ class ForkApiException implements Exception {
   bool get isUnauthorized => statusCode == 401;
   bool get isNetworkError => statusCode == null;
 
+  /// Whether a write that failed like this may have been carried out: it got
+  /// no answer, a server or proxy gave up on it, or the answer is unreadable.
+  bool get mayHaveSucceeded {
+    final status = statusCode;
+    return status == null || status >= 500 || (status >= 200 && status < 300);
+  }
+
   static final _codePattern = RegExp(r'^[a-z0-9_]+$');
 
   static Object? _tryDecode(http.Response response) {

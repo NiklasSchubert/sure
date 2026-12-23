@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:sure_mobile/fork/account_recalculation.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
-import 'package:sure_mobile/fork/recurring_service.dart';
 import 'package:sure_mobile/fork/transfer_publisher.dart';
 import 'package:sure_mobile/fork/transfer_service.dart';
 import 'package:sure_mobile/models/account.dart';
@@ -172,7 +171,7 @@ class RecordingRecalculations extends ChangeNotifier implements AccountRecalcula
       followed.add(accountIds);
       return answer;
     } on ForkApiException catch (e) {
-      if (!RecurringService.mayHaveSucceeded(e)) rethrow;
+      if (!e.mayHaveSucceeded) rethrow;
       followed.add(accountIds);
       throw const UnconfirmedWriteException();
     }

@@ -373,7 +373,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
       try {
         created = await _service.findCreatedBill(accessToken: token, fields: unanswered);
       } on ForkApiException catch (e) {
-        final fallback = RecurringService.mayHaveSucceeded(e)
+        final fallback = e.mayHaveSucceeded
             ? strings.billMaybeSaved
             : _failureText(e, strings, fallback: strings.billSaveFailed);
         return (null, fallback);
@@ -394,7 +394,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
           : await _service.updateBill(accessToken: token, id: id, fields: fields);
       return (saved, null);
     } on ForkApiException catch (e) {
-      if (!RecurringService.mayHaveSucceeded(e)) {
+      if (!e.mayHaveSucceeded) {
         return (null, _failureText(e, strings, fallback: strings.billSaveFailed));
       }
       if (id == null) _unansweredCreate = fields;

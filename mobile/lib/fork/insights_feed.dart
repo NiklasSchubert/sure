@@ -8,7 +8,6 @@ import '../services/log_service.dart';
 import 'api/fork_api_client.dart';
 import 'insight.dart';
 import 'insights_service.dart';
-import 'recurring_service.dart';
 import 'session.dart';
 
 /// The insights the dashboard and the Insights screen share, so a change made
@@ -110,7 +109,7 @@ class InsightsFeed extends ChangeNotifier implements LocalData {
     try {
       await request();
     } on ForkApiException catch (e) {
-      if (RecurringService.mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         _isUpToDate = false;
         notifyListeners();
       }

@@ -25,7 +25,6 @@ import 'bills_suggestion.dart';
 import 'busy.dart';
 import 'minor_units.dart';
 import 'open_link.dart';
-import 'recurring_service.dart';
 import 'strings/bills_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -246,7 +245,7 @@ class _BillsScreenState extends State<BillsScreen> {
       try {
         answer = await request(token).whenComplete(() => _revision++);
       } on ForkApiException catch (e) {
-        final mayBeLinked = linksPayment && RecurringService.mayHaveSucceeded(e);
+        final mayBeLinked = linksPayment && e.mayHaveSucceeded;
         if (mayBeLinked) unawaited(_publishLinkedPayment(token));
         if (mounted) {
           await _recover(
@@ -279,7 +278,7 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   static String _reasonAfterLeaving(ForkApiException error, BillsStrings strings) {
-    if (RecurringService.mayHaveSucceeded(error)) return strings.outcomeUnknown;
+    if (error.mayHaveSucceeded) return strings.outcomeUnknown;
     if (error.isUnauthorized) return strings.signInAgain;
     return strings.paymentRefusal(error.errorCode) ?? error.message ?? strings.actionFailed;
   }
@@ -294,7 +293,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final strings = BillsStrings.of(context);
 
     // Trying again on the old list could do it twice
-    if (RecurringService.mayHaveSucceeded(error)) {
+    if (error.mayHaveSucceeded) {
       setState(() => _isUpToDate = false);
       final reload = await _refresh(token: token, isSilent: true);
       if (!mounted) return;

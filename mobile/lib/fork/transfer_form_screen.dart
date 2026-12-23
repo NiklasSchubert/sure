@@ -16,7 +16,6 @@ import 'amount_input.dart';
 import 'minor_units.dart';
 import 'api/fork_api_client.dart';
 import 'recurring_form_fields.dart';
-import 'recurring_service.dart';
 import 'session.dart';
 import 'strings/transfer_strings.dart';
 import 'sync_status.dart';
@@ -360,7 +359,7 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
       // Nothing was booked this time, which says nothing about the time before
       const undecided = {401, 429};
       final isRefused =
-          !RecurringService.mayHaveSucceeded(e) && !undecided.contains(e.statusCode);
+          !e.mayHaveSucceeded && !undecided.contains(e.statusCode);
       final isUndecided = !isRefused && unanswered != null;
       if (!isUndecided) await _store.clear();
       if (e.errorCode == TransferService.rateUnavailable && mounted) {

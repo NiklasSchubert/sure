@@ -15,7 +15,6 @@ import 'category_picker_sheet.dart';
 import 'quick_categorize_group_view.dart';
 import 'quick_categorize_publisher.dart';
 import 'quick_categorize_service.dart';
-import 'recurring_service.dart';
 import 'strings/quick_categorize_strings.dart';
 import 'sync_status.dart';
 
@@ -289,7 +288,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
           ruleText: ruleText,
         );
       } on ForkApiException catch (e) {
-        final mayHaveRule = ruleText != null && RecurringService.mayHaveSucceeded(e);
+        final mayHaveRule = ruleText != null && e.mayHaveSucceeded;
         if (mayHaveRule) _requestedRules = {..._requestedRules, _ruleKeyOf(group)};
         return _recover(e, token, strings, fallback: strings.saveFailed);
       }
@@ -355,7 +354,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
       try {
         outcome = await _service.undo(accessToken: token, undoToken: undoable.token);
       } on ForkApiException catch (e) {
-        final isOver = e.errorCode == 'undo_expired' || RecurringService.mayHaveSucceeded(e);
+        final isOver = e.errorCode == 'undo_expired' || e.mayHaveSucceeded;
         if (isOver && mounted) setState(() => _undoable = null);
         return _recover(e, token, strings, fallback: strings.undoFailed);
       }
@@ -392,7 +391,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     QuickCategorizeStrings strings, {
     required String fallback,
   }) async {
-    final mayBeSaved = RecurringService.mayHaveSucceeded(error);
+    final mayBeSaved = error.mayHaveSucceeded;
     if (mayBeSaved) unawaited(_publisher.publishUnknown(accessToken: token));
     if (!mayBeSaved) return _showMessage(strings.failure(error, fallback: fallback));
     if (!mounted) return _showMessage(strings.mayBeSaved);

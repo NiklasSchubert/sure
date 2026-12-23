@@ -102,18 +102,12 @@ class TagChangePublisher {
     try {
       return await request();
     } on ForkApiException catch (e) {
-      if (_mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         _cache.unconfirmedReplacements = {..._cache.unconfirmedReplacements, ...expected};
       }
       unawaited(_refreshIfPossible(accessToken));
       rethrow;
     }
-  }
-
-  // No answer, a gateway's error or an unreadable body
-  static bool _mayHaveSucceeded(ForkApiException error) {
-    final statusCode = error.statusCode;
-    return statusCode == null || statusCode < 300 || statusCode >= 500;
   }
 
   Future<void> _refreshIfPossible(String accessToken) async {

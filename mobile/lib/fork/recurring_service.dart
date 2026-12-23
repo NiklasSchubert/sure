@@ -111,13 +111,6 @@ class RecurringService {
   static bool lacksBillEndpoint(ForkApiException error) =>
       error.statusCode == 404 && error.errorCode != 'record_not_found';
 
-  /// Whether a write that failed like this may have been carried out: it got
-  /// no answer, a server or proxy gave up on it, or the answer is unreadable.
-  static bool mayHaveSucceeded(ForkApiException error) {
-    final status = error.statusCode;
-    return status == null || status >= 500 || (status >= 200 && status < 300);
-  }
-
   static String _billPath(String id) => '$_billsPath/${Uri.encodeComponent(id)}';
 
   static Map<String, dynamic> _bill(Object? body) {

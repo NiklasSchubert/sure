@@ -19,7 +19,6 @@ import 'insight.dart';
 import 'insight_link.dart';
 import 'insights_feed.dart';
 import 'insights_service.dart';
-import 'recurring_service.dart';
 import 'strings/insight_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -199,7 +198,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         if (mounted) tellDone();
       } on ForkApiException catch (e) {
         if (!mounted) return _tellAfterLeaving(e, strings);
-        if (!RecurringService.mayHaveSucceeded(e)) return _recover(e, token);
+        if (!e.mayHaveSucceeded) return _recover(e, token);
 
         final isCurrent = await _load(token, isSilent: true);
         if (!mounted) return;
@@ -224,7 +223,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         await _feed.unacknowledge(token, insight.id);
       } on ForkApiException catch (e) {
         if (!mounted) return _tellAfterLeaving(e, strings);
-        if (!RecurringService.mayHaveSucceeded(e)) {
+        if (!e.mayHaveSucceeded) {
           return _recover(e, token, onUndo: e.isUnauthorized ? () => _undo(insight) : null);
         }
         failure = e;
@@ -241,7 +240,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   }
 
   void _tellAfterLeaving(ForkApiException error, InsightStrings strings) {
-    final isUncertain = RecurringService.mayHaveSucceeded(error);
+    final isUncertain = error.mayHaveSucceeded;
     final message = isUncertain ? strings.outcomeUnknown : _refusal(error, strings);
     _outerMessenger.showSnackBar(SnackBar(content: Text(message)));
   }
@@ -280,7 +279,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _scheduleCheck(0, shownAt: shownAt);
     } on ForkApiException catch (e) {
       if (!mounted) return _tellAfterLeaving(e, strings);
-      if (RecurringService.mayHaveSucceeded(e)) {
+      if (e.mayHaveSucceeded) {
         setState(() => _isOffline = e.isNetworkError);
         return _showMessage(strings.checkOutcomeUnknown);
       }
