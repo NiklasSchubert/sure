@@ -9289,6 +9289,114 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/family_exports/{id}":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    delete:
+      summary: Delete a family export and its file
+      tags:
+      - Family Exports
+      security:
+      - apiKeyAuth: []
+      description: Requires a family admin.
+      responses:
+        '204':
+          description: export deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: not a family admin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Shows a family export
+      tags:
+      - Family Exports
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: family export shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilyExportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: forbidden
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/family_exports/{id}/cancel":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Give up on a family export whose job was lost
+      tags:
+      - Family Exports
+      security:
+      - apiKeyAuth: []
+      description: Marks an export as failed that has made no progress for an hour.
+        Requires a family admin.
+      responses:
+        '200':
+          description: export marked as failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilyExportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: the export is finished or may still finish
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/family_exports":
     get:
       summary: Lists family exports
@@ -9367,45 +9475,6 @@ paths:
               type: object
               additionalProperties: false
               description: Family export creation does not accept request parameters.
-  "/api/v1/family_exports/{id}":
-    parameters:
-    - name: id
-      in: path
-      format: uuid
-      required: true
-      schema:
-        type: string
-    get:
-      summary: Shows a family export
-      tags:
-      - Family Exports
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: family export shown
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/FamilyExportResponse"
-        '401':
-          description: unauthorized
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: forbidden
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/family_exports/{id}/download":
     parameters:
     - name: id

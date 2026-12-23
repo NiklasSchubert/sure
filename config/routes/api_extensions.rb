@@ -82,3 +82,7 @@ resources :insights, only: [], controller: "insight_changes" do
 end
 
 post "sync/presence", to: "sync_presences#create"
+
+resources :family_exports, only: :destroy, controller: "family_export_changes" do
+  post :cancel, on: :member
+end
