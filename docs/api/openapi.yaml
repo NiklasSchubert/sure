@@ -1117,6 +1117,18 @@ components:
             their parents and the other subcategories of those parents.'
           items:
             "$ref": "#/components/schemas/BudgetCategory"
+    BudgetRolloverResult:
+      type: object
+      required:
+      - budget_categories
+      properties:
+        budget_categories:
+          type: array
+          description: 'Every line of this budget whose amounts can have changed:
+            the category, its parent and the other subcategories of that parent. Later
+            budgets can have changed too.'
+          items:
+            "$ref": "#/components/schemas/BudgetCategory"
     BudgetCopyOption:
       type: object
       required:
@@ -7149,6 +7161,75 @@ paths:
                       type: string
                       description: Amount in major units, above 0, with at most 4
                         decimals
+        required: true
+  "/api/v1/budget_categories/{budget_category_id}/rollover":
+    parameters:
+    - name: budget_category_id
+      in: path
+      required: true
+      description: Budget category ID
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: Switch the rollover of a budget category on or off
+      tags:
+      - Budget Categories
+      security:
+      - apiKeyAuth: []
+      description: Whether what is left of the category at the end of a month is added
+        to the next one. The choice also applies to every later budget of the same
+        owner. Overspending is not carried over.
+      parameters: []
+      responses:
+        '200':
+          description: rollover switched
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetRolloverResult"
+        '400':
+          description: enabled is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: budget category not found, or its budget is shared without
+            write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: error is uncategorized for spending without a category, which
+            has no rollover, or validation_failed when enabled is not a boolean
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - enabled
+              properties:
+                enabled:
+                  type: boolean
         required: true
   "/api/v1/budgets":
     get:

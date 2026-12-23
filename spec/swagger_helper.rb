@@ -649,6 +649,18 @@ RSpec.configure do |config|
               }
             }
           },
+          BudgetRolloverResult: {
+            type: :object,
+            required: %w[budget_categories],
+            properties: {
+              budget_categories: {
+                type: :array,
+                description: 'Every line of this budget whose amounts can have changed: the category, its parent and ' \
+                             'the other subcategories of that parent. Later budgets can have changed too.',
+                items: { '$ref' => '#/components/schemas/BudgetCategory' }
+              }
+            }
+          },
           BudgetCopyOption: {
             type: :object,
             required: %w[owner target source],
