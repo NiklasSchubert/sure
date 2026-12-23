@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -73,6 +74,45 @@ class ForkApiException implements Exception {
   String toString() => 'ForkApiException($statusCode, $errorCode)';
 }
 
+/// Lets the user stop an [ForkApiClient.upload] or [ForkApiClient.download].
+class TransferCancellation {
+  final _cancelled = Completer<void>();
+
+  bool get isCancelled => _cancelled.isCompleted;
+  Future<void> get whenCancelled => _cancelled.future;
+
+  void cancel() {
+    if (!isCancelled) _cancelled.complete();
+  }
+}
+
+/// The user stopped an upload or download. The server may have received all of
+/// an upload before.
+class TransferCancelledException implements Exception {
+  const TransferCancelledException();
+}
+
+/// From 0 to 1. At 1 an upload still waits for the server's answer.
+typedef TransferProgress = void Function(double progress);
+
+class _UploadRequest extends http.MultipartRequest with http.Abortable {
+  @override
+  final Future<void> abortTrigger;
+  final void Function(int sentBytes) onSent;
+
+  _UploadRequest(super.method, super.url, {required this.abortTrigger, required this.onSent});
+
+  @override
+  http.ByteStream finalize() {
+    var sentBytes = 0;
+    return http.ByteStream(super.finalize().map((chunk) {
+      sentBytes += chunk.length;
+      onSent(sentBytes);
+      return chunk;
+    }));
+  }
+}
+
 /// Requests to Sure's API for the fork's services. [path] starts with
 /// `/api/v1`; escape ids in it with [Uri.encodeComponent].
 ///
@@ -83,6 +123,9 @@ class ForkApiException implements Exception {
 class ForkApiClient {
   static const _maxPerPage = 100;
   static const _timeout = Duration(seconds: 30);
+
+  /// How long a file may take without any progress, or until the answer.
+  static const _transferTimeout = Duration(seconds: 60);
 
   final http.Client _client;
 
@@ -114,6 +157,117 @@ class ForkApiClient {
     Map<String, dynamic> query = const {},
   }) {
     return _send(() => _client.delete(_uri(path, query), headers: _headers(accessToken)));
+  }
+
+  /// Sends a file as `file`, beside [fields].
+  ///
+  /// @throws [TransferCancelledException]
+  /// @throws [FileSystemException] when the file cannot be read
+  Future<Object?> upload(
+    String path, {
+    required String accessToken,
+    required File file,
+    required String filename,
+    http.MediaType? contentType,
+    Map<String, String> fields = const {},
+    TransferProgress? onProgress,
+    TransferCancellation? cancellation,
+  }) {
+    return _transfer(cancellation, (abort, noteProgress) async {
+      late final _UploadRequest request;
+      request = _UploadRequest(
+        'POST',
+        _uri(path),
+        abortTrigger: abort,
+        onSent: (sentBytes) {
+          noteProgress();
+          onProgress?.call(sentBytes / request.contentLength);
+        },
+      )
+        ..followRedirects = false
+        ..headers.addAll(ApiConfig.getAuthHeaders(accessToken))
+        ..fields.addAll(fields)
+        ..files.add(await http.MultipartFile.fromPath(
+          'file',
+          file.path,
+          filename: filename,
+          contentType: contentType,
+        ));
+      final response = await http.Response.fromStream(await _client.send(request));
+      return _decode(response);
+    });
+  }
+
+  /// Writes the answer into [target], which is gone again when that fails.
+  ///
+  /// @throws [TransferCancelledException]
+  /// @throws [FileSystemException] when the file cannot be written
+  Future<void> download(
+    String path, {
+    required String accessToken,
+    required File target,
+    required int? expectedBytes,
+    TransferProgress? onProgress,
+    TransferCancellation? cancellation,
+  }) {
+    return _transfer(cancellation, (abort, noteProgress) async {
+      // A redirect would take the credentials along to another host
+      final request = http.AbortableRequest('GET', _uri(path), abortTrigger: abort)
+        ..followRedirects = false
+        ..headers.addAll(ApiConfig.getAuthHeaders(accessToken));
+      final response = await _client.send(request);
+      if (response.statusCode != 200) {
+        throw ForkApiException.fromResponse(await http.Response.fromStream(response));
+      }
+
+      final total = expectedBytes ?? response.contentLength;
+      var isComplete = false;
+      final output = await target.open(mode: FileMode.write);
+      try {
+        var receivedBytes = 0;
+        await for (final chunk in response.stream) {
+          await output.writeFrom(chunk);
+          receivedBytes += chunk.length;
+          noteProgress();
+          if (total != null && total > 0) onProgress?.call(min(receivedBytes / total, 1));
+        }
+        if (total != null && receivedBytes != total) throw const ForkApiException(null);
+        isComplete = !(cancellation?.isCancelled ?? false);
+      } finally {
+        await output.close();
+        if (!isComplete) await target.delete();
+      }
+    });
+  }
+
+  /// Runs [send] until it ends, is cancelled or stops making progress.
+  static Future<T> _transfer<T>(
+    TransferCancellation? cancellation,
+    Future<T> Function(Future<void> abort, void Function() noteProgress) send,
+  ) async {
+    final abort = Completer<void>();
+    void stop() {
+      if (!abort.isCompleted) abort.complete();
+    }
+
+    Timer? watchdog;
+    void noteProgress() {
+      watchdog?.cancel();
+      if (!abort.isCompleted) watchdog = Timer(_transferTimeout, stop);
+    }
+
+    unawaited(cancellation?.whenCancelled.then((_) => stop()));
+    noteProgress();
+    try {
+      // A request that still connects does not notice that it was aborted
+      final aborted = abort.future.then<T>((_) => throw const ForkApiException(null));
+      return await _translateFailures(() => Future.any([send(abort.future, noteProgress), aborted]));
+    } on ForkApiException {
+      if (cancellation?.isCancelled ?? false) throw const TransferCancelledException();
+      rethrow;
+    } finally {
+      watchdog?.cancel();
+    }
   }
 
   /// The objects under [key] from every page. An endpoint that answers with a
@@ -162,19 +316,25 @@ class ForkApiClient {
 
   static String? _encode(Map<String, dynamic>? body) => body == null ? null : jsonEncode(body);
 
-  Future<Object?> _send(Future<http.Response> Function() request) async {
-    final http.Response response;
+  Future<Object?> _send(Future<http.Response> Function() request) async =>
+      _decode(await _translateFailures(() => request().timeout(_timeout)));
+
+  static Future<T> _translateFailures<T>(Future<T> Function() request) async {
     try {
-      response = await request().timeout(_timeout);
+      return await request();
     } on http.ClientException {
       throw const ForkApiException(null);
+    } on FileSystemException {
+      rethrow;
     } on IOException {
       // The http package lets TLS failures through as they are
       throw const ForkApiException(null);
     } on TimeoutException {
       throw const ForkApiException(null);
     }
+  }
 
+  static Object? _decode(http.Response response) {
     final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
     if (!isSuccess) throw ForkApiException.fromResponse(response);
     if (response.bodyBytes.isEmpty) return null;
