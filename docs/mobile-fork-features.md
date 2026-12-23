@@ -49,7 +49,9 @@ Everything that fails is a `ForkApiException`:
 - `isNetworkError`: no answer, so show the offline state.
 - `isUnauthorized`: show `signInAgain`.
 - `errorCode`: tells answers with the same status apart.
-- `message`: the server's own words, for example what is wrong with a field. Show it, with your own text as the fallback, and always your own text for a 5xx status. It is English for now: the app does not tell the API its language.
+- `message`: the server's own words, for example what is wrong with a field. Show it, with your own text as the fallback, and always your own text for a 5xx status. Writes are answered in the app's language as far as the server has a translation.
+
+Reads always come in English, because the server formats amounts in the language it is asked in, and the app reads numbers from some of those texts. In the answer to a write, `ForkApiClient` replaces each `amount` that has an `amount_decimal` beside it by that number. Work with `*_cents` and `*_decimal`, never with another formatted amount, and send writes only through `ForkApiClient`. Messages the server has in English only are translated in `server_texts.dart`.
 
 Take an optional `http.Client` in the constructor and test with `MockClient`: method, path and body of each request, and how failures come out. See `recurring_service_test.dart`.
 

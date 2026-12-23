@@ -1,10 +1,6 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
-import '../services/api_config.dart';
-import '../services/response_list_parser.dart';
+import 'api/fork_api_client.dart';
 import 'budget_money.dart';
 
 class BudgetEditException implements Exception {
@@ -22,11 +18,9 @@ class BudgetEditException implements Exception {
 
 /// Writes for the budgets API; [BudgetsService] stays read-only.
 class BudgetEditService {
-  static const _timeout = Duration(seconds: 30);
+  final ForkApiClient _api;
 
-  final http.Client _client;
-
-  BudgetEditService({http.Client? client}) : _client = client ?? http.Client();
+  BudgetEditService({http.Client? client}) : _api = ForkApiClient(client: client);
 
   /// Null leaves that amount unchanged.
   ///
@@ -57,26 +51,10 @@ class BudgetEditService {
   }
 
   Future<void> _put(String path, Map<String, dynamic> body, String accessToken) async {
-    final http.Response response;
     try {
-      response = await _client
-          .put(
-            Uri.parse('${ApiConfig.baseUrl}$path'),
-            headers: {
-              ...ApiConfig.getAuthHeaders(accessToken),
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode(body),
-          )
-          .timeout(_timeout);
-    } on http.ClientException {
-      throw const BudgetEditException(null);
-    } on TimeoutException {
-      throw const BudgetEditException(null);
+      await _api.put(path, accessToken: accessToken, body: body);
+    } on ForkApiException catch (e) {
+      throw BudgetEditException(e.statusCode, message: e.message);
     }
-
-    if (response.statusCode == 200) return;
-    final message = extractErrorMessage(response.body, fallback: '');
-    throw BudgetEditException(response.statusCode, message: message.isEmpty ? null : message);
   }
 }

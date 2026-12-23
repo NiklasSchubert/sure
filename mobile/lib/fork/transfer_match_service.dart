@@ -1,24 +1,8 @@
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
 import '../models/transaction.dart';
-import '../services/api_config.dart';
 import '../services/response_list_parser.dart';
-
-class TransferMatchException implements Exception {
-  // Null when the request never got a response (offline, timeout)
-  final int? statusCode;
-  final String? message;
-
-  const TransferMatchException(this.statusCode, {this.message});
-
-  bool get isUnauthorized => statusCode == 401;
-
-  @override
-  String toString() => 'TransferMatchException($statusCode)';
-}
+import 'api/fork_api_client.dart';
 
 /// An opposite transaction that could form a transfer with the one asked for.
 class TransferCandidate {
@@ -26,7 +10,10 @@ class TransferCandidate {
   final String name;
   final String accountName;
   final String date;
-  final String amount;
+
+  /// In the server's minor units and sign: positive is money going out.
+  final int amountCents;
+  final String currency;
   final int daysApart;
   final bool previouslyRejected;
 
@@ -35,7 +22,8 @@ class TransferCandidate {
     required this.name,
     required this.accountName,
     required this.date,
-    required this.amount,
+    required this.amountCents,
+    required this.currency,
     required this.daysApart,
     required this.previouslyRejected,
   });
@@ -48,7 +36,8 @@ class TransferCandidate {
       name: transaction['name']?.toString() ?? '',
       accountName: account?['name']?.toString() ?? '',
       date: transaction['date']?.toString() ?? '',
-      amount: transaction['amount']?.toString() ?? '',
+      amountCents: (transaction['amount_cents'] as num?)?.toInt() ?? 0,
+      currency: transaction['currency']?.toString() ?? '',
       daysApart: (json['days_apart'] as num?)?.toInt() ?? 0,
       previouslyRejected: json['previously_rejected'] == true,
     );
@@ -79,20 +68,16 @@ class TransferMatchOptions {
 
 /// The web's transfer hint, "Match transfer" dialog and auto-match review.
 class TransferMatchService {
-  static const _timeout = Duration(seconds: 30);
+  final ForkApiClient _api;
 
-  final http.Client _client;
+  TransferMatchService({http.Client? client}) : _api = ForkApiClient(client: client);
 
-  TransferMatchService({http.Client? client}) : _client = client ?? http.Client();
-
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<TransferMatchOptions> fetchOptions({
     required String accessToken,
     required String transactionId,
   }) async {
-    final body = await _send(
-      () => _client.get(_matchUri(transactionId), headers: _headers(accessToken)),
-    );
+    final body = await _api.get(_matchPath(transactionId), accessToken: accessToken);
     return TransferMatchOptions(
       candidates: extractJsonObjectList(body, key: 'candidates')
           .map(TransferCandidate.fromJson)
@@ -105,7 +90,7 @@ class TransferMatchService {
 
   /// Returns the transaction, now in a confirmed transfer.
   ///
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<Transaction> matchWithTransaction({
     required String accessToken,
     required String transactionId,
@@ -119,7 +104,7 @@ class TransferMatchService {
   /// Books the other side in [targetAccountId]. Returns the transaction, now
   /// in a confirmed transfer.
   ///
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<Transaction> matchToAccount({
     required String accessToken,
     required String transactionId,
@@ -131,21 +116,20 @@ class TransferMatchService {
   /// "Not a transfer": the pairs the hint offered are never suggested again.
   /// Returns the transaction without its hint.
   ///
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<Transaction> dismissHint({
     required String accessToken,
     required String transactionId,
   }) async {
-    final body = await _send(
-      () => _client.delete(_matchUri(transactionId), headers: _headers(accessToken)),
+    return _transaction(
+      await _api.delete(_matchPath(transactionId), accessToken: accessToken),
     );
-    return Transaction.fromJson(body as Map<String, dynamic>);
   }
 
   /// Confirms the pending auto-match [transferId] of [transactionId] and
   /// returns the transaction as it is now.
   ///
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<Transaction> confirmTransfer({
     required String accessToken,
     required String transferId,
@@ -158,7 +142,7 @@ class TransferMatchService {
   /// Rejects the pending auto-match [transferId] of [transactionId] for good
   /// and returns the transaction as it is now.
   ///
-  /// @throws [TransferMatchException]
+  /// @throws [ForkApiException]
   Future<Transaction> rejectTransfer({
     required String accessToken,
     required String transferId,
@@ -173,71 +157,39 @@ class TransferMatchService {
     String transactionId,
     Map<String, String> match,
   ) async {
-    final body = await _send(
-      () => _client.post(
-        _matchUri(transactionId),
-        headers: _headers(accessToken),
-        body: jsonEncode({'transfer_match': match}),
+    return _transaction(
+      await _api.post(
+        _matchPath(transactionId),
+        accessToken: accessToken,
+        body: {'transfer_match': match},
       ),
     );
-    return Transaction.fromJson(body as Map<String, dynamic>);
   }
 
   Future<Transaction> _fetchTransaction(String accessToken, String transactionId) async {
-    final body = await _send(
-      () => _client.get(
-        Uri.parse('${ApiConfig.baseUrl}/api/v1/transactions/${Uri.encodeComponent(transactionId)}'),
-        headers: _headers(accessToken),
-      ),
-    );
-    return Transaction.fromJson(body as Map<String, dynamic>);
-  }
-
-  Future<void> _review(String accessToken, String transferId, String status) {
-    return _send(
-      () => _client.patch(
-        Uri.parse('${ApiConfig.baseUrl}/api/v1/transfers/${Uri.encodeComponent(transferId)}'),
-        headers: _headers(accessToken),
-        body: jsonEncode({
-          'transfer': {'status': status},
-        }),
+    return _transaction(
+      await _api.get(
+        '/api/v1/transactions/${Uri.encodeComponent(transactionId)}',
+        accessToken: accessToken,
       ),
     );
   }
 
-  Uri _matchUri(String transactionId) => Uri.parse(
-        '${ApiConfig.baseUrl}/api/v1/transactions/${Uri.encodeComponent(transactionId)}/transfer_match',
-      );
-
-  Map<String, String> _headers(String accessToken) => {
-        ...ApiConfig.getAuthHeaders(accessToken),
-        'Content-Type': 'application/json',
-      };
-
-  /// Returns the decoded body, null when there is none.
-  Future<Object?> _send(Future<http.Response> Function() request) async {
-    final http.Response response;
-    try {
-      response = await request().timeout(_timeout);
-    } on http.ClientException {
-      throw const TransferMatchException(null);
-    } on TimeoutException {
-      throw const TransferMatchException(null);
-    }
-
-    final isSuccess = response.statusCode >= 200 && response.statusCode < 300;
-    if (!isSuccess) {
-      final message = extractErrorMessage(response.body, fallback: '');
-      throw TransferMatchException(
-        response.statusCode,
-        message: message.isEmpty ? null : message,
-      );
-    }
-    if (response.body.trim().isEmpty) return null;
-    try {
-      return jsonDecode(response.body);
-    } on FormatException {
-      throw TransferMatchException(response.statusCode);
-    }
+  Future<void> _review(String accessToken, String transferId, String status) async {
+    await _api.patch(
+      '/api/v1/transfers/${Uri.encodeComponent(transferId)}',
+      accessToken: accessToken,
+      body: {
+        'transfer': {'status': status},
+      },
+    );
   }
+
+  static Transaction _transaction(Object? body) {
+    if (body is! Map<String, dynamic>) throw const ForkApiException(200);
+    return Transaction.fromJson(body);
+  }
+
+  static String _matchPath(String transactionId) =>
+      '/api/v1/transactions/${Uri.encodeComponent(transactionId)}/transfer_match';
 }

@@ -2,7 +2,9 @@ import 'package:http/http.dart' as http;
 
 import '../services/api_config.dart';
 import 'api/fork_api_client.dart';
+import 'app_language.dart';
 import 'phone_files.dart';
+import 'strings/server_texts.dart';
 
 /// Decimal text without a sign, as the server writes it.
 typedef ImportMoney = ({String amount, String currency});
@@ -184,7 +186,7 @@ class AutomaticImport extends ImportSummary {
       status: ImportStatus.parse(json['status']),
       createdAt: DateTime.parse(json['created_at'].toString()).toLocal(),
       transactionsCount: json['transactions_count'] as int,
-      error: json['error']?.toString(),
+      error: serverMessage(appLocale, json['error']?.toString()),
       isPublishable: json['publishable'] == true,
       isDataCommitted: json['data_committed'] == true,
       preview: preview is Map<String, dynamic> ? ImportPreview.fromJson(preview) : null,

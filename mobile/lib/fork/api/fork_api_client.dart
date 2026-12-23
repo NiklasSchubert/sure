@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 
 import '../../services/api_config.dart';
 import '../../services/response_list_parser.dart';
+import '../app_language.dart';
+import '../strings/server_texts.dart';
 
 class ForkApiException implements Exception {
   // Null when the request never got a response (offline, timeout)
@@ -27,7 +29,7 @@ class ForkApiException implements Exception {
     return ForkApiException(
       response.statusCode,
       errorCode: body['error']?.toString(),
-      message: _readableMessage(body),
+      message: serverMessage(appLocale, _readableMessage(body)),
     );
   }
 
@@ -120,6 +122,12 @@ class _UploadRequest extends http.MultipartRequest with http.Abortable {
 ///
 /// Every method throws [ForkApiException] unless the server answers with
 /// success, and returns the decoded body, null when there is none.
+///
+/// Writes are answered in the app's language, so that people can read what the
+/// server refuses. The server then formats amounts in that language too, and
+/// the app reads numbers from some of those texts. So reads stay in English, and
+/// in the answer to a write each `amount` with an `amount_decimal` beside it is
+/// replaced by that exact number.
 class ForkApiClient {
   static const _maxPerPage = 100;
   static const _timeout = Duration(seconds: 30);
@@ -140,14 +148,20 @@ class ForkApiClient {
   }
 
   Future<Object?> post(String path, {required String accessToken, Map<String, dynamic>? body}) {
-    return _send(
-      () => _client.post(_uri(path), headers: _headers(accessToken), body: _encode(body)),
+    return _write(
+      () => _client.post(_uri(path), headers: _writeHeaders(accessToken), body: _encode(body)),
+    );
+  }
+
+  Future<Object?> put(String path, {required String accessToken, Map<String, dynamic>? body}) {
+    return _write(
+      () => _client.put(_uri(path), headers: _writeHeaders(accessToken), body: _encode(body)),
     );
   }
 
   Future<Object?> patch(String path, {required String accessToken, Map<String, dynamic>? body}) {
-    return _send(
-      () => _client.patch(_uri(path), headers: _headers(accessToken), body: _encode(body)),
+    return _write(
+      () => _client.patch(_uri(path), headers: _writeHeaders(accessToken), body: _encode(body)),
     );
   }
 
@@ -156,7 +170,7 @@ class ForkApiClient {
     required String accessToken,
     Map<String, dynamic> query = const {},
   }) {
-    return _send(() => _client.delete(_uri(path, query), headers: _headers(accessToken)));
+    return _write(() => _client.delete(_uri(path, query), headers: _writeHeaders(accessToken)));
   }
 
   /// Sends a file as `file`, beside [fields].
@@ -185,7 +199,7 @@ class ForkApiClient {
         },
       )
         ..followRedirects = false
-        ..headers.addAll(ApiConfig.getAuthHeaders(accessToken))
+        ..headers.addAll({...ApiConfig.getAuthHeaders(accessToken), ..._languageHeader})
         ..fields.addAll(fields)
         ..files.add(await http.MultipartFile.fromPath(
           'file',
@@ -194,7 +208,7 @@ class ForkApiClient {
           contentType: contentType,
         ));
       final response = await http.Response.fromStream(await _client.send(request));
-      return _decode(response);
+      return _withExactAmounts(_decode(response));
     });
   }
 
@@ -314,7 +328,32 @@ class ForkApiClient {
         'Content-Type': 'application/json',
       };
 
+  static Map<String, String> _writeHeaders(String accessToken) => {
+        ..._headers(accessToken),
+        ..._languageHeader,
+      };
+
+  static Map<String, String> get _languageHeader => {'Accept-Language': appLocale.languageCode};
+
   static String? _encode(Map<String, dynamic>? body) => body == null ? null : jsonEncode(body);
+
+  Future<Object?> _write(Future<http.Response> Function() request) async =>
+      _withExactAmounts(await _send(request));
+
+  /// The [answer] to a write with every amount in it readable for the app.
+  static Object? _withExactAmounts(Object? answer) =>
+      appLocale.languageCode == 'en' ? answer : _replaceAmounts(answer);
+
+  static Object? _replaceAmounts(Object? json) {
+    if (json is List) return json.map(_replaceAmounts).toList();
+    if (json is! Map<String, dynamic>) return json;
+
+    final exact = json['amount_decimal'];
+    return {
+      for (final MapEntry(:key, :value) in json.entries) key: _replaceAmounts(value),
+      if (json['amount'] != null && exact != null) 'amount': exact,
+    };
+  }
 
   Future<Object?> _send(Future<http.Response> Function() request) async =>
       _decode(await _translateFailures(() => request().timeout(_timeout)));

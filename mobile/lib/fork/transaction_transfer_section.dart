@@ -12,9 +12,12 @@ import '../theme/sure_tokens.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
+import 'api/fork_api_client.dart';
+import 'recurring_minor_units.dart';
 import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_details_section.dart';
+import 'transfer_failure.dart';
 import 'transfer_match_service.dart';
 import 'transfer_publisher.dart';
 import 'transfer_service.dart';
@@ -100,9 +103,9 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       await action(accessToken);
       unawaited(transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
       return true;
-    } on TransferMatchException catch (e) {
-      final reason = e.isUnauthorized ? strings.signInAgain : e.message;
-      messenger.showSnackBar(SnackBar(content: Text(reason ?? strings.actionFailed)));
+    } on ForkApiException catch (e) {
+      final reason = transferFailure(e, strings, fallback: strings.actionFailed);
+      messenger.showSnackBar(SnackBar(content: Text(reason)));
       return false;
     } finally {
       if (mounted) setState(() => _isWorking = false);
@@ -127,7 +130,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       builder: (_) => _MatchSheet(
         loadOptions: () async {
           final accessToken = await context.read<AuthProvider>().getValidAccessToken();
-          if (accessToken == null) throw const TransferMatchException(401);
+          if (accessToken == null) throw const ForkApiException(401);
           return _service.fetchOptions(accessToken: accessToken, transactionId: _transactionId);
         },
       ),
@@ -367,7 +370,7 @@ class _OptionList extends StatelessWidget {
           ListTile(
             title: Text(candidate.name),
             subtitle: Text(_candidateDetails(candidate, strings)),
-            trailing: Text(candidate.amount),
+            trailing: Text(formatMinorUnits(-candidate.amountCents, candidate.currency)),
             onTap: () => navigator.pop(_WithTransaction(candidate.transactionId)),
           ),
         if (options.accounts.isNotEmpty)

@@ -8,6 +8,7 @@ import '../providers/transaction_splits_provider.dart';
 import '../utils/amount_parser.dart';
 import 'amount_input.dart';
 import 'budget_money.dart';
+import 'decimal_text.dart';
 import 'transaction_meta_store.dart';
 
 /// Why date, amount and type cannot all be changed, as in the web's drawer.
@@ -48,6 +49,12 @@ String? exactAmountOf(Transaction transaction) {
     return null;
   }
 }
+
+/// The amount of [transaction] as text to show. One the app saved itself is a
+/// plain number until the next sync.
+String shownAmountOf(Transaction transaction) => _plainDecimal.hasMatch(transaction.amount)
+    ? formatDecimalMoney(transaction.amount, transaction.currency)
+    : transaction.amount;
 
 /// Date, amount and type on the detail page of [transaction].
 class TransactionFigures extends ChangeNotifier {

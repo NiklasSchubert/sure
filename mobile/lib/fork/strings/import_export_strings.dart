@@ -70,7 +70,7 @@ class ImportExportStrings extends FeatureStrings {
       );
   String get openWeb => text(en: 'Open in the browser', de: 'Im Browser öffnen');
 
-  /// [fallback] for what only the server could word, which it does in English.
+  /// [fallback] for what only the server could word, which it does not for reads.
   String failure(ForkApiException error, {String? fallback}) {
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return offline;

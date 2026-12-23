@@ -60,7 +60,9 @@ const _options = {
         'id': 'tx-2',
         'name': 'From checking',
         'date': '2026-11-14',
-        'amount': r'$250.00',
+        'amount': r'-$250.00',
+        'amount_cents': -25000,
+        'currency': 'USD',
         'account': {'id': 'savings', 'name': 'Savings'},
       },
       'days_apart': 1,
@@ -163,6 +165,7 @@ void main() {
     await tester.tap(find.text('Match transfer'));
     await tester.pumpAndSettle();
     expect(find.text('Savings · 1 day apart'), findsOneWidget);
+    expect(find.text(r'$250.00'), findsOneWidget);
     expect(find.text('Car loan'), findsOneWidget);
 
     await tester.tap(find.text('From checking'));

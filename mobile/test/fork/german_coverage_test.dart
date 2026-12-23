@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/app_language.dart';
+import 'package:sure_mobile/fork/strings/automatic_import_strings.dart';
 import 'package:sure_mobile/fork/strings/server_texts.dart';
 import 'package:sure_mobile/fork/strings/upstream_texts.dart';
 
@@ -204,6 +206,59 @@ void main() {
       expect(translatedTo(const Locale('en'), 'Net Worth'), 'Net Worth');
       expect(translatedTo(null, 'Net Worth'), 'Net Worth');
     });
+  });
+
+  test('the server still has the English texts the app translates for it', () {
+    final sources = [
+      File('../app/models/import.rb').readAsStringSync(),
+      for (final folder in ['../app/controllers', '../app/models/transfer'])
+        for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
+          file.readAsStringSync(),
+      File('../config/locales/models/category/en.yml').readAsStringSync(),
+    ].join();
+
+    final obsolete = [...serverCategoriesInGerman.keys, ...serverMessagesInGerman.keys]
+        .where((text) => !text.split('#').every(sources.contains));
+    expect(obsolete, isEmpty, reason: 'Remove these from server_texts.dart');
+  });
+
+  test('server messages keep numbers, and unknown ones stay as they are', () {
+    const german = Locale('de');
+
+    expect(
+      serverMessage(german, serverMessagesInGerman.keys.firstWhere((text) => text.contains('days apart')).replaceFirst('#', '30')),
+      contains('höchstens 30 Tage'),
+    );
+    expect(
+      serverMessage(german, 'You do not have permission to delete this transfer'),
+      'Für diese Änderung fehlt dir die Berechtigung',
+    );
+    expect(serverMessage(german, 'Etwas anderes'), 'Etwas anderes');
+    expect(serverMessage(const Locale('en'), 'Unknown tag id'), 'Unknown tag id');
+  });
+
+  test('every refusal of an import is worded in German', () {
+    final sources = [
+      '../app/models/transaction_import/auto_configuration.rb',
+      '../app/controllers/api/v1/automatic_imports_controller.rb',
+    ].map((path) => File(path).readAsStringSync()).join();
+    final codes = RegExp(r'refuse\(:(\w+)|render_refused\("(\w+)"|error: "(\w+)"')
+        .allMatches(sources)
+        .map((match) => match[1] ?? match[2] ?? match[3]!)
+        .toSet();
+    expect(codes, containsAll(['date_format_unclear', 'already_importing', 'not_publishable']));
+
+    const strings = AutomaticImportStrings(Locale('de'));
+    // The app asks for the account then, and the size is a translated message
+    const wordedElsewhere = {'account_required', 'file_too_large', 'not_found'};
+    for (final code in codes.difference(wordedElsewhere)) {
+      final error = ForkApiException(422, errorCode: code, message: 'English');
+      expect(strings.refusal(error) ?? strings.failure(error), isNot('English'), reason: code);
+    }
+    expect(
+      serverMessage(const Locale('de'), 'File is too large. Maximum size is 10MB.'),
+      'Die Datei ist zu groß. Erlaubt sind höchstens 10 MB.',
+    );
   });
 
   testWidgets('only names the server makes up are translated, not those of the user', (tester) async {

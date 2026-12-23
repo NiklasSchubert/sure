@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/transaction_figures.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
 import '../providers/accounts_provider.dart';
@@ -301,7 +302,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           : null,
       trailing: Text(
         MoneyMasker.mask(
-          transaction.amount,
+          shownAmountOf(transaction),
           hidden: hideAmounts,
         ),
         style: TextStyle(

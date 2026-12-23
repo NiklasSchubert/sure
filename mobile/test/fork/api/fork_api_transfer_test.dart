@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
+import 'package:sure_mobile/fork/app_language.dart';
 
 typedef StreamedAnswer = Future<http.StreamedResponse> Function(
   http.BaseRequest request,
@@ -69,6 +71,32 @@ void main() {
       expect(progress, orderedEquals([...progress]..sort()));
       expect(progress.first, lessThan(1));
       expect(progress.last, 1);
+    });
+
+    test('is answered in the language of the app, with exact amounts', () async {
+      debugAppLocale = const Locale('de');
+      addTearDown(() => debugAppLocale = null);
+      late http.BaseRequest sent;
+      var status = 201;
+      final api = answering((request, stream) async {
+        sent = request;
+        await stream.drain<void>();
+        return json({
+          'message': 'File is too large. Maximum size is 10MB.',
+          'data': {'amount': '1,234 KWD', 'amount_decimal': '1.234'},
+        }, status);
+      });
+
+      final answer = await upload(api);
+      expect(sent.headers['Accept-Language'], 'de');
+      expect(answer, containsPair('data', {'amount': '1.234', 'amount_decimal': '1.234'}));
+
+      status = 422;
+      await expectLater(
+        upload(api),
+        throwsA(isA<ForkApiException>()
+            .having((e) => e.message, 'message', 'Die Datei ist zu groß. Erlaubt sind höchstens 10 MB.')),
+      );
     });
 
     test('a refusal keeps its code', () async {

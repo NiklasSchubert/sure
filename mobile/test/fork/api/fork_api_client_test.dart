@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
+import 'package:sure_mobile/fork/app_language.dart';
 
 void main() {
   http.Response json(Object body, [int status = 200]) => http.Response(
@@ -44,6 +46,75 @@ void main() {
     expect(sent.map((r) => r.headers['Authorization']).toSet(), {'Bearer t'});
     expect(sent.first.url.queryParameters, {'status': 'open'});
     expect(sent.map((r) => r.body), ['', '{"name":"New"}', '{"name":"Changed"}', '']);
+  });
+
+  group('in German', () {
+    setUp(() => debugAppLocale = const Locale('de'));
+    tearDown(() => debugAppLocale = null);
+
+    test('names the language in writes only, as reads carry amounts as text', () async {
+      final languages = <String, String?>{};
+      final api = ForkApiClient(
+        client: MockClient((request) async {
+          languages[request.method] = request.headers['Accept-Language'];
+          return json({'id': '1'});
+        }),
+      );
+
+      await api.get('/api/v1/things', accessToken: 't');
+      await api.post('/api/v1/things', accessToken: 't');
+      await api.put('/api/v1/things/1', accessToken: 't');
+      await api.patch('/api/v1/things/1', accessToken: 't');
+      await api.delete('/api/v1/things/1', accessToken: 't');
+      expect(languages, {'GET': null, 'POST': 'de', 'PUT': 'de', 'PATCH': 'de', 'DELETE': 'de'});
+
+      debugAppLocale = const Locale('en');
+      await api.post('/api/v1/things', accessToken: 't');
+      expect(languages['POST'], 'en');
+    });
+
+    test('a write answers with exact amounts, however deep they are', () async {
+      const written = {'amount': '1.234 ¥', 'amount_decimal': '1234.0'};
+      final api = answering(json({
+        ...written,
+        'rows': [
+          written,
+          {'side': written},
+        ],
+        'unknown': {'amount': '1.234 ¥', 'amount_cents': 1234},
+        'missing': {'amount': null, 'amount_decimal': '1.0'},
+      }));
+
+      const exact = {'amount': '1234.0', 'amount_decimal': '1234.0'};
+      expect(await api.post('/api/v1/things', accessToken: 't'), {
+        ...exact,
+        'rows': [
+          exact,
+          {'side': exact},
+        ],
+        'unknown': {'amount': '1.234 ¥', 'amount_cents': 1234},
+        'missing': {'amount': null, 'amount_decimal': '1.0'},
+      });
+    });
+
+    test('a read keeps the text, and so does a write in English', () async {
+      final api = answering(json({'amount': '¥1,234', 'amount_decimal': '1234.0'}));
+
+      final read = await api.get('/api/v1/things', accessToken: 't');
+      debugAppLocale = const Locale('en');
+      final written = await api.post('/api/v1/things', accessToken: 't');
+
+      expect(read, containsPair('amount', '¥1,234'));
+      expect(written, containsPair('amount', '¥1,234'));
+    });
+
+    test('words a message the server only has in English', () async {
+      final failure = await failureOf(
+        answering(json({'error': 'forbidden', 'message': 'The transaction is already part of a transfer.'}, 422)),
+      );
+
+      expect(failure.message, 'Die Transaktion gehört bereits zu einer Überweisung.');
+    });
   });
 
   test('repeats a query key that has several values', () async {
