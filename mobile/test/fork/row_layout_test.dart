@@ -187,6 +187,7 @@ void main() {
           currency: 'EUR',
           centsPerUnit: 100,
           initialCents: 100,
+          save: (_) async => null,
         ),
       );
       usePhone(tester, keyboardHeight: keyboardHeight);

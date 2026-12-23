@@ -113,10 +113,10 @@ class _BillsScreenState extends State<BillsScreen> {
     await _refresh();
   }
 
-  Future<String?> _accessToken() async {
+  Future<String?> _accessToken({ValueChanged<String>? onRefused}) async {
     final loader = widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
     final token = await loader();
-    if (token == null && mounted) _showError(BillsStrings.of(context).signInAgain);
+    if (token == null && mounted) (onRefused ?? _showError)(BillsStrings.of(context).signInAgain);
     return token;
   }
 
@@ -197,18 +197,25 @@ class _BillsScreenState extends State<BillsScreen> {
     });
   }
 
-  void _tellFailure(ForkApiException error, String fallback) {
+  void _tellFailure(
+    ForkApiException error,
+    String fallback, {
+    ValueChanged<String>? onRefused,
+  }) {
     if (BillsUnavailable.from(error) != null) return;
 
     final isServerFault = (error.statusCode ?? 0) >= 500;
     final reason = isServerFault ? null : error.message;
-    _showError(error.isUnauthorized ? BillsStrings.of(context).signInAgain : reason ?? fallback);
+    final message = error.isUnauthorized ? BillsStrings.of(context).signInAgain : reason;
+    (onRefused ?? _showError)(message ?? fallback);
   }
 
   /// Sends one change at a time and passes its answer to [apply]. Returns the
   /// answer, or null after telling the user what went wrong. A change that is
   /// itself an undo passes [retryUndo], which stays on offer while it fails and
   /// may be sent again whatever the list shows, as it cannot be done twice.
+  /// [onRefused] gets the reason, instead of the user, when nothing was changed
+  /// and the same can be tried again.
   Future<T?> _send<T>(
     Future<T> Function(String token) request, {
     required Future<void> Function(T answer, String token) apply,
@@ -216,9 +223,14 @@ class _BillsScreenState extends State<BillsScreen> {
     bool changesSuggestions = false,
     BillDecision? decision,
     VoidCallback? retryUndo,
+    ValueChanged<String>? onRefused,
   }) async {
+    if (!mounted) return null;
     final isAllowed = _isUpToDate || retryUndo != null;
-    if (_isBusy || !mounted || !isAllowed) return null;
+    if (_isBusy || !isAllowed) {
+      onRefused?.call(BillsStrings.of(context).outdated);
+      return null;
+    }
     if (retryUndo != null) _failedUndo = retryUndo;
     _messengerKey.currentState?.removeCurrentSnackBar();
     final strings = BillsStrings.of(context);
@@ -227,7 +239,7 @@ class _BillsScreenState extends State<BillsScreen> {
       _deciding = decision;
     });
     try {
-      final token = await _accessToken();
+      final token = await _accessToken(onRefused: onRefused);
       if (token == null) return null;
 
       final T answer;
@@ -242,6 +254,7 @@ class _BillsScreenState extends State<BillsScreen> {
             token,
             isUndo: retryUndo != null,
             changesSuggestions: changesSuggestions,
+            onRefused: onRefused,
           );
         } else {
           final reason = _reasonAfterLeaving(e, strings);
@@ -276,6 +289,7 @@ class _BillsScreenState extends State<BillsScreen> {
     String token, {
     required bool isUndo,
     required bool changesSuggestions,
+    required ValueChanged<String>? onRefused,
   }) async {
     final strings = BillsStrings.of(context);
 
@@ -294,20 +308,21 @@ class _BillsScreenState extends State<BillsScreen> {
 
     if (isUndo && !error.isUnauthorized) _failedUndo = null;
     if (BillsUnavailable.from(error) == BillsUnavailable.unsupportedByServer) {
-      return _showError(strings.actionUnsupported);
+      return (onRefused ?? _showError)(strings.actionUnsupported);
     }
 
     final refusal = strings.paymentRefusal(error.errorCode);
     final isOutdated = const {'record_not_found', 'invalid_state'}.contains(error.errorCode);
     if (isOutdated || refusal != null) {
       setState(() => _isUpToDate = false);
-      _showMessage(refusal ?? strings.billChangedElsewhere);
-      await _refresh(token: token);
+      final canTryAgain = refusal != null && onRefused != null;
+      canTryAgain ? onRefused(refusal) : _showMessage(refusal ?? strings.billChangedElsewhere);
+      await _refresh(token: token, isSilent: canTryAgain);
       return;
     }
 
     _noteFailure(error);
-    _tellFailure(error, strings.actionFailed);
+    _tellFailure(error, strings.actionFailed, onRefused: onRefused);
   }
 
   /// A [_send] that answers with the changed bill, which replaces its row.
@@ -316,12 +331,14 @@ class _BillsScreenState extends State<BillsScreen> {
     bool linksPayment = false,
     BillDecision? decision,
     VoidCallback? retryUndo,
+    ValueChanged<String>? onRefused,
   }) {
     return _send(
       change,
       linksPayment: linksPayment,
       decision: decision,
       retryUndo: retryUndo,
+      onRefused: onRefused,
       apply: (changed, _) async {
         final bills = [
           for (final bill in _rawBills ?? const <Map<String, dynamic>>[])
@@ -336,6 +353,18 @@ class _BillsScreenState extends State<BillsScreen> {
         await _cache.save(bills);
       },
     );
+  }
+
+  /// A [_change] made from a sheet. Completes with why the sheet has to stay
+  /// open, or with null once the page tells what became of it.
+  Future<String?> _changeFromSheet(
+    Future<Map<String, dynamic>> Function(String token) change, {
+    required String done,
+  }) async {
+    String? refusal;
+    final changed = await _change(change, onRefused: (reason) => refusal = reason);
+    if (changed != null) _showMessage(done);
+    return refusal;
   }
 
   bool get _changesEnabled => _isUpToDate && !_isOffline && !_isBusy;
@@ -388,25 +417,23 @@ class _BillsScreenState extends State<BillsScreen> {
     if (changed != null) _showMessage(strings.paymentLinked);
   }
 
-  Future<void> _recordPayment(BillOccurrence bill) async {
+  Future<void> _recordPayment(BillOccurrence bill) {
     final strings = BillsStrings.of(context);
-    final payment = await showManualPaymentSheet(
+    return showManualPaymentSheet(
       context,
       bill: bill,
       now: widget.clock(),
       hideAmounts: context.read<PrivacyProvider>().hidden,
-    );
-    if (payment == null || !mounted) return;
-
-    final changed = await _change(
-      (token) => _service.recordPayment(
-        accessToken: token,
-        id: bill.id,
-        amount: payment.amount,
-        paidOn: payment.paidOn,
+      save: (payment) => _changeFromSheet(
+        done: strings.paymentRecorded,
+        (token) => _service.recordPayment(
+          accessToken: token,
+          id: bill.id,
+          amount: payment.amount,
+          paidOn: payment.paidOn,
+        ),
       ),
     );
-    if (changed != null) _showMessage(strings.paymentRecorded);
   }
 
   Future<void> _unlink(BillOccurrence bill, BillPayment payment) async {
@@ -608,21 +635,19 @@ class _BillsScreenState extends State<BillsScreen> {
     if (snoozed != null) _showMessage(billDueLabel(snoozed, strings, now));
   }
 
-  Future<void> _changeAmount(BillOccurrence bill) async {
+  Future<void> _changeAmount(BillOccurrence bill) {
     final strings = BillsStrings.of(context);
     final hideAmounts = context.read<PrivacyProvider>().hidden;
-    final amount = await showBillAmountSheet(
+    return showBillAmountSheet(
       context,
       currency: bill.currency,
       centsPerUnit: bill.centsPerUnit,
       initialCents: hideAmounts ? null : bill.expectedCents,
+      save: (amount) => _changeFromSheet(
+        done: strings.amountChanged,
+        (token) => _service.changeAmount(accessToken: token, id: bill.id, amount: amount),
+      ),
     );
-    if (amount == null || !mounted) return;
-
-    final changed = await _change(
-      (token) => _service.changeAmount(accessToken: token, id: bill.id, amount: amount),
-    );
-    if (changed != null) _showMessage(strings.amountChanged);
   }
 
   Widget _body(BillsStrings strings) {

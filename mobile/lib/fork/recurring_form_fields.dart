@@ -63,7 +63,7 @@ class RecurringTapField extends StatelessWidget {
   /// Beside the label, for forms whose other fields have one there.
   final IconData? leadingIcon;
   final IconData? icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget? trailing;
   final String? error;
 
@@ -84,6 +84,7 @@ class RecurringTapField extends StatelessWidget {
       onTap: onTap,
       child: InputDecorator(
         decoration: InputDecoration(
+          enabled: onTap != null,
           labelText: label,
           errorText: error,
           prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),

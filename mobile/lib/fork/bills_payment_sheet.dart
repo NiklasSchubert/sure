@@ -6,23 +6,27 @@ import 'bills_occurrence.dart';
 import 'device_locale.dart';
 import 'form_sheet.dart';
 import 'recurring_form_fields.dart';
+import 'saving_sheet.dart';
 import 'strings/bills_strings.dart';
 import 'unsaved_edits_guard.dart';
 
 /// [amount] is a plain decimal in major units.
 typedef ManualPayment = ({String amount, DateTime paidOn});
 
-/// Asks for a payment that has no transaction. Completes with null when
-/// dismissed. With [hideAmounts] the open amount is not filled in.
-Future<ManualPayment?> showManualPaymentSheet(
+/// Asks for a payment that has no transaction. Stays open until [save] has saved
+/// it, and with the reason when it completes with one. With [hideAmounts] the
+/// open amount is not filled in.
+Future<void> showManualPaymentSheet(
   BuildContext context, {
   required BillOccurrence bill,
   required DateTime now,
   required bool hideAmounts,
+  required Future<String?> Function(ManualPayment payment) save,
 }) {
-  return showFormSheet<ManualPayment>(
+  return showFormSheet<void>(
     context,
-    builder: (_) => _ManualPaymentSheet(bill: bill, now: now, hideAmounts: hideAmounts),
+    builder: (_) =>
+        _ManualPaymentSheet(bill: bill, now: now, hideAmounts: hideAmounts, save: save),
   );
 }
 
@@ -30,14 +34,20 @@ class _ManualPaymentSheet extends StatefulWidget {
   final BillOccurrence bill;
   final DateTime now;
   final bool hideAmounts;
+  final Future<String?> Function(ManualPayment payment) save;
 
-  const _ManualPaymentSheet({required this.bill, required this.now, required this.hideAmounts});
+  const _ManualPaymentSheet({
+    required this.bill,
+    required this.now,
+    required this.hideAmounts,
+    required this.save,
+  });
 
   @override
   State<_ManualPaymentSheet> createState() => _ManualPaymentSheetState();
 }
 
-class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
+class _ManualPaymentSheetState extends State<_ManualPaymentSheet> with SavingSheet {
   static const _yearsBack = 5;
 
   late final TextEditingController _controller = TextEditingController(text: _initialText());
@@ -77,8 +87,7 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
       setState(() => _showError = true);
       return;
     }
-    final isClosing = ModalRoute.of(context)?.isCurrent == false;
-    if (!isClosing) Navigator.of(context).pop((amount: amount.canonicalValue, paidOn: _paidOn));
+    closeOnceSaved(() => widget.save((amount: amount.canonicalValue, paidOn: _paidOn)));
   }
 
   @override
@@ -86,6 +95,7 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
     return UnsavedEditsGuard(
       entries: [_controller],
       hasUnsavedEdits: () => _hasUnsavedEdits,
+      staysOpen: isSaving,
       child: _buildForm(context),
     );
   }
@@ -107,6 +117,7 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
             TextField(
               controller: _controller,
               autofocus: true,
+              enabled: !isSaving,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: '${strings.amount} (${widget.bill.currency})',
@@ -123,10 +134,15 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
               label: strings.date,
               text: DateFormat.yMMMEd(deviceLocale).format(_paidOn),
               icon: Icons.calendar_today,
-              onTap: _pickDate,
+              onTap: isSaving ? null : _pickDate,
             ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _save, child: Text(strings.recordPayment)),
+            SheetSaveButton(
+              label: strings.recordPayment,
+              isSaving: isSaving,
+              failure: failure,
+              onSave: _save,
+            ),
           ],
         ),
       ),

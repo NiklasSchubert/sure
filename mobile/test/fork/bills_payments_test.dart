@@ -746,6 +746,55 @@ void main() {
       });
     }
 
+    for (final (action, button, field, typed) in [
+      (strings.recordPayment, strings.recordPayment, 'Amount (EUR)', '12.5'),
+      (strings.changeAmount, 'Save', 'Amount (EUR)', '99'),
+    ]) {
+      testWidgets('the sheet "$action" keeps what was typed when it fails', (tester) async {
+        var answer = Completer<http.Response>();
+        final server = _Server(bills: [openBill], onChange: (_) => answer.future);
+        await pumpScreen(tester, server);
+        await tap(tester, 'Electricity');
+        await tap(tester, action);
+        final input = find.widgetWithText(TextField, field);
+        await tester.enterText(input, typed);
+        final save = find.widgetWithText(FilledButton, button);
+        await tester.tap(save);
+        await tester.pump();
+        await tester.tap(save);
+        await tester.tapAt(const Offset(5, 5));
+        await pumpAnimations(tester);
+        expect(spinnerIn<FilledButton>(button), findsOneWidget);
+        expect(tester.widget<TextField>(input).enabled, isFalse);
+        expect(server.changes, hasLength(1));
+
+        answer.complete(json({'error': 'validation_failed', 'message': 'Refused'}, 422));
+        await tester.pumpAndSettle();
+        expect(find.text('Refused'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.descendant(of: input, matching: find.text(typed)), findsOneWidget);
+
+        answer = Completer()..complete(json(openBill));
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(server.changes, hasLength(2));
+        expect(input, findsNothing);
+        expect(find.byType(SnackBar), findsOneWidget);
+      });
+
+      testWidgets('the sheet "$action" closes when the outcome is unknown', (tester) async {
+        final server = _Server(bills: [openBill], onChange: (_) => json({}, 502));
+        await pumpScreen(tester, server);
+        await tap(tester, 'Electricity');
+        await tap(tester, action);
+        await tester.enterText(find.widgetWithText(TextField, field), typed);
+        await tester.tap(find.widgetWithText(FilledButton, button));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, field), findsNothing);
+        expect(find.text(strings.answerLost), findsOneWidget);
+      });
+    }
+
     testWidgets('the page shows an action of the sheet, and its undo', (tester) async {
       var answer = Completer<http.Response>();
       final server = _Server(bills: [openBill], onChange: (_) => answer.future);
