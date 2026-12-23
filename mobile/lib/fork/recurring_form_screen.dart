@@ -9,10 +9,10 @@ import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../utils/amount_parser.dart';
+import 'amount_input.dart';
 import 'api/fork_api_client.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
-import 'device_locale.dart';
 import 'recurring_changes.dart';
 import 'recurring_form_fields.dart';
 import 'recurring_schedule.dart';
@@ -210,7 +210,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     _schedule = schedule.withDefaultsFrom(dueOn);
 
     _name.text = bill['display_name']?.toString() ?? '';
-    _amount.text = _amountText(bill['amount_decimal']?.toString() ?? '');
+    _amount.text = amountInputText(bill['amount_decimal']?.toString() ?? '');
     _interval.text = '${_schedule.interval}';
     _installments.text = bill['end_after_count']?.toString() ?? '';
     _paymentUrl.text = bill['payment_url']?.toString() ?? '';
@@ -280,7 +280,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
 
   String? _canonicalAmount() {
     try {
-      return AmountParser.canonicalize(_amount.text, locale: _amountLocale);
+      return AmountParser.canonicalize(_amount.text, locale: amountInputLocale);
     } on FormatException {
       return null;
     }
@@ -792,28 +792,6 @@ String _failureText(
     'validation_failed' => error.message ?? fallback,
     _ => fallback,
   };
-}
-
-String _decimalSeparator(String locale) =>
-    NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;
-
-/// The amount parser drops separators other than these two, like the Persian
-/// one, and would read 15.99 as 1599.
-String get _amountLocale =>
-    const {'.', ','}.contains(_decimalSeparator(deviceLocale)) ? deviceLocale : 'en';
-
-/// The server's exact decimal in the way the phone writes numbers, without
-/// going through a floating point number.
-String _amountText(String decimal) {
-  final unsigned = decimal.replaceFirst('-', '');
-  if (unsigned.isEmpty) return '';
-
-  final [whole, ...rest] = unsigned.split('.');
-  final significant = (rest.firstOrNull ?? '').replaceFirst(RegExp(r'0+$'), '');
-  if (significant.isEmpty) return whole;
-
-  final separator = _decimalSeparator(_amountLocale);
-  return '$whole$separator${significant.padRight(2, '0')}';
 }
 
 int? _number(TextEditingController controller) => int.tryParse(controller.text.trim());
