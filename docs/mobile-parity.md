@@ -66,8 +66,9 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | List by month | yes | native | | fork | no | maybe |
 | Search and filters | yes | native, on the device | | fork | no | maybe |
-| Create income or expense | yes | native, without merchant and tags | | upstream | – | |
+| Create income or expense | yes | native, merchant and tags by the fork | P27 | upstream, fork | no | maybe |
 | Edit name, notes, category, merchant, tags | yes | native | | upstream | – | |
+| Edit date, amount and type | yes | native | P27 | fork | no | maybe |
 | Edit date, amount and type | yes | open | | | – | |
 | Clear category or merchant | yes | native | | fork | no | maybe |
 | Delete | yes | native | | fork | no | maybe |
@@ -209,7 +210,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Sign-in:** sign-up screen, password reset, email confirmation, onboarding
 - **Dashboard:** money flow, spending trend, period choice, hiding and reordering sections
 - **Accounts:** disable, exclude from reports, set as default (P22), reconcile all, unlink from the provider (P24)
-- **Transactions:** edit date, amount and type; merchant and tags when creating; bulk edit of the other fields; exclude, one-time, investment activity; reconcile status; unlock; duplicate; name suggestions
+- **Transactions:** bulk edit of the other fields; exclude, one-time (P29); investment activity; reconcile status; unlock; duplicate; name suggestions
 - **Transfers:** list and setting for automatic matches; edit or remove a transfer (P11); mark a transfer as recurring
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
 - **Budgets:** create an empty budget for a month, sharing, personal and household budgets

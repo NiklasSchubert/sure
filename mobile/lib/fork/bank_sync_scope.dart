@@ -16,10 +16,13 @@ class BankSyncScope extends StatefulWidget {
   const BankSyncScope({super.key, required this.child});
 
   /// A route opened from inside the scope. Pushed routes sit beside the scope on the
-  /// root navigator, not within it, so they get its providers handed over.
+  /// root navigator, not within it, so they get its providers handed over. A
+  /// bottom sheet is such a route too, without them.
   static MaterialPageRoute<T> route<T>(BuildContext context, WidgetBuilder builder) {
-    final bankSync = context.read<BankSyncController>();
-    final surePull = context.read<SurePullClock>();
+    final bankSync = context.read<BankSyncController?>();
+    final surePull = context.read<SurePullClock?>();
+    if (bankSync == null || surePull == null) return MaterialPageRoute<T>(builder: builder);
+
     return MaterialPageRoute<T>(
       builder: (_) => MultiProvider(
         providers: [

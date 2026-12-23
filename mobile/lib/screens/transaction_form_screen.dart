@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/transaction_label_fields.dart';
 import '../models/account.dart';
 import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
@@ -34,6 +35,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   bool _showMoreFields = false;
   bool _isSubmitting = false;
   models.Category? _selectedCategory;
+  final _labels = ValueNotifier(const TransactionLabels());
 
   @override
   void initState() {
@@ -63,6 +65,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     _amountController.dispose();
     _dateController.dispose();
     _nameController.dispose();
+    _labels.dispose();
     super.dispose();
   }
 
@@ -169,6 +172,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         notes: 'This transaction via mobile app.',
         categoryId: _selectedCategory?.id,
         categoryName: _selectedCategory?.name,
+        merchantId: _labels.value.merchant?.id,
+        merchantName: _labels.value.merchant?.name,
+        tagIds: _labels.value.tagIds,
+        tagNames: _labels.value.tagNames,
       );
 
       if (mounted) {
@@ -486,6 +493,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                               );
                             },
                           ),
+                          const SizedBox(height: 16),
+                          TransactionLabelFields(labels: _labels),
                         ],
 
                         const SizedBox(height: 32),

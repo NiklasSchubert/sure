@@ -22,6 +22,7 @@ import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
+import 'failed_upload.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
 import 'strings/category_strings.dart';
@@ -192,6 +193,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     }
     if (transaction.syncStatus == SyncStatus.pending) {
       await confirmAndUndoPendingTransaction(context, transaction);
+    } else if (isFailedUpload(transaction)) {
+      await resolveFailedUpload(context, transaction);
+      await _reloadFromCache();
     }
   }
 
