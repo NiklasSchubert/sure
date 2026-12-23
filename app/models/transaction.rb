@@ -650,7 +650,9 @@ class Transaction < ApplicationRecord
 
   def potential_duplicate_entry
     return nil unless has_potential_duplicate?
-    Entry.find_by(id: potential_posted_match_data["entry_id"])
+
+    suggested_entry = Entry.find_by(id: potential_posted_match_data["entry_id"])
+    suggested_entry unless own_transfer_fee?(suggested_entry)
   end
 
   def potential_duplicate_reason
@@ -790,6 +792,14 @@ class Transaction < ApplicationRecord
 
       Rails.logger.info("User merged pending entry #{pending_entry_id} (ext: #{external_id}) into posted entry #{posted_entry.id}")
       pending_entry.destroy!
+
+      # Destroying the pending entry takes along what depends on it, such as the
+      # fees of its transfer or its split parts. The posted entry must not be one.
+      unless Entry.exists?(posted_entry.id)
+        Rails.logger.warn("merge_with_duplicate! rejected: posted entry #{posted_entry.id} would be destroyed with pending entry #{pending_entry_id}")
+        raise ActiveRecord::Rollback
+      end
+
       merge_succeeded = true
     end
 
@@ -824,21 +834,36 @@ class Transaction < ApplicationRecord
   def pending_duplicate_candidates(limit: 20, offset: 0)
     return Entry.none unless pending? && entry.present?
 
-    account = entry.account
-    currency = entry.currency
-
-    # Find recent posted transactions from the same account
-    account.entries
-      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
-      .where.not(id: entry.id)
-      .where(currency: currency)
-      .where(Transaction.not_pending_sql)
+    mergeable_posted_entries
       .order(date: :desc, created_at: :desc)
       .limit(limit)
       .offset(offset)
   end
 
+  # Posted entries this pending transaction can be merged into: those of the
+  # same account and currency, except the fees of its own transfer, which are
+  # destroyed together with it.
+  def mergeable_posted_entries
+    posted_entries = entry.account.entries
+      .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
+      .where.not(id: entry.id)
+      .where(currency: entry.currency)
+      .where(Transaction.not_pending_sql)
+    return posted_entries if own_transfer_ids.empty?
+
+    posted_entries.where("transactions.transfer_id IS NULL OR transactions.transfer_id NOT IN (?)", own_transfer_ids)
+  end
+
   private
+    def own_transfer_ids
+      [ transfer_as_inflow, transfer_as_outflow ].compact.map(&:id)
+    end
+
+    def own_transfer_fee?(other_entry)
+      other = other_entry&.entryable
+      other.is_a?(Transaction) && own_transfer_ids.include?(other.transfer_id)
+    end
+
     # Moves the pending transaction's attachments (the attachment rows themselves, so the
     # blobs are not purged with the pending entry) and adds its tags to the posted one.
     def carry_over_user_additions(from:, to:)

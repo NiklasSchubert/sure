@@ -189,6 +189,31 @@ class PendingDuplicateMergesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Invalid transaction selected for merge", flash[:alert]
   end
 
+  test "a fee of the pending transaction's own transfer is neither offered nor merged" do
+    pending_transaction = create_pending_transaction(amount: 50, account: @account)
+    other_side = create_transaction(amount: -50, account: accounts(:credit_card))
+    transfer = Transfer.create!(
+      outflow_transaction: pending_transaction.transaction, inflow_transaction: other_side.transaction,
+      status: "confirmed", amount: 50
+    )
+    fee = create_transaction(amount: 1, account: @account, name: "Own transfer fee")
+    transfer.fee_transactions << fee.transaction
+
+    get new_transaction_pending_duplicate_merges_path(pending_transaction)
+    assert_response :success
+    assert_not response.body.include?("Own transfer fee"), "the fee must not be offered"
+
+    [ fee, other_side ].each do |entry|
+      assert_no_difference "Entry.count" do
+        post transaction_pending_duplicate_merges_path(pending_transaction), params: {
+          pending_duplicate_merges: { posted_entry_id: entry.id }
+        }
+      end
+      assert_equal "Invalid transaction selected for merge", flash[:alert]
+    end
+    assert Transfer.exists?(transfer.id)
+  end
+
   test "create rejects merge with invalid entry id" do
     pending_transaction = create_pending_transaction(amount: -50, account: @account)
 

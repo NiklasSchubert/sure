@@ -307,6 +307,70 @@ class Transaction::MergeWithDuplicateTest < ActiveSupport::TestCase
     assert_equal [], @pending_entry.transaction.pending_duplicate_candidates.to_a
   end
 
+  test "offers neither the fees nor the other side of its own transfer" do
+    transfer, fee, other_side = put_pending_entry_in_transfer
+    foreign_fee = create_transaction(account: @account, name: "Fee of another transfer", amount: 1)
+    create_transfer(from_account: @account, to_account: accounts(:credit_card), amount: 5)
+      .fee_transactions << foreign_fee.transaction
+
+    [ @pending_entry.transaction.pending_duplicate_candidates(limit: nil), @pending_entry.transaction.mergeable_posted_entries ].each do |entries|
+      assert_includes entries, @posted_entry
+      assert_includes entries, foreign_fee
+      assert_not_includes entries, fee
+      assert_not_includes entries, other_side
+    end
+    assert_equal @pending_entry.transaction, transfer.outflow_transaction
+  end
+
+  test "leaves out the fees when the pending transaction receives the transfer" do
+    _, fee, other_side = put_pending_entry_in_transfer(as: :inflow)
+
+    entries = @pending_entry.transaction.mergeable_posted_entries
+    assert_includes entries, @posted_entry
+    assert_not_includes entries, fee
+    assert_not_includes entries, other_side
+  end
+
+  test "does not accept a fee or the other side of its own transfer as the suggestion" do
+    transfer, fee, other_side = put_pending_entry_in_transfer
+    suggest(fee)
+    assert_nil @pending_entry.transaction.potential_duplicate_entry
+
+    [ fee, other_side ].each do |entry|
+      suggest(entry)
+      assert_no_difference [ "Entry.count", "Transaction.count", "Transfer.count" ] do
+        assert_equal false, @pending_entry.transaction.merge_with_duplicate!
+      end
+    end
+    assert_equal "Fee", fee.reload.name
+    assert Transfer.exists?(transfer.id)
+  end
+
+  test "still merges a pending side of a transfer into another booking" do
+    transfer, fee, other_side = put_pending_entry_in_transfer
+
+    assert @pending_entry.transaction.merge_with_duplicate!
+    assert Entry.exists?(@posted_entry.id)
+    assert Entry.exists?(other_side.id)
+    assert_not Entry.exists?(fee.id)
+    assert_not Transfer.exists?(transfer.id)
+  end
+
+  test "rolls back a merge that would destroy the posted entry along with the pending one" do
+    @pending_entry.update!(notes: "Receipt in the drawer")
+    part, _ = @pending_entry.split!([
+      { name: "Part", amount: 6, category_id: nil },
+      { name: "Rest", amount: 4, category_id: nil }
+    ])
+    suggest(part)
+
+    assert_no_difference [ "Entry.count", "Transaction.count" ] do
+      assert_equal false, @pending_entry.transaction.merge_with_duplicate!
+    end
+    assert_nil part.reload.notes
+    assert_nil part.transaction.extra["manual_merge"]
+  end
+
   test "moves the pending transaction's attachments to the posted transaction" do
     pending_tx = @pending_entry.transaction
     pending_tx.attachments.attach(io: StringIO.new("receipt"), filename: "receipt.pdf", content_type: "application/pdf")
@@ -429,4 +493,25 @@ class Transaction::MergeWithDuplicateTest < ActiveSupport::TestCase
     assert_includes posted_tx.tags, reimbursable
     assert_equal "Lunch with client", @posted_entry.reload.notes
   end
+
+  private
+
+    def put_pending_entry_in_transfer(as: :outflow)
+      other_side = create_transaction(account: accounts(:credit_card), name: "Other side", amount: as == :outflow ? -10 : 10)
+      @pending_entry.update!(amount: -10) if as == :inflow
+      legs = [ @pending_entry.transaction, other_side.transaction ]
+      outflow, inflow = as == :outflow ? legs : legs.reverse
+      transfer = Transfer.create!(outflow_transaction: outflow, inflow_transaction: inflow, status: "confirmed", amount: 10)
+      fee = create_transaction(account: @account, name: "Fee", amount: 1)
+      transfer.fee_transactions << fee.transaction
+      @pending_entry.transaction.reload
+      [ transfer, fee, other_side ]
+    end
+
+    def suggest(entry)
+      pending_transaction = @pending_entry.transaction.reload
+      pending_transaction.update!(
+        extra: pending_transaction.extra.merge("potential_posted_match" => { "entry_id" => entry.id })
+      )
+    end
 end
