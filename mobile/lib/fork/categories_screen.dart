@@ -306,6 +306,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         floatingActionButton: isSelecting || !canChange
             ? null
             : FloatingActionButton(
+                // It leaves and returns around a quick save, so two can be there
+                // when the form closes, which a shared tag does not allow
+                heroTag: null,
                 tooltip: strings.newCategory,
                 onPressed: _openForm,
                 child: const Icon(Icons.add),

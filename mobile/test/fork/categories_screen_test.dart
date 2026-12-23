@@ -283,6 +283,21 @@ void main() {
     expect(publisher.published, isEmpty);
   });
 
+  testWidgets('a quick save closes the form without an error', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    answer.complete(_json(_category('travel', 'Travel')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CategoryFormScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('deletes and leaves the transactions uncategorized', (tester) async {
     server.onWrite = (_) {
       server.categories = server.categories.where((c) => c['id'] != 'travel').toList();
