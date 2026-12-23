@@ -21,6 +21,15 @@ void main() {
         ),
       );
 
+  testWidgets('offers trades only for accounts that can have them', (tester) async {
+    await open(tester, 'depository');
+    expect(find.text('Balance updates'), findsOneWidget);
+    expect(find.text('Trades'), findsNothing);
+
+    await open(tester, 'investment');
+    expect(find.text('Trades'), findsOneWidget);
+  });
+
   testWidgets('marks the balance as old until the new one is there', (tester) async {
     server.accounts.recalculated = [testAccount(balance: '1.200,50 €')];
     server.recalculationStatus = 'failed';

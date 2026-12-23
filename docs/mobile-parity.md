@@ -55,7 +55,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Disable, exclude from reports, set as default | no, status and exclusion can be read | open | | | – | |
 | Confirm all transactions up to a balance (reconcile all) | no | open | | | – | |
 | Unlink from its provider | no | open | | | – | |
-| Update the balance (valuations) | partly, no delete | open | P10 | | – | |
+| Update the balance (valuations) | yes | native | P10 | fork | no | maybe |
 | Sync bank data | yes | native, on opening the app and pulling down | | fork | no | maybe |
 | Statement vault: list and upload | yes | open | P13 | | – | |
 | Statement vault: link, unlink, reject, delete | partly, an account can be named on upload | open | P13 | | – | |
@@ -79,7 +79,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Quick categorise | no | open | P8 | | – | |
 | Merge or dismiss pending duplicates | yes | native | P9 | fork | no | maybe |
 | Attachments | no | open | P23 | | – | |
-| Convert to a trade | no | open | P10 | | – | |
+| Convert to a trade | no, the web counts the cash twice in manual accounts | open | | | – | |
 | Mark as recurring | yes | native | | fork | no | maybe |
 | Exclude, mark as one-time, set the investment activity | no, exclusion and kind can be read | open | | | – | |
 | Reconcile status | no | open | | | – | |
@@ -148,7 +148,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Portfolio | partly, holdings and prices | open | P21 | | – | |
 | Holdings: cost basis and lots | partly, read only | open | P21 | | – | |
 | Holdings: change the security, fetch prices, delete | no | open | | | – | |
-| Trades: create, edit, delete | yes | open | P10 | | – | |
+| Trades: create, edit, delete | yes | native, without choosing the lot of a sale (P21) | P10 | fork | no | maybe |
 
 ## Reports, insights, assistant
 
