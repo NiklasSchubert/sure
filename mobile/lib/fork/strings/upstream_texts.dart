@@ -171,7 +171,6 @@ const upstreamTextsInGerman = {
   'Cannot sync while offline': 'Offline ist keine Synchronisierung möglich',
   'Failed to sync from server': 'Die Synchronisierung mit dem Server ist fehlgeschlagen',
   'Failed to sync accounts': 'Die Konten konnten nicht synchronisiert werden',
-  'Sync already in progress': 'Die Synchronisierung läuft bereits',
   'Only synced transactions can be edited from mobile.':
       'Du kannst in der App nur synchronisierte Transaktionen bearbeiten.',
   'Connect to the internet before editing synced transactions.':

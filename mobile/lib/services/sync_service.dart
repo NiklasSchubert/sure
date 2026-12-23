@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../fork/pending_uploads.dart';
 import '../fork/session.dart';
+import '../fork/sync_queue.dart';
 import '../fork/transaction_cache_prune.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
@@ -17,22 +19,18 @@ class SyncService with ChangeNotifier {
   final AccountsService _accountsService = AccountsService();
   final LogService _log = LogService.instance;
 
-  bool _isSyncing = false;
+  // fork: every sync goes through it
+  late final SyncQueue _queue = SyncQueue(run: _run, onChanged: notifyListeners);
   String? _syncError;
   DateTime? _lastSyncTime;
 
-  bool get isSyncing => _isSyncing;
+  bool get isSyncing => _queue.isBusy;
+  SyncOutcome? get lastOutcome => _queue.lastOutcome;
   String? get syncError => _syncError;
   DateTime? get lastSyncTime => _lastSyncTime;
 
   // fork: nothing may go on for a user who has signed out meanwhile
   static SyncResult _signedOut() => SyncResult(success: false);
-
-  SyncResult _abandonSync() {
-    _isSyncing = false;
-    notifyListeners();
-    return _signedOut();
-  }
 
   /// Sync pending deletes to server (internal method without sync lock check)
   Future<SyncResult> _syncPendingDeletesInternal(String accessToken) async {
@@ -66,6 +64,11 @@ class SyncService with ChangeNotifier {
       for (final transaction in pendingDeletes) {
         if (session.isOver) return _signedOut();
         try {
+          // fork: undone while this was waiting for its turn
+          final current = await _offlineStorage
+              .getTransactionByLocalId(transaction.localId);
+          if (current?.syncStatus != SyncStatus.pendingDelete) continue;
+
           // Only attempt to delete on server if the transaction has a server ID
           if (transaction.id != null && transaction.id!.isNotEmpty) {
             _log.info(
@@ -75,7 +78,19 @@ class SyncService with ChangeNotifier {
               transactionId: transaction.id!,
             );
 
-            if (result['success'] == true) {
+            if (isUndecided(result)) {
+              return SyncResult(
+                success: false,
+                isUndecided: true,
+                syncedCount: successCount,
+                failedCount: failureCount,
+                error: result['error'] as String?,
+              );
+            }
+
+            // fork: an earlier answer can have got lost
+            final isAlreadyGone = result['status_code'] == 404;
+            if (result['success'] == true || isAlreadyGone) {
               _log.info(
                   'SyncService', 'Delete success! Removing from local storage');
               // Delete from local storage completely
@@ -181,44 +196,31 @@ class SyncService with ChangeNotifier {
         if (session.isOver) return _signedOut();
         try {
           _log.info('SyncService', 'Uploading pending transaction');
-          // Upload transaction to server
-          final result = await _transactionsService.createTransaction(
+          final answer = await PendingUploads.instance.upload(
+            transaction.localId,
             accessToken: accessToken,
-            accountId: transaction.accountId,
-            name: transaction.name,
-            date: transaction.date,
-            amount: transaction.amount,
-            currency: transaction.currency,
-            nature: transaction.nature,
-            notes: transaction.notes,
-            categoryId: transaction.categoryId,
-            merchantId: transaction.merchantId,
-            tagIds: transaction.tagIds,
-            externalId: transaction.localId,
-            source: TransactionsService.mobileIdempotencySource,
+            service: _transactionsService,
+            storage: _offlineStorage,
           );
           if (session.isOver) return _signedOut();
 
-          if (result['success'] == true) {
-            // Update local transaction with server ID and mark as synced
-            final serverTransaction = result['transaction'] as Transaction;
-            _log.info('SyncService',
-                'Upload success; local transaction marked synced');
-            await _offlineStorage.updateTransactionSyncStatus(
-              localId: transaction.localId,
-              syncStatus: SyncStatus.synced,
-              serverId: serverTransaction.id,
-            );
-            successCount++;
-          } else {
-            // Mark as failed
-            _log.error('SyncService', 'Upload failed: ${result['error']}');
-            await _offlineStorage.updateTransactionSyncStatus(
-              localId: transaction.localId,
-              syncStatus: SyncStatus.failed,
-            );
-            failureCount++;
-            lastError = result['error'] as String?;
+          switch (answer.state) {
+            case UploadState.sent:
+              successCount++;
+            case UploadState.refused:
+              _log.error('SyncService', 'Upload failed: ${answer.error}');
+              failureCount++;
+              lastError = answer.error;
+            case UploadState.undecided:
+              return SyncResult(
+                success: false,
+                isUndecided: true,
+                syncedCount: successCount,
+                failedCount: failureCount,
+                error: answer.error,
+              );
+            case UploadState.notWaiting:
+              break;
           }
         } catch (e) {
           // Mark as failed
@@ -267,43 +269,20 @@ class SyncService with ChangeNotifier {
   }
 
   /// Sync pending transactions to server
-  Future<SyncResult> syncPendingTransactions(String accessToken) async {
-    if (_isSyncing) {
-      return SyncResult(success: false, error: 'Sync already in progress');
-    }
+  Future<SyncResult> syncPendingTransactions(String accessToken) async =>
+      (await _queue.add(SyncRequest.uploads(accessToken))).ofUploads;
 
-    _log.info('SyncService', 'syncPendingTransactions started');
-    _isSyncing = true;
-    _syncError = null;
-    notifyListeners();
-
-    try {
-      final result = await _syncPendingTransactionsInternal(accessToken);
-
-      _isSyncing = false;
-      _lastSyncTime = DateTime.now();
-      _syncError = result.success ? null : result.error;
-      notifyListeners();
-
-      return result;
-    } catch (e) {
-      _log.error(
-        'SyncService',
-        'syncPendingTransactions failed with ${e.runtimeType}',
-      );
-      _isSyncing = false;
-      _syncError = e.toString();
-      notifyListeners();
-
-      return SyncResult(
-        success: false,
-        error: _syncError,
-      );
-    }
+  /// Download transactions from server and update local cache, once everything
+  /// pending is uploaded
+  Future<SyncResult> syncFromServer({
+    required String accessToken,
+    String? accountId,
+  }) async {
+    final request = SyncRequest.transactions(accessToken, accountId: accountId);
+    return (await _queue.add(request)).ofTransactions;
   }
 
-  /// Download transactions from server and update local cache
-  Future<SyncResult> syncFromServer({
+  Future<SyncResult> _downloadTransactions({
     required String accessToken,
     String? accountId,
   }) async {
@@ -435,6 +414,7 @@ class SyncService with ChangeNotifier {
           );
           return SyncResult(
             success: false,
+            isUndecided: isUndecided(result),
             error: result['error'] as String? ?? 'Failed to sync from server',
           );
         }
@@ -476,7 +456,6 @@ class SyncService with ChangeNotifier {
       );
       telemetrySucceeded = true;
       _lastSyncTime = DateTime.now();
-      notifyListeners();
 
       return SyncResult(
         success: true,
@@ -547,106 +526,65 @@ class SyncService with ChangeNotifier {
   }
 
   /// Full sync - upload pending transactions, process pending deletes, and download from server
-  Future<SyncResult> performFullSync(String accessToken) async {
-    if (_isSyncing) {
-      return SyncResult(success: false, error: 'Sync already in progress');
-    }
+  Future<SyncResult> performFullSync(String accessToken) async =>
+      (await _queue.add(SyncRequest.everything(accessToken))).ofEverything;
 
-    final session = Session.current; // fork
-    _log.info('SyncService', '==== Full Sync Started ====');
-    TelemetryService.instance.addBreadcrumb('sync', 'full_sync_started');
-    _isSyncing = true;
+  // fork: ends early when nothing else would get an answer either
+  Future<SyncOutcome> _run(SyncRequest request) async {
+    final session = Session.current;
+    final accessToken = request.accessToken;
     _syncError = null;
-    notifyListeners();
+    TelemetryService.instance.addBreadcrumb('sync', 'sync_started');
 
-    try {
-      // Step 1: Process pending deletes (do this first to free up resources)
-      _log.info('SyncService', 'Step 1: Processing pending deletes');
-      final deleteResult = await _syncPendingDeletesInternal(accessToken);
-      _log.info('SyncService',
-          'Step 1 complete: ${deleteResult.syncedCount ?? 0} deleted, ${deleteResult.failedCount ?? 0} failed');
+    final deletions = await _syncPendingDeletesInternal(accessToken);
+    if (session.isOver) return SyncOutcome.signedOut(request);
 
-      if (session.isOver) return _abandonSync();
-      // Step 2: Upload pending transactions
-      _log.info('SyncService', 'Step 2: Uploading pending transactions');
-      final uploadResult = await _syncPendingTransactionsInternal(accessToken);
-      _log.info('SyncService',
-          'Step 2 complete: ${uploadResult.syncedCount ?? 0} uploaded, ${uploadResult.failedCount ?? 0} failed');
+    final uploads = deletions.isUndecided
+        ? null
+        : await _syncPendingTransactionsInternal(accessToken);
+    if (session.isOver) return SyncOutcome.signedOut(request);
 
-      if (session.isOver) return _abandonSync();
-      // Step 3: Download transactions from server
-      _log.info('SyncService', 'Step 3: Downloading transactions from server');
-      final downloadResult = await syncFromServer(accessToken: accessToken);
-      _log.info('SyncService',
-          'Step 3 complete: ${downloadResult.syncedCount ?? 0} downloaded');
+    final isServerReached = uploads != null && !uploads.isUndecided;
+    final transactions = isServerReached && request.downloadsTransactions
+        ? await _downloadTransactions(
+            accessToken: accessToken,
+            accountId: request.accountId,
+          )
+        : null;
+    if (session.isOver) return SyncOutcome.signedOut(request);
 
-      if (session.isOver) return _abandonSync();
-      // Step 4: Sync accounts
-      _log.info('SyncService', 'Step 4: Syncing accounts');
-      final accountsResult = await syncAccounts(accessToken);
-      if (session.isOver) return _abandonSync();
-      _log.info('SyncService', 'Step 4 complete');
+    final isStillReached = transactions != null && !transactions.isUndecided;
+    final accounts = isStillReached && request.downloadsAccounts
+        ? await syncAccounts(accessToken)
+        : null;
+    if (session.isOver) return SyncOutcome.signedOut(request);
 
-      _isSyncing = false;
-      _lastSyncTime = DateTime.now();
-
-      final allSuccess = deleteResult.success &&
-          uploadResult.success &&
-          downloadResult.success &&
-          accountsResult.success;
-      _syncError = allSuccess
-          ? null
-          : (deleteResult.error ??
-              uploadResult.error ??
-              downloadResult.error ??
-              accountsResult.error);
-
-      _log.info('SyncService',
-          '==== Full Sync Complete: ${allSuccess ? "SUCCESS" : "PARTIAL/FAILED"} ====');
-      TelemetryService.instance.addBreadcrumb(
-        'sync',
-        'full_sync_finished',
-        data: {
-          'success': allSuccess,
-          'delete_failures': deleteResult.failedCount ?? 0,
-          'upload_failures': uploadResult.failedCount ?? 0,
-          'downloaded_count': downloadResult.syncedCount ?? 0,
-        },
-      );
-
-      notifyListeners();
-
-      return SyncResult(
-        success: allSuccess,
-        syncedCount: (deleteResult.syncedCount ?? 0) +
-            (uploadResult.syncedCount ?? 0) +
-            (downloadResult.syncedCount ?? 0),
-        failedCount:
-            (deleteResult.failedCount ?? 0) + (uploadResult.failedCount ?? 0),
-        error: _syncError,
-      );
-    } catch (e, stackTrace) {
-      _log.error('SyncService', 'Full sync failed with ${e.runtimeType}');
-      await TelemetryService.instance.captureHandledException(
-        e,
-        stackTrace,
-        operation: 'sync.full',
-      );
-      _isSyncing = false;
-      _syncError = e.toString();
-      notifyListeners();
-
-      return SyncResult(
-        success: false,
-        error: _syncError,
-      );
-    }
+    final outcome = SyncOutcome(
+      request: request,
+      deletions: deletions,
+      uploads: uploads,
+      transactions: transactions,
+      accounts: accounts,
+    );
+    _syncError = outcome.ofEverything.error;
+    TelemetryService.instance.addBreadcrumb(
+      'sync',
+      'sync_finished',
+      data: {
+        'full': request.downloadsAccounts,
+        'success': _syncError == null,
+        'delete_failures': deletions.failedCount ?? 0,
+        'upload_failures': uploads?.failedCount ?? 0,
+        'downloaded_count': transactions?.syncedCount ?? 0,
+      },
+    );
+    return outcome;
   }
 
   /// Auto sync if online - to be called when app regains connectivity
   Future<void> autoSync(
       String accessToken, ConnectivityService connectivityService) async {
-    if (connectivityService.isOnline && !_isSyncing) {
+    if (connectivityService.isOnline && !isSyncing) {
       await performFullSync(accessToken);
     }
   }
@@ -663,8 +601,12 @@ class SyncResult {
   final int? failedCount;
   final String? error;
 
+  /// fork: the server gave no answer, so what was not done is to be repeated.
+  final bool isUndecided;
+
   SyncResult({
     required this.success,
+    this.isUndecided = false,
     this.syncedCount,
     this.failedCount,
     this.error,

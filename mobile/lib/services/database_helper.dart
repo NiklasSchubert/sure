@@ -495,6 +495,22 @@ class DatabaseHelper {
     });
   }
 
+  Future<void> deleteOtherCopies(String serverId,
+      {required String keptLocalId}) async {
+    if (_useInMemoryStore) {
+      _ensureWebStoreReady();
+      _memoryTransactions.removeWhere((localId, transaction) =>
+          transaction['server_id'] == serverId && localId != keptLocalId);
+      return;
+    }
+    final db = await database;
+    await db.delete(
+      'transactions',
+      where: 'server_id = ? AND local_id != ?',
+      whereArgs: [serverId, keptLocalId],
+    );
+  }
+
   /// fork: deletes the transactions with any of these [values] in one go.
   Future<void> deleteTransactionsWhere(
       String column, Iterable<String> values) async {

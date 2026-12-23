@@ -87,7 +87,12 @@ Set<String> _longLivedVariables(String source) {
 }
 
 /// They work for a session rather than keep something of it.
-const _keptServices = {'AccountRecalculations', 'LinkedPaymentPublisher', 'ImportFollower'};
+const _keptServices = {
+  'AccountRecalculations',
+  'LinkedPaymentPublisher',
+  'ImportFollower',
+  'PendingUploads',
+};
 
 Iterable<File> _forkFiles() => Directory('lib/fork')
     .listSync(recursive: true)

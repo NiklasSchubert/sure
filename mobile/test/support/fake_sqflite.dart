@@ -4,7 +4,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common/src/factory.dart';
 
 /// The app's local database without the plugin. It answers only the
-/// `column = ?` and `column IN (?, …)` queries of DatabaseHelper. The app keeps the first database it
+/// `column = ?`, `column IN (?, …)` and `column = ? AND other != ?` queries of
+/// DatabaseHelper. The app keeps the first database it
 /// opens, so all tests of a file share [instance].
 class FakeSqflite implements SqfliteDatabaseFactory, Database {
   static final instance = FakeSqflite._();
@@ -33,6 +34,10 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   static bool _matches(Map<String, Object?> row, String? where, List<Object?>? whereArgs) {
     if (where == null) return true;
     final value = row[where.split(' ').first];
+    if (where.contains(' AND ')) {
+      final other = row[where.split(' AND ').last.split(' ').first];
+      return value == whereArgs!.first && other != whereArgs.last;
+    }
     return where.contains(' IN ') ? whereArgs!.contains(value) : value == whereArgs?.single;
   }
 

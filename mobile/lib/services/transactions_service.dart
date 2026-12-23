@@ -80,6 +80,7 @@ class TransactionsService {
             response.body,
             fallback: 'Failed to create transaction',
           ),
+          'status_code': response.statusCode,
         };
       }
     } catch (e) {
@@ -172,6 +173,7 @@ class TransactionsService {
         return {
           'success': false,
           'error': 'Failed to fetch transactions',
+          'status_code': response.statusCode,
         };
       }
     } catch (e) {
@@ -343,11 +345,13 @@ class TransactionsService {
           return {
             'success': false,
             'error': responseData['error'] ?? 'Failed to delete transaction',
+            'status_code': response.statusCode,
           };
         } catch (e) {
           return {
             'success': false,
             'error': 'Failed to delete transaction: ${response.body}',
+            'status_code': response.statusCode,
           };
         }
       }

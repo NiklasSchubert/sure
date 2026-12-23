@@ -128,6 +128,10 @@ class OfflineStorageService {
     );
 
     await _dbHelper.updateTransaction(localId, updated.toDatabaseMap());
+    // fork: a download can have brought it before the answer to the upload
+    if (serverId != null) {
+      await _dbHelper.deleteOtherCopies(serverId, keptLocalId: localId);
+    }
   }
 
   Future<void> deleteTransaction(String localId) async {

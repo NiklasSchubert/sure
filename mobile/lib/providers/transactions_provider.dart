@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
+import '../fork/pending_uploads.dart';
 import '../fork/session.dart';
 import '../fork/transaction_cache_prune.dart';
 import '../models/transaction.dart';
@@ -165,19 +166,19 @@ class TransactionsProvider with ChangeNotifier {
           } else {
             _accountsNeedingResync.remove(accountId);
           }
-          // Reload from local storage after sync
-          final updatedTransactions = await _offlineStorage.getTransactions(
-            accountId: accountId,
-          );
-          if (session.isOver) return;
-          _log.debug('TransactionsProvider',
-              'After sync, loaded ${updatedTransactions.length} transactions from local storage');
-          _transactions = updatedTransactions;
           _error = null;
         } else {
           _log.error('TransactionsProvider', 'Sync failed: ${result.error}');
-          _error = result.error;
+          _error = result.error ?? 'Failed to sync from server';
         }
+        // Also after a failure, which can follow successful uploads
+        final updatedTransactions = await _offlineStorage.getTransactions(
+          accountId: accountId,
+        );
+        if (session.isOver) return;
+        _log.debug('TransactionsProvider',
+            'After sync, loaded ${updatedTransactions.length} transactions from local storage');
+        _transactions = updatedTransactions;
       }
     } catch (e) {
       _log.error(
@@ -248,43 +249,27 @@ class TransactionsProvider with ChangeNotifier {
             'Attempting to upload transaction to server...');
 
         // Don't await - upload in background
-        _transactionsService
-            .createTransaction(
+        PendingUploads.instance
+            .upload(
+          localTransaction.localId,
           accessToken: accessToken,
-          accountId: accountId,
-          name: name,
-          date: date,
-          amount: amount,
-          currency: currency,
-          nature: nature,
-          notes: notes,
-          categoryId: categoryId,
-          merchantId: merchantId,
-          tagIds: tagIds == null || tagIds.isEmpty ? null : tagIds,
-          externalId: localTransaction.localId,
-          source: TransactionsService.mobileIdempotencySource,
+          service: _transactionsService,
+          storage: _offlineStorage,
         )
-            .then((result) async {
+            .then((answer) async {
           if (_isDisposed || session.isOver) return;
 
-          if (result['success'] == true) {
-            _log.info(
-                'TransactionsProvider', 'Transaction uploaded successfully');
-            final serverTransaction = result['transaction'] as Transaction;
-            // Update local transaction with server ID and mark as synced
-            await _offlineStorage.updateTransactionSyncStatus(
-              localId: localTransaction.localId,
-              syncStatus: SyncStatus.synced,
-              serverId: serverTransaction.id,
-            );
-            if (session.isOver) return;
-            // Reload to update UI
-            await fetchTransactions(
-                accessToken: accessToken, accountId: accountId);
-          } else {
+          if (answer.state == UploadState.undecided) {
             _log.warning('TransactionsProvider',
-                'Server upload failed: ${result['error']}. Transaction will sync later.');
+                'Server upload failed: ${answer.error}. Transaction will sync later.');
+            return;
           }
+          // Reload to update UI
+          await fetchTransactions(
+              accessToken: accessToken, accountId: accountId);
+          if (_isDisposed || session.isOver) return;
+          // The server is back for earlier ones too
+          await uploadPending(accessToken: accessToken);
         }).catchError((e) {
           if (_isDisposed || session.isOver) return;
 
@@ -627,15 +612,14 @@ class TransactionsProvider with ChangeNotifier {
       final result = await _syncService.performFullSync(accessToken);
       if (session.isOver) return;
 
-      if (result.success) {
-        // Reload from local storage
-        final updatedTransactions = await _offlineStorage.getTransactions();
-        if (session.isOver) return;
-        _transactions = updatedTransactions;
-        _error = null;
-      } else {
-        _error = result.error;
-      }
+      // Reload from local storage, also after a failure, which can follow
+      // successful uploads
+      final updatedTransactions = await _offlineStorage.getTransactions();
+      if (session.isOver) return;
+      _transactions = updatedTransactions;
+      _error = result.success
+          ? null
+          : result.error ?? 'Failed to sync from server';
     } catch (e) {
       _log.error(
         'TransactionsProvider',
@@ -646,6 +630,22 @@ class TransactionsProvider with ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// fork: sends what waits on this phone, without downloading anything.
+  Future<void> uploadPending({required String accessToken}) async {
+    if (_connectivityService?.isOffline == true) return;
+
+    final session = Session.current;
+    final result = await _syncService.syncPendingTransactions(accessToken);
+    final answered = (result.syncedCount ?? 0) + (result.failedCount ?? 0);
+    if (_isDisposed || session.isOver || answered == 0) return;
+
+    final updatedTransactions =
+        await _offlineStorage.getTransactions(accountId: _currentAccountId);
+    if (_isDisposed || session.isOver) return;
+    _transactions = updatedTransactions;
+    notifyListeners();
   }
 
   void clearTransactions() {
