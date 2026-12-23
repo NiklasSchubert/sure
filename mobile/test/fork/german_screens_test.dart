@@ -126,6 +126,10 @@ class _FakeAccounts extends ChangeNotifier implements AccountsProvider {
   @override
   bool get isBalanceSheetStale => true;
   @override
+  bool get hasLoadFailed => false;
+  @override
+  bool get needsReload => false;
+  @override
   String? get errorMessage => null;
   @override
   String? get netWorthFormatted => '€123,456.78';
@@ -229,6 +233,7 @@ void main() {
     final surePull = SurePullClock(SyncService());
     final connectivity = _FakeConnectivity(isOnline: isOnline);
     final syncBanner = SyncBannerController(
+      accounts: _FakeAccounts(),
       sync: SyncService(),
       connectivity: connectivity,
       transactions: ChangeNotifier(),

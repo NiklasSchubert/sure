@@ -22,6 +22,7 @@ import 'package:sure_mobile/fork/transaction_edit_publisher.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transfer_publisher.dart';
 import 'package:sure_mobile/fork/transfer_service.dart';
+import 'package:sure_mobile/models/account.dart';
 import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/models/transaction.dart';
 import 'package:sure_mobile/models/transaction_tag.dart';
@@ -431,7 +432,17 @@ class _CountingAccounts extends ChangeNotifier implements AccountsProvider {
   int fetches = 0;
 
   @override
+  List<Account> get accounts => const [];
+  @override
   bool get isLoading => false;
+  @override
+  bool get isInitializing => false;
+  @override
+  bool get hasLoadFailed => false;
+  @override
+  bool get needsReload => false;
+  @override
+  String? get errorMessage => null;
   @override
   void clearAccounts() {}
 

@@ -39,6 +39,7 @@ class BalanceSheetService {
         return {
           'success': false,
           'error': 'Failed to fetch balance sheet',
+          'status_code': response.statusCode,
         };
       }
     } catch (e) {

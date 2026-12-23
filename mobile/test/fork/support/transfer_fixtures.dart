@@ -111,6 +111,17 @@ class FakeAccountsProvider extends ChangeNotifier implements AccountsProvider {
   FakeAccountsProvider(this.accounts);
 
   @override
+  bool get isLoading => false;
+  @override
+  bool get isInitializing => false;
+  @override
+  bool get hasLoadFailed => false;
+  @override
+  bool get needsReload => false;
+  @override
+  String? get errorMessage => null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

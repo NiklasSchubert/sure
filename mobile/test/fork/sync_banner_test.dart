@@ -19,6 +19,7 @@ import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/fake_sqflite.dart';
 import '../support/transaction_edit_fixtures.dart';
+import 'support/transfer_fixtures.dart' show FakeAccountsProvider, account;
 
 const _everything = SyncRequest.everything('t');
 final _worked = SyncResult(success: true);
@@ -74,6 +75,24 @@ class _Connection extends ChangeNotifier implements ConnectivityService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Accounts extends FakeAccountsProvider {
+  _Accounts() : super([account('checking')]);
+
+  @override
+  bool hasLoadFailed = false;
+  @override
+  bool needsReload = false;
+  @override
+  bool isLoading = false;
+  @override
+  String? errorMessage;
+
+  void change(void Function() change) {
+    change();
+    notifyListeners();
+  }
+}
+
 class _Cache extends ChangeNotifier {
   void hold(List<SyncStatus> statuses) {
     FakeSqflite.instance.transactions = [
@@ -93,6 +112,7 @@ void main() {
   late _FakeSync sync;
   late _Connection connection;
   late _Cache cache;
+  late _Accounts accounts;
   late SyncBannerController controller;
   late SurePullClock surePull;
   late List<Completer<void>> syncs;
@@ -105,11 +125,13 @@ void main() {
     sync = _FakeSync();
     connection = _Connection();
     cache = _Cache();
+    accounts = _Accounts();
     syncs = [];
     controller = SyncBannerController(
       sync: sync,
       connectivity: connection,
       transactions: cache,
+      accounts: accounts,
       syncEverything: () {
         final syncing = Completer<void>.sync();
         syncs.add(syncing);
@@ -283,6 +305,48 @@ void main() {
       sync.endSignedOut();
       await slide(tester);
       expect(height(tester), 0);
+    });
+  });
+
+  group('accounts that failed to load', () {
+    testWidgets('say so until they are loaded', (tester) async {
+      await pumpBanner(tester);
+      accounts.change(() => accounts.hasLoadFailed = true);
+      await slide(tester);
+      expect(find.text('Sync failed'), findsOneWidget);
+
+      unawaited(controller.syncNow());
+      await finishUserSync(tester);
+      expect(find.text('Sync failed'), findsOneWidget);
+      expect(find.text('Synced'), findsNothing);
+
+      accounts.change(() => accounts.hasLoadFailed = false);
+      await slide(tester);
+      expect(height(tester), 0);
+    });
+
+    testWidgets('are left to the dashboard when it has nothing else to show', (tester) async {
+      await pumpBanner(tester);
+      accounts.accounts = [];
+      accounts.change(() => accounts
+        ..isLoading = true
+        ..hasLoadFailed = true);
+      sync.finish(download: _broken);
+      await slide(tester);
+      expect(height(tester), 0);
+
+      accounts.change(() => accounts
+        ..isLoading = false
+        ..errorMessage = 'Network error');
+      await slide(tester);
+      expect(height(tester), 0);
+    });
+
+    testWidgets('are loaded when the app comes back', (tester) async {
+      accounts.needsReload = true;
+      unawaited(controller.catchUp());
+      await tester.pump();
+      expect(syncs, hasLength(1));
     });
   });
 

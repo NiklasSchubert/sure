@@ -206,6 +206,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final hasFreshBankData = await _bankSync.refresh();
     if (hasFreshBankData) return;
     await _pullFromSure();
+    if (!mounted) return;
+    final accounts = context.read<AccountsProvider>();
+    if (accounts.hasLoadFailed) await accounts.fetchAccounts(accessToken: token, forceSync: true);
   }
 
   Future<void> _pullFromSure({bool forceSync = true}) async {

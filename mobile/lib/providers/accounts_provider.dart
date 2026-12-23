@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../fork/balance_sheet_cache.dart';
 import '../fork/session.dart';
 import '../models/account.dart';
 import '../services/accounts_service.dart';
@@ -29,6 +30,11 @@ class AccountsProvider with ChangeNotifier {
   String? _familyCurrency;
   bool _isBalanceSheetStale = false;
 
+  // fork: how the last request for each went
+  bool _haveAccountsFailed = false;
+  bool _hasBalanceSheetFailed = false;
+  bool _wasLoadedOffline = false;
+
   List<Account> get accounts => _accounts;
   bool get isLoading => _isLoading;
   bool get isInitializing => _isInitializing;
@@ -39,6 +45,12 @@ class AccountsProvider with ChangeNotifier {
   String? get liabilitiesFormatted => _liabilitiesFormatted;
   String? get familyCurrency => _familyCurrency;
   bool get isBalanceSheetStale => _isBalanceSheetStale;
+
+  /// fork: the server did not deliver the accounts or the balance sheet.
+  bool get hasLoadFailed => _haveAccountsFailed || _hasBalanceSheetFailed;
+
+  /// fork: also when there was no connection to ask it.
+  bool get needsReload => hasLoadFailed || _wasLoadedOffline;
 
   List<Account> get assetAccounts {
     final assets = _accounts.where((a) => a.isAsset).toList();
@@ -120,6 +132,9 @@ class AccountsProvider with ChangeNotifier {
         notifyListeners();
       }
 
+      if (_netWorthFormatted == null) await _showStoredBalanceSheet(session);
+      if (session.isOver) return _abandonLoad();
+
       // If online and (force sync, no cached data, or a cache that may be the
       // truncated first page older versions saved), fetch from server
       final isOnline = _connectivityService?.isOnline ?? false;
@@ -132,6 +147,7 @@ class AccountsProvider with ChangeNotifier {
         );
         if (session.isOver) return _abandonLoad();
 
+        _haveAccountsFailed = result['success'] != true;
         if (result['success'] == true && result.containsKey('accounts')) {
           final serverAccounts =
               (result['accounts'] as List<dynamic>?)?.cast<Account>() ?? [];
@@ -158,6 +174,7 @@ class AccountsProvider with ChangeNotifier {
             'You are offline. Please connect to the internet to load accounts.';
       }
 
+      _wasLoadedOffline = !isOnline;
       // Fetch balance sheet independently — works even with cached accounts
       if (isOnline) {
         await _fetchBalanceSheet(accessToken);
@@ -173,6 +190,7 @@ class AccountsProvider with ChangeNotifier {
         'AccountsProvider',
         'fetchAccounts failed with ${e.runtimeType}',
       );
+      _haveAccountsFailed = true;
       // If we have cached accounts, show them even if sync fails
       if (_accounts.isEmpty) {
         // Provide more specific error messages based on exception type
@@ -203,6 +221,24 @@ class AccountsProvider with ChangeNotifier {
     }
   }
 
+  Future<void> _showStoredBalanceSheet(Session session) async {
+    final stored = await loadBalanceSheet(session);
+    // Another load can have brought the current one meanwhile
+    if (stored == null || session.isOver || _netWorthFormatted != null) return;
+    _showBalanceSheet(stored);
+    _isBalanceSheetStale = _netWorthFormatted != null;
+  }
+
+  void _showBalanceSheet(Map<String, dynamic> answer) {
+    _familyCurrency = answer['currency'] as String?;
+    final netWorth = answer['net_worth'] as Map<String, dynamic>?;
+    final assets = answer['assets'] as Map<String, dynamic>?;
+    final liabilities = answer['liabilities'] as Map<String, dynamic>?;
+    _netWorthFormatted = netWorth?['formatted'] as String?;
+    _assetsFormatted = assets?['formatted'] as String?;
+    _liabilitiesFormatted = liabilities?['formatted'] as String?;
+  }
+
   /// Fetches balance sheet data and updates formatted net worth, assets,
   /// and liabilities values for display. On failure, marks the existing
   /// values as stale rather than clearing them.
@@ -212,15 +248,13 @@ class AccountsProvider with ChangeNotifier {
       final result =
           await _balanceSheetService.getBalanceSheet(accessToken: accessToken);
       if (session.isOver) return;
+      // fork: a server without the endpoint is not out of reach
+      _hasBalanceSheetFailed =
+          result['success'] != true && result['status_code'] != 404;
       if (result['success'] == true) {
-        _familyCurrency = result['currency'] as String?;
-        final netWorth = result['net_worth'] as Map<String, dynamic>?;
-        final assets = result['assets'] as Map<String, dynamic>?;
-        final liabilities = result['liabilities'] as Map<String, dynamic>?;
-        _netWorthFormatted = netWorth?['formatted'] as String?;
-        _assetsFormatted = assets?['formatted'] as String?;
-        _liabilitiesFormatted = liabilities?['formatted'] as String?;
+        _showBalanceSheet(result);
         _isBalanceSheetStale = false;
+        await saveBalanceSheet(session, result);
       } else {
         // Keep existing values but mark as stale
         if (_netWorthFormatted != null) {
@@ -233,6 +267,7 @@ class AccountsProvider with ChangeNotifier {
         'AccountsProvider',
         'Balance sheet fetch failed with ${e.runtimeType}',
       );
+      _hasBalanceSheetFailed = true;
       // Keep existing values but mark as stale
       if (_netWorthFormatted != null) {
         _isBalanceSheetStale = true;
@@ -250,6 +285,9 @@ class AccountsProvider with ChangeNotifier {
     _liabilitiesFormatted = null;
     _familyCurrency = null;
     _isBalanceSheetStale = false;
+    _haveAccountsFailed = false;
+    _hasBalanceSheetFailed = false;
+    _wasLoadedOffline = false;
     notifyListeners();
   }
 

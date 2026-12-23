@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 import '../models/offline_transaction.dart';
+import '../providers/accounts_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/log_service.dart';
 import '../services/sync_service.dart';
@@ -28,6 +29,7 @@ class SyncBannerController extends ChangeNotifier {
   final SyncService _sync;
   final ConnectivityService _connectivity;
   final Listenable _transactions;
+  final AccountsProvider _accounts;
   final Future<void> Function() _syncEverything;
 
   SyncBannerState? _state;
@@ -57,16 +59,19 @@ class SyncBannerController extends ChangeNotifier {
     required SyncService sync,
     required ConnectivityService connectivity,
     required Listenable transactions,
+    required AccountsProvider accounts,
     required Future<void> Function() syncEverything,
   })  : _sync = sync,
         _connectivity = connectivity,
         _transactions = transactions,
+        _accounts = accounts,
         _syncEverything = syncEverything,
         _wasOffline = connectivity.isOffline {
     _lastOutcome = sync.lastOutcome;
     _sync.addListener(_onSyncChanged);
     _connectivity.addListener(_onConnectivityChanged);
     _transactions.addListener(_countUnsent);
+    _accounts.addListener(_update);
     _update();
   }
 
@@ -79,6 +84,7 @@ class SyncBannerController extends ChangeNotifier {
     _sync.removeListener(_onSyncChanged);
     _connectivity.removeListener(_onConnectivityChanged);
     _transactions.removeListener(_countUnsent);
+    _accounts.removeListener(_update);
     _waitingTimer?.cancel();
     _syncingTimer?.cancel();
     _syncedTimer?.cancel();
@@ -96,7 +102,8 @@ class SyncBannerController extends ChangeNotifier {
   Future<void> catchUp() async {
     await _countUnsent();
     final hasNothing = !_sync.isSyncing && !DownloadedAccounts.instance.covers(null);
-    if (_waiting > 0 || _failed != null || hasNothing) await _syncQuietly();
+    final isOutdated = _failed != null || _accounts.needsReload;
+    if (_waiting > 0 || isOutdated || hasNothing) await _syncQuietly();
   }
 
   Future<void> _syncQuietly() async {
@@ -137,7 +144,7 @@ class SyncBannerController extends ChangeNotifier {
     if (_isDisposed || _userSyncs > 0) return;
 
     final hasWorked = _hasUserSyncWorked ?? false;
-    if (hasWorked && _failed == null) {
+    if (hasWorked && !_hasFailed) {
       _showSynced();
     } else if (!hasWorked) {
       _failed ??= const SyncRequest.everything('');
@@ -160,7 +167,7 @@ class SyncBannerController extends ChangeNotifier {
     } else {
       _syncingTimer?.cancel();
       _syncingTimer = null;
-      if (_isSyncingLong && _failed == null) _showSynced();
+      if (_isSyncingLong && !_hasFailed) _showSynced();
       _isSyncingLong = false;
     }
     _update();
@@ -230,10 +237,21 @@ class SyncBannerController extends ChangeNotifier {
     });
   }
 
+  bool get _hasFailed => _failed != null || _accounts.hasLoadFailed;
+
+  // The dashboard then has nothing but the error, and the other tabs one of
+  // their own
+  bool get _isFailureShownElsewhere {
+    final isAboutToShow = _accounts.isInitializing || _accounts.isLoading;
+    return _accounts.accounts.isEmpty && (isAboutToShow || _accounts.errorMessage != null);
+  }
+
   SyncBannerState? get _currentState {
     if (_connectivity.isOffline) return (kind: SyncBannerKind.offline, count: _waiting);
     if (_userSyncs > 0 || _isSyncingLong) return (kind: SyncBannerKind.syncing, count: 0);
-    if (_failed != null) return (kind: SyncBannerKind.failed, count: _waiting);
+    if (_hasFailed && !_isFailureShownElsewhere) {
+      return (kind: SyncBannerKind.failed, count: _waiting);
+    }
     if (_refused > 0) return (kind: SyncBannerKind.refused, count: _refused);
     if (_waiting > 0 && _isWaitingLong) return (kind: SyncBannerKind.unsent, count: _waiting);
     if (_isSynced) return (kind: SyncBannerKind.synced, count: 0);

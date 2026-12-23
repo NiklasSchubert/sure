@@ -7,6 +7,7 @@ import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_service.dart';
+import 'category_change_publisher.dart';
 import 'session.dart';
 import 'session_scope.dart';
 import 'sync_banner_controller.dart';
@@ -56,6 +57,8 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
   late final BankSyncController _controller;
   late final SurePullClock _surePullClock;
   late final SyncBannerController _syncBanner;
+  late final AccountsProvider _accounts;
+  bool _neededReload = false;
 
   @override
   void initState() {
@@ -67,11 +70,13 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
       isOnline: () => context.read<ConnectivityService>().isOnline,
     );
     final transactions = context.read<TransactionsProvider>();
+    _accounts = context.read<AccountsProvider>()..addListener(_onAccountsChanged);
     _surePullClock = SurePullClock(transactions.syncService);
     _syncBanner = SyncBannerController(
       sync: transactions.syncService,
       connectivity: context.read<ConnectivityService>(),
       transactions: transactions,
+      accounts: _accounts,
       syncEverything: _syncEverything,
     );
     WidgetsBinding.instance.addObserver(this);
@@ -84,10 +89,18 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _accounts.removeListener(_onAccountsChanged);
     _controller.dispose();
     _surePullClock.dispose();
     _syncBanner.dispose();
     super.dispose();
+  }
+
+  // The budgets failed to load along with the accounts
+  void _onAccountsChanged() {
+    final isBack = _neededReload && !_accounts.needsReload;
+    _neededReload = _accounts.needsReload;
+    if (isBack) categoryRevision.value++;
   }
 
   @override
@@ -130,8 +143,8 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
     if (session.isOver) return;
     if (transactions.error == 'unauthorized') await auth.signOutIfRefused();
     if (session.isOver) return;
-    // They are in the cache by now
-    await accounts.fetchAccounts(accessToken: token);
+    // Otherwise they are in the cache by now
+    await accounts.fetchAccounts(accessToken: token, forceSync: accounts.hasLoadFailed);
   }
 
   @override
