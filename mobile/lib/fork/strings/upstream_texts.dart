@@ -89,7 +89,7 @@ const upstreamTextsInGerman = {
   // Connection
   'Something went wrong. Please try again.': 'Etwas ist schiefgelaufen. Versuch es noch einmal.',
   'An unexpected error occurred': 'Ein unerwarteter Fehler ist aufgetreten',
-  'Network error': 'Netzwerkfehler',
+  'Network error': 'Netzwerkfehler. Prüf deine Internetverbindung und versuch es noch einmal.',
   'Network unavailable': 'Keine Netzwerkverbindung',
   'Request timed out': 'Zeitüberschreitung bei der Anfrage',
   'Invalid response from server': 'Ungültige Antwort vom Server',

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:upgrader/upgrader.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../fork/busy.dart';
+import '../fork/open_link.dart';
 import '../fork/session_scope.dart';
+import '../fork/strings/connection_strings.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsent_changes.dart';
 import '../providers/auth_provider.dart';
@@ -41,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const String _clearAction = 'clear';
   static const String _resetAction = 'reset';
   static const String _deleteAction = 'delete';
+  static const String _signOutAction = 'sign_out'; // fork
   // Tracks which destructive action is in progress (one of the constants above),
   // or null when idle. Used to disable all three tiles while any one is running.
   String? _activeDestructiveAction;
@@ -129,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (launch == true && storeUrl != null && mounted) {
       final uri = Uri.tryParse(storeUrl);
       final opened = uri != null
-          ? await launchUrl(uri, mode: LaunchMode.externalApplication)
+          ? await openLinkOutside(uri)
           : false;
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -294,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _launchContactUrl(BuildContext context) async {
     final l = AppLocalizations.of(context);
     final uri = Uri.parse('https://discord.com/invite/36ZGBsxYEK');
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final launched = await openLinkOutside(uri);
     if (!launched && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(l.settingsContactOpenLinkError)),
@@ -371,6 +374,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       }
+    } catch (e) {
+      _tellFailure(e, l.settingsResetAccountFailed);
     } finally {
       if (mounted) setState(() => _activeDestructiveAction = null);
     }
@@ -428,6 +433,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       }
+    } catch (e) {
+      _tellFailure(e, l.settingsDeleteAccountFailed);
     } finally {
       if (mounted) setState(() => _activeDestructiveAction = null);
     }
@@ -454,17 +461,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );},
     );
 
-    if (confirmed == true && context.mounted) {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.logout();
+    if (confirmed != true || !context.mounted || _activeDestructiveAction != null) return;
+
+    final failed = ConnectionStrings.of(context).signOutFailed;
+    setState(() => _activeDestructiveAction = _signOutAction);
+    try {
+      await Provider.of<AuthProvider>(context, listen: false).logout();
+    } catch (e) {
+      _tellFailure(e, failed);
+    } finally {
+      if (mounted) setState(() => _activeDestructiveAction = null);
     }
+  }
+
+  // fork: storage can fail where the server did not
+  void _tellFailure(Object error, String message) {
+    LogService.instance.error('Settings', 'Failed with ${error.runtimeType}');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
+    );
   }
 
   Future<void> _showCustomHeadersDialog() async {
     final l = AppLocalizations.of(context);
     final formKey = GlobalKey<FormState>();
-    final latestHeaders =
-        await CustomProxyHeadersService.instance.loadHeaders();
+    final List<CustomProxyHeader> latestHeaders;
+    try {
+      latestHeaders = await CustomProxyHeadersService.instance.loadHeaders();
+    } catch (e) {
+      if (mounted) _tellFailure(e, translated(context, 'Something went wrong. Please try again.'));
+      return;
+    }
     if (!mounted) return;
 
     setState(() => _customHeaders = latestHeaders);
@@ -861,8 +889,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: ElevatedButton.icon(
-              onPressed: () => _handleLogout(context),
-              icon: const Icon(Icons.logout),
+              onPressed:
+                  _activeDestructiveAction == null ? () => _handleLogout(context) : null,
+              icon: _activeDestructiveAction == _signOutAction
+                  ? const BusySpinner()
+                  : const Icon(Icons.logout),
               label: Text(l.settingsSignOut),
               style: ElevatedButton.styleFrom(
                 backgroundColor: colorScheme.error,
