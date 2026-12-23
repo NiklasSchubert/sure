@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/unsent_changes.dart';
 import '../models/sso_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_config.dart';
@@ -206,6 +207,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 48),
+
+                    const UnsentChangesNotice(),
 
                     // Error Message
                     Consumer<AuthProvider>(

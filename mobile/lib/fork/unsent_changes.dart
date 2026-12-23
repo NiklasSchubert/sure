@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/offline_transaction.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
+import '../theme/sure_colors.dart';
+import '../theme/sure_spacing.dart';
 import 'strings/unsent_changes_strings.dart';
 
 /// New and deleted transactions the server does not know about yet, also those
@@ -60,6 +62,38 @@ class _UnsentChangesWarningState extends State<UnsentChangesWarning> {
           Text(warning, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
       ),
+    );
+  }
+}
+
+/// Tells whoever signs in next that changes of the last user still wait here,
+/// as the sign-out can have come from the server without a warning.
+class UnsentChangesNotice extends StatefulWidget {
+  const UnsentChangesNotice({super.key});
+
+  @override
+  State<UnsentChangesNotice> createState() => _UnsentChangesNoticeState();
+}
+
+class _UnsentChangesNoticeState extends State<UnsentChangesNotice> {
+  late final _unsent = loadUnsentChanges();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _unsent,
+      builder: (context, snapshot) {
+        final count = snapshot.data?.length ?? 0;
+        if (count == 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: SureSpacing.xl),
+          child: Text(
+            UnsentChangesStrings.of(context).signOutWarning(count),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: SureColors.of(context).palette.warning),
+          ),
+        );
+      },
     );
   }
 }

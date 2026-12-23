@@ -9,6 +9,9 @@ import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/screens/login_screen.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/fake_sqflite.dart';
+import '../support/transaction_edit_fixtures.dart';
+
 class _FakeAuthProvider extends AuthProvider {
   final List<SsoProvider>? providers;
 
@@ -20,6 +23,7 @@ class _FakeAuthProvider extends AuthProvider {
 
 void main() {
   setUp(() {
+    FakeSqflite.install();
     FlutterSecureStorage.setMockInitialValues({});
   });
 
@@ -74,5 +78,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sign in with Google'), findsOneWidget);
+  });
+
+  testWidgets('names what the last user left unsent', (tester) async {
+    await pumpLogin(tester, const []);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not on the server yet'), findsNothing);
+
+    FakeSqflite.instance.transactions = [
+      {
+        ...cachedTransaction().toDatabaseMap(),
+        'server_id': null,
+        'sync_status': 'pending',
+      },
+    ];
+    await tester.pumpWidget(const SizedBox());
+    await pumpLogin(tester, const []);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1 new or deleted transaction is not on the server yet'),
+        findsOneWidget);
+    expect(find.textContaining('deleted if someone else signs in'), findsOneWidget);
   });
 }

@@ -67,6 +67,7 @@ import 'package:sure_mobile/widgets/sure_list_group.dart';
 import '../support/budget_fixtures.dart';
 import '../support/cash_flow_fixture.dart';
 import '../support/category_fakes.dart';
+import '../support/fake_sqflite.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart' show cachedTransaction, manualOrigin, recordMeta;
@@ -216,6 +217,7 @@ void main() {
   });
 
   setUp(() {
+    FakeSqflite.install();
     SharedPreferences.setMockInitialValues({'dashboard_group_by_type': true});
     FlutterSecureStorage.setMockInitialValues({});
     PackageInfo.setMockInitialValues(
