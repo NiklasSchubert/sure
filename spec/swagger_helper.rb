@@ -246,6 +246,107 @@ RSpec.configure do |config|
               meta: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          AutomaticImportMoney: {
+            type: :object,
+            required: %w[amount currency formatted],
+            properties: {
+              amount: { type: :string },
+              currency: { type: :string },
+              formatted: { type: :string }
+            }
+          },
+          AutomaticImportPreview: {
+            type: :object,
+            required: %w[start_date end_date totals accounts updated_transactions_count doubled_transactions_count new_categories new_tags sample_transactions],
+            properties: {
+              start_date: { type: :string, format: :date },
+              end_date: { type: :string, format: :date },
+              totals: {
+                type: :array,
+                description: 'One entry per currency',
+                items: {
+                  type: :object,
+                  required: %w[income expenses],
+                  properties: {
+                    income: { '$ref' => '#/components/schemas/AutomaticImportMoney' },
+                    expenses: { '$ref' => '#/components/schemas/AutomaticImportMoney' }
+                  }
+                }
+              },
+              accounts: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name transactions_count],
+                  properties: {
+                    id: { type: :string, format: :uuid, nullable: true, description: 'Null for an account the import creates' },
+                    name: { type: :string },
+                    transactions_count: { type: :integer, minimum: 1 }
+                  }
+                }
+              },
+              updated_transactions_count: { type: :integer, minimum: 0, description: 'Rows merged into a transaction that is already there' },
+              doubled_transactions_count: {
+                type: :integer,
+                minimum: 0,
+                description: 'Rows added a second time, because the transaction that is already there was synced from a provider or belongs to a split'
+              },
+              new_categories: { type: :array, items: { type: :string }, description: 'Names of the categories the import creates' },
+              new_tags: { type: :array, items: { type: :string }, description: 'Names of the tags the import creates' },
+              sample_transactions: {
+                type: :array,
+                maxItems: 5,
+                items: {
+                  type: :object,
+                  required: %w[date name amount income],
+                  properties: {
+                    date: { type: :string, format: :date },
+                    name: { type: :string },
+                    amount: { '$ref' => '#/components/schemas/AutomaticImportMoney' },
+                    income: { type: :boolean },
+                    account_name: { type: :string, nullable: true },
+                    category_name: { type: :string, nullable: true }
+                  }
+                }
+              }
+            }
+          },
+          AutomaticImport: {
+            type: :object,
+            required: %w[id status created_at transactions_count publishable data_committed],
+            properties: {
+              id: { type: :string, format: :uuid },
+              status: { type: :string, enum: %w[pending importing complete failed reverting revert_failed] },
+              error: { type: :string, nullable: true },
+              created_at: { type: :string, format: :'date-time' },
+              transactions_count: { type: :integer, minimum: 0 },
+              publishable: { type: :boolean },
+              data_committed: { type: :boolean, description: 'Whether transactions were saved. Can be true for a failed import, when only a later step failed' },
+              preview: {
+                allOf: [ { '$ref' => '#/components/schemas/AutomaticImportPreview' } ],
+                nullable: true,
+                description: 'Only while the import can be published'
+              },
+              result: {
+                type: :object,
+                nullable: true,
+                description: 'Only once transactions were saved',
+                required: %w[new_transactions_count account_ids],
+                properties: {
+                  new_transactions_count: { type: :integer, minimum: 0, description: 'The others updated transactions that were already there' },
+                  start_date: { type: :string, format: :date, nullable: true },
+                  account_ids: { type: :array, items: { type: :string, format: :uuid } }
+                }
+              }
+            }
+          },
+          AutomaticImportResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: { '$ref' => '#/components/schemas/AutomaticImport' }
+            }
+          },
           ErrorResponse: {
             type: :object,
             required: %w[error],

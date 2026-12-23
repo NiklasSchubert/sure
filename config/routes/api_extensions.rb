@@ -94,3 +94,7 @@ resources :account_statements, only: :destroy, controller: "account_statement_ch
     patch :reject
   end
 end
+
+resources :automatic_imports, only: [ :show, :create, :destroy ] do
+  post :publish, on: :member
+end
