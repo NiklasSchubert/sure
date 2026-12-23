@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/category_change_publisher.dart';
 import 'package:sure_mobile/fork/strings/transaction_edit_strings.dart';
 import 'package:sure_mobile/fork/transaction_cache_prune.dart';
@@ -45,6 +46,7 @@ void main() {
   final transaction = cachedTransaction();
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     recordMeta(manualOrigin);
     storage = _FakeStorage();
     calls = [];
@@ -360,6 +362,20 @@ void main() {
       expect(find.textContaining(message), findsOneWidget);
     });
   }
+
+  testWidgets('an answer that comes after the deletion does not bring the row back',
+      (tester) async {
+    final saver = await pumpSaver(tester, (_) => jsonResponse({}, 500));
+    final late = Transaction.fromJson({...transactionJson(), 'id': 'deleted'});
+    rememberMerge(removedId: 'deleted', survivor: null);
+    final countBefore = rememberedEditCount;
+
+    await saver.publisher.publish(accessToken: 't', before: late, saved: late);
+
+    expect(storage.rows, isEmpty);
+    expect(calls, isEmpty);
+    expect(rememberedEditCount, countBefore);
+  });
 
   group('a sync that is already running', () {
     Transaction row(Map<String, Object?> json) => Transaction.fromJson(json);

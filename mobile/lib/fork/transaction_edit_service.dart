@@ -26,6 +26,16 @@ class TransactionEditService {
     return _parse(updated);
   }
 
+  /// Sets what keeps the transaction out of budgets and reports.
+  ///
+  /// @throws [ForkApiException]
+  Future<Transaction> updateReporting({
+    required String accessToken,
+    required String id,
+    required Map<String, bool> changes,
+  }) async =>
+      _parse(await _api.patch('${_pathOf(id)}/reporting', accessToken: accessToken, body: changes));
+
   static String _pathOf(String id) => '/api/v1/transactions/${Uri.encodeComponent(id)}';
 
   static Transaction _parse(Object? body) {

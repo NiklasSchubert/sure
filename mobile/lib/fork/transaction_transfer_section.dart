@@ -31,6 +31,9 @@ class TransactionTransferSection extends StatefulWidget {
 
   /// Whether the page holds edits, which closing it would lose.
   final bool Function()? hasUnsavedEdits;
+
+  /// Whether the page is saving the transaction.
+  final bool isSaving;
   final TransferMatchService? service;
   final TransferService? transferService;
   final TransferPublisher? transferPublisher;
@@ -40,6 +43,7 @@ class TransactionTransferSection extends StatefulWidget {
     required this.transaction,
     required this.onTransferChanged,
     this.hasUnsavedEdits,
+    this.isSaving = false,
     this.service,
     this.transferService,
     this.transferPublisher,
@@ -153,6 +157,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   }
 
   Future<void> _dismissHint() async {
+    if (widget.isSaving) return;
     final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final succeeded = await _run(
@@ -188,6 +193,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
         transferId: confirmedTransferId,
         onTransactionChanged: widget.onTransferChanged,
         hasUnsavedEdits: widget.hasUnsavedEdits,
+        isSaving: widget.isSaving,
         service: widget.transferService,
         publisher: widget.transferPublisher,
       );
@@ -195,6 +201,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
     if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
 
+    final isBlocked = _isWorking || widget.isSaving;
     final strings = TransferStrings.of(context);
     final transferId = meta.transferId;
     if (meta.transferPending && transferId != null) {
@@ -206,13 +213,13 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
             label: strings.confirm,
             size: SureButtonSize.sm,
             loading: _isWorking,
-            onPressed: _isWorking ? null : () => _confirm(transferId),
+            onPressed: isBlocked ? null : () => _confirm(transferId),
           ),
           SureButton(
             label: strings.reject,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
-            onPressed: _isWorking ? null : () => _reject(transferId),
+            onPressed: isBlocked ? null : () => _reject(transferId),
           ),
         ],
       );
@@ -230,14 +237,14 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
           size: SureButtonSize.sm,
           leading: const Icon(Icons.swap_horiz, size: 16),
           loading: _isWorking,
-          onPressed: _isWorking ? null : _match,
+          onPressed: isBlocked ? null : _match,
         ),
         if (meta.transferHint)
           SureButton(
             label: strings.notATransfer,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
-            onPressed: _isWorking ? null : _dismissHint,
+            onPressed: isBlocked ? null : _dismissHint,
           ),
       ],
     );

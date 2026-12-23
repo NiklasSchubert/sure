@@ -497,6 +497,7 @@ class SyncService with ChangeNotifier {
         error: e.toString(),
       );
     } finally {
+      restoreOverwrittenFlags(editCountAtStart: editCountAtStart);
       await finishTelemetrySpan(
         success: telemetrySucceeded,
         throwable: telemetryThrowable,

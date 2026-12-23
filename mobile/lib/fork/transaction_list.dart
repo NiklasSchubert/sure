@@ -15,6 +15,7 @@ import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
 import 'merchant_logo.dart';
+import 'strings/transaction_reporting_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'transaction_filter.dart';
 import 'transaction_meta_store.dart';
@@ -325,6 +326,9 @@ class _TransactionRow extends StatelessWidget {
     final amountText = MoneyMasker.mask(formattedAmount, hidden: hideAmounts);
     final isMatchedTransfer = meta.isConfirmedTransfer;
 
+    final reportingStrings = TransactionReportingStrings.of(context);
+    // Splitting excludes a transaction too, but its parts still count
+    final isExcluded = meta.excluded && !meta.splitParent;
     final isDimmed = meta.excluded || meta.splitParent;
     final isChecked = selected == true;
     final Widget avatar;
@@ -361,13 +365,32 @@ class _TransactionRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      transaction.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: SureTokens.weightMedium,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            transaction.name,
+                            semanticsLabel: isExcluded
+                                ? reportingStrings.excludedName(transaction.name)
+                                : null,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.titleMedium?.copyWith(
+                              fontWeight: SureTokens.weightMedium,
+                            ),
+                          ),
+                        ),
+                        if (meta.isOneTime)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 4),
+                            child: Icon(
+                              Icons.emergency,
+                              size: 14,
+                              color: palette.warning,
+                              semanticLabel: reportingStrings.oneTime(isIncome: transaction.isIncome),
+                            ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Row(

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bulk_transaction_edit.dart';
 import 'package:sure_mobile/fork/transaction_cache_prune.dart';
+import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/models/offline_transaction.dart';
@@ -55,6 +56,53 @@ void main() {
       () => MockClient((_) async => page(transactionJson(date: '2026-10-20'))),
     );
     expect(cachedDate(), '2026-10-20');
+  });
+
+  test('an exclusion made while the pages are loading survives that sync, not the next one',
+      () async {
+    final store = TransactionMetaStore.instance;
+    final ordinary = transactionJson();
+    final outdatedPage = page({...ordinary, 'pending': true});
+
+    await http.runWithClient(
+      () => SyncService().syncFromServer(accessToken: 't'),
+      () => MockClient((_) async {
+        rememberEdit(Transaction.fromJson({...ordinary, 'kind': 'one_time', 'excluded': true}));
+        return outdatedPage;
+      }),
+    );
+    expect(store.get('tx').excluded, isTrue);
+    expect(store.get('tx').kind, 'one_time');
+    expect(store.get('tx').pending, isTrue);
+    expect(FakeSqflite.instance.transactions.single['kind'], 'one_time');
+
+    await http.runWithClient(
+      () => SyncService().syncFromServer(accessToken: 't'),
+      () => MockClient((_) async => page(ordinary)),
+    );
+    expect(store.get('tx').excluded, isFalse);
+    expect(store.get('tx').kind, 'standard');
+  });
+
+  test('a sync that fails halfway leaves no old exclusion behind', () async {
+    final firstOfTwoPages = jsonResponse({
+      'transactions': [transactionJson()],
+      'pagination': {'page': 1, 'per_page': 100, 'total_count': 101, 'total_pages': 2},
+    });
+    await http.runWithClient(
+      () async {
+        final result = await SyncService().syncFromServer(accessToken: 't');
+        expect(result.success, isFalse);
+      },
+      () => MockClient((request) async {
+        if (request.url.queryParameters['page'] == '2') return http.Response('', 500);
+        rememberEdit(Transaction.fromJson(transactionJson(kind: 'one_time', excluded: true)));
+        return firstOfTwoPages;
+      }),
+    );
+
+    expect(TransactionMetaStore.instance.get('tx').excluded, isTrue);
+    expect(TransactionMetaStore.instance.get('tx').kind, 'one_time');
   });
 
   group('a sync that is overtaken', () {

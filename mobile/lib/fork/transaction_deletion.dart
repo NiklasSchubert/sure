@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'account_recalculation.dart';
+import 'transaction_cache_prune.dart';
 
 /// Split parents and children can't be deleted like plain transactions: the
 /// server refuses a child, and deleting a parent cascades to its children.
@@ -65,7 +66,7 @@ Future<bool> confirmAndDeleteTransaction(
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
   final transactionsProvider = context.read<TransactionsProvider>();
-  final recalculate = _recalculationOf(context, [transaction]);
+  final publishDeletion = _afterDeletionOf(context, [transaction]);
 
   final confirmed = await _confirm(
     context,
@@ -90,7 +91,7 @@ Future<bool> confirmAndDeleteTransaction(
     accessToken: token,
     transactionId: transaction.id!,
   );
-  if (deleted) recalculate(token);
+  if (deleted) publishDeletion(token);
   final message = deleted
       ? l.transactionsListDeletedSuccess
       : l.transactionsListSingleDeleteFailed;
@@ -108,7 +109,7 @@ Future<bool> confirmAndDeleteTransactions(
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
   final transactionsProvider = context.read<TransactionsProvider>();
-  final recalculate = _recalculationOf(context, transactions);
+  final publishDeletion = _afterDeletionOf(context, transactions);
 
   final confirmed = await _confirm(
     context,
@@ -126,7 +127,7 @@ Future<bool> confirmAndDeleteTransactions(
     accessToken: token,
     transactionIds: [for (final transaction in transactions) transaction.id!],
   );
-  if (deleted) recalculate(token);
+  if (deleted) publishDeletion(token);
   final message = deleted
       ? l.transactionsListDeletedMulti(transactions.length)
       : l.transactionsListDeleteFailed;
@@ -135,7 +136,7 @@ Future<bool> confirmAndDeleteTransactions(
 }
 
 /// Offline, a deletion waits for the next sync and changes no balance yet.
-void Function(String accessToken) _recalculationOf(
+void Function(String accessToken) _afterDeletionOf(
   BuildContext context,
   List<OfflineTransaction> transactions,
 ) {
@@ -144,6 +145,10 @@ void Function(String accessToken) _recalculationOf(
   final accountIds = {for (final transaction in transactions) transaction.accountId};
   return (accessToken) {
     if (!splits.isOnline) return;
+    for (final transaction in transactions) {
+      // Keeps an older answer from bringing it back
+      rememberMerge(removedId: transaction.id!, survivor: null);
+    }
     unawaited(recalculations?.recalculate(accessToken: accessToken, accountIds: accountIds));
   };
 }

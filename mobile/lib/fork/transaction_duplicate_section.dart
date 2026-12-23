@@ -28,6 +28,9 @@ class TransactionDuplicateSection extends StatefulWidget {
 
   /// Whether the page holds edits, which a merge would lose.
   final bool Function() hasUnsavedEdits;
+
+  /// Whether the page is saving the transaction.
+  final bool isSaving;
   final PendingDuplicateService? service;
   final PendingDuplicatePublisher? publisher;
 
@@ -36,6 +39,7 @@ class TransactionDuplicateSection extends StatefulWidget {
     required this.transaction,
     required this.onRemoved,
     required this.hasUnsavedEdits,
+    this.isSaving = false,
     this.service,
     this.publisher,
   });
@@ -371,7 +375,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
 
   List<Widget> _actions(_Suggestion suggestion, PendingDuplicateStrings strings) {
     VoidCallback? start(Future<void> Function(_Surroundings around) action) =>
-        _isSending ? null : () => _exclusively(action);
+        _isSending || widget.isSaving ? null : () => _exclusively(action);
 
     final isMergeOpen = suggestion is _UnavailableSuggestion && _isMergeUnconfirmed;
     return [

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/strings/transaction_edit_strings.dart';
 import 'package:sure_mobile/fork/transaction_figures_section.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -43,6 +44,7 @@ void main() {
   late FutureOr<http.Response> Function(http.Request request) respond;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     FakeSqflite.install();
     recordMeta(manualOrigin);
     requests = [];

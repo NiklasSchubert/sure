@@ -230,6 +230,70 @@ void main() {
     expect(find.text('Duplicate?'), findsOneWidget);
   });
 
+  testWidgets('one-time and excluded transactions are marked, others are not', (tester) async {
+    addTearDown(() => TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'}));
+    final mark = find.bySemanticsLabel(RegExp('One-time expense'));
+    double opacity() => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.text('Shop a'), matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+
+    TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'});
+    await pumpList(tester, transactions: [synced]);
+    expect(mark, findsNothing);
+    expect(opacity(), 1);
+
+    TransactionMetaStore.instance.record({'id': 'a', 'kind': 'one_time', 'excluded': true});
+    await pumpList(tester, transactions: [synced, transaction('c')]);
+    expect(mark, findsOneWidget);
+    expect(opacity(), 0.5);
+    expect(find.bySemanticsLabel(RegExp('Shop a, excluded')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Shop c, excluded')), findsNothing);
+
+    // Its parts count instead, so it is not the user who excluded it
+    TransactionMetaStore.instance.record({'id': 'a', 'excluded': true, 'split_parent': true});
+    await pumpList(tester, transactions: [synced]);
+    expect(opacity(), 0.5);
+    expect(find.bySemanticsLabel(RegExp('excluded')), findsNothing);
+  });
+
+  testWidgets('a long name leaves room for the one-time mark', (tester) async {
+    addTearDown(() => TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'}));
+    TransactionMetaStore.instance.record({'id': 'a', 'kind': 'one_time'});
+    final longNamed = OfflineTransaction(
+      id: 'a',
+      localId: 'local-a',
+      accountId: 'checking',
+      name: 'Shop ' * 40,
+      date: '2026-11-15',
+      amount: '€10.00',
+      currency: 'EUR',
+      nature: 'expense',
+      syncStatus: SyncStatus.synced,
+    );
+
+    await pumpList(tester, transactions: [longNamed]);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.emergency).hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('totals count a one-time transaction and leave out an excluded one', (tester) async {
+    addTearDown(() {
+      TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'});
+      TransactionMetaStore.instance.record({'id': 'c', 'kind': 'standard'});
+    });
+    TransactionMetaStore.instance.record({'id': 'a', 'kind': 'one_time'});
+    TransactionMetaStore.instance.record({'id': 'c', 'kind': 'standard'});
+    await pumpList(tester, transactions: [synced, transaction('c')]);
+    expect(find.text('↓ €20.00'), findsOneWidget);
+
+    TransactionMetaStore.instance.record({'id': 'c', 'kind': 'standard', 'excluded': true});
+    await pumpList(tester, transactions: [synced, transaction('c'), transaction('d')]);
+    expect(find.text('↓ €20.00'), findsOneWidget);
+  });
+
   group('transfer review', () {
     tearDown(() {
       TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'});

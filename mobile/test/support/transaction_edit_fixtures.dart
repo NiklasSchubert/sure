@@ -22,6 +22,8 @@ OfflineTransaction cachedTransaction({
   String currency = 'EUR',
   String nature = 'expense',
   bool splitParent = false,
+  String kind = 'standard',
+  bool excluded = false,
 }) =>
     OfflineTransaction(
       id: 'tx',
@@ -35,6 +37,8 @@ OfflineTransaction cachedTransaction({
       nature: nature,
       categoryId: 'food',
       splitParent: splitParent,
+      kind: kind,
+      excluded: excluded,
       splitChild: false,
       syncStatus: SyncStatus.synced,
     );
@@ -46,6 +50,8 @@ Map<String, Object?> transactionJson({
   String classification = 'expense',
   String name = 'Bakery',
   String? categoryId = 'food',
+  String kind = 'standard',
+  bool excluded = false,
   Map<String, Object?> origin = manualOrigin,
 }) =>
     {
@@ -60,6 +66,8 @@ Map<String, Object?> transactionJson({
       'category': categoryId == null ? null : {'id': categoryId, 'name': 'Food'},
       'merchant': null,
       'tags': <Object>[],
+      'kind': kind,
+      'excluded': excluded,
       'split_parent': false,
       'split_child': false,
       ...origin,

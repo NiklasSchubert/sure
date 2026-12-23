@@ -82,7 +82,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Attachments | no | open | P23 | | – | |
 | Convert to a trade | no, the web counts the cash twice in manual accounts | open | | | – | |
 | Mark as recurring | yes | native | | fork | no | maybe |
-| Exclude, mark as one-time, set the investment activity | no, exclusion and kind can be read | open | | | – | |
+| Exclude, mark as one-time | yes | native | P29 | fork | no | maybe |
+| Set the investment activity | no | open | | | – | |
 | Reconcile status | no | open | | | – | |
 | Lift the protection from sync (unlock) | no | open | | | – | |
 | Duplicate | yes, by creating a copy | open | | | – | |
@@ -211,7 +212,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Sign-in:** sign-up screen, password reset, email confirmation, onboarding
 - **Dashboard:** money flow, spending trend, period choice, hiding and reordering sections
 - **Accounts:** disable, exclude from reports, set as default (P22), reconcile all, unlink from the provider (P24)
-- **Transactions:** bulk edit of the other fields; exclude, one-time (P29); investment activity; reconcile status; unlock; duplicate; name suggestions
+- **Transactions:** bulk edit of the other fields; investment activity; reconcile status; unlock; duplicate; name suggestions
 - **Transfers:** list and setting for automatic matches; mark a transfer as recurring
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
 - **Budgets:** create an empty budget for a month, sharing, personal and household budgets

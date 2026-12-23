@@ -43,12 +43,17 @@ class TransactionEditPublisher {
         _recalculations = recalculations;
 
   /// Completes when the cache is up to date; what comes from the server
-  /// follows. Never throws: the edit itself is saved.
+  /// follows. Never throws: the edit itself is saved. Pass
+  /// [alwaysChangesBudgets] when [before] cannot tell.
   Future<void> publish({
     required String accessToken,
     required Transaction before,
     required Transaction saved,
+    bool alwaysChangesBudgets = false,
   }) async {
+    // Its answer took longer than deleting the transaction did
+    if (wasRemovedHere(saved.id)) return;
+
     rememberEdit(saved);
     try {
       await _storage.upsertTransactionFromServer(saved, accountId: before.accountId);
@@ -59,14 +64,18 @@ class TransactionEditPublisher {
       );
     }
 
-    if (_changesBudgets(before, saved)) {
-      categoryRevision.value++;
-      unawaited(_refreshWidgets(accessToken: accessToken, changedMonth: _earlierDate(before, saved)));
+    if (alwaysChangesBudgets || _changesBudgets(before, saved)) {
+      refreshBudgets(accessToken: accessToken, changed: [before, saved]);
     }
     if (_changesBalance(before, saved)) {
       recalculate(accessToken: accessToken, accountId: before.accountId);
     }
     unawaited(_reload(accessToken));
+  }
+
+  void refreshBudgets({required String accessToken, required List<Transaction> changed}) {
+    categoryRevision.value++;
+    unawaited(_refreshWidgets(accessToken: accessToken, changedMonth: _earliestDate(changed)));
   }
 
   void recalculate({required String accessToken, required String accountId}) {
@@ -90,8 +99,8 @@ class TransactionEditPublisher {
   static bool _changesBudgets(Transaction before, Transaction saved) =>
       before.categoryId != saved.categoryId || _changesBalance(before, saved);
 
-  static DateTime _earlierDate(Transaction before, Transaction saved) {
-    final dates = [before.date, saved.date].map(DateTime.tryParse).nonNulls;
+  static DateTime _earliestDate(List<Transaction> transactions) {
+    final dates = transactions.map((transaction) => DateTime.tryParse(transaction.date)).nonNulls;
     return dates.fold(DateTime.now(), (earliest, date) => date.isBefore(earliest) ? date : earliest);
   }
 }

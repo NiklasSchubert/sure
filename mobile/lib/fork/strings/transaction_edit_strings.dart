@@ -45,8 +45,8 @@ class TransactionEditStrings extends FeatureStrings {
         lockReason(lock),
       ].nonNulls.join(' ');
   String get unsavedEdits => text(
-        en: 'You have unsaved changes. Save or undo them first.',
-        de: 'Du hast ungespeicherte Änderungen. Speichere sie zuerst oder mach sie rückgängig.',
+        en: 'You have unsaved changes. Save or undo them first, or wait until they are saved.',
+        de: 'Du hast ungespeicherte Änderungen. Speichere sie zuerst, mach sie rückgängig oder warte, bis sie gespeichert sind.',
       );
   String get checkingOrigin => text(
         en: 'Checking whether date, amount and type can be changed…',

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:sure_mobile/fork/transaction_cache_prune.dart';
 import 'package:sure_mobile/fork/transaction_deletion.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
@@ -113,6 +114,7 @@ void main() {
     );
 
     expect(find.byType(AlertDialog), findsOneWidget);
+    expect(wasRemovedHere('tx_1'), isFalse);
     expect(lookups, isEmpty);
 
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
@@ -122,6 +124,7 @@ void main() {
     expect(lookups, hasLength(1));
     expect(transactions.deletedIds, ['tx_1']);
     expect(deleted, isTrue);
+    expect(wasRemovedHere('tx_1'), isTrue);
   });
 
   testWidgets('refuses a flagged split child without a lookup', (tester) async {

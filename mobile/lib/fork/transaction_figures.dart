@@ -28,7 +28,7 @@ enum FigureLock {
 enum AmountProblem { missing, invalid, tooPrecise }
 
 // Transaction::TRANSFER_KINDS
-const _transferKinds = {'funds_movement', 'cc_payment', 'loan_payment', 'investment_contribution'};
+const transferKinds = {'funds_movement', 'cc_payment', 'loan_payment', 'investment_contribution'};
 
 // The server stores decimal(19,4)
 const _maxWholeDigits = 15;
@@ -74,7 +74,7 @@ class TransactionFigures extends ChangeNotifier {
     if (meta.isLinked == true) return FigureLock.fromBank;
     if (meta.transferPending) return FigureLock.unconfirmedTransfer;
 
-    final isTransfer = meta.transferId != null || _transferKinds.contains(meta.kind);
+    final isTransfer = meta.transferId != null || transferKinds.contains(meta.kind);
     return isTransfer ? FigureLock.transfer : FigureLock.none;
   }
 

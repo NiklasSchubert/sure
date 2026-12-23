@@ -6,6 +6,7 @@ import '../models/transaction.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
 import '../services/offline_storage_service.dart';
+import 'transaction_meta_store.dart';
 
 /// What one paginated `GET /api/v1/transactions` run returned.
 class ServerTransactionSnapshot {
@@ -61,6 +62,20 @@ void rememberEdit(Transaction saved) {
 void rememberMerge({required String removedId, required Transaction? survivor}) {
   if (survivor != null) rememberEdit(survivor);
   _survivorIdsByRemovedId[removedId] = survivor?.id;
+}
+
+/// Whether the transaction was deleted or merged away on this device.
+bool wasRemovedHere(String? id) => _survivorIdsByRemovedId.containsKey(id);
+
+/// Puts back the flags that a sync, also one that failed halfway, read before
+/// a change made here since [editCountAtStart].
+void restoreOverwrittenFlags({required int editCountAtStart}) {
+  for (final change in _changesById.values) {
+    final saved = change.saved;
+    final id = saved?.id;
+    if (saved == null || id == null || change.number <= editCountAtStart) continue;
+    TransactionMetaStore.instance.restoreReporting(id, kind: saved.kind, excluded: saved.excluded);
+  }
 }
 
 /// Remembers the category the server has just given to the transactions with

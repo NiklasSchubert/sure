@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/log_service.dart';
 import '../services/transactions_service.dart';
 
+const oneTimeKind = 'one_time';
+
 /// Server fields upstream's offline cache drops. Kept beside the cache instead of
 /// in it so the fork does not have to thread new fields through every upstream
 /// model constructor and merge path.
@@ -106,6 +108,8 @@ class TransactionMeta {
 
   bool get isTransfer => _movementKinds.contains(kind);
 
+  bool get isOneTime => kind == oneTimeKind;
+
   bool get isConfirmedTransfer => transferId != null && !transferPending;
 
   bool get countsTowardsTotals => !excluded && !splitParent && !isTransfer;
@@ -199,6 +203,22 @@ class TransactionMetaStore {
     _resolvedDuplicateIds.add(id);
     final stored = get(id).toStored()..remove('d');
     _put(id, TransactionMeta.fromStored(stored));
+  }
+
+  /// Puts back what a change on this device set, after a sync that started
+  /// before it recorded the old state. Null leaves a field as it is.
+  void restoreReporting(String id, {required String? kind, required bool? excluded}) {
+    final meta = get(id);
+    final isExcluded = excluded ?? meta.excluded;
+    final stored = meta.toStored()..remove('e');
+    _put(
+      id,
+      TransactionMeta.fromStored({
+        ...stored,
+        if (kind != null) 'k': kind,
+        if (isExcluded) 'e': true,
+      }),
+    );
   }
 
   void _put(String id, TransactionMeta meta) {

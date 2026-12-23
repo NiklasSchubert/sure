@@ -7,6 +7,7 @@ import '../fork/transaction_edit_saver.dart';
 import '../fork/transaction_figures.dart';
 import '../fork/transaction_figures_section.dart';
 import '../fork/transaction_recurring_section.dart';
+import '../fork/transaction_reporting_section.dart';
 import '../fork/transaction_transfer_section.dart';
 import '../models/category.dart' as models;
 import '../models/merchant.dart';
@@ -171,6 +172,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   }
 
   bool get _hasUnsavedEdits =>
+      _isSaving ||
       _nameController.text != widget.transaction.name ||
       _notesController.text != (widget.transaction.notes ?? '') ||
       _selectedCategoryId != widget.transaction.categoryId ||
@@ -179,6 +181,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       _figures.hasChanges;
 
   Future<void> _delete() async {
+    if (_isSaving) return;
     final deleted = await confirmAndDeleteTransaction(context, widget.transaction);
     if (deleted && mounted) Navigator.pop(context, true);
   }
@@ -430,6 +433,13 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               isEditable: canEdit,
               isSaving: _isSaving,
             ),
+            TransactionReportingSection(
+              key: const ValueKey('reporting-section'),
+              figures: _figures,
+              isEditable: canEdit,
+              isSaving: _isSaving,
+              onSavingChanged: (isSaving) => setState(() => _isSaving = isSaving),
+            ),
             const SizedBox(height: 16),
             Consumer<CategoriesProvider>(
               builder: (context, categoriesProvider, _) {
@@ -490,6 +500,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 key: const ValueKey('duplicate-section'),
                 transaction: widget.transaction,
                 onRemoved: () => Navigator.pop(context, true),
+                isSaving: _isSaving,
                 hasUnsavedEdits: () => _hasUnsavedEdits,
               ),
             if (isSynced && !isSplitChild && widget.transaction.splitParent != true) ...[
@@ -498,6 +509,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 key: const ValueKey('transfer-section'),
                 transaction: widget.transaction,
                 onTransferChanged: () => Navigator.pop(context, true),
+                isSaving: _isSaving,
                 hasUnsavedEdits: () => _hasUnsavedEdits,
               ),
             ],

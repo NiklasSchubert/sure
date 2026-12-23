@@ -40,6 +40,9 @@ class TransferDetailsSection extends StatefulWidget {
 
   /// Whether the page holds edits, which closing it would lose.
   final bool Function()? hasUnsavedEdits;
+
+  /// Whether the page is saving the transaction.
+  final bool isSaving;
   final TransferService? service;
   final TransferPublisher? publisher;
   final AccountRecalculations? recalculations;
@@ -50,6 +53,7 @@ class TransferDetailsSection extends StatefulWidget {
     required this.transferId,
     required this.onTransactionChanged,
     this.hasUnsavedEdits,
+    this.isSaving = false,
     this.service,
     this.publisher,
     this.recalculations,
@@ -320,6 +324,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
 
     final notes = details.notes ?? '';
     final tagNames = details.tagNamesById.values.join(', ');
+    final isBlocked = _isRemoving || widget.isSaving;
     final canEdit = details.canUpdate || details.canUpdateTags;
     return [
       _TransferSideTile(label: strings.from, side: details.outflow),
@@ -344,7 +349,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
               variant: SureButtonVariant.outline,
               size: SureButtonSize.sm,
               onPressed:
-                  _isRemoving ? null : () => _exclusively((around) => _edit(around, details)),
+                  isBlocked ? null : () => _exclusively((around) => _edit(around, details)),
             ),
           if (details.canRemove)
             SureButton(
@@ -352,7 +357,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
               variant: SureButtonVariant.ghost,
               size: SureButtonSize.sm,
               loading: _isRemoving,
-              onPressed: _isRemoving
+              onPressed: isBlocked
                   ? null
                   : () => _exclusively((around) => _confirmAndRemove(around, details)),
             ),
