@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'account_statements_screen.dart';
 import 'bank_sync_scope.dart';
 import 'family_exports_screen.dart';
+import 'strings/account_statement_strings.dart';
 import 'strings/family_export_strings.dart';
 import 'strings/import_export_strings.dart';
 import 'sync_status.dart';
@@ -13,6 +15,7 @@ class ImportExportScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = ImportExportStrings.of(context);
     final exportStrings = FamilyExportStrings.of(context);
+    final statementStrings = AccountStatementStrings.of(context);
 
     Widget row(IconData icon, String title, String subtitle, WidgetBuilder screen) {
       return ListTile(
@@ -33,6 +36,12 @@ class ImportExportScreen extends StatelessWidget {
             exportStrings.title,
             exportStrings.subtitle,
             (_) => const FamilyExportsScreen(),
+          ),
+          row(
+            Icons.description_outlined,
+            statementStrings.title,
+            statementStrings.subtitle,
+            (_) => const AccountStatementsScreen(),
           ),
           Padding(
             padding: const EdgeInsets.all(16),
