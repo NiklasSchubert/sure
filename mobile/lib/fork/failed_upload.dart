@@ -142,6 +142,7 @@ Future<_FailedUploadChoice?> _askWhatToDo(
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(_FailedUploadChoice.discard),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           child: Text(strings.discard),
         ),
         TextButton(

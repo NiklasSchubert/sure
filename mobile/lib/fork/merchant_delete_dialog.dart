@@ -46,6 +46,7 @@ Future<bool> confirmMerchantDeletion(
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(isRemoval ? strings.remove : l.commonDelete),
           ),
         ],

@@ -503,7 +503,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               onPressed: () => Navigator.pop(context, false),
               child: Text(l.commonCancel),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () {
                 if (formKey.currentState?.validate() != true) return;
                 Navigator.pop(context, true);

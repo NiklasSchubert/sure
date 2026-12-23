@@ -95,6 +95,7 @@ class _CategoryDeleteDialogState extends State<_CategoryDeleteDialog> {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(_choice),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           child: Text(l.commonDelete),
         ),
       ],

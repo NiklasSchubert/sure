@@ -240,6 +240,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       title: strings.deleteQuestion(statement.filename),
       explanation: strings.deleteExplanation,
       action: AppLocalizations.of(context).commonDelete,
+      isDestructive: true,
     );
     if (!confirmed || !mounted) return;
 

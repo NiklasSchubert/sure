@@ -160,6 +160,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
       title: strings.deleteQuestion,
       explanation: strings.deleteExplanation,
       action: AppLocalizations.of(context).commonDelete,
+      isDestructive: true,
     );
     if (!confirmed || !mounted) return;
 

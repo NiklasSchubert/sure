@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/account.dart';
 import '../screens/transaction_form_screen.dart';
+import '../widgets/sure_button.dart';
 import 'bank_sync_scope.dart';
 import 'form_sheet.dart';
 import 'strings/transfer_strings.dart';
@@ -19,10 +20,11 @@ Future<bool> showNewTransactionSheet(BuildContext context, Account account) asyn
     builder: (context) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        FilledButton.tonalIcon(
+        SureButton(
+          label: TransferStrings.of(context).transferInstead,
+          variant: SureButtonVariant.secondary,
+          leading: const Icon(Icons.swap_horiz, size: 18),
           onPressed: () => Navigator.of(context).maybePop(_Outcome.wantsTransfer),
-          icon: const Icon(Icons.swap_horiz),
-          label: Text(TransferStrings.of(context).transferInstead),
         ),
         const SizedBox(height: 8),
         Flexible(child: TransactionFormScreen(account: account)),

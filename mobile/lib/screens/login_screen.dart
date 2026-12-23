@@ -579,7 +579,7 @@ class _ApiKeyLoginDialogState extends State<ApiKeyLoginDialog> {
           onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
           child: Text(l.commonCancel),
         ),
-        ElevatedButton(
+        FilledButton(
           onPressed: _isLoading || _apiKeyController.text.trim().isEmpty ? null : _submit,
           child: _isLoading
               ? const SizedBox(

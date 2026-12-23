@@ -192,6 +192,7 @@ Future<bool> confirmEntryDeletion(
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(l.commonDelete),
           ),
         ],

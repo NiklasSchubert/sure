@@ -217,6 +217,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(AppLocalizations.of(context).commonDelete),
           ),
         ],

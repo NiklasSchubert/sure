@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'sure_colors.dart';
 import 'sure_spacing.dart';
 import 'sure_tokens.dart';
+import 'sure_typography.dart';
 
 class SureTheme {
   const SureTheme._();
@@ -103,28 +104,17 @@ class SureTheme {
         errorStyle: TextStyle(color: tokens.destructive),
         errorMaxLines: 3,
       ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          minimumSize: const Size(double.infinity, 50),
-          backgroundColor: tokens.buttonPrimary,
-          foregroundColor: tokens.textInverse,
-          disabledBackgroundColor: tokens.containerInset,
-          disabledForegroundColor: tokens.textSubdued,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-          ),
-        ),
-      ),
       // The FAB is Sure's primary action surface — use the neutral brand primary
       // (near-black in light, white in dark) so it reads as the prominent action
       // instead of the subtle primaryContainer the Material 3 default would use.
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: tokens.buttonPrimary,
         foregroundColor: tokens.textInverse,
+        shape: const RoundedRectangleBorder(borderRadius: _radius),
       ),
     );
 
-    return base.copyWith(
+    return _withControls(base, tokens).copyWith(
       textTheme: base.textTheme.apply(
         bodyColor: tokens.textPrimary,
         displayColor: tokens.textPrimary,
@@ -135,4 +125,155 @@ class SureTheme {
       ),
     );
   }
+
+  static const _radius = BorderRadius.all(Radius.circular(SureTokens.radiusLg));
+
+  /// That of a large `SureButton`.
+  static const _buttonHeight = 48.0;
+
+  /// A Material button in the look of a `SureButton` variant.
+  static ButtonStyle _buttonStyle({
+    required Color background,
+    required Color pressedBackground,
+    required Color foreground,
+    Color? border,
+  }) {
+    Color halvedWhenDisabled(Set<WidgetState> states, Color color) =>
+        states.contains(WidgetState.disabled) ? color.withValues(alpha: color.a / 2) : color;
+
+    final hasFill = background.a > 0;
+    // On a fill that is half transparent itself, half transparent text is hard to read
+    final foregroundColor = WidgetStateProperty.resolveWith(
+      (states) => hasFill ? foreground : halvedWhenDisabled(states, foreground),
+    );
+    return ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(64, _buttonHeight)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: SureSpacing.xl, vertical: SureSpacing.md),
+      ),
+      elevation: const WidgetStatePropertyAll(0),
+      shape: const WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: _radius)),
+      side: border == null
+          ? null
+          : WidgetStateProperty.resolveWith(
+              (states) => BorderSide(color: halvedWhenDisabled(states, border)),
+            ),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.pressed)
+            ? pressedBackground
+            : halvedWhenDisabled(states, background),
+      ),
+      foregroundColor: foregroundColor,
+      iconColor: foregroundColor,
+      // A spinner in the button would else be link blue on its fill
+      foregroundBuilder: (_, __, child) => ProgressIndicatorTheme(
+        data: ProgressIndicatorThemeData(color: foreground),
+        child: child ?? const SizedBox.shrink(),
+      ),
+    );
+  }
+
+  /// Material's own controls in the look of Sure's components.
+  static ThemeData _withControls(ThemeData base, SureTokenPalette tokens) {
+    final isLight = base.brightness == Brightness.light;
+    const shape = RoundedRectangleBorder(borderRadius: _radius);
+    final primaryButton = _buttonStyle(
+      background: tokens.buttonPrimary,
+      pressedBackground: tokens.buttonPrimaryHover,
+      foreground: tokens.textInverse,
+    );
+
+    WidgetStateProperty<Color> whenSelected(Color selected, Color otherwise) =>
+        WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? selected : otherwise,
+        );
+
+    return base.copyWith(
+      filledButtonTheme: FilledButtonThemeData(style: primaryButton),
+      // Fills the width, which the forms rely on. In rows and dialogs use a
+      // FilledButton.
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: primaryButton.copyWith(
+          minimumSize: const WidgetStatePropertyAll(Size(double.infinity, _buttonHeight)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _buttonStyle(
+          background: Colors.transparent,
+          pressedBackground: tokens.surfaceHover,
+          foreground: tokens.textPrimary,
+          border: tokens.borderSecondary,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(shape: shape)),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: whenSelected(
+            isLight ? tokens.container : tokens.containerInsetHover,
+            tokens.surfaceInset,
+          ),
+          foregroundColor: whenSelected(tokens.textPrimary, tokens.textSecondary),
+          iconColor: whenSelected(tokens.textPrimary, tokens.textSecondary),
+          side: WidgetStatePropertyAll(BorderSide(color: tokens.borderSecondary)),
+          shape: const WidgetStatePropertyAll(shape),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: const StadiumBorder(),
+        side: WidgetStateBorderSide.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? const BorderSide(color: Colors.transparent)
+              : BorderSide(color: tokens.borderSecondary),
+        ),
+        color: whenSelected(tokens.buttonPrimary, Colors.transparent),
+        labelStyle: base.textTheme.labelLarge?.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? tokens.textInverse
+                : tokens.textSecondary,
+          ),
+        ),
+        checkmarkColor: tokens.textInverse,
+        deleteIconColor: tokens.textSecondary,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          final track = states.contains(WidgetState.selected)
+              ? tokens.success
+              : _toggleTrack(isLight: isLight);
+          return states.contains(WidgetState.disabled) ? track.withValues(alpha: 0.7) : track;
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: whenSelected(tokens.buttonPrimary, Colors.transparent),
+        checkColor: WidgetStatePropertyAll(tokens.textInverse),
+        side: BorderSide(color: tokens.textSubdued, width: 1.5),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: tokens.container,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
+        titleTextStyle: base.textTheme.titleMedium?.copyWith(
+          color: tokens.textPrimary,
+          fontSize: SureTypography.lg,
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: tokens.container,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: tokens.container,
+        surfaceTintColor: Colors.transparent,
+        shape: shape,
+      ),
+    );
+  }
+
+  /// `toggle-track` of the web's tokens, which the generated palette leaves out.
+  static Color _toggleTrack({required bool isLight}) =>
+      isLight ? const Color(0xFFCFCFCF) : const Color(0xFF363636);
 }

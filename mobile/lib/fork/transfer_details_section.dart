@@ -468,6 +468,7 @@ Future<bool> _confirmRemoval(BuildContext context, TransferDetails details) asyn
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             child: Text(strings.remove),
           ),
         ],

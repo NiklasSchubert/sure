@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
+import '../theme/sure_colors.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
 import 'system_bar_inset.dart';
@@ -128,6 +129,7 @@ Future<bool> confirmAction(
   required String title,
   required String explanation,
   required String action,
+  bool isDestructive = false,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -140,6 +142,11 @@ Future<bool> confirmAction(
           child: Text(AppLocalizations.of(dialogContext).commonCancel),
         ),
         FilledButton(
+          style: isDestructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: SureColors.of(dialogContext).palette.buttonDestructive,
+                )
+              : null,
           onPressed: () => Navigator.pop(dialogContext, true),
           child: Text(action),
         ),

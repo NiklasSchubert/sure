@@ -94,6 +94,7 @@ class _TagDeleteDialogState extends State<_TagDeleteDialog> {
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(TagDeletion(_replacement)),
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           child: Text(l.commonDelete),
         ),
       ],

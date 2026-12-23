@@ -122,6 +122,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       title: strings.discardQuestion,
       explanation: strings.discardExplanation,
       action: strings.discard,
+      isDestructive: true,
     );
     if (!confirmed || !mounted) return;
 
