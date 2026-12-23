@@ -414,7 +414,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                           ),
                           decoration: InputDecoration(
                             labelText: '${l.transactionFormAmountLabel} *',
-                            prefixIcon: const Icon(Icons.attach_money),
+                            prefixIcon: const Icon(Icons.payments_outlined),
                             suffixText: widget.account.currency,
                             helperText: l.transactionFormAmountHelper,
                           ),
