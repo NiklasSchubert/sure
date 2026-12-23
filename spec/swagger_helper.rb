@@ -1703,6 +1703,66 @@ RSpec.configure do |config|
               updated_at: { type: :string, format: :'date-time' }
             }
           },
+          TransferDetails: {
+            type: :object,
+            required: %w[id status transfer_type notes outflow_transaction inflow_transaction fee_transactions category_editable category tag_ids investment_contribution_switchable investment_contribution can_update can_update_tags can_remove transactions],
+            properties: {
+              id: { type: :string, format: :uuid },
+              status: { type: :string, enum: %w[pending confirmed] },
+              transfer_type: { type: :string, enum: %w[transfer liability_payment loan_payment] },
+              notes: { type: :string, nullable: true },
+              outflow_transaction: {
+                nullable: true,
+                description: 'Null when its account is not shared with the user.',
+                allOf: [ { '$ref' => '#/components/schemas/TransferTransactionSide' } ]
+              },
+              inflow_transaction: {
+                nullable: true,
+                description: 'Null when its account is not shared with the user.',
+                allOf: [ { '$ref' => '#/components/schemas/TransferTransactionSide' } ]
+              },
+              fee_transactions: { type: :array, items: { '$ref' => '#/components/schemas/TransferTransactionSide' } },
+              category_editable: { type: :boolean, description: 'False for transfers that budgets leave out, which take no category.' },
+              category: {
+                type: :object,
+                nullable: true,
+                properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+              },
+              tag_ids: { type: :array, items: { type: :string, format: :uuid } },
+              investment_contribution_switchable: { type: :boolean },
+              investment_contribution: { type: :boolean, description: 'Whether the transfer counts as an investment contribution.' },
+              can_update: { type: :boolean },
+              can_update_tags: { type: :boolean },
+              can_remove: { type: :boolean },
+              transactions: {
+                type: :array,
+                description: 'Both sides and the fees, as far as the user can see their accounts.',
+                items: { '$ref' => '#/components/schemas/Transaction' }
+              }
+            }
+          },
+          TransferRemoval: {
+            type: :object,
+            required: %w[transactions removed_transaction_ids],
+            properties: {
+              transactions: {
+                type: :array,
+                description: 'The former sides of the transfer, as far as the user can see their accounts.',
+                items: { '$ref' => '#/components/schemas/Transaction' }
+              },
+              removed_transaction_ids: { type: :array, description: 'The deleted fees.', items: { type: :string, format: :uuid } }
+            }
+          },
+          CurrencyExchangeRate: {
+            type: :object,
+            required: %w[from to date rate],
+            properties: {
+              from: { type: :string },
+              to: { type: :string },
+              date: { type: :string, format: :date },
+              rate: { type: :string, description: 'Exact decimal: units of `to` for one unit of `from`.' }
+            }
+          },
           TransferDecisionCollection: {
             type: :object,
             required: %w[transfers pagination],

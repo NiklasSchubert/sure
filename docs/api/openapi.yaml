@@ -3132,6 +3132,126 @@ components:
         updated_at:
           type: string
           format: date-time
+    TransferDetails:
+      type: object
+      required:
+      - id
+      - status
+      - transfer_type
+      - notes
+      - outflow_transaction
+      - inflow_transaction
+      - fee_transactions
+      - category_editable
+      - category
+      - tag_ids
+      - investment_contribution_switchable
+      - investment_contribution
+      - can_update
+      - can_update_tags
+      - can_remove
+      - transactions
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+        transfer_type:
+          type: string
+          enum:
+          - transfer
+          - liability_payment
+          - loan_payment
+        notes:
+          type: string
+          nullable: true
+        outflow_transaction:
+          nullable: true
+          description: Null when its account is not shared with the user.
+          allOf:
+          - "$ref": "#/components/schemas/TransferTransactionSide"
+        inflow_transaction:
+          nullable: true
+          description: Null when its account is not shared with the user.
+          allOf:
+          - "$ref": "#/components/schemas/TransferTransactionSide"
+        fee_transactions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/TransferTransactionSide"
+        category_editable:
+          type: boolean
+          description: False for transfers that budgets leave out, which take no category.
+        category:
+          type: object
+          nullable: true
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        tag_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        investment_contribution_switchable:
+          type: boolean
+        investment_contribution:
+          type: boolean
+          description: Whether the transfer counts as an investment contribution.
+        can_update:
+          type: boolean
+        can_update_tags:
+          type: boolean
+        can_remove:
+          type: boolean
+        transactions:
+          type: array
+          description: Both sides and the fees, as far as the user can see their accounts.
+          items:
+            "$ref": "#/components/schemas/Transaction"
+    TransferRemoval:
+      type: object
+      required:
+      - transactions
+      - removed_transaction_ids
+      properties:
+        transactions:
+          type: array
+          description: The former sides of the transfer, as far as the user can see
+            their accounts.
+          items:
+            "$ref": "#/components/schemas/Transaction"
+        removed_transaction_ids:
+          type: array
+          description: The deleted fees.
+          items:
+            type: string
+            format: uuid
+    CurrencyExchangeRate:
+      type: object
+      required:
+      - from
+      - to
+      - date
+      - rate
+      properties:
+        from:
+          type: string
+        to:
+          type: string
+        date:
+          type: string
+          format: date
+        rate:
+          type: string
+          description: 'Exact decimal: units of `to` for one unit of `from`.'
     TransferDecisionCollection:
       type: object
       required:
@@ -9115,6 +9235,60 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/exchange_rate":
+    get:
+      summary: Find the rate between two currencies
+      tags:
+      - Exchange Rates
+      security:
+      - apiKeyAuth: []
+      description: The rate a transfer without a rate of its own would use on that
+        day.
+      parameters:
+      - name: from
+        in: query
+        required: true
+        description: Currency code
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: true
+        description: Currency code
+        schema:
+          type: string
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Defaults to today
+      responses:
+        '200':
+          description: rate found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrencyExchangeRate"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: no rate known
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown currency
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/family_exports":
     get:
       summary: Lists family exports
@@ -15026,6 +15200,240 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/transfers/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Transfer ID
+      schema:
+        type: string
+    delete:
+      summary: Remove a transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Answers 503 when interrupted by a concurrent change; repeat it
+        then. Keeps both transactions, which count as income and spending again, and
+        deletes the fees of the transfer. Needs write access to one of the two accounts
+        and to every account with a fee.
+      responses:
+        '200':
+          description: transfer removed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferRemoval"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope, or no write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Retrieve a transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: transfer retrieved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDecision"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Confirm or reject a pending transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Reviews a pending auto-matched transfer. Confirming gives both
+        transactions their transfer kinds; rejecting unlinks them, and the pair is
+        never suggested again. Needs write access to both accounts.
+      parameters: []
+      responses:
+        '200':
+          description: transfer confirmed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDecision"
+        '204':
+          description: transfer rejected
+        '422':
+          description: invalid status, or the transfer is not pending
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - transfer
+              properties:
+                transfer:
+                  type: object
+                  required:
+                  - status
+                  properties:
+                    status:
+                      type: string
+                      enum:
+                      - confirmed
+                      - rejected
+  "/api/v1/transfers/{transfer_id}/details":
+    parameters:
+    - name: transfer_id
+      in: path
+      required: true
+      description: Transfer ID
+      schema:
+        type: string
+    get:
+      summary: Show a transfer with what can be changed
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Needs access to one of the two accounts. The side in an account
+        the user cannot see is null.
+      responses:
+        '200':
+          description: transfer shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDetails"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Change the details of a transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Answers 503 when interrupted by a concurrent change; repeat it
+        then. Changes only the fields it is given. Needs write access to both accounts;
+        for `tag_ids` alone, the right to annotate is enough.
+      parameters: []
+      responses:
+        '200':
+          description: transfer changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDetails"
+        '400':
+          description: nothing to change
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope, or no write access to both accounts
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid value
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - transfer
+              properties:
+                transfer:
+                  type: object
+                  properties:
+                    notes:
+                      type: string
+                      nullable: true
+                    category_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: Only while `category_editable`. Null clears it.
+                    tag_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                      description: Replaces the tags of both sides.
+                    investment_contribution:
+                      type: boolean
+                      description: Only while `investment_contribution_switchable`.
+        required: true
   "/api/v1/transactions/{transaction_id}/transfer_match":
     parameters:
     - name: transaction_id
@@ -15182,94 +15590,6 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
-  "/api/v1/transfers/{id}":
-    parameters:
-    - name: id
-      in: path
-      required: true
-      description: Transfer ID
-      schema:
-        type: string
-    get:
-      summary: Retrieve a transfer
-      tags:
-      - Transfers
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: transfer retrieved
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/TransferDecision"
-        '401':
-          description: unauthorized
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: insufficient scope
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: transfer not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-    patch:
-      summary: Confirm or reject a pending transfer
-      tags:
-      - Transfers
-      security:
-      - apiKeyAuth: []
-      description: Reviews a pending auto-matched transfer. Confirming gives both
-        transactions their transfer kinds; rejecting unlinks them, and the pair is
-        never suggested again. Needs write access to both accounts.
-      parameters: []
-      responses:
-        '200':
-          description: transfer confirmed
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/TransferDecision"
-        '204':
-          description: transfer rejected
-        '422':
-          description: invalid status, or the transfer is not pending
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: transfer not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - transfer
-              properties:
-                transfer:
-                  type: object
-                  required:
-                  - status
-                  properties:
-                    status:
-                      type: string
-                      enum:
-                      - confirmed
-                      - rejected
   "/api/v1/users/reset":
     delete:
       summary: Reset account
