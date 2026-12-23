@@ -2,6 +2,8 @@
 en:
   models:
     merchant:
+      merger:
+        recurring_series_conflict: 'Nothing was merged: "%{merchant}" and "%{other_merchant}" both have the bill "%{name}" with the same account and amount. Change the amount of one of the two bills and try again.'
       no_merchant: No merchant
   activerecord:
     errors:

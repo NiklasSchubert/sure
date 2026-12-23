@@ -58,6 +58,27 @@ class FamilyMerchantsControllerTest < ActionDispatch::IntegrationTest
     assert_equal shared, transaction.reload.merchant
   end
 
+  test "merge moves the bills of the merged merchant" do
+    bill = recurring_transactions(:inactive_subscription)
+
+    post perform_merge_family_merchants_path, params: { target_id: @merchant.id, source_ids: [ merchants(:amazon).id ] }
+
+    assert_redirected_to family_merchants_path
+    assert_equal @merchant, bill.reload.merchant
+  end
+
+  test "merge says which bill both merchants have and changes nothing" do
+    bill = recurring_transactions(:inactive_subscription)
+    bill.update!(name: "Streaming")
+    bill.dup.update!(merchant: @merchant)
+
+    post perform_merge_family_merchants_path, params: { target_id: @merchant.id, source_ids: [ merchants(:amazon).id ] }
+
+    assert_redirected_to merge_family_merchants_path
+    assert_includes flash[:alert], "Streaming"
+    assert_equal merchants(:amazon), bill.reload.merchant
+  end
+
   test "new" do
     get new_family_merchant_path
     assert_response :success

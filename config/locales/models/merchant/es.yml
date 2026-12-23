@@ -2,6 +2,8 @@
 es:
   models:
     merchant:
+      merger:
+        recurring_series_conflict: 'No se ha fusionado nada: «%{merchant}» y «%{other_merchant}» tienen ambos el recibo «%{name}» con la misma cuenta y el mismo importe. Cambia el importe de uno de los dos recibos e inténtalo de nuevo.'
       no_merchant: Sin comercio
   activerecord:
     errors:

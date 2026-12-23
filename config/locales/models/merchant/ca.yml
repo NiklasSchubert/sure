@@ -2,4 +2,6 @@
 ca:
   models:
     merchant:
+      merger:
+        recurring_series_conflict: 'No s''ha fusionat res: «%{merchant}» i «%{other_merchant}» tenen tots dos la factura «%{name}» amb el mateix compte i el mateix import. Canvia l''import d''una de les dues factures i torna-ho a provar.'
       no_merchant: Sense comerç

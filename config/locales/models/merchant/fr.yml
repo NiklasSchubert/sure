@@ -2,6 +2,8 @@
 fr:
   models:
     merchant:
+      merger:
+        recurring_series_conflict: 'Rien n''a été fusionné : « %{merchant} » et « %{other_merchant} » ont tous deux la facture « %{name} » avec le même compte et le même montant. Modifiez le montant de l''une des deux factures et réessayez.'
       no_merchant: Aucun marchand
   activerecord:
     errors:

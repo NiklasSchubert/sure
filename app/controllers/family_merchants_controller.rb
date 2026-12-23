@@ -154,7 +154,7 @@ class FamilyMerchantsController < ApplicationController
     else
       redirect_to merge_family_merchants_path, alert: t(".no_merchants_selected")
     end
-  rescue Merchant::Merger::UnauthorizedMerchantError => e
+  rescue Merchant::Merger::UnauthorizedMerchantError, Merchant::Merger::RecurringSeriesConflictError => e
     redirect_to merge_family_merchants_path, alert: e.message
   end
 

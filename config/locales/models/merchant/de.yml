@@ -2,6 +2,8 @@
 de:
   models:
     merchant:
+      merger:
+        recurring_series_conflict: 'Es wurde nichts zusammengeführt: „%{merchant}“ und „%{other_merchant}“ haben beide die Rechnung „%{name}“ mit demselben Konto und Betrag. Ändere den Betrag einer der beiden Rechnungen und versuche es erneut.'
       no_merchant: "Kein Händler"
   activerecord:
     errors:
