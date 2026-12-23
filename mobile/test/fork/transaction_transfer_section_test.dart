@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,6 +16,9 @@ import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+import 'package:sure_mobile/widgets/sure_button.dart';
+
+import '../support/feedback.dart';
 
 import 'support/transfer_fixtures.dart' show FakeAccountsProvider, account;
 
@@ -101,7 +105,7 @@ void main() {
   Future<void> pumpSection(
     WidgetTester tester, {
     required Map<String, dynamic> recorded,
-    required http.Response Function(http.Request request) respond,
+    required FutureOr<http.Response> Function(http.Request request) respond,
     bool hideAmounts = false,
     OfflineTransaction? shown,
   }) async {
@@ -393,6 +397,69 @@ void main() {
       'transfer': {'status': 'rejected'},
     });
     expect(changedCount, 1);
+  });
+
+  group('while a decision is on its way', () {
+    final pending = _transactionJson(transfer: {'id': 'transfer-1', 'status': 'pending'});
+    SureButton button(WidgetTester tester, String label) =>
+        tester.widget<SureButton>(find.widgetWithText(SureButton, label));
+
+    for (final (tapped, other, recorded) in [
+      ('Confirm', 'Reject', pending),
+      ('Reject', 'Confirm', pending),
+      ('Not a transfer', 'Match transfer', _transactionJson(transferHint: true)),
+    ]) {
+      testWidgets('"$tapped" shows it, not "$other"', (tester) async {
+        final answer = Completer<http.Response>();
+        await pumpSection(tester, recorded: recorded, respond: (_) => answer.future);
+        final onPressed = button(tester, tapped).onPressed!;
+        onPressed();
+        onPressed();
+        await tester.pump();
+        expect(button(tester, tapped).loading, isTrue);
+        expect(button(tester, other).loading, isFalse);
+        expect(button(tester, other).onPressed, isNull);
+        expect(requests, hasLength(1));
+
+        answer.complete(http.Response('{"error":"forbidden","message":"Not yours"}', 403));
+        await tester.pumpAndSettle();
+        expect(find.text('Not yours'), findsOneWidget);
+        expect(button(tester, tapped).loading, isFalse);
+        expect(changedCount, 0);
+      });
+    }
+
+    testWidgets('leaving closes nothing else', (tester) async {
+      final answer = Completer<http.Response>();
+      await pumpSection(tester, recorded: pending, respond: (_) => answer.future);
+      await tester.tap(find.text('Confirm'));
+      await tester.pump();
+      await leaveScreen(tester);
+
+      answer.complete(http.Response('{}', 200));
+      await tester.pumpAndSettle();
+      expect(changedCount, 0);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('elsewhere'), findsOneWidget);
+    });
+  });
+
+  testWidgets('options that cannot be loaded can be asked for again', (tester) async {
+    FutureOr<http.Response> Function() answer = () => throw http.ClientException('offline');
+    await pumpSection(tester, recorded: _transactionJson(), respond: (_) => answer());
+    await tester.tap(find.text('Match transfer'));
+    await tester.pumpAndSettle();
+    expect(find.text('No connection to the server'), findsOneWidget);
+
+    final options = Completer<http.Response>();
+    answer = () => options.future;
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(spinnerIn<OutlinedButton>('Try Again'), findsOneWidget);
+
+    options.complete(http.Response(jsonEncode(_options), 200));
+    await tester.pumpAndSettle();
+    expect(find.text('From checking'), findsOneWidget);
   });
 
   testWidgets('a transfer without a link to its other side offers nothing', (tester) async {

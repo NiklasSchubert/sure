@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
+import 'busy.dart';
 import 'strings/transaction_reporting_strings.dart';
 import 'transaction_figures.dart';
 import 'transaction_meta_store.dart';
@@ -161,10 +162,12 @@ class _TransactionReportingSectionState extends State<TransactionReportingSectio
 
   Widget _tile(ReportingSwitch which, {required String title, required String description}) {
     final isBusy = _saving != null || widget.isSaving;
+    // Not while the user is still asked about a transfer
+    final isBeingSaved = _saving?.which == which && widget.isSaving;
     return SwitchListTile(
       key: ValueKey(which),
       contentPadding: EdgeInsets.zero,
-      title: Text(title),
+      title: BusySwitchTitle(title, isBusy: isBeingSaved),
       subtitle: Text(description),
       value: _isOn(which),
       onChanged: isBusy ? null : (isOn) => _switch(which, isOn),

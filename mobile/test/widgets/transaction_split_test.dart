@@ -25,6 +25,7 @@ import 'package:sure_mobile/utils/split_math.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
+import '../support/feedback.dart';
 import '../support/unsaved_edits.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -292,6 +293,37 @@ void main() {
       expect(harness.transactions.refreshes, hasLength(1));
       expect(harness.splits.isSplitParent('parent_1'), isTrue);
     });
+
+    for (final (status, message, refreshes) in [
+      (201, 'Transaction split', 1),
+      (422, 'Failed to split transaction', 0),
+    ]) {
+      testWidgets('tells a user who left that it answered $status',
+          (tester) async {
+        await useTallView(tester);
+        final answer = Completer<http.Response>();
+        final harness = _Harness(handler: (_) => answer.future);
+        await tester.pumpWidget(
+          harness.wrap(_Launcher(TransactionSplitScreen(target: _target()))),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(_field('split-amount-0'), '60');
+        await tester.enterText(_field('split-name-1'), 'Household');
+        await tester.enterText(_field('split-amount-1'), '40');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('split-save')));
+        await tester.pump();
+
+        await leaveScreen(tester);
+        answer.complete(
+          http.Response(status == 201 ? _splitJson() : '{}', status),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('elsewhere'), findsOneWidget);
+        expect(find.textContaining(message), findsOneWidget);
+        expect(harness.transactions.refreshes, hasLength(refreshes));
+      });
+    }
 
     testWidgets('sends income amounts with the parent sign', (tester) async {
       await useTallView(tester);
@@ -677,6 +709,28 @@ void main() {
         harness.transactions.refreshes.single,
         ['child_1', 'child_2'],
       );
+    });
+
+    testWidgets('unsplitting tells a user who left that it failed',
+        (tester) async {
+      await useTallView(tester);
+      final answer = Completer<http.Response>();
+      final harness = _Harness(
+        handler: (request) async => request.method == 'DELETE'
+            ? await answer.future
+            : http.Response(_splitJson(), 200),
+      );
+      await tester.pumpWidget(harness.wrap(screen(transaction('parent_1'))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('split-unsplit')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Unsplit'));
+      await pumpAnimations(tester);
+
+      await leaveScreen(tester);
+      answer.complete(http.Response('{}', 422));
+      await tester.pumpAndSettle();
+      expect(find.text('Failed to unsplit transaction'), findsOneWidget);
     });
 
     testWidgets('masks child amounts in privacy mode', (tester) async {

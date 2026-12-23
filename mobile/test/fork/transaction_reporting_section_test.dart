@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/category_change_publisher.dart';
 import 'package:sure_mobile/fork/strings/transaction_reporting_strings.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
@@ -30,6 +31,7 @@ import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
+import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
@@ -216,6 +218,8 @@ void main() {
       await tester.pump();
       expect(tile(tester, excluded).onChanged, isNull);
       expect(tile(tester, oneTime).onChanged, isNull);
+      expect(spinnerIn<SwitchListTile>(_strings.exclude), findsOneWidget);
+      expect(find.byType(BusySpinner), findsOneWidget);
 
       answer.complete(jsonResponse(_answer(excluded: true)));
       await tester.pumpAndSettle();

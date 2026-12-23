@@ -109,6 +109,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
   late _Suggestion _suggestion;
   bool _isBusy = false;
   bool _isSending = false;
+  bool _isDismissing = false;
 
   /// A merge got no answer, so the transaction being gone means it worked.
   bool _isMergeUnconfirmed = false;
@@ -217,9 +218,13 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
 
   Future<void> _send(
     _Surroundings around,
-    Future<void> Function(String accessToken) request,
-  ) async {
-    _update(() => _isSending = true);
+    Future<void> Function(String accessToken) request, {
+    bool isDismissal = false,
+  }) async {
+    _update(() {
+      _isSending = true;
+      _isDismissing = isDismissal;
+    });
     try {
       final accessToken = await around.auth.getValidAccessToken();
       if (accessToken == null) {
@@ -291,7 +296,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     if (_suggestion is _OpenSuggestion) await _reloadSuggestion(around, accessToken);
   }
 
-  Future<void> _dismiss(_Surroundings around) => _send(around, (accessToken) async {
+  Future<void> _dismiss(_Surroundings around) => _send(around, isDismissal: true, (accessToken) async {
         try {
           await _service.dismiss(accessToken: accessToken, transactionId: _transactionId);
         } on ForkApiException catch (e) {
@@ -390,7 +395,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
         SureButton(
           label: strings.merge,
           size: SureButtonSize.sm,
-          loading: _isSending,
+          loading: _isSending && !_isDismissing,
           onPressed: start(
             (around) => _confirmAndMerge(around, suggestion.booked, suggestion.duplicate),
           ),
@@ -400,6 +405,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
           label: strings.notTheSame,
           variant: SureButtonVariant.outline,
           size: SureButtonSize.sm,
+          loading: _isSending && _isDismissing,
           onPressed: start(_dismiss),
         ),
       if (_meta.pending && !isMergeOpen)

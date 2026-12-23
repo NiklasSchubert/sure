@@ -261,6 +261,8 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
       listen: false,
     );
     final messenger = ScaffoldMessenger.of(context);
+    final locale = Localizations.localeOf(context);
+    final page = ModalRoute.of(context);
     final palette = SureColors.of(context).palette;
 
     final rows = _rows.map((row) {
@@ -296,13 +298,12 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
       replace: _isEditing,
     );
 
-    if (!mounted) return;
-
+    // fork: also tells a user who left the page meanwhile
     if (!result.success) {
-      setState(() => _isSaving = false);
+      if (mounted) setState(() => _isSaving = false);
       final message = result.error == TransactionSplitsProvider.offlineError
           ? l.splitEditorOffline
-          : translated(context, result.error ?? l.splitEditorSaveFailed);
+          : translatedTo(locale, result.error ?? l.splitEditorSaveFailed);
       messenger.showSnackBar(
         SnackBar(content: Text(message), backgroundColor: palette.destructive),
       );
@@ -322,7 +323,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
         backgroundColor: palette.success,
       ),
     );
-    Navigator.pop(context, true);
+    if (mounted && (page?.isCurrent ?? true)) Navigator.pop(context, true);
   }
 
   List<DropdownMenuItem<String?>> _categoryItems(

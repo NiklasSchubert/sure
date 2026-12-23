@@ -632,6 +632,28 @@ void main() {
       expect(meta.pending, isTrue);
     });
 
+    testWidgets('its button shows it, not the one for merging', (tester) async {
+      final answer = Completer<http.Response>();
+      await openPage(
+        tester,
+        possibleDuplicate: true,
+        respond: (request) {
+          if (request.method == 'DELETE') return answer.future;
+          return _answer(suggestion: _booked('booked'));
+        },
+      );
+      await tester.tap(find.text('Not the same'));
+      await tester.pump();
+      bool isLoading(String label) =>
+          tester.widget<SureButton>(find.widgetWithText(SureButton, label)).loading;
+      expect(isLoading('Not the same'), isTrue);
+      expect(isLoading('Merge'), isFalse);
+
+      answer.complete(http.Response('{}', 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Kept as separate transactions'), findsOneWidget);
+    });
+
     testWidgets('two taps before the button is disabled send one request', (tester) async {
       await openPage(
         tester,

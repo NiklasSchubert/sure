@@ -246,6 +246,8 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
   Future<void> _confirmUnsplit(TransactionSplit split) async {
     if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final l = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final page = ModalRoute.of(context);
     final palette = SureColors.of(context).palette;
     final messenger = ScaffoldMessenger.of(context);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -298,13 +300,13 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
       accessToken: accessToken,
       transactionId: split.transactionId,
     );
-    if (!mounted) return;
-    setState(() => _working = false);
+    // fork: also tells a user who left the page meanwhile
+    if (mounted) setState(() => _working = false);
 
     if (!result.success) {
       final message = result.error == TransactionSplitsProvider.offlineError
           ? l.splitEditorOffline
-          : translated(context, result.error ?? l.splitUnsplitFailed);
+          : translatedTo(locale, result.error ?? l.splitUnsplitFailed);
       messenger.showSnackBar(
         SnackBar(content: Text(message), backgroundColor: palette.destructive),
       );
@@ -322,7 +324,9 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
         backgroundColor: palette.success,
       ),
     );
-    widget.onChanged?.call(split.transactionId != _id);
+    if (mounted && (page?.isCurrent ?? true)) {
+      widget.onChanged?.call(split.transactionId != _id);
+    }
   }
 
   String _childAmount(TransactionSplit split, TransactionSplitChild child,

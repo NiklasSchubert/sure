@@ -15,6 +15,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
+import 'busy.dart';
 import 'minor_units.dart';
 import 'session.dart';
 import 'api/fork_api_client.dart';
@@ -61,6 +62,8 @@ class TransactionTransferSection extends StatefulWidget {
   State<TransactionTransferSection> createState() => _TransactionTransferSectionState();
 }
 
+enum _Action { match, dismissHint, confirm, reject }
+
 sealed class _MatchChoice {}
 
 class _WithTransaction extends _MatchChoice {
@@ -77,7 +80,7 @@ class _InAccount extends _MatchChoice {
 
 class _TransactionTransferSectionState extends State<TransactionTransferSection> {
   late final TransferMatchService _service = widget.service ?? TransferMatchService();
-  bool _isWorking = false;
+  _Action? _running;
 
   /// Kept after its removal, so that the details can still finish.
   late final String? _confirmedTransferId = _findConfirmedTransferId();
@@ -92,20 +95,20 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   /// Runs [action] with a fresh token, then reloads every account in the
   /// background, since the other side of the transfer can be in any of them.
   /// Returns false when it failed, after saying so.
-  Future<bool> _run(Future<void> Function(String accessToken) action) async {
+  Future<bool> _run(_Action running, Future<void> Function(String accessToken) action) async {
+    if (_running != null) return false;
     final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final transactions = context.read<TransactionsProvider>();
     final session = Session.current;
-    final accessToken = await context.read<AuthProvider>().getValidAccessToken();
-    if (accessToken == null) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
-      return false;
-    }
-    if (!mounted) return false;
-
-    setState(() => _isWorking = true);
+    final auth = context.read<AuthProvider>();
+    setState(() => _running = running);
     try {
+      final accessToken = await auth.getValidAccessToken();
+      if (accessToken == null) {
+        messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
+        return false;
+      }
       await action(accessToken);
       if (session.isOver) return true;
       unawaited(transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
@@ -115,17 +118,24 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       messenger.showSnackBar(SnackBar(content: Text(reason)));
       return false;
     } finally {
-      if (mounted) setState(() => _isWorking = false);
+      if (mounted) setState(() => _running = null);
     }
   }
 
-  Future<void> _finish(Future<void> Function(String accessToken) action, String doneMessage) async {
+  Future<void> _finish(
+    _Action running,
+    Future<void> Function(String accessToken) action,
+    String doneMessage,
+  ) async {
     if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     final messenger = ScaffoldMessenger.of(context);
-    final succeeded = await _run(action);
+    final page = ModalRoute.of(context);
+    final onTransferChanged = widget.onTransferChanged;
+    final succeeded = await _run(running, action);
     if (!succeeded) return;
     messenger.showSnackBar(SnackBar(content: Text(doneMessage)));
-    widget.onTransferChanged();
+    // A page the user left must not close the one below
+    if (page?.isCurrent ?? true) onTransferChanged();
   }
 
   Future<void> _match() async {
@@ -147,6 +157,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final recalculations = AccountRecalculations.maybeOf(context);
 
     await _finish(
+      _Action.match,
       (accessToken) => switch (choice) {
         _WithTransaction(:final transactionId) => _service.matchWithTransaction(
             accessToken: accessToken,
@@ -172,12 +183,14 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final succeeded = await _run(
+      _Action.dismissHint,
       (accessToken) => _service.dismissHint(accessToken: accessToken, transactionId: _transactionId),
     );
     if (succeeded) messenger.showSnackBar(SnackBar(content: Text(strings.hintDismissed)));
   }
 
   Future<void> _confirm(String transferId) => _finish(
+        _Action.confirm,
         (accessToken) => _service.confirmTransfer(
           accessToken: accessToken,
           transferId: transferId,
@@ -187,6 +200,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       );
 
   Future<void> _reject(String transferId) => _finish(
+        _Action.reject,
         (accessToken) => _service.rejectTransfer(
           accessToken: accessToken,
           transferId: transferId,
@@ -212,7 +226,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
     if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
 
-    final isBlocked = _isWorking || widget.isSaving;
+    final isBlocked = _running != null || widget.isSaving;
     final strings = TransferStrings.of(context);
     final transferId = meta.transferId;
     if (meta.transferPending && transferId != null) {
@@ -223,13 +237,14 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
           SureButton(
             label: strings.confirm,
             size: SureButtonSize.sm,
-            loading: _isWorking,
+            loading: _running == _Action.confirm,
             onPressed: isBlocked ? null : () => _confirm(transferId),
           ),
           SureButton(
             label: strings.reject,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
+            loading: _running == _Action.reject,
             onPressed: isBlocked ? null : () => _reject(transferId),
           ),
         ],
@@ -247,7 +262,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
           variant: SureButtonVariant.outline,
           size: SureButtonSize.sm,
           leading: const Icon(Icons.swap_horiz, size: 16),
-          loading: _isWorking,
+          loading: _running == _Action.match,
           onPressed: isBlocked ? null : _match,
         ),
         if (meta.transferHint)
@@ -255,6 +270,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
             label: strings.notATransfer,
             variant: SureButtonVariant.ghost,
             size: SureButtonSize.sm,
+            loading: _running == _Action.dismissHint,
             onPressed: isBlocked ? null : _dismissHint,
           ),
       ],
@@ -325,7 +341,19 @@ class _MatchSheet extends StatefulWidget {
 }
 
 class _MatchSheetState extends State<_MatchSheet> {
-  late final Future<TransferMatchOptions> _options = widget.loadOptions();
+  late Future<TransferMatchOptions> _options = widget.loadOptions();
+
+  Future<void> _retry() async {
+    final options = widget.loadOptions();
+    setState(() {
+      _options = options;
+    });
+    await options.then<void>((_) {}, onError: (_) {});
+  }
+
+  String _failureText(Object? error, TransferStrings strings) => error is ForkApiException
+      ? transferFailure(error, strings, fallback: strings.matchOptionsFailed)
+      : strings.matchOptionsFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -338,9 +366,9 @@ class _MatchSheetState extends State<_MatchSheet> {
           future: _options,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return Padding(
-                padding: const EdgeInsets.all(SureSpacing.xl),
-                child: Text(TransferStrings.of(context).matchOptionsFailed, textAlign: TextAlign.center),
+              return LoadFailedView(
+                message: _failureText(snapshot.error, TransferStrings.of(context)),
+                onRetry: _retry,
               );
             }
             final options = snapshot.data;
