@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../services/api_config.dart';
+import '../services/budgets_service.dart';
 import '../services/log_service.dart';
 import 'background_access_token.dart';
 import 'budget_widget_refresh.dart';
@@ -51,6 +52,20 @@ Future<bool> _isAppInForeground() async {
   return markAge < _foregroundMarkLifetime;
 }
 
+/// The app can sign out or in at any moment, which this isolate only sees in the
+/// stored session.
+Future<void> refreshStoredSessionsWidgets({BudgetsService? service}) async {
+  final accessToken = await backgroundAccessToken();
+  if (accessToken != null) {
+    await refreshBudgetWidgets(
+      accessToken: accessToken,
+      service: service,
+      isStillWanted: () => isStoredAccessToken(accessToken),
+    );
+  }
+  if (!await hasStoredSession()) await showBudgetWidgetsLoggedOut();
+}
+
 @pragma('vm:entry-point')
 void budgetWidgetCallbackDispatcher() {
   Workmanager().executeTask((_, __) async {
@@ -60,13 +75,7 @@ void budgetWidgetCallbackDispatcher() {
       if (!hasWidgets || await _isAppInForeground()) return true;
 
       await ApiConfig.initialize();
-      final accessToken = await backgroundAccessToken();
-      if (accessToken == null) {
-        if (!await hasStoredSession()) await showBudgetWidgetsLoggedOut();
-        return true;
-      }
-
-      await refreshBudgetWidgets(accessToken: accessToken);
+      await refreshStoredSessionsWidgets();
     } catch (e) {
       LogService.instance.warning('BudgetWidgets', 'Background refresh failed: ${e.runtimeType}');
     }

@@ -11,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../services/api_config.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
+import 'background_access_token.dart';
 import 'budget_widget_background.dart';
 import 'budget_widget_refresh.dart';
 import 'phone_files.dart';
@@ -66,6 +67,7 @@ class Session {
     _ownerKey,
     _openQuestionKey,
     foregroundSinceKey,
+    tokenRefreshSinceKey,
     UnansweredTransferStore.prefsKey,
   ];
 

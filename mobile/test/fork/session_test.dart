@@ -34,6 +34,8 @@ const _filesWithStorageOfTheirOwn = {
   'session.dart',
   // Survives on purpose, readable for its user only
   'unanswered_transfer_store.dart',
+  // Holds only when a refresh began, for both isolates
+  'background_access_token.dart',
   // Holds nothing of the user, and the background isolate has no session
   'budget_widget_background.dart',
 };
@@ -49,7 +51,7 @@ const _harmlessState = {
   'transaction_cache_prune.dart': {'_changeCount'},
   // Emptied when each retry ends
   'failed_upload.dart': {'_localIdsAtWork'},
-  'merchant_logo.dart': {'_sharedClient', '_runningTokenRequest', 'clock'},
+  'merchant_logo.dart': {'_sharedClient', 'clock'},
   'session.dart': {'_current', '_changes', '_cleaning', 'lastShown'},
   'account_statement.dart': {'contentTypes'},
 };

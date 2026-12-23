@@ -176,28 +176,6 @@ void main() {
     expect(find.text('S'), findsOneWidget);
   });
 
-  testWidgets('logos that load together share one token request', (tester) async {
-    await pump(
-      tester,
-      Column(
-        children: [
-          for (final id in ['a', 'b', 'c'])
-            MerchantAvatar(
-              merchant: ManagedMerchant(
-                id: id,
-                name: id,
-                logoUrl: 'https://sure.example/api/v1/merchants/$id/logo',
-              ),
-              client: client,
-            ),
-        ],
-      ),
-    );
-
-    expect(requests, hasLength(3));
-    expect(auth.tokenRequests, 1);
-  });
-
   testWidgets('the badge follows the cache and shows nothing without a logo', (tester) async {
     final cache = MerchantCache();
     Widget badge() => MerchantLogoBadge(

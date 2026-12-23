@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../fork/background_access_token.dart';
 import '../fork/session.dart';
 import '../models/user.dart';
 import '../models/auth_tokens.dart';
@@ -571,8 +572,16 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> _refreshToken() async {
+  // fork: the server takes a refresh token only once, a second request with it
+  // would sign the user out
+  Future<bool>? _refreshing;
+
+  Future<bool> _refreshToken() => _refreshing ??=
+      refreshAlone(_refreshTokenOnce).whenComplete(() => _refreshing = null);
+
+  Future<bool> _refreshTokenOnce() async {
     if (_tokens == null) return false;
+    final session = Session.current;
 
     try {
       // fork: the widget refresh may have rotated the tokens while the app
@@ -583,12 +592,14 @@ class AuthProvider with ChangeNotifier {
         if (!stored.isExpired) return true;
       }
 
-
       final deviceInfo = await _deviceService.getDeviceInfo();
+      final spentToken = _tokens!.refreshToken;
       final result = await _authService.refreshToken(
-        refreshToken: _tokens!.refreshToken,
+        refreshToken: spentToken,
         deviceInfo: deviceInfo,
+        isStillWanted: () => isStoredRefreshToken(spentToken),
       );
+      if (session.isOver) return false;
 
       if (result['success'] == true) {
         _tokens = result['tokens'] as AuthTokens?;
@@ -599,7 +610,7 @@ class AuthProvider with ChangeNotifier {
         return false;
       }
     } catch (e) {
-      await logout();
+      if (!session.isOver) await logout();
       return false;
     }
   }

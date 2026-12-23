@@ -25,18 +25,22 @@ final bool _hasHomeWidgets = !kIsWeb && defaultTargetPlatform == TargetPlatform.
 int _latestRefresh = 0;
 
 /// Loads the current budget period and hands it to the home screen widgets,
-/// unless a later call has begun by then. Only reads from Sure; it never starts
+/// unless a later call has begun by then or [isStillWanted] says no. Only reads from Sure; it never starts
 /// a bank sync.
 Future<void> refreshBudgetWidgets({
   required String accessToken,
   BudgetsService? service,
+  Future<bool> Function()? isStillWanted,
 }) async {
   final session = Session.current;
   final refresh = ++_latestRefresh;
   final budgets = BudgetsProvider(service: service);
   try {
     await budgets.loadMonth(accessToken: accessToken);
-    if (refresh == _latestRefresh && !session.isOver) await publishBudgetWidgets(budgets);
+    final isWanted = isStillWanted == null || await isStillWanted();
+    if (isWanted && refresh == _latestRefresh && !session.isOver) {
+      await publishBudgetWidgets(budgets);
+    }
   } finally {
     budgets.dispose();
   }

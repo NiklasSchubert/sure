@@ -276,6 +276,7 @@ class AuthService {
   Future<Map<String, dynamic>> refreshToken({
     required String refreshToken,
     required Map<String, String> deviceInfo,
+    Future<bool> Function()? isStillWanted, // fork: not after a sign-out
   }) async {
     try {
       final url = Uri.parse('${ApiConfig.baseUrl}/api/v1/auth/refresh');
@@ -295,6 +296,9 @@ class AuthService {
 
       if (response.statusCode == 200) {
         final tokens = AuthTokens.fromJson(responseData);
+        if (isStillWanted != null && !await isStillWanted()) {
+          return {'success': false};
+        }
         await _saveTokens(tokens);
 
         return {

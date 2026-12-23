@@ -27,9 +27,6 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
   static const _timeout = Duration(seconds: 30);
   static final _sharedClient = http.Client();
 
-  // Many logos load at once, and each asking could refresh the same expired token
-  static Future<String?>? _runningTokenRequest;
-
   // A server that answers without a logo will hardly have one soon, but an
   // outage may be over any moment
   static const _retryAfterRefusal = Duration(minutes: 10);
@@ -98,7 +95,7 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
     final client = _client ?? _sharedClient;
     if (!isUploaded) return client.get(uri);
 
-    final token = await _accessToken();
+    final token = await _loadAccessToken();
     if (token == null) throw http.ClientException('Signed out', uri);
 
     // A redirect would take the credentials along to another host
@@ -107,15 +104,6 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
       ..headers.addAll(ApiConfig.getAuthHeaders(token))
       ..headers['Accept'] = 'image/webp';
     return http.Response.fromStream(await client.send(request));
-  }
-
-  Future<String?> _accessToken() {
-    final running = _runningTokenRequest;
-    if (running != null) return running;
-
-    final request = _loadAccessToken().whenComplete(() => _runningTokenRequest = null);
-    _runningTokenRequest = request;
-    return request;
   }
 
   @override

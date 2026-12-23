@@ -26,6 +26,7 @@ class _FakeAuthService implements AuthService {
   Future<Map<String, dynamic>> refreshToken({
     required String refreshToken,
     required Map<String, String> deviceInfo,
+    Future<bool> Function()? isStillWanted,
   }) async {
     refreshedWith.add(refreshToken);
     final next = refreshed;
