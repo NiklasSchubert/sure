@@ -57,8 +57,9 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Unlink from its provider | no | open | | | – | |
 | Update the balance (valuations) | yes | native | P10 | fork | no | maybe |
 | Sync bank data | yes | native, on opening the app and pulling down | | fork | no | maybe |
-| Statement vault: list and upload | yes | open | P13 | | – | |
-| Statement vault: link, unlink, reject, delete | partly, an account can be named on upload | open | P13 | | – | |
+| Statement vault: list and upload | yes | native | P13 | fork | no | maybe |
+| Statement vault: link, unlink, reject, delete | yes | native | P13 | fork | no | maybe |
+| Statement vault: edit details, download, check the balance | no | open | | | – | |
 
 ## Transactions
 
@@ -166,9 +167,9 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 
 | Feature | API | App | Package | Source | Reviewed by user | Upstream candidate |
 |---|---|---|---|---|---|---|
-| Family export: create, list, download | yes | open | P13 | | – | |
-| Family export: cancel, delete | no | open | | | – | |
-| CSV import, naming the columns and formats | yes, except Monarch | open, P13 covers files that need no choices | P13 | | – | |
+| Family export: create, list, download | yes | native, Android only | P13 | fork | no | maybe |
+| Family export: cancel, delete | yes | native | P13 | fork | no | maybe |
+| CSV import, naming the columns and formats | yes, except Monarch | native for files that need no choices, otherwise open | P13 | fork | no | maybe |
 | Import steps after the upload: map values, clean up rows, use a template, revert | no | open | P24 | | – | |
 
 ## Settings
@@ -220,6 +221,5 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)
 - **Reports and insights:** print, CSV export, Google Sheets
 - **Assistant:** retry a failed answer
-- **Export:** cancel, delete (P13)
 - **Settings:** language, currencies and formats, preview features, display options, profile, password, two-factor sign-in, SSO identities (all could open through P24)
 - **Other:** subscription and payment, guides, what's new, feedback, impersonation
