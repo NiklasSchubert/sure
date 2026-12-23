@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
@@ -26,6 +27,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
+import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
 
@@ -190,6 +192,23 @@ void main() {
       });
     });
   }
+
+  testWidgets('its row shows that it is being uploaded', (tester) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await onList(tester, () async {
+      await tester.tap(find.text('Bakery'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+      await tester.tap(find.text('Try again'));
+      await pumpAnimations(tester);
+      expect(find.byType(BusySpinner), findsOneWidget);
+
+      answer.complete(created());
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+    });
+  });
 
   testWidgets('discarding removes it without asking the server', (tester) async {
     respond = (_) => created();

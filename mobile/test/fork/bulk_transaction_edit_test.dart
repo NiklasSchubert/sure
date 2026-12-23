@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/bulk_transaction_edit.dart';
 import 'package:sure_mobile/fork/strings/bulk_edit_strings.dart';
+import 'package:sure_mobile/fork/strings/upstream_texts.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
 import 'package:sure_mobile/fork/tag_change_publisher.dart';
@@ -43,6 +45,10 @@ typedef _RecordedUpdate = ({String id, String? categoryId, bool clearCategory, L
 class _RecordingTransactionsProvider extends TransactionsProvider {
   final List<_RecordedUpdate> updates = [];
   Set<String> failingIds = {};
+  Future<void>? answer;
+
+  @override
+  String? get error => 'Network error: reset';
 
   @override
   Future<bool> updateTransaction({
@@ -58,6 +64,7 @@ class _RecordingTransactionsProvider extends TransactionsProvider {
   }) async {
     final id = transaction.id!;
     updates.add((id: id, categoryId: categoryId, clearCategory: clearCategory, tagIds: tagIds));
+    await answer;
     return !failingIds.contains(id);
   }
 }
@@ -195,8 +202,35 @@ void main() {
         (id: 'a', categoryId: 'food', clearCategory: false, tagIds: null),
         (id: 'b', categoryId: 'food', clearCategory: false, tagIds: null),
       ]);
-      expect(find.text('Updated 1 transaction, 1 failed, 2 skipped'), findsOneWidget);
+      expect(
+        find.text('Updated 1 transaction, 1 failed, 2 skipped. $networkErrorText'),
+        findsOneWidget,
+      );
       expect(changed, isTrue);
+    });
+
+    testWidgets('tells when the change begins and ends, not while the user picks', (tester) async {
+      final working = <bool>[];
+      await pumpAndStart(
+        tester,
+        (context) => setCategoryOnTransactions(
+          context,
+          transactions: [_transaction('a')],
+          categories: [food],
+          onWorkingChanged: working.add,
+        ),
+      );
+      final answer = Completer<void>();
+      transactions.answer = answer.future;
+      expect(working, isEmpty);
+
+      await tester.tap(find.text('Food'));
+      await tester.pumpAndSettle();
+      expect(working, [true]);
+
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(working, [true, false]);
     });
 
     testWidgets('clears the category when Uncategorized is picked', (tester) async {

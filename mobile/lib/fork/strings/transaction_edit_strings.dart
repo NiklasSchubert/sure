@@ -76,6 +76,7 @@ class TransactionEditStrings extends FeatureStrings {
   }
 
   String get saved => text(en: 'Transaction updated', de: 'Transaktion aktualisiert');
+  String get checkFields => text(en: 'Check the marked fields', de: 'Prüf die markierten Felder');
   String get offline => text(
         en: 'Transactions can only be changed online',
         de: 'Transaktionen lassen sich nur online ändern',

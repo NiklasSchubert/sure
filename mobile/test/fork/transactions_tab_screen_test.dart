@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/busy.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
@@ -14,6 +18,7 @@ import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transactions_tab_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/account.dart';
+import 'package:sure_mobile/models/category.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/models/transaction_tag.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
@@ -27,6 +32,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -50,6 +56,28 @@ class _CachedTransactionsProvider extends FakeTransactionsProvider {
 
   @override
   bool get isLoading => false;
+
+  @override
+  String? get error => 'Failed to update transaction';
+
+  late Completer<bool> updated;
+  int updates = 0;
+
+  @override
+  Future<bool> updateTransaction({
+    required String accessToken,
+    required OfflineTransaction transaction,
+    String? name,
+    String? notes,
+    String? categoryId,
+    bool clearCategory = false,
+    String? merchantId,
+    bool clearMerchant = false,
+    List<String>? tagIds,
+  }) {
+    updates++;
+    return updated.future;
+  }
 
   void announceChange() => notifyListeners();
 }
@@ -114,6 +142,7 @@ void main() {
   Future<void> pumpTab(
     WidgetTester tester, {
     TransactionFilter filter = TransactionFilter.none,
+    List<Category> categories = const [],
   }) async {
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 2;
@@ -134,7 +163,7 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
           ChangeNotifierProvider<AccountsProvider>.value(value: _FakeAccountsProvider()),
-          ChangeNotifierProvider<CategoriesProvider>.value(value: FakeCategoriesProvider([])),
+          ChangeNotifierProvider<CategoriesProvider>.value(value: FakeCategoriesProvider([])..categories = categories),
           ChangeNotifierProvider<TagsProvider>.value(value: tagsProvider),
           ChangeNotifierProvider<TransactionsProvider>.value(value: transactionsProvider),
           ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: false)),
@@ -212,6 +241,77 @@ void main() {
 
       expect(hasFocus(tester), isFalse);
       expect(tester.testTextInput.isVisible, isFalse);
+    });
+  });
+
+  group('while a change is on its way', () {
+    final food = Category(id: 'food', name: 'Food');
+
+    testWidgets('the action of the selection shows it and nothing else can start', (tester) async {
+      transactionsProvider.updated = Completer();
+      await pumpTab(tester, categories: [food]);
+      await tester.longPress(find.text('Hotel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Set category'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+      await tester.tap(find.text('Food'));
+      await pumpAnimations(tester);
+
+      IconButton button(String tooltip) => tester.widget<IconButton>(
+            find.ancestor(of: find.byTooltip(tooltip), matching: find.byType(IconButton)),
+          );
+      expect(button('Set category').icon, isA<BusySpinner>());
+      for (final tooltip in ['Set category', 'Set tags', 'Delete', 'Cancel']) {
+        expect(button(tooltip).onPressed, isNull, reason: tooltip);
+      }
+      await tester.tap(find.text('Bakery'));
+      await tester.pump();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      transactionsProvider.updated.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 failed. Failed to update transaction'), findsOneWidget);
+      expect(find.byType(BusySpinner), findsNothing);
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(button('Set category').onPressed, isNotNull);
+    });
+
+    testWidgets('the tags button waits visibly for the tags', (tester) async {
+      final tags = Completer<void>();
+      tagsProvider.fetching = tags.future;
+      await pumpTab(tester);
+      await tester.longPress(find.text('Hotel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Set tags'));
+      await tester.pump();
+      expect(find.byType(BusySpinner), findsOneWidget);
+
+      tags.complete();
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+      expect(find.text('Apply'), findsOneWidget);
+    });
+
+    testWidgets('a row shows that its category changes', (tester) async {
+      transactionsProvider.updated = Completer();
+      await pumpTab(tester, categories: [food]);
+      await tester.tap(find.byType(CategoryAvatar).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Food'));
+      await pumpAnimations(tester);
+      expect(find.byType(BusySpinner), findsOneWidget);
+
+      await tester.tap(find.byType(BusySpinner));
+      await pumpAnimations(tester);
+      expect(find.text('Food'), findsNothing);
+
+      transactionsProvider.updated.complete(false);
+      await tester.pumpAndSettle();
+      expect(transactionsProvider.updates, 1);
+      expect(find.byType(BusySpinner), findsNothing);
+      expect(find.text('Failed to update transaction'), findsOneWidget);
     });
   });
 

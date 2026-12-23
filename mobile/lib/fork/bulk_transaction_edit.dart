@@ -6,9 +6,11 @@ import '../models/category.dart' as models;
 import '../models/offline_transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
+import 'busy.dart';
 import 'category_picker_sheet.dart';
 import 'session.dart';
 import 'strings/bulk_edit_strings.dart';
+import 'strings/upstream_texts.dart';
 import 'tag_creation.dart';
 import 'tag_picker_sheet.dart';
 import 'transaction_meta_store.dart';
@@ -39,11 +41,13 @@ List<OfflineTransaction> transactionsLosingTags(
 }
 
 /// Lets the user pick one category for all [transactions]. Returns true when
-/// any transaction was changed.
+/// any transaction was changed. [onWorkingChanged] tells when the change itself
+/// begins and ends.
 Future<bool> setCategoryOnTransactions(
   BuildContext context, {
   required List<OfflineTransaction> transactions,
   required List<models.Category> categories,
+  ValueChanged<bool>? onWorkingChanged,
 }) async {
   final picked = await showCategoryPicker(context, categories: categories);
   if (picked == null || !context.mounted) return false;
@@ -53,6 +57,7 @@ Future<bool> setCategoryOnTransactions(
     context,
     changeable,
     skippedCount: transactions.length - changeable.length,
+    onWorkingChanged: onWorkingChanged,
     update: (provider, accessToken, transaction) => provider.updateTransaction(
       accessToken: accessToken,
       transaction: transaction,
@@ -64,11 +69,12 @@ Future<bool> setCategoryOnTransactions(
 
 /// Lets the user pick the tags all [transactions] get instead of their own,
 /// warning first when that removes any. Returns true when any transaction
-/// was changed.
+/// was changed. [onWorkingChanged] tells when the change itself begins and ends.
 Future<bool> setTagsOnTransactions(
   BuildContext context, {
   required List<OfflineTransaction> transactions,
   required Map<String, String> tagNamesById,
+  ValueChanged<bool>? onWorkingChanged,
 }) async {
   final changeable = transactions.where((t) => !_isSplitChild(t)).toList();
   final tagIdSets = [for (final transaction in changeable) transaction.tagIds.toSet()];
@@ -95,6 +101,7 @@ Future<bool> setTagsOnTransactions(
     context,
     changeable,
     skippedCount: transactions.length - changeable.length,
+    onWorkingChanged: onWorkingChanged,
     update: (provider, accessToken, transaction) => provider.updateTransaction(
       accessToken: accessToken,
       transaction: transaction,
@@ -108,31 +115,45 @@ Future<bool> _updateEach(
   BuildContext context,
   List<OfflineTransaction> transactions, {
   required int skippedCount,
+  required ValueChanged<bool>? onWorkingChanged,
   required _Update update,
-}) async {
+}) {
   final strings = BulkEditStrings.of(context);
+  final locale = Localizations.localeOf(context);
   final messenger = ScaffoldMessenger.of(context);
   final provider = context.read<TransactionsProvider>();
-  final accessToken = await context.read<AuthProvider>().getValidAccessToken();
-  if (accessToken == null) {
-    messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
-    return false;
-  }
+  final auth = context.read<AuthProvider>();
+  return tellingWork(onWorkingChanged, () async {
+    final accessToken = await auth.getValidAccessToken();
+    if (accessToken == null) {
+      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
+      return false;
+    }
 
-  final session = Session.current;
-  var updatedCount = 0;
-  for (final transaction in transactions) {
-    if (session.isOver) return false;
-    if (await update(provider, accessToken, transaction)) updatedCount++;
-  }
+    final session = Session.current;
+    var updatedCount = 0;
+    String? lastFailure;
+    for (final transaction in transactions) {
+      if (session.isOver) return false;
+      if (await update(provider, accessToken, transaction)) {
+        updatedCount++;
+      } else {
+        lastFailure = provider.error;
+      }
+    }
 
-  final result = strings.updateResult(
-    updated: updatedCount,
-    failed: transactions.length - updatedCount,
-    skipped: skippedCount,
-  );
-  messenger.showSnackBar(SnackBar(content: Text(result)));
-  return updatedCount > 0;
+    final result = strings.updateResult(
+      updated: updatedCount,
+      failed: transactions.length - updatedCount,
+      skipped: skippedCount,
+    );
+    final message = [
+      result,
+      if (lastFailure != null) translatedTo(locale, lastFailure),
+    ].join('. ');
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+    return updatedCount > 0;
+  });
 }
 
 Future<bool> _confirmOverwrite(BuildContext context, List<String> transactionNames) async {

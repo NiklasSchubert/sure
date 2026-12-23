@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'account_recalculation.dart';
+import 'busy.dart';
 import 'session.dart';
 import 'strings/unreachable_strings.dart';
 import 'transaction_cache_prune.dart';
@@ -60,11 +61,13 @@ Future<bool> blockSplitDeletes(
   return true;
 }
 
-/// Asks first, then deletes one synced transaction.
+/// Asks first, then deletes one synced transaction. [onWorkingChanged] tells
+/// when the deletion itself begins and ends.
 Future<bool> confirmAndDeleteTransaction(
   BuildContext context,
-  OfflineTransaction transaction,
-) async {
+  OfflineTransaction transaction, {
+  ValueChanged<bool>? onWorkingChanged,
+}) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
@@ -78,35 +81,39 @@ Future<bool> confirmAndDeleteTransaction(
     action: l.commonDelete,
   );
   if (!confirmed || !context.mounted) return false;
-  if (await blockSplitDeletes(context, [transaction], fresh: true)) {
-    return false;
-  }
+  return tellingWork(onWorkingChanged, () async {
+    if (await blockSplitDeletes(context, [transaction], fresh: true)) {
+      return false;
+    }
 
-  final token = await auth.getValidAccessToken();
-  if (token == null) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(l.transactionsListDeleteNoToken)),
+    final token = await auth.getValidAccessToken();
+    if (token == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.transactionsListDeleteNoToken)),
+      );
+      return false;
+    }
+
+    final deleted = await transactionsProvider.deleteTransaction(
+      accessToken: token,
+      transactionId: transaction.id!,
     );
-    return false;
-  }
-
-  final deleted = await transactionsProvider.deleteTransaction(
-    accessToken: token,
-    transactionId: transaction.id!,
-  );
-  if (!deleted) {
-    messenger.showSnackBar(SnackBar(content: Text(l.transactionsListSingleDeleteFailed)));
-    return false;
-  }
-  await publishDeletion(token, l.transactionsListDeletedSuccess);
-  return true;
+    if (!deleted) {
+      messenger.showSnackBar(SnackBar(content: Text(l.transactionsListSingleDeleteFailed)));
+      return false;
+    }
+    await publishDeletion(token, l.transactionsListDeletedSuccess);
+    return true;
+  });
 }
 
 /// Asks first, then deletes every synced transaction in [transactions].
+/// [onWorkingChanged] tells when the deletion itself begins and ends.
 Future<bool> confirmAndDeleteTransactions(
   BuildContext context,
-  List<OfflineTransaction> transactions,
-) async {
+  List<OfflineTransaction> transactions, {
+  ValueChanged<bool>? onWorkingChanged,
+}) async {
   if (transactions.isEmpty) return false;
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -121,21 +128,28 @@ Future<bool> confirmAndDeleteTransactions(
     action: l.commonDelete,
   );
   if (!confirmed || !context.mounted) return false;
-  if (await blockSplitDeletes(context, transactions)) return false;
+  return tellingWork(onWorkingChanged, () async {
+    if (await blockSplitDeletes(context, transactions)) return false;
 
-  final token = await auth.getValidAccessToken();
-  if (token == null) return false;
+    final token = await auth.getValidAccessToken();
+    if (token == null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.transactionsListDeleteNoToken)),
+      );
+      return false;
+    }
 
-  final deleted = await transactionsProvider.deleteMultipleTransactions(
-    accessToken: token,
-    transactionIds: [for (final transaction in transactions) transaction.id!],
-  );
-  if (!deleted) {
-    messenger.showSnackBar(SnackBar(content: Text(l.transactionsListDeleteFailed)));
-    return false;
-  }
-  await publishDeletion(token, l.transactionsListDeletedMulti(transactions.length));
-  return true;
+    final deleted = await transactionsProvider.deleteMultipleTransactions(
+      accessToken: token,
+      transactionIds: [for (final transaction in transactions) transaction.id!],
+    );
+    if (!deleted) {
+      messenger.showSnackBar(SnackBar(content: Text(l.transactionsListDeleteFailed)));
+      return false;
+    }
+    await publishDeletion(token, l.transactionsListDeletedMulti(transactions.length));
+    return true;
+  });
 }
 
 /// Says what became of the deletion, and brings the balances up to date. One

@@ -11,6 +11,7 @@ import '../providers/transactions_provider.dart';
 import '../services/offline_storage_service.dart';
 import '../services/transactions_service.dart';
 import 'account_recalculation.dart';
+import 'busy.dart';
 import 'session.dart';
 import 'strings/failed_upload_strings.dart';
 
@@ -34,7 +35,12 @@ bool isFailedUpload(OfflineTransaction transaction) =>
 final _localIdsAtWork = <String>{};
 
 /// Asks what to do with a transaction the server did not take, and does it.
-Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transaction) async {
+/// [onWorkingChanged] tells when that begins and ends.
+Future<void> resolveFailedUpload(
+  BuildContext context,
+  OfflineTransaction transaction, {
+  ValueChanged<bool>? onWorkingChanged,
+}) async {
   final localId = transaction.localId;
   if (!_localIdsAtWork.add(localId)) return;
   try {
@@ -50,40 +56,42 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
     final choice = await _askWhatToDo(context, transaction, strings);
     if (choice == null) return;
 
-    final accessToken = await auth.getValidAccessToken();
-    if (accessToken == null) {
-      say(strings.signInAgain);
-      return;
-    }
-
-    if (choice == _FailedUploadChoice.discard) {
-      await storage.deleteTransaction(localId);
-      say(strings.discarded);
-    } else {
-      final (:uploaded, :leftOut, :error) = await _upload(accessToken, transaction);
-      if (session.isOver) return;
-      if (uploaded == null) {
-        say(strings.failure(error));
+    await tellingWork(onWorkingChanged, () async {
+      final accessToken = await auth.getValidAccessToken();
+      if (accessToken == null) {
+        say(strings.signInAgain);
         return;
       }
-      await storage.updateTransactionSyncStatus(
-        localId: localId,
-        syncStatus: SyncStatus.synced,
-        serverId: uploaded.id,
-      );
+
+      if (choice == _FailedUploadChoice.discard) {
+        await storage.deleteTransaction(localId);
+        say(strings.discarded);
+      } else {
+        final (:uploaded, :leftOut, :error) = await _upload(accessToken, transaction);
+        if (session.isOver) return;
+        if (uploaded == null) {
+          say(strings.failure(error));
+          return;
+        }
+        await storage.updateTransactionSyncStatus(
+          localId: localId,
+          syncStatus: SyncStatus.synced,
+          serverId: uploaded.id,
+        );
+        if (session.isOver) return;
+        // Drops what was left out from the cached row as well
+        await storage.upsertTransactionFromServer(uploaded, accountId: transaction.accountId);
+        unawaited(
+          recalculations?.recalculate(
+            accessToken: accessToken,
+            accountIds: {transaction.accountId},
+          ),
+        );
+        say(strings.uploaded(leftOut));
+      }
       if (session.isOver) return;
-      // Drops what was left out from the cached row as well
-      await storage.upsertTransactionFromServer(uploaded, accountId: transaction.accountId);
-      unawaited(
-        recalculations?.recalculate(
-          accessToken: accessToken,
-          accountIds: {transaction.accountId},
-        ),
-      );
-      say(strings.uploaded(leftOut));
-    }
-    if (session.isOver) return;
-    await transactions.fetchTransactions(accessToken: accessToken);
+      await transactions.fetchTransactions(accessToken: accessToken);
+    });
   } finally {
     _localIdsAtWork.remove(localId);
   }

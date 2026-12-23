@@ -19,6 +19,7 @@ import 'account_overview.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_scope.dart';
 import 'bulk_transaction_edit.dart';
+import 'busy.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
@@ -85,6 +86,8 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   late TransactionFilter _filter = widget.initialFilter;
   // Null while not selecting
   Set<String>? _selectedIds;
+  SelectionAction? _runningAction;
+  Set<String> _busyLocalIds = const {};
 
   @override
   void initState() {
@@ -225,7 +228,11 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (transaction.syncStatus == SyncStatus.pending) {
       await confirmAndUndoPendingTransaction(context, transaction);
     } else if (isFailedUpload(transaction)) {
-      await resolveFailedUpload(context, transaction);
+      await resolveFailedUpload(
+        context,
+        transaction,
+        onWorkingChanged: (isWorking) => _setBusy(transaction, isWorking),
+      );
       await _reloadFromCache();
     }
   }
@@ -239,6 +246,15 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (_isSearching) _searchFocus.requestFocus();
   }
 
+  void _setBusy(OfflineTransaction transaction, bool isBusy) {
+    if (!mounted) return;
+    final localId = transaction.localId;
+    setState(() {
+      _busyLocalIds =
+          isBusy ? {..._busyLocalIds, localId} : _busyLocalIds.difference({localId});
+    });
+  }
+
   void _startSelecting(OfflineTransaction transaction) {
     setState(() => _selectedIds = {transaction.id!});
   }
@@ -246,7 +262,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   void _toggleSelected(OfflineTransaction transaction) {
     final selected = _selectedIds;
     final id = transaction.id;
-    if (selected == null || id == null) return;
+    if (selected == null || id == null || _runningAction != null) return;
 
     final next = selected.contains(id) ? selected.difference({id}) : {...selected, id};
     setState(() => _selectedIds = next.isEmpty ? null : next);
@@ -257,45 +273,70 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     return _transactions.where((t) => selected.contains(t.id)).toList();
   }
 
-  Future<void> _finishSelecting(bool changed) async {
+  /// Shows [action] as running for as long as [change] says it works, and ends
+  /// the selection when something was changed.
+  Future<void> _changeSelected(
+    SelectionAction action,
+    Future<bool> Function(ValueChanged<bool> onWorkingChanged) change,
+  ) async {
+    if (_runningAction != null) return;
+    final changed = await change((isWorking) {
+      if (mounted) setState(() => _runningAction = isWorking ? action : null);
+    });
     if (!changed || !mounted) return;
     setState(() => _selectedIds = null);
     await _reloadFromCache();
   }
 
-  Future<void> _deleteSelected() async {
-    final deleted = await confirmAndDeleteTransactions(context, _selectedTransactions);
-    await _finishSelecting(deleted);
-  }
+  Future<void> _deleteSelected() => _changeSelected(
+        SelectionAction.delete,
+        (onWorkingChanged) => confirmAndDeleteTransactions(
+          context,
+          _selectedTransactions,
+          onWorkingChanged: onWorkingChanged,
+        ),
+      );
 
-  Future<void> _setCategoryOnSelected() async {
-    final changed = await setCategoryOnTransactions(
-      context,
-      transactions: _selectedTransactions,
-      categories: _categoriesOrCached(_categoriesProvider.categories),
-    );
-    await _finishSelecting(changed);
-  }
+  Future<void> _setCategoryOnSelected() => _changeSelected(
+        SelectionAction.setCategory,
+        (onWorkingChanged) => setCategoryOnTransactions(
+          context,
+          transactions: _selectedTransactions,
+          categories: _categoriesOrCached(_categoriesProvider.categories),
+          onWorkingChanged: onWorkingChanged,
+        ),
+      );
 
-  Future<void> _setTagsOnSelected(Map<String, String> cachedTagNamesById) async {
+  Future<void> _setTagsOnSelected(Map<String, String> cachedTagNamesById) => _changeSelected(
+        SelectionAction.setTags,
+        (onWorkingChanged) => _pickAndSetTags(cachedTagNamesById, onWorkingChanged),
+      );
+
+  Future<bool> _pickAndSetTags(
+    Map<String, String> cachedTagNamesById,
+    ValueChanged<bool> onWorkingChanged,
+  ) async {
     final tagsProvider = context.read<TagsProvider>();
-    final token = await _accessToken();
-    if (token == null || !mounted) return;
-    await tagsProvider.fetchTags(accessToken: token);
-    await TagCache.instance.load();
-    if (!mounted) return;
+    final isSignedIn = await tellingWork(onWorkingChanged, () async {
+      final token = await _accessToken();
+      if (token == null) return false;
+      await tagsProvider.fetchTags(accessToken: token);
+      await TagCache.instance.load();
+      return true;
+    });
+    if (!isSignedIn || !mounted) return false;
 
     // Not fetched while a change to the tags is being published
     final tags = tagsProvider.hasFetched ? tagsProvider.tags : TagCache.instance.tags;
-    final changed = await setTagsOnTransactions(
+    return setTagsOnTransactions(
       context,
       transactions: _selectedTransactions,
       tagNamesById: {
         ...cachedTagNamesById,
         for (final tag in tags) tag.id: tag.name,
       },
+      onWorkingChanged: onWorkingChanged,
     );
-    await _finishSelecting(changed);
   }
 
   Future<void> _addTransaction(Account account) async {
@@ -316,22 +357,24 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     );
     if (picked == null || picked.categoryId == transaction.categoryId) return;
 
-    final token = await _accessToken();
-    if (token == null) return;
+    await tellingWork((isWorking) => _setBusy(transaction, isWorking), () async {
+      final token = await _accessToken();
+      if (token == null) return;
 
-    final updated = await _transactionsProvider.updateTransaction(
-      accessToken: token,
-      transaction: transaction,
-      categoryId: picked.categoryId,
-      clearCategory: picked.categoryId == null,
-    );
-    if (!updated) {
-      final reason = _transactionsProvider.error;
-      messenger.showSnackBar(
-        SnackBar(content: Text(translatedTo(locale, reason ?? strings.changeFailed))),
+      final updated = await _transactionsProvider.updateTransaction(
+        accessToken: token,
+        transaction: transaction,
+        categoryId: picked.categoryId,
+        clearCategory: picked.categoryId == null,
       );
-    }
-    await _reloadFromCache();
+      if (!updated) {
+        final reason = _transactionsProvider.error;
+        messenger.showSnackBar(
+          SnackBar(content: Text(translatedTo(locale, reason ?? strings.changeFailed))),
+        );
+      }
+      await _reloadFromCache();
+    });
   }
 
   bool get _offersQuickCategorize {
@@ -465,6 +508,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onLongPress: _startSelecting,
         selectedIds: _selectedIds,
         pairedTransferIds: pairedIds,
+        busyLocalIds: _busyLocalIds,
       );
     }
 
@@ -530,6 +574,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (selected != null) {
       return SelectionAppBar(
         selectedCount: selected.length,
+        running: _runningAction,
         onCancel: () => setState(() => _selectedIds = null),
         onSetCategory: _setCategoryOnSelected,
         onSetTags: () => _setTagsOnSelected(filterOptions.tagNamesById),

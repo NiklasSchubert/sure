@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/strings/transaction_edit_strings.dart';
 import 'package:sure_mobile/fork/transaction_figures_section.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -26,6 +27,7 @@ import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
+import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
@@ -37,6 +39,17 @@ class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DeletingTransactionsProvider extends FakeTransactionsProvider {
+  // Created in the test, as only its own zone completes it in fake time
+  late final answer = Completer<bool>();
+
+  _DeletingTransactionsProvider() : super([]);
+
+  @override
+  Future<bool> deleteTransaction({required String accessToken, required String transactionId}) =>
+      answer.future;
 }
 
 const _strings = TransactionEditStrings(Locale('en'));
@@ -57,6 +70,7 @@ void main() {
     WidgetTester tester,
     Future<void> Function() body, {
     OfflineTransaction? transaction,
+    TransactionsProvider? transactions,
     bool hideAmounts = false,
     Size size = const Size(1080, 3200),
   }) {
@@ -78,7 +92,7 @@ void main() {
             ChangeNotifierProvider<TagsProvider>(create: (_) => FakeTagsProvider([])),
             ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: hideAmounts)),
             ChangeNotifierProvider<TransactionsProvider>(
-              create: (_) => FakeTransactionsProvider([]),
+              create: (_) => transactions ?? FakeTransactionsProvider([]),
             ),
             ChangeNotifierProvider(create: (_) => TransactionSplitsProvider()),
           ],
@@ -161,6 +175,48 @@ void main() {
 
       expect(patches(), isEmpty);
       expect(page, findsOneWidget);
+      expect(find.text(_strings.checkFields), findsOneWidget);
+    });
+  });
+
+  group('while it is being deleted', () {
+    late _DeletingTransactionsProvider deleting;
+    setUp(() => deleting = _DeletingTransactionsProvider());
+
+    Future<void> startDeleting(WidgetTester tester) async {
+      respond = (_) => http.Response('{"error":"not_found","message":"Transaction is not split"}', 404);
+      await tester.tap(find.byTooltip('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BusySpinner), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await pumpAnimations(tester);
+    }
+
+    testWidgets('the page shows it, cannot be saved, and stays when it fails', (tester) async {
+      await onPage(tester, transactions: deleting, () async {
+        await startDeleting(tester);
+        expect(find.byType(BusySpinner), findsOneWidget);
+        expect(tester.widget<FloatingActionButton>(saveButton).onPressed, isNull);
+        expect(find.text('Save'), findsOneWidget);
+
+        deleting.answer.complete(false);
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(page, findsOneWidget);
+        expect(tester.widget<FloatingActionButton>(saveButton).onPressed, isNotNull);
+      });
+    });
+
+    testWidgets('leaving closes nothing else', (tester) async {
+      await onPage(tester, transactions: deleting, () async {
+        await startDeleting(tester);
+        await tester.pageBack();
+        await tester.pump();
+        deleting.answer.complete(true);
+        await tester.pumpAndSettle();
+        expect(find.text('List'), findsOneWidget);
+        expect(find.byType(SnackBar), findsOneWidget);
+      });
     });
   });
 

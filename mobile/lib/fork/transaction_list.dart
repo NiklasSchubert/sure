@@ -12,6 +12,7 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
 import 'merchant_logo.dart';
@@ -51,6 +52,9 @@ class TransactionList extends StatelessWidget {
   /// Transfers listed as one row for both of their halves.
   final Set<String> pairedTransferIds;
 
+  /// Local ids of rows something is being done with.
+  final Set<String> busyLocalIds;
+
   const TransactionList({
     super.key,
     required this.transactions,
@@ -65,6 +69,7 @@ class TransactionList extends StatelessWidget {
     required this.onLongPress,
     required this.selectedIds,
     required this.pairedTransferIds,
+    this.busyLocalIds = const {},
   });
 
   @override
@@ -144,6 +149,7 @@ class TransactionList extends StatelessWidget {
         category: categoriesById[transaction.categoryId],
         isSelected: selectedIds?.contains(transaction.id),
         isPairedTransfer: pairedTransferIds.contains(transaction.id),
+        isBusy: busyLocalIds.contains(transaction.localId),
         onTap: opensDetail ? openDetail : () => onTap(transaction),
         onAvatarTap: () => onAvatarTap(transaction),
         onLongPress: () => onLongPress(transaction),
@@ -281,15 +287,23 @@ class _TransactionRow extends StatelessWidget {
   /// Null while not selecting.
   final bool? isSelected;
   final bool isPairedTransfer;
+  final bool isBusy;
   final VoidCallback onTap;
   final VoidCallback onAvatarTap;
   final VoidCallback onLongPress;
+
+  VoidCallback? _avatarTap({required bool canChangeCategory}) {
+    // Without a handler the tap would open the row instead
+    if (isBusy) return () {};
+    return canChangeCategory ? onAvatarTap : null;
+  }
 
   const _TransactionRow({
     required this.transaction,
     required this.category,
     required this.isSelected,
     required this.isPairedTransfer,
+    required this.isBusy,
     required this.onTap,
     required this.onAvatarTap,
     required this.onLongPress,
@@ -341,7 +355,12 @@ class _TransactionRow extends StatelessWidget {
     final isDimmed = meta.excluded || meta.splitParent;
     final isChecked = selected == true;
     final Widget avatar;
-    if (isChecked) {
+    if (isBusy) {
+      avatar = const SizedBox.square(
+        dimension: CategoryAvatar.defaultSize,
+        child: Center(child: BusySpinner()),
+      );
+    } else if (isChecked) {
       avatar = const _CheckedAvatar();
     } else if (meta.isTransfer) {
       avatar = const TransferAvatar();
@@ -362,7 +381,7 @@ class _TransactionRow extends StatelessWidget {
           child: Row(
             children: [
               InkResponse(
-                onTap: canChangeCategory ? onAvatarTap : null,
+                onTap: _avatarTap(canChangeCategory: canChangeCategory),
                 radius: 26,
                 child: AnimatedSwitcher(
                   duration: _avatarSwapDuration,

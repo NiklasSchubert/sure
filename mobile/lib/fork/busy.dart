@@ -94,6 +94,19 @@ class _BusyActionState extends State<BusyAction> {
   Widget build(BuildContext context) => widget.builder(context, _isRunning ? null : _run);
 }
 
+/// Tells [onWorkingChanged] when [work] begins and ends.
+Future<T> tellingWork<T>(
+  ValueChanged<bool>? onWorkingChanged,
+  Future<T> Function() work,
+) async {
+  onWorkingChanged?.call(true);
+  try {
+    return await work();
+  } finally {
+    onWorkingChanged?.call(false);
+  }
+}
+
 /// Loads again what could not be loaded.
 class RetryButton extends StatelessWidget {
   final Future<void> Function() onRetry;

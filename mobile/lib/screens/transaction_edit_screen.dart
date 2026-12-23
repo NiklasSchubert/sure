@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/busy.dart';
+import '../fork/strings/transaction_edit_strings.dart';
 import '../fork/system_bar_inset.dart';
 import '../fork/transaction_deletion.dart';
 import '../fork/transaction_duplicate_section.dart';
@@ -50,6 +52,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   late final _saver = TransactionEditSaver.of(context);
   bool _isSaving = false;
   bool _isSavingEdits = false; // fork: the user may leave meanwhile
+  bool _isDeleting = false; // fork: locks the page like saving does
 
   @override
   void initState() {
@@ -100,7 +103,11 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
     final id = widget.transaction.id;
-    if (_isSaving || !_formKey.currentState!.validate() || id == null) {
+    if (_isSaving || id == null) return;
+    if (!_formKey.currentState!.validate()) {
+      // fork: the marked field can be scrolled away
+      final reason = TransactionEditStrings.of(context).checkFields;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
       return;
     }
     // Re-check: the API rejects direct edits to split children.
@@ -189,8 +196,15 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
 
   Future<void> _delete() async {
     if (_isSaving) return;
-    final deleted = await confirmAndDeleteTransaction(context, widget.transaction);
-    if (deleted && mounted) Navigator.pop(context, true);
+    final saver = _saver;
+    final deleted = await confirmAndDeleteTransaction(
+      context,
+      widget.transaction,
+      onWorkingChanged: (isDeleting) {
+        if (mounted) setState(() => _isSaving = _isDeleting = isDeleting);
+      },
+    );
+    if (deleted) saver.leavePage();
   }
 
   String? _validateName(String? value) {
@@ -386,7 +400,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
           if (isSynced)
             IconButton(
               tooltip: l.commonDelete,
-              icon: const Icon(Icons.delete_outline),
+              icon: _isDeleting ? const BusySpinner() : const Icon(Icons.delete_outline),
               onPressed: _isSaving ? null : _delete,
             ),
         ],
@@ -548,14 +562,14 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
               onPressed: _isSaving ? null : _save,
-              icon: _isSaving
+              icon: _isSaving && !_isDeleting
                   ? const SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: Text(_isSaving ? l.transactionEditSaving : l.commonSave),
+              label: Text(_isSaving && !_isDeleting ? l.transactionEditSaving : l.commonSave),
             )
           : null,
     );

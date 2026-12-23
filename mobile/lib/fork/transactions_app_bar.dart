@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import 'busy.dart';
 import 'strings/bulk_edit_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
@@ -129,9 +130,14 @@ class _SearchFieldState extends State<_SearchField> with WidgetsBindingObserver 
   }
 }
 
+enum SelectionAction { setCategory, setTags, delete }
+
 /// Replaces [TransactionsAppBar] while rows are selected.
 class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final int selectedCount;
+
+  /// The one that is being carried out. Nothing else can be done meanwhile.
+  final SelectionAction? running;
   final VoidCallback onCancel;
   final VoidCallback onSetCategory;
   final VoidCallback onSetTags;
@@ -141,6 +147,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   const SelectionAppBar({
     super.key,
     required this.selectedCount,
+    this.running,
     required this.onCancel,
     required this.onSetCategory,
     required this.onSetTags,
@@ -157,29 +164,30 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final strings = BulkEditStrings.of(context);
+    final isIdle = running == null;
+    Widget button(SelectionAction action, String tooltip, IconData icon, VoidCallback onPressed) =>
+        IconButton(
+          tooltip: tooltip,
+          icon: running == action ? const BusySpinner() : Icon(icon),
+          onPressed: isIdle ? onPressed : null,
+        );
+
     return AppBar(
       leading: IconButton(
         tooltip: l.commonCancel,
         icon: const Icon(Icons.close),
-        onPressed: onCancel,
+        onPressed: isIdle ? onCancel : null,
       ),
       title: Text(strings.selectedCount(selectedCount)),
       actions: [
-        IconButton(
-          tooltip: strings.setCategory,
-          icon: const Icon(Icons.category_outlined),
-          onPressed: onSetCategory,
+        button(
+          SelectionAction.setCategory,
+          strings.setCategory,
+          Icons.category_outlined,
+          onSetCategory,
         ),
-        IconButton(
-          tooltip: strings.setTags,
-          icon: const Icon(Icons.sell_outlined),
-          onPressed: onSetTags,
-        ),
-        IconButton(
-          tooltip: l.commonDelete,
-          icon: const Icon(Icons.delete),
-          onPressed: onDelete,
-        ),
+        button(SelectionAction.setTags, strings.setTags, Icons.sell_outlined, onSetTags),
+        button(SelectionAction.delete, l.commonDelete, Icons.delete, onDelete),
       ],
       bottom: bottom,
     );
