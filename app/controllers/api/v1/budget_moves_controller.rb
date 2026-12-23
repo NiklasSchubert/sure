@@ -2,6 +2,8 @@
 
 # Moves budgeted money between two categories of a budget, as the web's "Move money" does.
 class Api::V1::BudgetMovesController < Api::V1::BaseController
+  include Api::V1::BudgetLinesSharingTotal
+
   # What a budget's decimal(19,4) columns hold.
   MAX_DECIMALS = 4
   MAX_INTEGER_DIGITS = 15
@@ -24,7 +26,7 @@ class Api::V1::BudgetMovesController < Api::V1::BaseController
     Budget::RolloverCalculator.new(family: @budget.family, user: @budget.user).recompute!
 
     @budget = editable_budget
-    @budget_categories = lines_sharing_a_total_with(from, to)
+    @budget_categories = lines_sharing_a_total_with(from, to, budget: @budget)
     render :create
   rescue BudgetCategory::InvalidMove => e
     render_json({ error: e.reason, message: e.message, errors: [ e.message ] }, status: :unprocessable_entity)
@@ -56,16 +58,5 @@ class Api::V1::BudgetMovesController < Api::V1::BaseController
     def parse_amount(raw)
       amount = parse_decimal(raw)
       amount if amount && amount.exponent <= MAX_INTEGER_DIGITS && amount.scale <= MAX_DECIMALS
-    end
-
-    # A move also changes the parent's total and what subcategories without a
-    # budget of their own have left.
-    def lines_sharing_a_total_with(*moved)
-      top_level_ids = moved.map { |line| top_level_category_id(line) }
-      @budget.budget_categories.select { |line| top_level_ids.include?(top_level_category_id(line)) }
-    end
-
-    def top_level_category_id(budget_category)
-      budget_category.category.parent_id || budget_category.category_id
     end
 end
