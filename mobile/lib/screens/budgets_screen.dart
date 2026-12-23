@@ -341,6 +341,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
             icon: Icons.lock_outline,
             title: l.budgetsLoadFailed,
             body: l.budgetsSessionExpired,
+            onRetry: () => _load(forceRefresh: true),
           ),
         ];
       case BudgetsLoadError.failed:

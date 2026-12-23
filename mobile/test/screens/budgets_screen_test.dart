@@ -215,12 +215,17 @@ void main() {
 
   testWidgets('without an access token shows the session-expired state',
       (tester) async {
-    await pumpScreen(tester, buildProvider(), loader: () async => null);
+    String? token;
+    await pumpScreen(tester, buildProvider(), loader: () async => token);
 
-    expect(
-      find.text('Your session has expired. Please sign in again.'),
-      findsOneWidget,
-    );
+    final expired =
+        find.text('Your session has expired. Please sign in again.');
+    expect(expired, findsOneWidget);
+
+    token = 'token';
+    await tester.tap(find.text('Try Again'));
+    await tester.pumpAndSettle();
+    expect(expired, findsNothing);
   });
 
   testWidgets('switching budgets after the session expired says so',
