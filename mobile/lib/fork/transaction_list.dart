@@ -30,6 +30,9 @@ class TransactionList extends StatelessWidget {
   final List<OfflineTransaction> transactions;
   final Map<String, models.Category> categoriesById;
   final String emptyText;
+
+  /// Takes the place of [emptyText].
+  final Widget? emptyView;
   final Future<void> Function() onRefresh;
 
   /// A synced row grows into this page when tapped outside selection.
@@ -52,6 +55,7 @@ class TransactionList extends StatelessWidget {
     required this.transactions,
     required this.categoriesById,
     required this.emptyText,
+    this.emptyView,
     required this.onRefresh,
     required this.detailPageFor,
     required this.onDetailClosed,
@@ -74,10 +78,11 @@ class TransactionList extends StatelessWidget {
           children: [
             const SizedBox(height: 120),
             Center(
-              child: Text(
-                emptyText,
-                style: TextStyle(color: secondaryText),
-              ),
+              child: emptyView ??
+                  Text(
+                    emptyText,
+                    style: TextStyle(color: secondaryText),
+                  ),
             ),
           ],
         ),

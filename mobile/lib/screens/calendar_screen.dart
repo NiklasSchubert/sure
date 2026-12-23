@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../fork/device_locale.dart';
+import '../fork/downloaded_accounts.dart';
 import '../fork/minor_units.dart';
+import '../fork/not_downloaded_view.dart';
 import '../fork/transaction_figures.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
@@ -75,8 +77,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
+  // fork: without rows, but not known to be empty
+  bool get _isNotDownloaded {
+    final account = _selectedAccount;
+    return account != null &&
+        _transactions.isEmpty &&
+        !DownloadedAccounts.instance.covers(account.id);
+  }
+
   Future<void> _loadTransactionsForAccount() async {
-    if (_selectedAccount == null) return;
+    final account = _selectedAccount;
+    if (account == null) return;
 
     setState(() {
       _isLoading = true;
@@ -85,15 +96,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final authProvider = context.read<AuthProvider>();
     final transactionsProvider = context.read<TransactionsProvider>();
 
+    final downloaded = DownloadedAccounts.instance;
+    if (!downloaded.covers(account.id)) await downloaded.load();
     final accessToken = await authProvider.getValidAccessToken();
 
     if (accessToken != null) {
       await transactionsProvider.fetchTransactions(
         accessToken: accessToken,
-        accountId: _selectedAccount!.id,
-        forceSync: false,
+        accountId: account.id,
+        forceSync: !downloaded.covers(account.id),
       );
+    }
+    if (!mounted) return;
 
+    // fork: another account can be selected by now
+    if (accessToken != null && _selectedAccount == account) {
       final transactions = transactionsProvider.transactions;
       _log.info(
         'CalendarScreen',
@@ -109,7 +126,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
 
     setState(() {
-      _isLoading = false;
+      final isOtherLoading =
+          _selectedAccount != null && _selectedAccount != account;
+      _isLoading = isOtherLoading;
     });
   }
 
@@ -497,10 +516,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(
-                  MoneyMasker.mask(
-                    _formatCurrency(_getTotalForMonth()),
-                    hidden: hideAmounts,
-                  ),
+                  _isNotDownloaded
+                      ? '–'
+                      : MoneyMasker.mask(
+                          _formatCurrency(_getTotalForMonth()),
+                          hidden: hideAmounts,
+                        ),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: _getTotalForMonth() >= 0
                             ? Colors.green
@@ -516,7 +537,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
-                : _buildCalendar(colorScheme, hideAmounts),
+                : _isNotDownloaded
+                    ? SingleChildScrollView(
+                        child: Center(
+                          child: NotDownloadedView(
+                            isOpening: false,
+                            onLoad: _loadTransactionsForAccount,
+                          ),
+                        ),
+                      )
+                    : _buildCalendar(colorScheme, hideAmounts),
           ),
         ],
       ),

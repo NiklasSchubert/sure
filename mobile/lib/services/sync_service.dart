@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../fork/downloaded_accounts.dart';
 import '../fork/pending_uploads.dart';
 import '../fork/session.dart';
 import '../fork/sync_queue.dart';
@@ -433,15 +434,17 @@ class SyncService with ChangeNotifier {
         isAbandoned: () => session.isOver,
       );
 
-      final prunedCount = await pruneStaleTransactions(
-        _offlineStorage,
-        ServerTransactionSnapshot(
-          fetched: allTransactions,
-          reportedTotalCount: reportedTotalCount,
-          accountId: accountId,
-          editCountAtStart: editCountAtStart,
-        ),
+      final snapshot = ServerTransactionSnapshot(
+        fetched: allTransactions,
+        reportedTotalCount: reportedTotalCount,
+        accountId: accountId,
+        editCountAtStart: editCountAtStart,
       );
+      final prunedCount =
+          await pruneStaleTransactions(_offlineStorage, snapshot);
+      if (!isForEmptiedCache(snapshot)) {
+        DownloadedAccounts.instance.add(accountId);
+      }
       _log.info('SyncService', 'Pruned $prunedCount stale transactions');
 
       _log.info(

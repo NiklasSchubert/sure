@@ -79,6 +79,11 @@ class FakeTransactionsProvider extends ChangeNotifier implements TransactionsPro
   FakeTransactionsProvider(this.calls);
 
   @override
+  bool get isLoading => false;
+  @override
+  String? get error => null;
+
+  @override
   Future<void> fetchTransactions({
     required String accessToken,
     String? accountId,

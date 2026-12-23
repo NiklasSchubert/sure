@@ -22,10 +22,12 @@ import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'device_locale.dart';
+import 'downloaded_accounts.dart';
 import 'failed_upload.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
 import 'new_transaction_sheet.dart';
+import 'not_downloaded_view.dart';
 import 'quick_categorize_screen.dart';
 import 'strings/category_strings.dart';
 import 'strings/quick_categorize_strings.dart';
@@ -65,6 +67,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _metaStore = TransactionMetaStore.instance;
   final _categoryCache = CategoryCache.instance;
   final _merchantCache = MerchantCache.instance;
+  final _downloadedAccounts = DownloadedAccounts.instance;
   final _merchantService = MerchantEditService();
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -74,6 +77,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   DateTime? _bankSyncedAt;
 
   List<OfflineTransaction> _transactions = [];
+  bool _isOpening = true;
   bool _isSearching = false;
   String _query = '';
   late TransactionFilter _filter = widget.initialFilter;
@@ -92,6 +96,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     _bankSync = context.read<BankSyncController>();
     _bankSyncedAt = _bankSync.lastSyncedAt;
     _bankSync.addListener(_onBankSyncChanged);
+    _downloadedAccounts.addListener(_onDownloadedAccountsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialLoad());
   }
 
@@ -100,22 +105,32 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     _transactionsProvider.removeListener(_onCacheMayHaveChanged);
     _categoriesProvider.removeListener(_onCategoriesChanged);
     _bankSync.removeListener(_onBankSyncChanged);
+    _downloadedAccounts.removeListener(_onDownloadedAccountsChanged);
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
   Future<void> _initialLoad() async {
-    await _metaStore.load();
-    await _categoryCache.load();
-    await _merchantCache.load();
+    await Future.wait([
+      _metaStore.load(),
+      _categoryCache.load(),
+      _merchantCache.load(),
+      _downloadedAccounts.load(),
+    ]);
     await _reloadFromCache();
     await _loadCategories();
     final isAccountScreen = widget.account != null;
-    if (_transactions.isEmpty || isAccountScreen) {
-      await _pullFromSure(forceSync: _transactions.isEmpty);
+    final needsDownload = _transactions.isEmpty || !_isDownloaded;
+    if (needsDownload || isAccountScreen) {
+      await _pullFromSure(forceSync: needsDownload);
     }
+    if (mounted) setState(() => _isOpening = false);
   }
+
+  bool get _isDownloaded => _downloadedAccounts.covers(widget.account?.id);
+
+  void _onDownloadedAccountsChanged() => setState(() {});
 
   void _onCacheMayHaveChanged() {
     if (_transactionsProvider.isLoading) return;
@@ -429,6 +444,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         transactions: transactions,
         categoriesById: categoriesById,
         emptyText: emptyText,
+        emptyView: _isDownloaded
+            ? null
+            : NotDownloadedView(isOpening: _isOpening, onLoad: _pullFromSure),
         onRefresh: _refreshFromBank,
         detailPageFor: (transaction) => TransactionEditScreen(transaction: transaction),
         onDetailClosed: _reloadFromCache,

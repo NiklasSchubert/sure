@@ -215,7 +215,7 @@ bool _inScope(OfflineTransaction transaction, String? accountId) {
 }
 
 /// Whether the user signed out or cleared the local data since the fetch began.
-bool _isForEmptiedCache(ServerTransactionSnapshot snapshot) {
+bool isForEmptiedCache(ServerTransactionSnapshot snapshot) {
   final editCountAtStart = snapshot.editCountAtStart;
   final isOutdated = editCountAtStart != null && editCountAtStart < _changes.startsAt;
   return isOutdated || Session.current.isOver;
@@ -233,7 +233,7 @@ Future<int> pruneStaleTransactions(
   ServerTransactionSnapshot snapshot, {
   DatabaseHelper? database,
 }) async {
-  if (_isForEmptiedCache(snapshot)) {
+  if (isForEmptiedCache(snapshot)) {
     await storage.deleteTransactionsByServerIds(snapshot.serverIds);
     return snapshot.serverIds.length;
   }

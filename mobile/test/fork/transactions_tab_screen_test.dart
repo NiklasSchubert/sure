@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
@@ -95,6 +96,8 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await TransactionMetaStore.instance.load();
+    await DownloadedAccounts.instance.load();
+    DownloadedAccounts.instance.add(null);
   });
 
   setUp(() {

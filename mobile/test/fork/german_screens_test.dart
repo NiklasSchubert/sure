@@ -20,6 +20,7 @@ import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/budgets_tab.dart';
 import 'package:sure_mobile/fork/device_locale.dart';
+import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
@@ -212,6 +213,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _loadFonts();
     await TransactionMetaStore.instance.load();
+    await DownloadedAccounts.instance.load();
+    DownloadedAccounts.instance.add(null);
   });
 
   setUp(() {
