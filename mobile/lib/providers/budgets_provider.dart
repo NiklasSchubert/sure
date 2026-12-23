@@ -45,6 +45,12 @@ class BudgetsProvider with ChangeNotifier {
   BudgetsLoadError? _error;
   bool _showingCachedWhileOffline = false;
   int _generation = 0;
+
+  /// The generation of the load behind each month in [_cache].
+  final Map<String, int> _cachedGenerations = {};
+
+  /// Loads up to this generation may have started before the last change.
+  int _lastOutdatedGeneration = 0;
   bool _isDisposed = false;
 
   /// First month of the budget period that contains today. For a family whose
@@ -171,12 +177,17 @@ class BudgetsProvider with ChangeNotifier {
     );
   }
 
-  /// Drops the other months held in memory. What a changed budget has left can
-  /// carry over into them.
+  /// Drops the other months held in memory, as what a changed budget has left
+  /// can carry over into them. The month shown stays until it is loaded again.
   void forgetOtherMonths() {
+    _lastOutdatedGeneration = _generation;
     final shown = _monthKey(_month);
     _cache.removeWhere((key, _) => key != shown);
   }
+
+  bool _isUpToDate(String monthKey) =>
+      _cache.containsKey(monthKey) &&
+      (_cachedGenerations[monthKey] ?? 0) > _lastOutdatedGeneration;
 
   /// Shows the session-expired state, e.g. when no access token is available.
   void markUnauthorized() {
@@ -223,7 +234,7 @@ class BudgetsProvider with ChangeNotifier {
       return;
     }
 
-    if (!forceRefresh && _cache.containsKey(key)) {
+    if (!forceRefresh && _isUpToDate(key)) {
       // A superseded request for another month can't clear this any more.
       _isLoading = false;
       _showingCachedWhileOffline = false;
@@ -246,12 +257,17 @@ class BudgetsProvider with ChangeNotifier {
       if (_isDisposed) return;
       if (generation != _generation) {
         // Superseded (the user moved to another month). The data is complete
-        // for its own month, so keep it unless a newer load already did; the
-        // UI state belongs to the latest load.
-        _cache.putIfAbsent(key, () => data);
+        // for its own month, so keep it unless a newer load already did or a
+        // change made it outdated; the UI state belongs to the latest load.
+        final isNewest = !_cache.containsKey(key) ||
+            generation > (_cachedGenerations[key] ?? 0);
+        if (generation <= _lastOutdatedGeneration || !isNewest) return;
+        _cache[key] = data;
+        _cachedGenerations[key] = generation;
         return;
       }
       _cache[key] = data;
+      _cachedGenerations[key] = generation;
       _log.info(
         'BudgetsProvider',
         'Loaded ${data.budgets.length} budget(s), '

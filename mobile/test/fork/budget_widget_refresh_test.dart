@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:sure_mobile/fork/budget_widget_refresh.dart';
 import 'package:sure_mobile/models/budget.dart';
 import 'package:sure_mobile/providers/budgets_provider.dart';
@@ -60,6 +62,29 @@ void main() {
     final snapshot = jsonDecode(saved[budgetWidgetSnapshotKey] as String) as Map<String, dynamic>;
     expect(snapshot['startDate'], '2026-10-01');
     expect(saved['budget_widget_logged_out'], isNull);
+    expect(redrawn(), receivers);
+  });
+
+  test('a refresh overtaken by a later one does not publish', () async {
+    final release = Completer<void>();
+    final earlier = refreshBudgetWidgets(
+      accessToken: 'token',
+      service: BudgetsService(
+        client: MockClient((request) async {
+          await release.future;
+          return budgetsMockHandler(budgets: [budgetJson(actualCents: 1)])(request);
+        }),
+      ),
+    );
+    await refreshBudgetWidgets(
+      accessToken: 'token',
+      service: BudgetsService(client: budgetsMockClient(budgets: [budgetJson(actualCents: 2)])),
+    );
+    release.complete();
+    await earlier;
+
+    final snapshot = jsonDecode(savedData()[budgetWidgetSnapshotKey] as String) as Map<String, dynamic>;
+    expect((snapshot['lines'] as List).first, containsPair('spentCents', 2));
     expect(redrawn(), receivers);
   });
 

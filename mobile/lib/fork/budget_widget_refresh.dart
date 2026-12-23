@@ -21,16 +21,20 @@ const _widgetReceivers = [
 
 final bool _hasHomeWidgets = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Loads the current budget period and hands it to the home screen widgets.
-/// Only reads from Sure; it never starts a bank sync.
+int _latestRefresh = 0;
+
+/// Loads the current budget period and hands it to the home screen widgets,
+/// unless a later call has begun by then. Only reads from Sure; it never starts
+/// a bank sync.
 Future<void> refreshBudgetWidgets({
   required String accessToken,
   BudgetsService? service,
 }) async {
+  final refresh = ++_latestRefresh;
   final budgets = BudgetsProvider(service: service);
   try {
     await budgets.loadMonth(accessToken: accessToken);
-    await publishBudgetWidgets(budgets);
+    if (refresh == _latestRefresh) await publishBudgetWidgets(budgets);
   } finally {
     budgets.dispose();
   }
