@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +9,7 @@ import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../theme/sure_colors.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'device_locale.dart';
 import 'system_bar_inset.dart';
 import 'strings/import_export_strings.dart';
@@ -32,6 +34,15 @@ class RunningTransfer {
 
 /// What the export, statement and import screens need of the app.
 mixin ServerScreen<T extends StatefulWidget> on State<T> {
+  // Kept, so that a user who left is still told what became of an action
+  late ScaffoldMessengerState _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
+  }
+
   /// For tests; null takes the token of the signed-in user.
   Future<String?> Function()? get accessTokenLoader;
 
@@ -45,12 +56,21 @@ mixin ServerScreen<T extends StatefulWidget> on State<T> {
   /// False once the user is leaving, also while the screen still closes.
   bool get isOnTop => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
-  /// Does nothing once the user has left.
   void showMessage(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
+    _messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Opens a page of the web app, or says that it could not.
+  Future<void> openPage(OpenLink openLink, Uri page) async {
+    final failed = ImportExportStrings.of(context).openWebFailed;
+    try {
+      if (await openLink(page)) return;
+    } on PlatformException {
+      // Told below, like a link nothing on the phone opens
+    }
+    showMessage(failed);
   }
 }
 
@@ -90,12 +110,24 @@ class TransferBar extends StatelessWidget {
 /// Shown above a list that could not be loaded again.
 class OutdatedNotice extends StatelessWidget {
   final String message;
+  final Future<void> Function() onRetry;
 
-  const OutdatedNotice({super.key, required this.message});
+  const OutdatedNotice({super.key, required this.message, required this.onRetry});
 
   @override
-  Widget build(BuildContext context) =>
-      ListTile(leading: const Icon(Icons.cloud_off), title: Text(message));
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.cloud_off),
+      title: Text(message),
+      trailing: BusyAction(
+        action: onRetry,
+        builder: (context, retry) => TextButton(
+          onPressed: retry,
+          child: BusyLabel(AppLocalizations.of(context).commonTryAgain, isBusy: retry == null),
+        ),
+      ),
+    );
+  }
 }
 
 Future<bool> confirmAction(

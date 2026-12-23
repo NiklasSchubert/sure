@@ -9,6 +9,7 @@ import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 
+import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
 import 'support/fake_phone_files.dart';
 
@@ -57,7 +58,7 @@ void main() {
   late AccountServer server;
   late _Service service;
   late FakePhoneFiles files;
-  http.Response? Function(http.Request request)? refuse;
+  FutureOr<http.Response>? Function(http.Request request)? refuse;
 
   setUp(() {
     exports = [_export('done', 'completed')];
@@ -273,6 +274,44 @@ void main() {
       expect(find.text('New export'), findsNothing);
     });
   }
+
+  testWidgets('says when a deletion failed after the user left', (tester) async {
+    await pump(tester);
+    final answer = Completer<http.Response>();
+    refuse = (request) => request.method == 'DELETE' ? answer.future : null;
+    await tester.tap(find.byIcon(Icons.adaptive.more).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await pumpAnimations(tester);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    await leaveScreen(tester);
+    answer.complete(jsonResponse({'error': 'validation_failed', 'message': 'Still in use'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Still in use'), findsOneWidget);
+  });
+
+  testWidgets('a list that could not be loaded again offers to', (tester) async {
+    await pump(tester);
+    refuse = (_) => throw http.ClientException('offline');
+    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing here works offline'), findsOneWidget);
+
+    final answer = Completer<http.Response>();
+    refuse = (_) => answer.future;
+    await tester.tap(find.text('Try Again'));
+    await tester.pump();
+    expect(spinnerIn<TextButton>('Try Again'), findsOneWidget);
+    expect(find.text('Complete · 2 MB'), findsOneWidget);
+
+    answer.complete(jsonResponse({'data': exports, 'meta': {'total_pages': 1}}));
+    await tester.pumpAndSettle();
+    expect(find.text('Try Again'), findsNothing);
+    expect(find.text('New export'), findsOneWidget);
+  });
 
   testWidgets('offline says that nothing works and loads again on request', (tester) async {
     refuse = (_) => throw http.ClientException('offline');

@@ -320,7 +320,10 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
           SliverList.list(
             children: [
               if (error != null)
-                OutdatedNotice(message: strings.failure(error, fallback: strings.loadFailed)),
+                OutdatedNotice(
+                  message: strings.failure(error, fallback: strings.loadFailed),
+                  onRetry: _refresh,
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Text(strings.archiveHint),

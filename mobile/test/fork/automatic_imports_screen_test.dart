@@ -7,9 +7,11 @@ import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/automatic_import.dart';
 import 'package:sure_mobile/fork/automatic_import_screen.dart';
 import 'package:sure_mobile/fork/automatic_imports_screen.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/import_follower.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 
+import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
 import 'support/automatic_import_fixtures.dart';
 import 'support/fake_phone_files.dart';
@@ -43,13 +45,15 @@ void main() {
   late _Service service;
   late FakePhoneFiles files;
   late List<Uri> openedLinks;
+  late bool opensLinks;
   late Completer<void> poll;
-  http.Response? Function(http.Request request)? refuse;
+  FutureOr<http.Response>? Function(http.Request request)? refuse;
 
   setUp(() {
     current = importJson();
     refuse = null;
     openedLinks = [];
+    opensLinks = true;
     files = FakePhoneFiles(picked: pickedFile('transactions.csv'));
     server = AccountServer((request) {
       final refusal = refuse?.call(request);
@@ -95,7 +99,7 @@ void main() {
         files: files,
         openLink: (uri) async {
           openedLinks.add(uri);
-          return true;
+          return opensLinks;
         },
       ),
       hideAmounts: hideAmounts,
@@ -364,6 +368,59 @@ void main() {
     await tap(tester, 'Open in the browser');
 
     expect(openedLinks.single.path, '/imports/imp');
+  });
+
+  testWidgets('says when the browser could not be opened', (tester) async {
+    opensLinks = false;
+    current = importJson(isPublishable: false);
+    await pump(tester);
+    await tap(tester, 'Not imported yet · 3 transactions');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Open in the browser');
+
+    expect(find.text('The browser could not be opened'), findsOneWidget);
+  });
+
+  for (final (button, method) in [('Import', 'POST'), ('Discard', 'DELETE')]) {
+    testWidgets('"$button" shows that it runs', (tester) async {
+      await pump(tester);
+      await tap(tester, 'Choose CSV file');
+      await tester.pumpAndSettle();
+      final answer = Completer<http.Response>();
+      refuse = (request) => request.method == method ? answer.future : null;
+      await tap(tester, button);
+      if (method == 'DELETE') await tap(tester, button);
+      expect(find.byType(BusySpinner), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.byType(BusySpinner),
+          matching: find.widgetWithText(BusyLabel, button),
+        ),
+        findsOneWidget,
+      );
+
+      answer.complete(jsonResponse({'error': 'validation_failed', 'message': 'Refused'}, 422));
+      await tester.pumpAndSettle();
+      expect(find.text('Refused'), findsOneWidget);
+      expect(find.byType(BusySpinner), findsNothing);
+    });
+  }
+
+  testWidgets('asking again about a long import shows it, and that it failed', (tester) async {
+    current = importJson(status: 'importing');
+    await pump(tester);
+    await tap(tester, 'In progress · 3 transactions');
+    refuse = (_) => jsonResponse({'error': 'forbidden'}, 403);
+    poll.complete();
+    await tester.pumpAndSettle();
+
+    final answer = Completer<http.Response>();
+    refuse = (_) => answer.future;
+    await tap(tester, 'Try Again');
+    expect(spinnerIn<OutlinedButton>('Try Again'), findsOneWidget);
+    answer.completeError(http.ClientException('offline'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing here works offline'), findsOneWidget);
   });
 
   testWidgets('follows an import that was started elsewhere', (tester) async {

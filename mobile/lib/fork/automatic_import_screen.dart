@@ -46,6 +46,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
   late AutomaticImport? _import = widget.import ?? widget.follower.latestOf(widget.id);
   ForkApiException? _loadError;
   bool _isBusy = false;
+  bool _isDiscarding = false;
 
   @override
   Future<String?> Function()? get accessTokenLoader => widget.accessTokenLoader;
@@ -85,6 +86,14 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     } on ForkApiException catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
+  }
+
+  /// Says what went wrong, as the import stays on the page.
+  Future<void> _loadAgain() async {
+    final strings = AutomaticImportStrings.of(context);
+    await _load();
+    final error = _loadError;
+    if (error != null) showMessage(strings.failure(error, fallback: strings.loadFailed));
   }
 
   Future<void> _publish() async {
@@ -127,7 +136,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     );
     if (!confirmed || !mounted) return;
 
-    setState(() => _isBusy = true);
+    setState(() => _isBusy = _isDiscarding = true);
     final token = await accessToken();
     try {
       if (token == null) return;
@@ -139,7 +148,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       showMessage(RecurringService.mayHaveSucceeded(e) ? strings.noAnswer : strings.failure(e));
       if (mounted) unawaited(_load());
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) setState(() => _isBusy = _isDiscarding = false);
     }
   }
 
@@ -155,7 +164,6 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
       body: Column(
         children: [
-          if (_isBusy) const LinearProgressIndicator(),
           Expanded(
             child: import == null ? _buildUnloaded(strings) : _buildImport(strings, import),
           ),
@@ -193,7 +201,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
   }
 
   Widget _webButton(AutomaticImportStrings strings) => FilledButton(
-        onPressed: () => widget.openLink(AutomaticImportService.pageOf(widget.id)),
+        onPressed: () => openPage(widget.openLink, AutomaticImportService.pageOf(widget.id)),
         child: Text(strings.openWeb),
       );
 
@@ -211,10 +219,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
         title: strings.takesLong,
         action: widget.follower.isFollowing(widget.id)
             ? null
-            : TextButton(
-                onPressed: _load,
-                child: Text(AppLocalizations.of(context).commonTryAgain),
-              ),
+            : RetryButton(onRetry: _loadAgain),
       );
     }
     return _Notice(title: strings.running, text: strings.runningHint);
@@ -275,7 +280,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
                   Expanded(
                     child: OutlinedButton(
                       onPressed: _isBusy ? null : _discard,
-                      child: Text(strings.discard),
+                      child: BusyLabel(strings.discard, isBusy: _isDiscarding),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -283,8 +288,9 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
                 Expanded(
                   child: FilledButton(
                     onPressed: _isBusy ? null : _publish,
-                    child: Text(
+                    child: BusyLabel(
                       hasFailed ? AppLocalizations.of(context).commonTryAgain : strings.publish,
+                      isBusy: _isBusy && !_isDiscarding,
                     ),
                   ),
                 ),

@@ -69,6 +69,10 @@ class ImportExportStrings extends FeatureStrings {
         de: 'Es gibt keine Konten zur Auswahl',
       );
   String get openWeb => text(en: 'Open in the browser', de: 'Im Browser öffnen');
+  String get openWebFailed => text(
+        en: 'The browser could not be opened',
+        de: 'Der Browser konnte nicht geöffnet werden',
+      );
 
   /// [fallback] for what only the server could word, which it does not for reads.
   String failure(ForkApiException error, {String? fallback}) {

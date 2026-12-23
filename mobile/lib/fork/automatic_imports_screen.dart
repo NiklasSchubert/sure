@@ -203,7 +203,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       explanation: '$refusal ${strings.needsWeb}',
       action: strings.openWeb,
     );
-    if (opensWeb) await widget.openLink(AutomaticImportService.newImportPage);
+    if (opensWeb && mounted) await openPage(widget.openLink, AutomaticImportService.newImportPage);
     return null;
   }
 
@@ -262,7 +262,10 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
         padding: const EdgeInsets.symmetric(vertical: 16).aboveSystemBar(context),
         children: [
           if (error != null)
-            OutdatedNotice(message: strings.failure(error, fallback: strings.loadFailed)),
+            OutdatedNotice(
+              message: strings.failure(error, fallback: strings.loadFailed),
+              onRetry: _refresh,
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(strings.explanation),

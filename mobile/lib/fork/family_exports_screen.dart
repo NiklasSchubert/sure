@@ -276,7 +276,10 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
         padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
         children: [
           if (error != null)
-            OutdatedNotice(message: strings.failure(error, fallback: strings.loadFailed)),
+            OutdatedNotice(
+              message: strings.failure(error, fallback: strings.loadFailed),
+              onRetry: _refresh,
+            ),
           if (exports.isEmpty)
             Padding(
               padding: const EdgeInsets.all(32),
