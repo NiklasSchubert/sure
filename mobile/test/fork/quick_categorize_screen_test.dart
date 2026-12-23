@@ -18,6 +18,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 
 class _RecordingPublisher implements QuickCategorizePublisher {
   final List<(Set<String>, String?)> published = [];
@@ -637,6 +638,19 @@ void main() {
     expect(find.text('Unknown category id'), findsOneWidget);
     expect(groupTitle('Netflix'), findsOneWidget);
     expect(publisher.unknownCount, 0);
+  });
+
+  testWidgets('says when a categorization failed after the user left', (tester) async {
+    final answer = Completer<http.Response?>();
+    await pumpScreen(tester);
+    server.before = (_) => answer.future;
+    await tester.tap(find.widgetWithText(ActionChip, 'Fun'));
+    await tester.pump();
+
+    await leaveScreen(tester);
+    answer.complete(_json({'error': 'validation_failed', 'message': 'Unknown category id'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Unknown category id'), findsOneWidget);
   });
 
   testWidgets('publishes a categorization finished after leaving', (tester) async {

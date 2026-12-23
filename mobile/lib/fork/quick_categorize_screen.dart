@@ -69,6 +69,9 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
   late final _categoryCache = widget.categoryCache ?? CategoryCache.instance;
   late final QuickCategorizePublisher _publisher;
 
+  // Kept, so that a user who left is still told what became of a change
+  late ScaffoldMessengerState _messenger;
+
   /// Groups still to be shown, the current one first.
   List<CategorizeGroup> _queue = const [];
 
@@ -110,6 +113,12 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.of(context);
+  }
+
+  @override
   void dispose() {
     _publisher.close();
     super.dispose();
@@ -127,7 +136,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
+    _messenger
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
@@ -282,7 +291,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
       } on ForkApiException catch (e) {
         final mayHaveRule = ruleText != null && RecurringService.mayHaveSucceeded(e);
         if (mayHaveRule) _requestedRules = {..._requestedRules, _ruleKeyOf(group)};
-        return _recover(e, token, fallback: strings.saveFailed);
+        return _recover(e, token, strings, fallback: strings.saveFailed);
       }
 
       unawaited(
@@ -348,7 +357,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
       } on ForkApiException catch (e) {
         final isOver = e.errorCode == 'undo_expired' || RecurringService.mayHaveSucceeded(e);
         if (isOver && mounted) setState(() => _undoable = null);
-        return _recover(e, token, fallback: strings.undoFailed);
+        return _recover(e, token, strings, fallback: strings.undoFailed);
       }
 
       unawaited(
@@ -377,13 +386,16 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     });
   }
 
-  Future<void> _recover(ForkApiException error, String token, {required String fallback}) async {
+  Future<void> _recover(
+    ForkApiException error,
+    String token,
+    QuickCategorizeStrings strings, {
+    required String fallback,
+  }) async {
     final mayBeSaved = RecurringService.mayHaveSucceeded(error);
     if (mayBeSaved) unawaited(_publisher.publishUnknown(accessToken: token));
-    if (!mounted) return;
-
-    final strings = QuickCategorizeStrings.of(context);
     if (!mayBeSaved) return _showMessage(strings.failure(error, fallback: fallback));
+    if (!mounted) return _showMessage(strings.mayBeSaved);
 
     setState(() => _isOutcomeUnknown = true);
     await _loadGroups(token);
