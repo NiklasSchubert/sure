@@ -79,6 +79,20 @@ module Syncable
     end
   end
 
+  # Like sync_later, for changes that a running sync may have missed. It
+  # cannot widen its window (Sync#expand_window_if_needed only widens a pending
+  # one), so it is asked for a full resync once it finishes, as
+  # Sync#queue_full_resync does -- checked under its lock, so a sync that
+  # finished meanwhile is not flagged after it read the flag.
+  def sync_changes_later(window_start_date: nil)
+    running = syncs.visible.where(status: "syncing").first
+    flagged = running&.with_lock do
+      running.syncing? && running.update!(full_resync_requested: true)
+    end
+
+    sync_later(window_start_date: window_start_date) unless flagged
+  end
+
   def perform_sync(sync)
     syncer.perform_sync(sync)
   end

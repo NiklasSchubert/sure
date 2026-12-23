@@ -63,27 +63,12 @@ class ExchangeRate::BalanceRefresh
     return if dates.empty?
 
     Account.visible.where(id: dates.keys).find_each do |account|
-      refresh(account, dates.fetch(account.id))
+      account.sync_changes_later(window_start_date: dates.fetch(account.id))
     end
   end
 
   private
     attr_reader :rates
-
-    # A running sync cannot widen its window (Sync#expand_window_if_needed
-    # only widens a pending one), so it is asked for a full resync once it
-    # finishes, as Sync#queue_full_resync does -- checked under its lock, so a
-    # sync that finished meanwhile is not flagged after it read the flag.
-    # Otherwise the account syncs from the date, merged into any sync still
-    # pending.
-    def refresh(account, date)
-      running = account.syncs.visible.where(status: "syncing").first
-      flagged = running&.with_lock do
-        running.syncing? && running.update!(full_resync_requested: true)
-      end
-
-      account.sync_later(window_start_date: date) unless flagged
-    end
 
     # { account_id => earliest affected date } across every changed pair.
     def earliest_dates
