@@ -269,7 +269,7 @@ void main() {
       expect(patches(), isEmpty);
       expect(page, findsOneWidget);
       expect(inSection(find.text(_strings.maybePartOfTransfer)), findsOneWidget);
-      expect(inSection(find.text('12.50 EUR')), findsOneWidget);
+      expect(inSection(find.text('€12.50')), findsOneWidget);
     });
   });
 
@@ -279,7 +279,7 @@ void main() {
       expect(find.text(_strings.fromBank), findsOneWidget);
       expect(amountField, findsNothing);
       expect(inSection(find.byType(SureSegmentedControl<String>)), findsNothing);
-      expect(inSection(find.text('12.50 EUR')), findsOneWidget);
+      expect(inSection(find.text('€12.50')), findsOneWidget);
       expect(saveButton, findsOneWidget);
 
       await tester.tap(find.text('Nov 15, 2026'));
@@ -337,7 +337,7 @@ void main() {
     recordMeta(bankOrigin);
     await onPage(tester, hideAmounts: true, () async {
       expect(inSection(find.textContaining('12.50')), findsNothing);
-      expect(inSection(find.text('•••• EUR')), findsOneWidget);
+      expect(inSection(find.text('€••••')), findsOneWidget);
     });
   });
 }

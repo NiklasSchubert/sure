@@ -58,6 +58,7 @@ void main() {
       expect(SplitMath.currencyDecimals('USD'), 2);
       expect(SplitMath.currencyDecimals('JPY'), 0);
       expect(SplitMath.currencyDecimals('KWD'), 3);
+      expect(SplitMath.currencyDecimals('HUF'), 0);
       expect(SplitMath.currencyDecimals(''), 2);
     });
 

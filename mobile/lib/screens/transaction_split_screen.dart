@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/amount_input.dart';
+import '../fork/decimal_text.dart';
+import '../fork/device_locale.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
@@ -121,7 +124,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
         _rows.add(
           _SplitRow(
             name: child.name,
-            amount: SplitMath.toDecimalString(magnitude, decimals: _decimals),
+            amount: _amountText(magnitude),
             categoryId: child.categoryId,
           )..excluded = child.excluded,
         );
@@ -157,7 +160,11 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
     }
   }
 
-  String? get _locale => Localizations.maybeLocaleOf(context)?.toString();
+  // fork: amounts are typed and shown the way the phone writes them
+  String get _locale => amountInputLocale;
+
+  String _amountText(BigInt units) =>
+      localizedDecimal(SplitMath.toDecimalString(units, decimals: _decimals));
 
   BigInt get _remaining => SplitMath.remaining(
         _target.totalMagnitude,
@@ -337,11 +344,10 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
 
   String _money(BigInt units, {required bool hidden}) {
     return MoneyMasker.mask(
-      SplitMath.formatMoney(
-        units,
+      formatDecimalMoney(
+        SplitMath.toDecimalString(units),
         _target.currency,
-        decimals: _decimals,
-        locale: _locale,
+        minDecimals: _decimals,
       ),
       hidden: hidden,
     );
@@ -393,7 +399,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
                         ),
                         const SizedBox(height: SureSpacing.xs),
                         Text(
-                          _target.date,
+                          localizedDate(_target.date),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: palette.textSecondary,
                           ),
@@ -519,7 +525,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
             key: Key('split-amount-$index'),
             controller: row.amountController,
             label: l.splitEditorAmountLabel,
-            hint: SplitMath.toDecimalString(BigInt.zero, decimals: _decimals),
+            hint: _amountText(BigInt.zero),
             enabled: !_isSaving,
             obscureText: hidden,
             keyboardType: const TextInputType.numberWithOptions(

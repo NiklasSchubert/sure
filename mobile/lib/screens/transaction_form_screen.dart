@@ -336,7 +336,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${MoneyMasker.mask(inPhoneFormat(widget.account.balance, widget.account.currency), hidden: hideAmounts)} ${widget.account.currency}',
+                                        MoneyMasker.mask(inPhoneFormat(widget.account.balance, widget.account.currency), hidden: hideAmounts),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium

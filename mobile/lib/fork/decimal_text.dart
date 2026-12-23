@@ -66,14 +66,14 @@ String formatDecimal(String decimal, {int minDecimals = 0}) {
 }
 
 /// With the currency symbol where the phone's region puts it, and at least the
-/// decimals the currency has.
-String formatDecimalMoney(String decimal, String currency) {
+/// decimals the currency has, or [minDecimals].
+String formatDecimalMoney(String decimal, String currency, {int? minDecimals}) {
   const placeholder = 8;
   final frame = moneyFormat(currency, decimals: 0).format(placeholder);
   final shownPlaceholder = NumberFormat.decimalPattern(deviceLocale).format(placeholder);
   final amount = formatDecimal(
     absoluteDecimal(decimal),
-    minDecimals: storedDecimalsOf(currency),
+    minDecimals: minDecimals ?? storedDecimalsOf(currency),
   );
   final sign = isNegativeDecimal(decimal) ? '-' : '';
   return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';

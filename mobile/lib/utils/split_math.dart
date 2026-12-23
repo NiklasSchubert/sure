@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../fork/minor_units.dart';
 import 'amount_parser.dart';
 
 /// Why a split row amount was rejected.
@@ -21,16 +22,9 @@ class SplitMath {
 
   /// Number of minor-unit digits for [currency] (2 for USD/EUR, 0 for JPY,
   /// 3 for KWD), falling back to 2 for unknown codes.
-  static int currencyDecimals(String currency) {
-    if (currency.trim().isEmpty) return 2;
-    try {
-      return NumberFormat.currency(name: currency.toUpperCase())
-              .decimalDigits ??
-          2;
-    } catch (_) {
-      return 2;
-    }
-  }
+  // fork: as the server has them, which intl does not for some, like HUF
+  static int currencyDecimals(String currency) =>
+      storedDecimalsOf(currency.trim().toUpperCase());
 
   /// Parses a plain decimal string (`"12.5"`, `"-0.3333"`, `"1.5e2"`) into
   /// scaled units. Returns null when [input] is not a number or carries more

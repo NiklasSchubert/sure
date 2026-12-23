@@ -7,6 +7,7 @@ import '../providers/privacy_provider.dart';
 import '../utils/money_masker.dart';
 import '../widgets/sure_segmented_control.dart';
 import 'api/fork_api_client.dart';
+import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'recurring_form_fields.dart';
@@ -163,7 +164,10 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
   List<Widget> _lockedAmount(TransactionEditStrings strings) {
     final hidden = context.watch<PrivacyProvider>().hidden;
     final transaction = _figures.transaction;
-    final amount = MoneyMasker.mask(_figures.initialAmountInput, hidden: hidden);
+    final exact = exactAmountOf(transaction);
+    final amount = exact == null
+        ? shownAmountOf(transaction)
+        : formatDecimalMoney(exact, transaction.currency);
     return [
       _LockedField(
         label: strings.type,
@@ -173,7 +177,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
       _LockedField(
         label: strings.amount,
         icon: Icons.payments_outlined,
-        text: '$amount ${transaction.currency}',
+        text: MoneyMasker.mask(amount, hidden: hidden),
       ),
     ];
   }

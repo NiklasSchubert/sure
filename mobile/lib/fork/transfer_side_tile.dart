@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/privacy_provider.dart';
@@ -28,13 +27,11 @@ class TransferSideTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = DateTime.tryParse(isoDate);
-    final shownDate = date == null ? isoDate : DateFormat.yMMMd(deviceLocale).format(date);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text('$label: $accountName'),
-      subtitle: Text('$name · $shownDate'),
+      subtitle: Text('$name · ${localizedDate(isoDate)}'),
       trailing: Text(
         MoneyMasker.mask(amount, hidden: hideAmounts),
         style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),

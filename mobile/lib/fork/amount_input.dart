@@ -21,5 +21,9 @@ String amountInputText(String decimal) {
   return '$whole$separator${significant.padRight(2, '0')}';
 }
 
+/// [decimal] with the phone's separator and all of its digits.
+String localizedDecimal(String decimal) =>
+    decimal.replaceFirst('.', _decimalSeparator(amountInputLocale));
+
 String _decimalSeparator(String locale) =>
     NumberFormat.decimalPattern(locale).symbols.DECIMAL_SEP;

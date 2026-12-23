@@ -50,6 +50,9 @@ import 'package:sure_mobile/screens/login_screen.dart';
 import 'package:sure_mobile/screens/main_navigation_screen.dart';
 import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/screens/transaction_form_screen.dart';
+import 'package:sure_mobile/screens/transaction_split_screen.dart';
+import 'package:sure_mobile/utils/split_math.dart';
+import 'package:sure_mobile/models/transaction_split.dart';
 import 'package:sure_mobile/services/budgets_service.dart';
 import 'package:sure_mobile/services/cash_flow_service.dart';
 import 'package:sure_mobile/services/connectivity_service.dart';
@@ -406,6 +409,7 @@ void main() {
     );
 
     expect(find.text('Nettoersparnis'), findsOneWidget);
+    expect(find.textContaining('US\$'), findsWidgets);
     await scrollThrough(tester);
   });
 
@@ -432,9 +436,78 @@ void main() {
     await pump(tester, Scaffold(body: TransactionFormScreen(account: _FakeAccounts().accounts.first)));
 
     expect(find.text('Neue Transaktion'), findsOneWidget);
+    expect(find.text('123.456,78\u00a0€'), findsOneWidget);
     await tester.tap(find.text('Mehr'));
     await tester.pumpAndSettle();
     await scrollThrough(tester);
+  });
+
+  Future<void> showAll(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(320, 2000);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a split', (tester) async {
+    SplitEditorTarget target(String amount, String currency) => SplitEditorTarget(
+          transactionId: 'tx',
+          accountId: 'depository',
+          name: 'Einkauf',
+          date: '2026-12-22',
+          currency: currency,
+          amountUnits: SplitMath.parseUnits(amount)!,
+        );
+
+    await pump(tester, TransactionSplitScreen(target: target('1099.9', 'USD')));
+    await showAll(tester);
+    expect(find.text('22. Dez. 2026'), findsOneWidget);
+    expect(find.text('1.099,90\u00a0US\$'), findsNWidgets(2));
+    expect(find.text('0,00'), findsWidgets);
+
+    await tester.enterText(find.byType(TextFormField).at(1), '99,90');
+    await tester.pump();
+    expect(find.text('1.000,00\u00a0US\$'), findsOneWidget);
+
+    await pump(tester, TransactionSplitScreen(key: UniqueKey(), target: target('1500', 'HUF')));
+    await showAll(tester);
+    expect(find.text('1.500\u00a0Ft'), findsNWidgets(2));
+    expect(find.text('0'), findsWidgets);
+  });
+
+  testWidgets('a split keeps the amounts of its parts', (tester) async {
+    Map<String, Object> part(String name) => {
+          'id': name,
+          'name': name,
+          'date': '2026-12-22',
+          'amount': '1.500',
+          'amount_decimal': '1.5',
+          'currency': 'KWD',
+          'classification': 'expense',
+          'account_id': 'depository',
+        };
+
+    await pump(
+      tester,
+      TransactionSplitScreen(
+        target: SplitEditorTarget(
+          transactionId: 'tx',
+          accountId: 'depository',
+          name: 'Einkauf',
+          date: '2026-12-22',
+          currency: 'KWD',
+          amountUnits: SplitMath.parseUnits('3')!,
+        ),
+        existing: TransactionSplit.fromJson({
+          'transaction_id': 'tx',
+          'amount_decimal': '3.0',
+          'currency': 'KWD',
+          'children': [part('Brot'), part('Milch')],
+        }),
+      ),
+    );
+
+    await showAll(tester);
+    expect(find.text('1,500'), findsNWidgets(2));
+    expect(find.text('0,000\u00a0KWD'), findsOneWidget);
   });
 
   testWidgets('a new transfer', (tester) async {

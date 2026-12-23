@@ -11,6 +11,12 @@ String get deviceLocale => Intl.verifiedLocale(
       onFailure: (_) => 'en',
     )!;
 
+/// A date of the server as the phone writes it, or as it is when unreadable.
+String localizedDate(String isoDate) {
+  final date = DateTime.tryParse(isoDate);
+  return date == null ? isoDate : DateFormat.yMMMd(deviceLocale).format(date);
+}
+
 /// [DateTime.monday] to [DateTime.sunday].
 int get firstWeekday => DateFormat(null, deviceLocale).dateSymbols.FIRSTDAYOFWEEK + 1;
 

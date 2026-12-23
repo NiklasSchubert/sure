@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/decimal_text.dart';
 import '../fork/transaction_meta_store.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsaved_edits_guard.dart';
@@ -153,8 +154,6 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
     );
     if (mounted) setState(() => _loaded = true);
   }
-
-  String? get _locale => Localizations.maybeLocaleOf(context)?.toString();
 
   /// The card the lookup will most likely end in, as the index flags the
   /// transaction, so the page doesn't jump when it arrives.
@@ -337,11 +336,10 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
       childUnits: split.children.map((c) => c.amountUnits),
     );
     return MoneyMasker.mask(
-      SplitMath.formatMoney(
-        child.amountUnits * sign,
+      formatDecimalMoney(
+        SplitMath.toDecimalString(child.amountUnits * sign),
         split.currency,
-        decimals: decimals,
-        locale: _locale,
+        minDecimals: decimals,
       ),
       hidden: hidden,
     );

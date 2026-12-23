@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/minor_units.dart';
 import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
@@ -349,17 +350,9 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
 class CashFlowFormat {
   const CashFlowFormat._();
 
-  static String money(BuildContext context, double amount, String currency) {
-    final locale = Localizations.localeOf(context).toString();
-    try {
-      return NumberFormat.simpleCurrency(
-        locale: locale,
-        name: currency.isEmpty ? null : currency,
-      ).format(amount);
-    } catch (_) {
-      return '${amount.toStringAsFixed(2)} $currency';
-    }
-  }
+  // fork: in the phone's format, as everywhere else
+  static String money(double amount, String currency) =>
+      formatMajorUnits(amount, currency, decimals: storedDecimalsOf(currency));
 
   /// [percent] is in percentage points (e.g. `24.5` -> `24.5%`).
   static String percent(BuildContext context, double percent) {
@@ -428,7 +421,7 @@ class _SummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final hidden = context.watch<PrivacyProvider>().hidden;
     String money(double v) => MoneyMasker.mask(
-          CashFlowFormat.money(context, v, report.currency),
+          CashFlowFormat.money(v, report.currency),
           hidden: hidden,
         );
     final locale = Localizations.localeOf(context).toString();
@@ -599,7 +592,7 @@ class _CategoryBreakdown extends StatelessWidget {
           palette.textSubdued,
         );
     String money(double v) => MoneyMasker.mask(
-          CashFlowFormat.money(context, v, report.currency),
+          CashFlowFormat.money(v, report.currency),
           hidden: hidden,
         );
     String share(double p) => MoneyMasker.mask(
