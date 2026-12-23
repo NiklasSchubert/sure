@@ -18,7 +18,7 @@ class Transactions::CategorizesController < ApplicationController
 
     @group      = groups.first
     @categories = Current.family.categories.includes(:parent).alphabetically
-    @total_uncategorized = uncategorized_count
+    @total_uncategorized = quick_categorizer.uncategorized_count
   end
 
   def create
@@ -28,10 +28,7 @@ class Transactions::CategorizesController < ApplicationController
     remaining_ids = all_entry_ids - entry_ids
 
     category = Current.family.categories.find(params[:category_id])
-    entries  = Current.annotatable_entries.excluding_split_parents.where(id: entry_ids)
-    changed_ids = []
-    count = entries.bulk_update!({ category_id: category.id }) { |entry| changed_ids << entry.entryable_id }
-    Rule.apply_immediately_later(Current.family, changed_ids)
+    count    = quick_categorizer.categorize!(entry_ids, category)
 
     if params[:create_rule] == "1" && (count.positive? || entry_ids.empty?)
       rule = Rule.create_from_grouping(
@@ -45,7 +42,7 @@ class Transactions::CategorizesController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream do
-        remaining_entries = uncategorized_entries_for(remaining_ids)
+        remaining_entries = quick_categorizer.uncategorized_entries(remaining_ids)
         remaining_ids     = remaining_entries.map { |e| e.id.to_s }
 
         if remaining_ids.empty?
@@ -62,7 +59,7 @@ class Transactions::CategorizesController < ApplicationController
           end
           streams << turbo_stream.replace("categorize_remaining",
             partial: "transactions/categorizes/remaining_count",
-            locals: { total_uncategorized: uncategorized_count })
+            locals: { total_uncategorized: quick_categorizer.uncategorized_count })
           streams << turbo_stream.replace("categorize_group_summary",
             partial: "transactions/categorizes/group_summary",
             locals: { entries: remaining_entries })
@@ -100,11 +97,9 @@ class Transactions::CategorizesController < ApplicationController
     all_entry_ids = Array.wrap(params[:all_entry_ids]).reject(&:blank?)
     remaining_ids = all_entry_ids - [ entry.id.to_s ]
 
-    changed_ids = []
-    Current.annotatable_entries.where(id: entry.id).bulk_update!({ category_id: category.id }) { |changed| changed_ids << changed.entryable_id }
-    Rule.apply_immediately_later(Current.family, changed_ids)
+    quick_categorizer.categorize!([ entry.id ], category)
 
-    remaining_entries = uncategorized_entries_for(remaining_ids)
+    remaining_entries = quick_categorizer.uncategorized_entries(remaining_ids)
     remaining_ids     = remaining_entries.map { |e| e.id.to_s }
 
     streams = [ turbo_stream.remove("categorize_entry_#{entry.id}") ]
@@ -113,7 +108,7 @@ class Transactions::CategorizesController < ApplicationController
     else
       streams << turbo_stream.replace("categorize_remaining",
         partial: "transactions/categorizes/remaining_count",
-        locals: { total_uncategorized: uncategorized_count })
+        locals: { total_uncategorized: quick_categorizer.uncategorized_count })
       streams << turbo_stream.replace("categorize_group_summary",
         partial: "transactions/categorizes/group_summary",
         locals: { entries: remaining_entries })
@@ -123,16 +118,7 @@ class Transactions::CategorizesController < ApplicationController
 
   private
 
-    def uncategorized_count
-      Current.annotatable_entries.uncategorized_transactions.count
-    end
-
-    def uncategorized_entries_for(ids)
-      return [] if ids.blank?
-      Current.annotatable_entries
-        .excluding_split_parents
-        .where(id: ids)
-        .uncategorized_transactions
-        .to_a
+    def quick_categorizer
+      @quick_categorizer ||= Transaction::QuickCategorizer.new(Current.family, Current.annotatable_entries)
     end
 end
