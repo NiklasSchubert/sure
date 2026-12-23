@@ -76,7 +76,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Bulk edit of date, merchant, notes and more | partly, one request per transaction | open | | | – | |
 | Split | yes | native | | upstream | – | |
 | Pending badge | yes | native | | fork | no | maybe |
-| Quick categorise | no | open | P8 | | – | |
+| Quick categorise | yes | native | P8 | fork | no | maybe |
 | Merge or dismiss pending duplicates | yes | native | P9 | fork | no | maybe |
 | Attachments | no | open | P23 | | – | |
 | Convert to a trade | no, the web counts the cash twice in manual accounts | open | | | – | |

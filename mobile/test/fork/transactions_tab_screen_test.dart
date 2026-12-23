@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
 import 'package:sure_mobile/fork/transaction_filter.dart';
@@ -61,7 +62,11 @@ class _FakeStorage implements OfflineStorageService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-OfflineTransaction _transaction(String name, {Map<String, String> tags = const {}}) {
+OfflineTransaction _transaction(
+  String name, {
+  Map<String, String> tags = const {},
+  String? categoryId,
+}) {
   final today = DateTime.now().toIso8601String().substring(0, 10);
   return OfflineTransaction(
     id: name,
@@ -72,6 +77,7 @@ OfflineTransaction _transaction(String name, {Map<String, String> tags = const {
     amount: '€10.00',
     currency: 'EUR',
     nature: 'expense',
+    categoryId: categoryId,
     tagIds: tags.keys.toList(),
     tagNames: tags.values.toList(),
     syncStatus: SyncStatus.synced,
@@ -169,6 +175,39 @@ void main() {
 
     expect(find.text('Hotel'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);
+  });
+
+  group('categorizing', () {
+    const tooltip = 'Categorize transactions';
+
+    testWidgets('is offered while a transaction has no category', (tester) async {
+      await pumpTab(tester);
+      expect(find.byTooltip(tooltip), findsOneWidget);
+
+      storage.transactions = [_transaction('Hotel', categoryId: 'travel')];
+      transactionsProvider.announceChange();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip(tooltip), findsNothing);
+    });
+
+    testWidgets('leaves out transfers and excluded transactions', (tester) async {
+      final store = TransactionMetaStore.instance;
+      store.record({'id': 'To savings', 'kind': 'funds_movement'});
+      store.record({'id': 'Ignored', 'excluded': true});
+      storage.transactions = [_transaction('To savings'), _transaction('Ignored')];
+      await pumpTab(tester);
+
+      expect(find.byTooltip(tooltip), findsNothing);
+    });
+
+    testWidgets('opens its screen', (tester) async {
+      await pumpTab(tester);
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(QuickCategorizeScreen), findsOneWidget);
+    });
   });
 
   group('filtering by a tag', () {

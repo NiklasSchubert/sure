@@ -18,6 +18,7 @@ import '../screens/transaction_form_screen.dart';
 import '../services/offline_storage_service.dart';
 import 'account_overview.dart';
 import 'bank_sync_controller.dart';
+import 'bank_sync_scope.dart';
 import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
@@ -25,7 +26,9 @@ import 'device_locale.dart';
 import 'failed_upload.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
+import 'quick_categorize_screen.dart';
 import 'strings/category_strings.dart';
+import 'strings/quick_categorize_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
 import 'tag_cache.dart';
@@ -298,6 +301,20 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _reloadFromCache();
   }
 
+  bool get _offersQuickCategorize {
+    final isAccountScreen = widget.account != null;
+    if (isAccountScreen) return false;
+    return _transactions.any(
+      (t) => t.isSynced && t.categoryId == null && _metaStore.get(t.id).countsTowardsTotals,
+    );
+  }
+
+  void _openQuickCategorize() {
+    Navigator.of(context).push(
+      BankSyncScope.route<void>(context, (_) => const QuickCategorizeScreen()),
+    );
+  }
+
   bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
   ({List<OfflineTransaction> rows, Set<String> pairedIds}) _visibleTransactions(
@@ -499,6 +516,12 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       showMonthTabs: !_isFiltering,
       filterBar: filterBar,
       actions: [
+        if (_offersQuickCategorize)
+          IconButton(
+            tooltip: QuickCategorizeStrings.of(context).title,
+            icon: const Icon(Icons.playlist_add_check),
+            onPressed: _openQuickCategorize,
+          ),
         IconButton(
           tooltip: TransactionStrings.of(context).filters,
           icon: Badge.count(
