@@ -76,7 +76,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Split | yes | native | | upstream | – | |
 | Pending badge | yes | native | | fork | no | maybe |
 | Quick categorise | no | open | P8 | | – | |
-| Merge or dismiss pending duplicates | no | open | P9 | | – | |
+| Merge or dismiss pending duplicates | yes | native | P9 | fork | no | maybe |
 | Attachments | no | open | P23 | | – | |
 | Convert to a trade | no | open | P10 | | – | |
 | Mark as recurring | yes | native | | fork | no | maybe |

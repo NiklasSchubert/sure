@@ -25,6 +25,9 @@ class TransactionMeta {
   /// The web's "Transfer?" hint: an opposite transaction could pair with it.
   final bool transferHint;
 
+  /// The web's "Duplicate?" hint: the pending transaction has probably been booked.
+  final bool possibleDuplicate;
+
   const TransactionMeta({
     this.kind,
     this.excluded = false,
@@ -34,6 +37,7 @@ class TransactionMeta {
     this.transferId,
     this.transferPending = false,
     this.transferHint = false,
+    this.possibleDuplicate = false,
   });
 
   static const unknown = TransactionMeta();
@@ -54,6 +58,7 @@ class TransactionMeta {
       transferId: transferId?.toString(),
       transferPending: transferStatus == 'pending',
       transferHint: json['transfer_hint'] == true,
+      possibleDuplicate: json['possible_duplicate'] == true,
     );
   }
 
@@ -67,6 +72,7 @@ class TransactionMeta {
       transferId: json['t'] as String?,
       transferPending: json['tp'] == true,
       transferHint: json['h'] == true,
+      possibleDuplicate: json['d'] == true,
     );
   }
 
@@ -79,6 +85,7 @@ class TransactionMeta {
         if (transferId != null) 't': transferId,
         if (transferPending) 'tp': true,
         if (transferHint) 'h': true,
+        if (possibleDuplicate) 'd': true,
       };
 
   bool get isTransfer => _movementKinds.contains(kind);
@@ -97,7 +104,8 @@ class TransactionMeta {
       other.otherAccountName == otherAccountName &&
       other.transferId == transferId &&
       other.transferPending == transferPending &&
-      other.transferHint == transferHint;
+      other.transferHint == transferHint &&
+      other.possibleDuplicate == possibleDuplicate;
 
   @override
   int get hashCode => Object.hash(
@@ -109,6 +117,7 @@ class TransactionMeta {
         transferId,
         transferPending,
         transferHint,
+        possibleDuplicate,
       );
 }
 
@@ -120,6 +129,7 @@ class TransactionMetaStore {
   static final TransactionMetaStore instance = TransactionMetaStore._();
 
   final Map<String, TransactionMeta> _byId = {};
+  final Set<String> _resolvedDuplicateIds = {};
   Future<void>? _loading;
   bool _flushScheduled = false;
 
@@ -132,7 +142,22 @@ class TransactionMetaStore {
     final id = apiJson['id']?.toString();
     if (id == null || id.isEmpty) return;
 
-    final meta = TransactionMeta.fromApiJson(apiJson);
+    final isResolved = _resolvedDuplicateIds.contains(id);
+    _put(
+      id,
+      TransactionMeta.fromApiJson({...apiJson, if (isResolved) 'possible_duplicate': false}),
+    );
+  }
+
+  /// Drops the duplicate hint for good: the server never suggests another
+  /// booking, but a sync that is already running can still return the hint.
+  void resolveDuplicate(String id) {
+    _resolvedDuplicateIds.add(id);
+    final stored = get(id).toStored()..remove('d');
+    _put(id, TransactionMeta.fromStored(stored));
+  }
+
+  void _put(String id, TransactionMeta meta) {
     if (_byId[id] == meta) return;
 
     _byId[id] = meta;

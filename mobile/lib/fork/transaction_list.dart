@@ -377,6 +377,7 @@ class _TransactionRow extends StatelessWidget {
                           _StatusPill(strings.autoMatched)
                         else if (meta.transferHint)
                           _StatusPill(strings.transferHint),
+                        if (meta.possibleDuplicate) _StatusPill(strings.possibleDuplicate),
                         Flexible(
                           child: Text(
                             subtitle,

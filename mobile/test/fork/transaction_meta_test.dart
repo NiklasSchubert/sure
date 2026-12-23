@@ -73,6 +73,16 @@ void main() {
       expect(TransactionMeta.fromStored(hinted.toStored()), hinted);
     });
 
+    test('reads the duplicate hint and keeps it through storage', () {
+      final hinted = TransactionMeta.fromApiJson({'pending': true, 'possible_duplicate': true});
+      final plain = TransactionMeta.fromApiJson({'pending': true});
+
+      expect(hinted.possibleDuplicate, isTrue);
+      expect(plain.possibleDuplicate, isFalse);
+      expect(hinted, isNot(plain));
+      expect(TransactionMeta.fromStored(hinted.toStored()), hinted);
+    });
+
     test('has no other account without a transfer or without its account', () {
       final unmatched = TransactionMeta.fromApiJson({'kind': 'funds_movement', 'transfer': null});
       final accountless = TransactionMeta.fromApiJson({

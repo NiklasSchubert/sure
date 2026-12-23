@@ -16,8 +16,8 @@ import 'category_cache.dart';
 /// that took its place, or null when its transactions are uncategorized.
 typedef CategoryReplacements = Map<String, models.Category?>;
 
-/// Counts the changes made on this device to categories, or to which
-/// transactions have them.
+/// Counts the changes made on this device that shift what budgets add up:
+/// changed categories, transactions given another one, and merged pending ones.
 final categoryRevision = ValueNotifier<int>(0);
 
 List<models.Category> withReplacements(

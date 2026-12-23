@@ -9,6 +9,7 @@ class TransactionStrings extends FeatureStrings {
   String get filters => text(en: 'Filters', de: 'Filter');
   String get pending => text(en: 'Pending', de: 'Ausstehend');
   String get transferHint => text(en: 'Transfer?', de: 'Überweisung?');
+  String get possibleDuplicate => text(en: 'Duplicate?', de: 'Duplikat?');
   String get autoMatched => text(en: 'Auto-matched', de: 'Automatisch zugeordnet');
   String get noTransactionsThisMonth => text(
         en: 'No transactions this month',

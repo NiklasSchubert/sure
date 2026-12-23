@@ -27,6 +27,29 @@ class ServerTransactionSnapshot {
   bool get complete => serverIds.length == reportedTotalCount;
 }
 
+/// Per transaction a merge on this device deleted, the one that took its
+/// place, null when the answer got lost.
+final _survivorsByRemovedId = <String, Transaction?>{};
+
+void rememberMerge({required String removedId, required Transaction? survivor}) {
+  _survivorsByRemovedId[removedId] = survivor;
+}
+
+// An answer that still has the deleted transaction is older than the merge, so
+// it wrote the old survivor to the cache as well
+Future<void> _restoreMerges(
+  OfflineStorageService storage,
+  ServerTransactionSnapshot snapshot,
+) async {
+  // Another merge can be remembered while this waits for the storage
+  final merges = [..._survivorsByRemovedId.entries];
+  for (final MapEntry(key: removedId, value: survivor) in merges) {
+    if (!snapshot.serverIds.contains(removedId)) continue;
+    await storage.deleteTransactionByServerId(removedId);
+    if (survivor != null) await storage.upsertTransactionFromServer(survivor);
+  }
+}
+
 /// Local ids of synced rows the server no longer returns. Unsynced local
 /// changes are never stale, and an incomplete fetch proves nothing.
 Set<String> staleTransactionLocalIds(
@@ -53,6 +76,7 @@ Future<int> pruneStaleTransactions(
   OfflineStorageService storage,
   ServerTransactionSnapshot snapshot,
 ) async {
+  await _restoreMerges(storage, snapshot);
   if (!snapshot.complete) return 0;
 
   final cached = await storage.getTransactions(accountId: snapshot.accountId);

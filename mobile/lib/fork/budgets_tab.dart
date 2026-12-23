@@ -7,7 +7,7 @@ import '../services/budgets_service.dart';
 import '../services/connectivity_service.dart';
 import 'category_change_publisher.dart';
 
-/// The Budgets screen, loaded anew on the same month after a category change.
+/// The Budgets screen, loaded anew on the same month when [categoryRevision] counts up.
 /// It stays alive in its tab and keeps every month it loaded.
 class BudgetsTab extends StatefulWidget {
   final BudgetsService? service;

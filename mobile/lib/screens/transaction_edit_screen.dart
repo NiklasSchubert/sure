@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../fork/transaction_deletion.dart';
+import '../fork/transaction_duplicate_section.dart';
 import '../fork/transaction_recurring_section.dart';
 import '../fork/transaction_transfer_section.dart';
 import '../models/category.dart' as models;
@@ -175,6 +177,13 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       null => splits.canEditAfterLookup(id) ? _SplitLock.none : _SplitLock.pending,
     };
   }
+
+  bool get _hasUnsavedEdits =>
+      _nameController.text != widget.transaction.name ||
+      _notesController.text != (widget.transaction.notes ?? '') ||
+      _selectedCategoryId != widget.transaction.categoryId ||
+      _selectedMerchantId != widget.transaction.merchantId ||
+      !setEquals(_selectedTagIds, widget.transaction.tagIds.toSet());
 
   Future<void> _delete() async {
     final deleted = await confirmAndDeleteTransaction(context, widget.transaction);
@@ -475,6 +484,13 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 if (removed && mounted) Navigator.pop(context, true);
               },
             ),
+            if (isSynced && !isSplitChild)
+              TransactionDuplicateSection(
+                key: const ValueKey('duplicate-section'),
+                transaction: widget.transaction,
+                onRemoved: () => Navigator.pop(context, true),
+                hasUnsavedEdits: () => _hasUnsavedEdits,
+              ),
             if (isSynced && !isSplitChild && widget.transaction.splitParent != true) ...[
               const SizedBox(height: 16),
               TransactionTransferSection(

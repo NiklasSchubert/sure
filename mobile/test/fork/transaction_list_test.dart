@@ -217,6 +217,19 @@ void main() {
     expect(find.byIcon(Icons.link), findsNothing);
   });
 
+  testWidgets('a hold that was probably booked is marked, and nothing without one',
+      (tester) async {
+    addTearDown(() => TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'}));
+    TransactionMetaStore.instance.record({'id': 'a', 'pending': true});
+    await pumpList(tester, transactions: [synced]);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Duplicate?'), findsNothing);
+
+    TransactionMetaStore.instance.record({'id': 'a', 'pending': true, 'possible_duplicate': true});
+    await pumpList(tester, transactions: [synced, transaction('c')]);
+    expect(find.text('Duplicate?'), findsOneWidget);
+  });
+
   group('transfer review', () {
     tearDown(() {
       TransactionMetaStore.instance.record({'id': 'a', 'kind': 'standard'});

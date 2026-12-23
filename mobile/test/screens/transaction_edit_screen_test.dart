@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
@@ -167,6 +168,36 @@ void main() {
 
     final lastContentBottom = tester.getRect(find.text('Mark as recurring')).bottom;
     expect(lastContentBottom, lessThan(tester.getRect(save).top));
+  });
+
+  testWidgets('only a pending transaction offers to find its booking', (tester) async {
+    addTearDown(() => TransactionMetaStore.instance.record({'id': 'tx_1'}));
+    await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    expect(find.text('Find the booking'), findsNothing);
+
+    TransactionMetaStore.instance.record({'id': 'tx_1', 'pending': true});
+    await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    expect(find.text('Find the booking'), findsOneWidget);
+  });
+
+  testWidgets('unsaved edits keep a pending transaction from being merged', (tester) async {
+    addTearDown(() => TransactionMetaStore.instance.record({'id': 'tx_1'}));
+    TransactionMetaStore.instance.record({'id': 'tx_1', 'pending': true});
+    await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    final notes = find.byType(TextField).at(1);
+    final warning = find.textContaining('You have unsaved changes');
+
+    await tester.enterText(notes, 'Dinner');
+    await tester.tap(find.text('Find the booking'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    expect(find.text('Which transaction is the booking?'), findsNothing);
+
+    await tester.enterText(notes, '');
+    await tester.tap(find.text('Find the booking'));
+    await tester.pump();
+    expect(find.text('Which transaction is the booking?'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a split child offers no save', (tester) async {
