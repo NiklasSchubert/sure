@@ -52,7 +52,10 @@ class SyncBanner extends StatelessWidget {
 
 class _Banner extends StatelessWidget {
   static const _tint = 0.12;
-  static const _largeText = 1.3;
+
+  /// On a narrower screen, or one with larger text, the action goes below the
+  /// message instead of squeezing it.
+  static const _widthForAction = 360.0;
 
   final SyncBannerState state;
   final VoidCallback onSync;
@@ -114,13 +117,15 @@ class _Banner extends StatelessWidget {
       SyncBannerKind.failed => AppLocalizations.of(context).commonTryAgain,
       _ => null,
     };
-    final hasLargeText = MediaQuery.textScalerOf(context).scale(1) > _largeText;
+    final widthPerTextScale =
+        MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1);
+    final isActionBelow = widthPerTextScale < _widthForAction;
     final action = actionLabel == null
         ? null
         : SureButton(
             label: actionLabel,
             variant: SureButtonVariant.outline,
-            fullWidth: hasLargeText,
+            fullWidth: isActionBelow,
             onPressed: onSync,
           );
 
@@ -159,10 +164,10 @@ class _Banner extends StatelessWidget {
               children: [
                 _icon(accent),
                 Expanded(child: message),
-                if (action != null && !hasLargeText) action,
+                if (action != null && !isActionBelow) action,
               ],
             ),
-            if (action != null && hasLargeText) action,
+            if (action != null && isActionBelow) action,
           ],
         ),
       ),

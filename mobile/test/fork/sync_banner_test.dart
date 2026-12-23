@@ -15,6 +15,7 @@ import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/services/connectivity_service.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/fake_sqflite.dart';
 import '../support/transaction_edit_fixtures.dart';
@@ -415,6 +416,21 @@ void main() {
       expect(tester.takeException(), isNull);
       cache.hold([]);
       await tester.pump();
+    });
+  }
+
+  for (final (width, textScale, isBelow) in [(360.0, 1.0, false), (360.0, 1.3, true), (320.0, 1.0, true)]) {
+    final place = isBelow ? 'below' : 'beside';
+    testWidgets('the action goes $place the text at $width and text scale $textScale', (tester) async {
+      await pumpBanner(tester, locale: const Locale('de'), textScale: textScale);
+      tester.view.physicalSize = Size(width, 640);
+      sync.finish(download: _broken);
+      await slide(tester);
+
+      final message = tester.getRect(find.text('Synchronisierung fehlgeschlagen'));
+      final action = tester.getRect(find.byType(SureButton));
+      expect(action.top >= message.bottom, isBelow);
+      expect(action.right, width - 16);
     });
   }
 
