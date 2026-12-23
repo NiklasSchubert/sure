@@ -73,7 +73,12 @@ class _InsightsDashboardCardState extends State<InsightsDashboardCard> {
         if (!_isOpen || insights.isEmpty) return const SizedBox.shrink();
 
         return SureCard(
-          margin: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
+          margin: const EdgeInsets.fromLTRB(
+            SureSpacing.xl,
+            SureSpacing.xs,
+            SureSpacing.xl,
+            SureSpacing.md,
+          ),
           onTap: _openInsights,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

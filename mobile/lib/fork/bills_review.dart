@@ -123,7 +123,7 @@ class _ReviewCard extends StatelessWidget {
     final subtitle = this.subtitle;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       decoration: BoxDecoration(
         color: palette.surfaceInset,

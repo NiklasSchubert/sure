@@ -115,8 +115,9 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
                       ),
               ),
             ),
-            Align(
+            Container(
               alignment: AlignmentDirectional.centerStart,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: TextButton.icon(
                 onPressed: () => widget.onNewTag(_addCreated),
                 icon: const Icon(Icons.add),

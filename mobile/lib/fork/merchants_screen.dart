@@ -463,7 +463,7 @@ class _MerchantRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const padding = EdgeInsets.only(left: 16, right: 8);
+    const padding = EdgeInsets.only(left: 16, right: 4);
     final selected = isSelected;
     final avatar = MerchantAvatar(merchant: merchant);
     final title = Text(merchant.name);

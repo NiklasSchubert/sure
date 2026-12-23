@@ -145,7 +145,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             for (final (index, field) in widget.fields.indexed) ...[
               TextField(
                 controller: _controllers[index],
@@ -157,9 +157,9 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
                 ),
                 onSubmitted: (_) => _save(),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
             ],
-            if (widget.setting case final setting?) ...[setting, const SizedBox(height: 12)],
+            if (widget.setting case final setting?) ...[setting, const SizedBox(height: 16)],
             FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
             if (widget.action case final action?)
               TextButton(onPressed: () => _leaveThrough(action), child: Text(action.label)),

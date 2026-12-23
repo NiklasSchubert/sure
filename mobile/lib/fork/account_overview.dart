@@ -55,7 +55,7 @@ class AccountOverview extends StatelessWidget {
           strings: ValuationStrings.of(context, account.accountType),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Wrap(
             children: [
               TextButton.icon(

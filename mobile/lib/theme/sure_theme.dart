@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'sure_colors.dart';
+import 'sure_spacing.dart';
 import 'sure_tokens.dart';
 
 class SureTheme {
@@ -33,7 +34,7 @@ class SureTheme {
       onErrorContainer: tokens.textPrimary,
       surface: tokens.surface,
       onSurface: tokens.textPrimary,
-      surfaceContainerHighest: tokens.containerInset,
+      surfaceContainerHighest: tokens.surfaceInset,
       outline: tokens.borderSecondary,
       outlineVariant: tokens.borderSubdued,
     );
@@ -73,9 +74,15 @@ class SureTheme {
         surfaceTintColor: Colors.transparent,
         shadowColor: tokens.shadow,
         elevation: 2,
+        // Cards line up with the page margin of their screen
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SureTokens.radiusLg),
         ),
+      ),
+      // Material leaves more room at the end than at the start of a row
+      listTileTheme: const ListTileThemeData(
+        contentPadding: EdgeInsets.symmetric(horizontal: SureSpacing.xl),
       ),
       inputDecorationTheme: InputDecorationTheme(
         border: inputBorder,

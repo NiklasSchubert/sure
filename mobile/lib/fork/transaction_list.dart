@@ -95,11 +95,14 @@ class TransactionList extends StatelessWidget {
       days.putIfAbsent(transaction.date, () => []).add(transaction);
     }
 
+    final hasButton = Scaffold.maybeOf(context)?.hasFloatingActionButton ?? false;
+
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96).aboveSystemBar(context),
+        padding: EdgeInsets.only(bottom: hasButton ? floatingButtonClearance : 8)
+            .aboveSystemBar(context),
         children: [
           _TotalsBar(transactions: transactions),
           for (final MapEntry(key: date, value: dayTransactions)

@@ -304,6 +304,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     };
 
     return ListTile(
+      contentPadding: const EdgeInsets.only(left: 16, right: 4),
       leading: Icon(switch (export) {
         FamilyExport(isInProgress: true) => Icons.hourglass_empty,
         FamilyExport(hasFailed: true) => Icons.error_outline,

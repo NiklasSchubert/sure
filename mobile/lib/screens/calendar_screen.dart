@@ -363,6 +363,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         children: [
           // Account type selector
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: colorScheme.surface,

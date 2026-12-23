@@ -48,12 +48,14 @@ class BudgetSummaryCard extends StatelessWidget {
                   value: _money(budget.budgetedSpending),
                 ),
               ),
+              const SizedBox(width: SureSpacing.lg),
               Expanded(
                 child: _Stat(
                   label: l.budgetsActual,
                   value: _money(budget.actualSpending),
                 ),
               ),
+              const SizedBox(width: SureSpacing.lg),
               Expanded(
                 child: _Stat(
                   label: l.budgetsRemaining,

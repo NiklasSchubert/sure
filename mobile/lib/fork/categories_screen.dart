@@ -427,7 +427,7 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = isSelected;
-    final padding = EdgeInsets.only(left: isNested ? 40 : 16, right: 8);
+    final padding = EdgeInsets.only(left: isNested ? 40 : 16, right: 4);
     final avatar = CategoryAvatar(category: category, size: 36);
 
     if (selected != null) {

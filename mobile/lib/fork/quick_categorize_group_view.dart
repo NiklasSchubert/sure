@@ -187,7 +187,7 @@ class _SelectionRow extends StatelessWidget {
     final select = onSelect;
 
     return Padding(
-      padding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.md),
+      padding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
       child: Row(
         children: [
           Expanded(child: Text(strings.selected(selectedIds.length, shownCount))),
@@ -262,7 +262,7 @@ class CategorizeActions extends StatelessWidget {
       elevation: 4,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(SureSpacing.lg),
+          padding: const EdgeInsets.all(SureSpacing.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

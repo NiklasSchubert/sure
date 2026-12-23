@@ -106,7 +106,7 @@ class _BillAmountSheetState extends State<_BillAmountSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(strings.changeAmount, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _controller,
               autofocus: true,
@@ -121,7 +121,7 @@ class _BillAmountSheetState extends State<_BillAmountSheet> {
               },
               onSubmitted: (_) => _save(),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
           ],
         ),

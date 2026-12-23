@@ -270,8 +270,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
+          topLeft: Radius.circular(28),
+          topRight: Radius.circular(28),
         ),
       ),
       child: DraggableScrollableSheet(
@@ -284,18 +284,18 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
             children: [
               // Handle bar
               Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 8),
-                width: 40,
+                margin: const EdgeInsets.only(top: 22, bottom: 8),
+                width: 32,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey[300],
+                  color: colorScheme.onSurfaceVariant,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               // Title
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
+                  horizontal: 16,
                   vertical: 8,
                 ),
                 child: Row(
@@ -320,8 +320,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 child: SingleChildScrollView(
                   controller: scrollController,
                   padding: EdgeInsets.only(
-                    left: 24,
-                    right: 24,
+                    left: 16,
+                    right: 16,
                     top: 16,
                     bottom: MediaQuery.of(context).viewInsets.bottom + 24,
                   ).aboveSystemBar(context),

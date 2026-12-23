@@ -437,6 +437,7 @@ class _SeriesRow extends StatelessWidget {
     final trend = series.isIncome ? MoneyTrend.inflow : MoneyTrend.outflow;
 
     return ListTile(
+      contentPadding: const EdgeInsets.only(left: 16, right: 4),
       title: Text(series.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: actionsEnabled ? onEdit : null,
       subtitle: Column(

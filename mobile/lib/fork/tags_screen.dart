@@ -256,6 +256,7 @@ class _TagsScreenState extends State<TagsScreen> {
             ),
           for (final tag in visible)
             ListTile(
+              contentPadding: const EdgeInsets.only(left: 16, right: 4),
               leading: TagDot(color: tag.color),
               title: Text(tag.name),
               onTap: canChange ? () => _openForm(tag) : null,

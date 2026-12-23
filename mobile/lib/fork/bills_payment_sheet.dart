@@ -103,7 +103,7 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(strings.recordPayment, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: _controller,
               autofocus: true,
@@ -125,7 +125,7 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
               icon: Icons.calendar_today,
               onTap: _pickDate,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FilledButton(onPressed: _save, child: Text(strings.recordPayment)),
           ],
         ),

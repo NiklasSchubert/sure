@@ -219,7 +219,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(strings.moveMoney, style: textTheme.titleMedium),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             _CategoryField(
               key: const ValueKey('budget-move-source'),
               label: strings.moveFrom,
@@ -230,7 +230,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
               detail: available,
               onSelected: _isMoving ? null : _selectSource,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             _CategoryField(
               key: const ValueKey('budget-move-target'),
               label: strings.moveTo,
@@ -239,7 +239,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
               errorText: _showErrors && target == null ? strings.chooseCategory : null,
               onSelected: _isMoving ? null : (category) => setState(() => _target = category),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ValueListenableBuilder(
               valueListenable: _amount,
               builder: (context, input, _) {
@@ -258,7 +258,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
                       decoration: InputDecoration(labelText: strings.moveAmount, errorText: error),
                       onSubmitted: (_) => _move(),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     for (final (category, change) in [(source, -movedCents), (target, movedCents)])
                       if (category != null)
                         _PreviewRow(
@@ -274,7 +274,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
               const SizedBox(height: 8),
               Text(failure, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ],
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: _isMoving ? null : _move,
               child: Text(strings.move),

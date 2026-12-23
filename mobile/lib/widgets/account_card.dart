@@ -109,6 +109,7 @@ class AccountCard extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 12),
 
           // Balance
           Column(
