@@ -195,20 +195,22 @@ class _TotalsBar extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(SureTokens.radiusMd),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final MapEntry(key: currency, value: amounts) in byCurrency.entries)
             Builder(builder: (context) {
               final spent = amounts.where((a) => a < 0).fold(0.0, (s, a) => s - a);
               final earned = amounts.where((a) => a > 0).fold(0.0, (s, a) => s + a);
               final net = earned - spent;
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              return Wrap(
+                alignment: WrapAlignment.spaceAround,
+                spacing: 8,
                 children: [
                   MoneyText('↓ ${money(spent, currency)}', trend: MoneyTrend.outflow),
                   MoneyText('↑ ${money(earned, currency)}', trend: MoneyTrend.inflow),
@@ -263,7 +265,7 @@ class _DayHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(label, style: style)),
-          if (dayTotal != null) Text(dayTotal, style: style),
+          if (dayTotal != null) Text(dayTotal, style: SureMoney.tabular(style)),
         ],
       ),
     );
@@ -402,12 +404,13 @@ class _TransactionRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        if (meta.pending) _StatusPill(strings.pending),
+                        if (meta.pending) Flexible(child: _StatusPill(strings.pending)),
                         if (meta.transferPending)
-                          _StatusPill(strings.autoMatched)
+                          Flexible(child: _StatusPill(strings.autoMatched))
                         else if (meta.transferHint)
-                          _StatusPill(strings.transferHint),
-                        if (meta.possibleDuplicate) _StatusPill(strings.possibleDuplicate),
+                          Flexible(child: _StatusPill(strings.transferHint)),
+                        if (meta.possibleDuplicate)
+                          Flexible(child: _StatusPill(strings.possibleDuplicate)),
                         Flexible(
                           child: Text(
                             subtitle,
@@ -495,6 +498,8 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: colorScheme.tertiary,
             ),

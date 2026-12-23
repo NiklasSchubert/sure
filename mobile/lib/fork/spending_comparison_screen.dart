@@ -491,6 +491,12 @@ class _SpentState extends State<_Spent> {
       hidden: context.watch<PrivacyProvider>().hidden,
     );
 
+    final hasExpandable =
+        widget.comparison.spent.any((category) => category.spentSubcategories.length > 1);
+    // Keeps the amounts in one column beside those rows
+    final noButton =
+        hasExpandable ? const SizedBox(width: kMinInteractiveDimension) : null;
+
     List<Widget> rows(SpendingCategory category) {
       final subcategories = category.spentSubcategories;
       final hasSeveral = subcategories.length > 1;
@@ -507,7 +513,7 @@ class _SpentState extends State<_Spent> {
                   icon: Icon(isExpanded ? Icons.expand_less : Icons.expand_more),
                   onPressed: () => _toggle(category.name),
                 )
-              : null,
+              : noButton,
         ),
         if (isExpanded)
           for (final subcategory in subcategories)
@@ -520,6 +526,7 @@ class _SpentState extends State<_Spent> {
                     : serverCategoryName(context, subcategory.name),
                 amounts: amounts,
                 onOpen: widget.onOpen,
+                trailing: noButton,
               ),
             ),
       ];

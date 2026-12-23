@@ -119,20 +119,25 @@ class _SureButtonState extends State<SureButton> {
     // explicit color still win.
     final content = IconTheme.merge(
       data: IconThemeData(color: style.foreground),
-      child: Row(
-        mainAxisSize: widget.fullWidth ? MainAxisSize.max : MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (leading != null) ...[
-            leading,
-            const SizedBox(width: SureSpacing.md),
-          ],
-          // Flex only when full-width (bounded). A bare Flexible in a min-size
-          // Row asserts under unbounded horizontal constraints, so an inline
-          // button passes the self-sizing label directly.
-          if (widget.fullWidth) Flexible(child: label) else label,
-        ],
-      ),
+      child: widget.fullWidth
+          ? Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (leading != null) ...[
+                  leading,
+                  const SizedBox(width: SureSpacing.md),
+                ],
+                Flexible(child: label),
+              ],
+            )
+          // Sizes itself like a Row, also without a width limit, but a long
+          // label moves below the icon instead of past the edge.
+          : Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SureSpacing.md,
+              children: [if (leading != null) leading, label],
+            ),
     );
 
     final button = AnimatedContainer(

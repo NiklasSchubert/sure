@@ -11,6 +11,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
+import '../widgets/money_text.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
@@ -392,7 +393,10 @@ class _OptionList extends StatelessWidget {
           ListTile(
             title: Text(candidate.name),
             subtitle: Text(_candidateDetails(candidate, strings)),
-            trailing: Text(money(candidate)),
+            trailing: Text(
+              money(candidate),
+              style: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
+            ),
             onTap: () => _choose(
               context,
               _WithTransaction(candidate.transactionId),

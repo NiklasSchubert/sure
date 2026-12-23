@@ -112,28 +112,30 @@ class AccountCard extends StatelessWidget {
           const SizedBox(width: 12),
 
           // Balance
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                MoneyMasker.mask(inPhoneFormat(account.balance, account.currency), hidden: hideAmounts),
-                style: SureMoney.tabular(
-                  Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: SureTokens.weightMedium,
-                    color: account.isLiability
-                        ? SureColors.of(context).palette.destructive
-                        : null,
+          _FittingBalance(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  MoneyMasker.mask(inPhoneFormat(account.balance, account.currency), hidden: hideAmounts),
+                  style: SureMoney.tabular(
+                    Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: SureTokens.weightMedium,
+                      color: account.isLiability
+                          ? SureColors.of(context).palette.destructive
+                          : null,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                account.currency,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Text(
+                  account.currency,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -178,5 +180,23 @@ class AccountCard extends StatelessWidget {
     }
 
     return cardContent;
+  }
+}
+
+/// Shrinks a balance that large text would push out of the card.
+class _FittingBalance extends StatelessWidget {
+  static const _maxShareOfScreen = 0.55;
+
+  final Widget child;
+
+  const _FittingBalance({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: screenWidth * _maxShareOfScreen),
+      child: FittedBox(fit: BoxFit.scaleDown, child: child),
+    );
   }
 }

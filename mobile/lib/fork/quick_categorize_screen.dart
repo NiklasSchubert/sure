@@ -429,8 +429,14 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     final ruleName = undoable.ruleName;
     return ListTile(
       leading: const Icon(Icons.check_circle_outline),
-      title: Text(strings.categorized(undoable.count, undoable.categoryName)),
-      subtitle: ruleName == null ? null : Text(strings.ruleCreated(ruleName)),
+      title: Text(
+        strings.categorized(undoable.count, undoable.categoryName),
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: ruleName == null
+          ? null
+          : Text(strings.ruleCreated(ruleName), maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: TextButton(
         onPressed: _isBusy ? null : () => _undo(undoable),
         child: Text(AppLocalizations.of(context).commonUndo),

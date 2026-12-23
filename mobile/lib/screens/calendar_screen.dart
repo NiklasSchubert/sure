@@ -18,6 +18,7 @@ import '../services/log_service.dart';
 import '../utils/amount_parser.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/money_masker.dart';
+import '../widgets/money_text.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -507,10 +508,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  l.calendarMonthlyChange,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    l.calendarMonthlyChange,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
+                const SizedBox(width: 12),
                 Text(
                   _isNotDownloaded
                       ? '–'
@@ -518,12 +522,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           _formatCurrency(_getTotalForMonth()),
                           hidden: hideAmounts,
                         ),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: _getTotalForMonth() >= 0
-                            ? Colors.green
-                            : Colors.red,
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: SureMoney.tabular(
+                    Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: _getTotalForMonth() >= 0
+                              ? Colors.green
+                              : Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
                 ),
               ],
             ),
@@ -676,6 +682,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
             children: [
               Text(
                 day.toString(),
+                softWrap: false,
+                overflow: TextOverflow.visible,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,

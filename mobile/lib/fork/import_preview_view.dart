@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../utils/money_masker.dart';
+import '../widgets/money_text.dart';
 import 'automatic_import.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
@@ -88,7 +89,10 @@ class ImportPreviewView extends StatelessWidget {
                 if (sample.categoryName case final category?) category,
               ].join(' · '),
             ),
-            trailing: Text('${sample.isIncome ? '+' : '-'}${_amount(sample.amount)}'),
+            trailing: Text(
+              '${sample.isIncome ? '+' : '-'}${_amount(sample.amount)}',
+              style: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
+            ),
           ),
       ],
     );
@@ -116,10 +120,24 @@ class _Line extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final detail = this.detail;
-    return ListTile(
-      dense: true,
-      title: Text(label),
-      trailing: detail == null ? null : Text(detail),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        spacing: 12,
+        children: [
+          Flexible(child: Text(label)),
+          if (detail != null)
+            Flexible(
+              flex: 2,
+              child: Text(
+                detail,
+                textAlign: TextAlign.end,
+                style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

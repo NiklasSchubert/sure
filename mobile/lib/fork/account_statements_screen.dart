@@ -9,6 +9,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../utils/money_masker.dart';
+import '../widgets/money_text.dart';
 import 'account_statement.dart';
 import 'api/fork_api_client.dart';
 import 'decimal_text.dart';
@@ -361,7 +362,6 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
             leading: const Icon(Icons.description_outlined),
             title: Text(statement.filename),
             subtitle: Text('${_assignment(statement, strings)}\n${_periodText(statement, strings)}'),
-            isThreeLine: true,
             onTap: canChange ? () => _open(statement) : null,
           );
         },
@@ -439,7 +439,10 @@ class _StatementSheet extends StatelessWidget {
     return ListTile(
       dense: true,
       title: Text(label),
-      trailing: Text(MoneyMasker.mask(formatDecimalMoney(amount, currency), hidden: isHidden)),
+      trailing: Text(
+        MoneyMasker.mask(formatDecimalMoney(amount, currency), hidden: isHidden),
+        style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
+      ),
     );
   }
 

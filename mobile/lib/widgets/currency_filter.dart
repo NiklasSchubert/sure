@@ -53,8 +53,11 @@ class CurrencyFilter extends StatelessWidget {
     final isAllSelected = normalizedSelected.isEmpty ||
         normalizedSelected.length == availableCurrencies.length;
 
+    // As tall as its chips, which grow with their text
+    final chipHeight = 24 + MediaQuery.textScalerOf(context).scale(20);
+
     return Container(
-      height: 44,
+      height: chipHeight,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: ListView(
         scrollDirection: Axis.horizontal,
