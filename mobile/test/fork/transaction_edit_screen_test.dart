@@ -22,6 +22,7 @@ import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 import 'package:sure_mobile/widgets/sure_segmented_control.dart';
+import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
@@ -239,6 +240,19 @@ void main() {
       expect(page, findsOneWidget);
       expect(find.byType(BottomSheet), findsNothing);
       expect(requests, isEmpty);
+    });
+  });
+
+  testWidgets('an excluded transaction cannot be split', (tester) async {
+    addTearDown(() => recordMeta(manualOrigin));
+    final split = find.widgetWithText(SureButton, 'Split transaction');
+    await onPage(tester, () async {
+      expect(split, findsOneWidget);
+
+      recordMeta({...manualOrigin, 'excluded': true});
+      tester.element(find.byType(TransactionSplitSection)).markNeedsBuild();
+      await tester.pumpAndSettle();
+      expect(split, findsNothing);
     });
   });
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/transaction_meta_store.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
@@ -396,6 +397,9 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
           ],
         );
       }
+
+      final meta = TransactionMetaStore.instance.get(_id); // fork: as on the web
+      if (meta.excluded && !meta.splitParent) return const SizedBox.shrink();
 
       final target = _targetForUnsplit();
       return _SectionCard(
