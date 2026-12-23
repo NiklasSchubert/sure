@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/transaction_tag.dart';
+import 'busy.dart';
 import 'strings/tag_strings.dart';
 
 /// The user's decision to delete a tag, without a [replacement] when what
@@ -60,13 +61,10 @@ class _TagDeleteDialogState extends State<_TagDeleteDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FutureBuilder<int?>(
-              future: widget.transactionCount,
-              builder: (_, snapshot) {
-                final count = snapshot.data;
-                if (count == null) return const SizedBox.shrink();
-                return Text(strings.affectedTransactions(count));
-              },
+            AffectedTransactions(
+              count: widget.transactionCount,
+              textOf: strings.affectedTransactions,
+              unknownText: strings.affectedUnknown,
             ),
             Text(strings.deletionExplanation),
             if (widget.replacements.isNotEmpty) ...[

@@ -87,32 +87,6 @@ class TransferBar extends StatelessWidget {
   }
 }
 
-class LoadFailedView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const LoadFailedView({super.key, required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            TextButton(
-              onPressed: onRetry,
-              child: Text(AppLocalizations.of(context).commonTryAgain),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Shown above a list that could not be loaded again.
 class OutdatedNotice extends StatelessWidget {
   final String message;

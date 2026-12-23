@@ -21,6 +21,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 import '../support/unsaved_edits.dart';
 
 class _RecordingPublisher extends CategoryChangePublisher {
@@ -484,6 +485,23 @@ void main() {
       });
     }
 
+    testWidgets('a second tap on save sends nothing', (tester) async {
+      final answer = Completer<http.Response>();
+      server.onWrite = (_) => answer.future;
+      await pumpScreen(tester);
+      await tester.tap(find.text('Travel'));
+      await tester.pumpAndSettle();
+
+      final save = tester.widget<FilledButton>(find.byType(FilledButton)).onPressed!;
+      save();
+      save();
+      await tester.pump();
+      expect(spinnerIn<FilledButton>('Save'), findsOneWidget);
+      answer.complete(_json(_category('travel', 'Travel')));
+      await tester.pumpAndSettle();
+      expect(server.writes, hasLength(1));
+    });
+
     testWidgets('still says when it failed', (tester) async {
       final answer = await saveAndGoBack(tester);
       await tester.pump(afterTheFormIsGone);
@@ -495,6 +513,22 @@ void main() {
       expect(find.byType(CategoriesScreen), findsOneWidget);
       expect(publisher.published, isEmpty);
     });
+  });
+
+  testWidgets('shows a running deletion, and its failure after the user left', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await tester.tap(deleteButtonOf('Travel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpAnimations(tester);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    await leaveScreen(tester);
+    answer.complete(_json({'error': 'unprocessable_entity', 'message': 'Still in use'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Still in use'), findsOneWidget);
   });
 
   testWidgets('publishes when the user left the screen during a deletion', (tester) async {

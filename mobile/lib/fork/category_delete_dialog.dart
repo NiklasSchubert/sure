@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_picker_sheet.dart';
 import 'strings/category_management_strings.dart';
@@ -66,13 +67,10 @@ class _CategoryDeleteDialogState extends State<_CategoryDeleteDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FutureBuilder<int?>(
-              future: widget.transactionCount,
-              builder: (_, snapshot) {
-                final count = snapshot.data;
-                if (count == null) return const SizedBox.shrink();
-                return Text(strings.affectedTransactions(count));
-              },
+            AffectedTransactions(
+              count: widget.transactionCount,
+              textOf: strings.affectedTransactions,
+              unknownText: strings.affectedUnknown,
             ),
             Text(strings.deletedWithCategory),
             if (widget.category.subcategoriesCount > 0) Text(strings.subcategoriesMoveUp),

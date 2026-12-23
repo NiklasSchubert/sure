@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/transaction_tag.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'strings/tag_strings.dart';
 import 'sync_status.dart';
@@ -148,7 +149,7 @@ class _TagFormScreenState extends State<TagFormScreen> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _isSaving ? null : _save,
-                child: Text(AppLocalizations.of(context).commonSave),
+                child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: _isSaving),
               ),
             ],
           ),

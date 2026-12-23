@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import 'busy.dart';
 import 'managed_merchant.dart';
 import 'strings/merchant_strings.dart';
 
@@ -27,13 +28,10 @@ Future<bool> confirmMerchantDeletion(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              FutureBuilder<int?>(
-                future: transactionCount,
-                builder: (_, snapshot) {
-                  final count = snapshot.data;
-                  if (count == null) return const SizedBox.shrink();
-                  return Text(strings.affectedTransactions(count));
-                },
+              AffectedTransactions(
+                count: transactionCount,
+                textOf: strings.affectedTransactions,
+                unknownText: strings.affectedUnknown,
               ),
               Text(isRemoval ? strings.removeExplanation : strings.deleteExplanation),
             ],

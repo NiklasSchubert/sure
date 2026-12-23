@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
+import 'busy.dart';
 import 'managed_merchant.dart';
 import 'merchant_cache.dart';
 import 'merchant_change_publisher.dart';
@@ -172,11 +173,12 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
     required MerchantReplacements expected,
   }) async {
     final strings = MerchantStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final changed = await _change(write, expected: expected);
       if (changed && mounted) setState(() => _selectedIds = null);
     } on ForkApiException catch (e) {
-      if (mounted) _showMessage(strings.failure(e));
+      messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
     }
   }
 
@@ -266,6 +268,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
   Widget build(BuildContext context) {
     final strings = MerchantStrings.of(context);
     final canChange = !_isOffline && !_isBusy && !_isLoading;
+    final isReloading = _isLoading && _merchants.isNotEmpty;
     final selectedIds = _selectedIds;
     final isSelecting = selectedIds != null;
 
@@ -302,7 +305,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
               ),
         body: Column(
           children: [
-            if (_isBusy) const LinearProgressIndicator(),
+            if (_isBusy || isReloading) const LinearProgressIndicator(),
             Expanded(child: _buildBody(strings, canChange)),
           ],
         ),
@@ -336,7 +339,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_hasLoadFailed && _merchants.isEmpty) {
-      return _LoadFailed(onRetry: _refresh);
+      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
     }
 
     final needle = _query.trim().toLowerCase();
@@ -412,28 +415,6 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         },
       ),
     ];
-  }
-}
-
-class _LoadFailed extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _LoadFailed({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(MerchantStrings.of(context).loadFailed),
-          TextButton(
-            onPressed: onRetry,
-            child: Text(AppLocalizations.of(context).commonTryAgain),
-          ),
-        ],
-      ),
-    );
   }
 }
 

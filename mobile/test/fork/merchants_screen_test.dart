@@ -22,6 +22,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/unsaved_edits.dart';
 
@@ -304,6 +305,7 @@ void main() {
     onPressed();
     onPressed();
     await tester.pump();
+    expect(spinnerIn<FilledButton>('Save'), findsOneWidget);
     answer.complete(_json(_merchant('zoo', 'Zoo')));
     await tester.pumpAndSettle();
 
@@ -574,6 +576,22 @@ void main() {
       expect(find.byType(MerchantsScreen), findsOneWidget);
       expect(publisher.published, isEmpty);
     });
+  });
+
+  testWidgets('shows a running deletion, and its failure after the user left', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await tester.tap(rowButton('Bakery', 'Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpAnimations(tester);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    await leaveScreen(tester);
+    answer.complete(_json({'error': 'unprocessable_entity', 'message': 'Still in use'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Still in use'), findsOneWidget);
   });
 
   testWidgets('publishes when the user left the screen during a deletion', (tester) async {

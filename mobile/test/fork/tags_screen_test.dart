@@ -20,6 +20,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
 import '../support/unsaved_edits.dart';
 
@@ -89,7 +90,7 @@ void main() {
 
   Object? cachedTagIds() => database.rows['1']?['tag_ids'];
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool settles = true}) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -120,7 +121,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    settles ? await tester.pumpAndSettle() : await pumpAnimations(tester);
   }
 
   Finder deleteButtonOf(String name) => find.descendant(
@@ -238,6 +239,7 @@ void main() {
     await tester.pump();
     // What is typed now would be lost
     expect(isLocked(), isTrue);
+    expect(spinnerIn<FilledButton>('Save'), findsOneWidget);
     answer.complete(_json(server.tags.last));
     await tester.pumpAndSettle();
 
@@ -398,6 +400,37 @@ void main() {
       expect(find.text('Name has already been taken'), findsOneWidget);
       expect(find.text('Trip'), findsOneWidget);
     });
+  });
+
+  testWidgets('says when a deletion failed after the user left', (tester) async {
+    final answer = Completer<http.Response>();
+    server.onWrite = (_) => answer.future;
+    await pumpScreen(tester);
+    await openDeletionOf(tester, 'Trip');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await pumpAnimations(tester);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    await leaveScreen(tester);
+    answer.complete(_json({'error': 'Tag is in use'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Tag is in use'), findsOneWidget);
+  });
+
+  testWidgets('shows that a kept list is being loaded again', (tester) async {
+    await pumpScreen(tester);
+    await tester.pumpWidget(const SizedBox());
+
+    final list = Completer<http.Response>();
+    cache = TagCache();
+    server.onList = () => list.future;
+    await pumpScreen(tester, settles: false);
+    expect(find.text('Trip'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    list.complete(_json(server.tags));
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('opens offline from the last loaded list with actions disabled', (tester) async {

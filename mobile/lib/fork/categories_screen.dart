@@ -8,6 +8,7 @@ import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_change_publisher.dart';
@@ -146,17 +147,23 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   /// [expected] is that for the case that its answer gets lost. From there on
   /// everything runs to its end even when the user leaves.
   ///
-  /// Completes with false when signed out, which the user has been told.
+  /// Completes with false when signed out, which the user has been told, or
+  /// when another change is still running.
   ///
   /// @throws [ForkApiException]
   Future<bool> _change(
     Future<CategoryReplacements> Function(String token) write, {
     CategoryReplacements expected = const {},
   }) async {
-    final token = await _accessToken();
-    if (token == null) return false;
+    if (_isBusy) return false;
+    setState(() => _isBusy = true);
 
-    if (mounted) setState(() => _isBusy = true);
+    final token = await _accessToken();
+    if (token == null) {
+      if (mounted) setState(() => _isBusy = false);
+      return false;
+    }
+
     try {
       final replacements = await write(token);
       unawaited(_publishChange(token, replacements));
@@ -182,11 +189,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     required CategoryReplacements expected,
   }) async {
     final strings = CategoryManagementStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final changed = await _change(write, expected: expected);
       if (changed && mounted) setState(() => _selectedIds = null);
     } on ForkApiException catch (e) {
-      if (mounted) _showMessage(strings.failure(e));
+      messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
     }
   }
 
@@ -264,6 +272,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final strings = CategoryManagementStrings.of(context);
     final canChange = !_isOffline && !_isBusy && !_isLoading;
+    final isReloading = _isLoading && _categories.isNotEmpty;
     final selectedIds = _selectedIds;
     final isSelecting = selectedIds != null;
 
@@ -300,7 +309,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               ),
         body: Column(
           children: [
-            if (_isBusy) const LinearProgressIndicator(),
+            if (_isBusy || isReloading) const LinearProgressIndicator(),
             Expanded(child: _buildBody(strings, canChange)),
           ],
         ),
@@ -334,7 +343,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_hasLoadFailed && _categories.isEmpty) {
-      return _LoadFailed(onRetry: _refresh);
+      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
     }
 
     final needle = _query.trim().toLowerCase();
@@ -377,28 +386,6 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               onEdit: canChange ? () => _openForm(category) : null,
               onDelete: canChange ? () => _delete(category) : null,
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoadFailed extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _LoadFailed({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(CategoryManagementStrings.of(context).loadFailed),
-          TextButton(
-            onPressed: onRetry,
-            child: Text(AppLocalizations.of(context).commonTryAgain),
-          ),
         ],
       ),
     );

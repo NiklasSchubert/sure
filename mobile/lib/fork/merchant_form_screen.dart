@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'managed_merchant.dart';
 import 'merchant_edit_service.dart';
@@ -189,7 +190,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _isSaving ? null : _save,
-                child: Text(AppLocalizations.of(context).commonSave),
+                child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: _isSaving),
               ),
             ],
           ),

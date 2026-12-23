@@ -14,6 +14,10 @@ abstract class FeatureStrings {
   @protected
   String text({required String en, required String de}) => _locale.languageCode == 'de' ? de : en;
 
+  String get affectedUnknown => text(
+        en: 'Could not count the affected transactions.',
+        de: 'Die betroffenen Transaktionen konnten nicht gezählt werden.',
+      );
   String get apply => text(en: 'Apply', de: 'Anwenden');
   String get signInAgain => text(
         en: 'Session expired, sign in again',

@@ -8,6 +8,7 @@ import '../models/transaction_tag.dart';
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
+import 'busy.dart';
 import 'strings/tag_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -198,12 +199,13 @@ class _TagsScreenState extends State<TagsScreen> {
   Widget build(BuildContext context) {
     final strings = TagStrings.of(context);
     final canChange = !_isOffline && !_isBusy && !_isLoading;
+    final isReloading = _isLoading && _cache.tags.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
       body: Column(
         children: [
-          if (_isBusy) const LinearProgressIndicator(),
+          if (_isBusy || isReloading) const LinearProgressIndicator(),
           Expanded(child: _buildBody(strings, canChange)),
         ],
       ),
@@ -225,7 +227,9 @@ class _TagsScreenState extends State<TagsScreen> {
     if (_isLoading && tags.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (_hasLoadFailed && tags.isEmpty) return _LoadFailed(onRetry: _refresh);
+    if (_hasLoadFailed && tags.isEmpty) {
+      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
+    }
 
     final needle = _query.trim().toLowerCase();
     final visible = tags.where((tag) => tag.name.toLowerCase().contains(needle)).toList();
@@ -266,28 +270,6 @@ class _TagsScreenState extends State<TagsScreen> {
                 onPressed: canChange ? () => _delete(tag) : null,
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoadFailed extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _LoadFailed({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(TagStrings.of(context).loadFailed),
-          TextButton(
-            onPressed: onRetry,
-            child: Text(AppLocalizations.of(context).commonTryAgain),
-          ),
         ],
       ),
     );

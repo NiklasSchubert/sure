@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
@@ -97,7 +98,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_formKey.currentState?.validate() != true) return;
+    if (_isSaving || _formKey.currentState?.validate() != true) return;
 
     final strings = CategoryManagementStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -218,7 +219,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _isSaving ? null : _save,
-                child: Text(l.commonSave),
+                child: BusyLabel(l.commonSave, isBusy: _isSaving),
               ),
             ],
           ),

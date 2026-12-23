@@ -171,33 +171,6 @@ class RecurringHint extends StatelessWidget {
   }
 }
 
-class RecurringLoadError extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const RecurringLoadError({super.key, required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 16,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: Text(AppLocalizations.of(context).commonTryAgain),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Stays below the scrolling form, so that what went wrong is always in view.
 class RecurringSaveBar extends StatelessWidget {
   final String? error;
