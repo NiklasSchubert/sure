@@ -2308,6 +2308,110 @@ RSpec.configure do |config|
               meta: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          AccountTrade: {
+            type: :object,
+            required: %w[id date name amount currency qty price fee price_currency investment_activity_label notes excluded linked security],
+            properties: {
+              id: { type: :string, format: :uuid },
+              date: { type: :string, format: :date },
+              name: { type: :string },
+              amount: { type: :string, description: 'Signed decimal string, positive when money leaves the account' },
+              currency: { type: :string, description: 'Currency of the amount' },
+              qty: { type: :string, description: 'Signed decimal string, negative for a sale, zero for dividends, interest and fees' },
+              price: { type: :string, description: 'Decimal string, per share' },
+              fee: { type: :string, description: 'Decimal string' },
+              price_currency: { type: :string, description: 'Currency of price and fee' },
+              investment_activity_label: { type: :string, nullable: true },
+              notes: { type: :string, nullable: true },
+              excluded: { type: :boolean, description: 'Whether the trade is left out of reports' },
+              linked: { type: :boolean, description: 'Whether a provider imported the trade' },
+              security: {
+                type: :object,
+                nullable: true,
+                description: 'Null when the trade is about cash',
+                required: %w[id ticker name],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  ticker: { type: :string },
+                  name: { type: :string, nullable: true }
+                }
+              }
+            }
+          },
+          AccountTradeCollection: {
+            type: :object,
+            required: %w[account securities trades pagination],
+            properties: {
+              account: {
+                type: :object,
+                required: %w[id currency can_edit can_add],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  currency: { type: :string },
+                  can_edit: { type: :boolean, description: 'Whether the user may change the trades.' },
+                  can_add: { type: :boolean, description: 'Whether the web offers a new trade.' }
+                }
+              },
+              securities: {
+                type: :array,
+                description: 'Securities the account has held, to choose from for dividends and interest.',
+                items: {
+                  type: :object,
+                  required: %w[id ticker name],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    ticker: { type: :string },
+                    name: { type: :string, nullable: true }
+                  }
+                }
+              },
+              trades: { type: :array, items: { '$ref' => '#/components/schemas/AccountTrade' } },
+              pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
+          AccountTradeUpdateRequest: {
+            type: :object,
+            required: %w[trade],
+            properties: {
+              trade: {
+                type: :object,
+                description: 'What is left out stays as it is.',
+                properties: {
+                  date: { type: :string, format: :date },
+                  notes: { type: :string, nullable: true },
+                  excluded: { type: :boolean },
+                  nature: { type: :string, enum: %w[outflow inflow], description: 'outflow for a purchase, inflow for a sale' },
+                  qty: { type: :string, description: 'Positive decimal string' },
+                  price: { type: :string, description: 'Decimal string of at least 0' },
+                  fee: { type: :string, description: 'Decimal string of at least 0' },
+                  amount: { type: :string, description: 'Without its sign, and only for a trade without a quantity. For others it follows from quantity, price and fee.' }
+                }
+              }
+            }
+          },
+          SecuritySearch: {
+            type: :object,
+            required: %w[provider_available securities],
+            properties: {
+              provider_available: { type: :boolean, description: 'False when no provider is set up. A trade then needs manual_ticker.' },
+              securities: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id ticker name exchange_name currency isin price_provider],
+                  properties: {
+                    id: { type: :string, description: 'What POST /api/v1/trades takes as ticker' },
+                    ticker: { type: :string },
+                    name: { type: :string, nullable: true },
+                    exchange_name: { type: :string, nullable: true },
+                    currency: { type: :string, nullable: true },
+                    isin: { type: :string, nullable: true },
+                    price_provider: { type: :string, nullable: true }
+                  }
+                }
+              }
+            }
+          },
           Trade: {
             type: :object,
             required: %w[id date amount currency name qty price account created_at updated_at],

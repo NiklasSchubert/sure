@@ -4205,6 +4205,210 @@ components:
             "$ref": "#/components/schemas/SyncResource"
         meta:
           "$ref": "#/components/schemas/Pagination"
+    AccountTrade:
+      type: object
+      required:
+      - id
+      - date
+      - name
+      - amount
+      - currency
+      - qty
+      - price
+      - fee
+      - price_currency
+      - investment_activity_label
+      - notes
+      - excluded
+      - linked
+      - security
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        name:
+          type: string
+        amount:
+          type: string
+          description: Signed decimal string, positive when money leaves the account
+        currency:
+          type: string
+          description: Currency of the amount
+        qty:
+          type: string
+          description: Signed decimal string, negative for a sale, zero for dividends,
+            interest and fees
+        price:
+          type: string
+          description: Decimal string, per share
+        fee:
+          type: string
+          description: Decimal string
+        price_currency:
+          type: string
+          description: Currency of price and fee
+        investment_activity_label:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        excluded:
+          type: boolean
+          description: Whether the trade is left out of reports
+        linked:
+          type: boolean
+          description: Whether a provider imported the trade
+        security:
+          type: object
+          nullable: true
+          description: Null when the trade is about cash
+          required:
+          - id
+          - ticker
+          - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            ticker:
+              type: string
+            name:
+              type: string
+              nullable: true
+    AccountTradeCollection:
+      type: object
+      required:
+      - account
+      - securities
+      - trades
+      - pagination
+      properties:
+        account:
+          type: object
+          required:
+          - id
+          - currency
+          - can_edit
+          - can_add
+          properties:
+            id:
+              type: string
+              format: uuid
+            currency:
+              type: string
+            can_edit:
+              type: boolean
+              description: Whether the user may change the trades.
+            can_add:
+              type: boolean
+              description: Whether the web offers a new trade.
+        securities:
+          type: array
+          description: Securities the account has held, to choose from for dividends
+            and interest.
+          items:
+            type: object
+            required:
+            - id
+            - ticker
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              ticker:
+                type: string
+              name:
+                type: string
+                nullable: true
+        trades:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountTrade"
+        pagination:
+          "$ref": "#/components/schemas/Pagination"
+    AccountTradeUpdateRequest:
+      type: object
+      required:
+      - trade
+      properties:
+        trade:
+          type: object
+          description: What is left out stays as it is.
+          properties:
+            date:
+              type: string
+              format: date
+            notes:
+              type: string
+              nullable: true
+            excluded:
+              type: boolean
+            nature:
+              type: string
+              enum:
+              - outflow
+              - inflow
+              description: outflow for a purchase, inflow for a sale
+            qty:
+              type: string
+              description: Positive decimal string
+            price:
+              type: string
+              description: Decimal string of at least 0
+            fee:
+              type: string
+              description: Decimal string of at least 0
+            amount:
+              type: string
+              description: Without its sign, and only for a trade without a quantity.
+                For others it follows from quantity, price and fee.
+    SecuritySearch:
+      type: object
+      required:
+      - provider_available
+      - securities
+      properties:
+        provider_available:
+          type: boolean
+          description: False when no provider is set up. A trade then needs manual_ticker.
+        securities:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - ticker
+            - name
+            - exchange_name
+            - currency
+            - isin
+            - price_provider
+            properties:
+              id:
+                type: string
+                description: What POST /api/v1/trades takes as ticker
+              ticker:
+                type: string
+              name:
+                type: string
+                nullable: true
+              exchange_name:
+                type: string
+                nullable: true
+              currency:
+                type: string
+                nullable: true
+              isin:
+                type: string
+                nullable: true
+              price_provider:
+                type: string
+                nullable: true
     Trade:
       type: object
       required:
@@ -6231,6 +6435,96 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/trades":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List an account's trades with unformatted figures
+      tags:
+      - Trades
+      security:
+      - apiKeyAuth: []
+      description: Newest first, with every decimal the server stores and what the
+        user may do.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: trades listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountTradeCollection"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/trades/{id}":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    - name: id
+      in: path
+      description: Trade ID
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Update a trade
+      tags:
+      - Trades
+      security:
+      - apiKeyAuth: []
+      description: The edits the web offers, including the fee. Works out amount,
+        name and label from side, quantity, price and fee, and recalculates the account
+        in the background.
+      parameters: []
+      responses:
+        '200':
+          description: trade updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountTrade"
+        '404':
+          description: account or trade not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid value (validation_failed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountTradeUpdateRequest"
   "/api/v1/accounts/{account_id}/valuations":
     parameters:
     - name: account_id
@@ -13184,6 +13478,35 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: security price not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/security_search":
+    get:
+      summary: Search securities at the configured providers
+      tags:
+      - Securities
+      security:
+      - apiKeyAuth: []
+      description: Asks external providers, so call it on explicit input only. Results
+        are cached for a few minutes.
+      parameters:
+      - name: q
+        in: query
+        required: true
+        description: Ticker, name or ISIN, up to 100 characters
+        schema:
+          type: string
+      responses:
+        '200':
+          description: search done
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SecuritySearch"
+        '422':
+          description: empty or too long query (validation_failed)
           content:
             application/json:
               schema:

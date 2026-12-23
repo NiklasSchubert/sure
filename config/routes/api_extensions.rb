@@ -62,7 +62,10 @@ resources :accounts, only: [] do
   resources :valuations, only: :index, controller: "account_valuations" do
     post :preview, on: :collection
   end
+  resources :trades, only: [ :index, :update ], controller: "account_trades"
 end
+
+resource :security_search, only: :show
 
 resources :insights, only: [], controller: "insight_changes" do
   post :refresh, on: :collection
