@@ -165,6 +165,8 @@ class AccountServer {
           theme: SureTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          // English texts with the German formats of the phone
+          locale: const Locale('en'),
           home: screen,
         ),
       ),

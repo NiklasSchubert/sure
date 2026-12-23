@@ -33,7 +33,7 @@ class TagStrings extends FeatureStrings {
 - Services don't pick texts. They return an outcome or throw, and the widget words it, as `transaction_recurring_section.dart` does.
 - Cancel, Save, Delete, Close and Try Again are in `AppLocalizations`. A few more shared words are in `FeatureStrings`.
 - Take German terms from the web's `config/locales/**/de.yml`, and address the user with "du".
-- German shows once `AppLocalizations` supports `de`. Until then everyone sees English.
+- Upstream's own texts are in `mobile/lib/l10n/app_de.arb`. `german_coverage_test.dart` lists what is missing there after an update from upstream; add it and run `flutter pub get`.
 
 ## More
 
