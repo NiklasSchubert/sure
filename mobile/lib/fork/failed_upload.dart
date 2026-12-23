@@ -10,6 +10,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/offline_storage_service.dart';
 import '../services/transactions_service.dart';
+import 'account_recalculation.dart';
 import 'strings/failed_upload_strings.dart';
 
 enum _FailedUploadChoice { retry, discard }
@@ -40,6 +41,7 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthProvider>();
     final transactions = context.read<TransactionsProvider>();
+    final recalculations = AccountRecalculations.maybeOf(context);
     final storage = OfflineStorageService();
     void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
 
@@ -68,6 +70,12 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
       );
       // Drops what was left out from the cached row as well
       await storage.upsertTransactionFromServer(uploaded, accountId: transaction.accountId);
+      unawaited(
+        recalculations?.recalculate(
+          accessToken: accessToken,
+          accountIds: {transaction.accountId},
+        ),
+      );
       say(strings.uploaded(leftOut));
     }
     await transactions.fetchTransactions(accessToken: accessToken);

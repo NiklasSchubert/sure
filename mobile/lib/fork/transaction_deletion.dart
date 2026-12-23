@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +8,7 @@ import '../models/offline_transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
+import 'account_recalculation.dart';
 
 /// Split parents and children can't be deleted like plain transactions: the
 /// server refuses a child, and deleting a parent cascades to its children.
@@ -62,6 +65,7 @@ Future<bool> confirmAndDeleteTransaction(
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
   final transactionsProvider = context.read<TransactionsProvider>();
+  final recalculate = _recalculationOf(context, [transaction]);
 
   final confirmed = await _confirm(
     context,
@@ -86,6 +90,7 @@ Future<bool> confirmAndDeleteTransaction(
     accessToken: token,
     transactionId: transaction.id!,
   );
+  if (deleted) recalculate(token);
   final message = deleted
       ? l.transactionsListDeletedSuccess
       : l.transactionsListSingleDeleteFailed;
@@ -103,6 +108,7 @@ Future<bool> confirmAndDeleteTransactions(
   final messenger = ScaffoldMessenger.of(context);
   final auth = context.read<AuthProvider>();
   final transactionsProvider = context.read<TransactionsProvider>();
+  final recalculate = _recalculationOf(context, transactions);
 
   final confirmed = await _confirm(
     context,
@@ -120,11 +126,26 @@ Future<bool> confirmAndDeleteTransactions(
     accessToken: token,
     transactionIds: [for (final transaction in transactions) transaction.id!],
   );
+  if (deleted) recalculate(token);
   final message = deleted
       ? l.transactionsListDeletedMulti(transactions.length)
       : l.transactionsListDeleteFailed;
   messenger.showSnackBar(SnackBar(content: Text(message)));
   return deleted;
+}
+
+/// Offline, a deletion waits for the next sync and changes no balance yet.
+void Function(String accessToken) _recalculationOf(
+  BuildContext context,
+  List<OfflineTransaction> transactions,
+) {
+  final recalculations = AccountRecalculations.maybeOf(context);
+  final splits = context.read<TransactionSplitsProvider>();
+  final accountIds = {for (final transaction in transactions) transaction.accountId};
+  return (accessToken) {
+    if (!splits.isOnline) return;
+    unawaited(recalculations?.recalculate(accessToken: accessToken, accountIds: accountIds));
+  };
 }
 
 /// Drops a transaction that was created offline and not uploaded yet.

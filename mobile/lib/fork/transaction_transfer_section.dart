@@ -11,6 +11,7 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
+import 'account_recalculation.dart';
 import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_details_section.dart';
@@ -128,6 +129,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       ),
     );
     if (choice == null || !mounted) return;
+    final recalculations = AccountRecalculations.maybeOf(context);
 
     await _finish(
       (accessToken) => switch (choice) {
@@ -136,11 +138,15 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
             transactionId: _transactionId,
             counterpartTransactionId: transactionId,
           ),
-        _InAccount(:final accountId) => _service.matchToAccount(
-            accessToken: accessToken,
-            transactionId: _transactionId,
-            targetAccountId: accountId,
-          ),
+        _InAccount(:final accountId) => _service
+            .matchToAccount(
+              accessToken: accessToken,
+              transactionId: _transactionId,
+              targetAccountId: accountId,
+            )
+            .then((_) => unawaited(
+                  recalculations?.recalculate(accessToken: accessToken, accountIds: {accountId}),
+                )),
       },
       TransferStrings.of(context).matched,
     );

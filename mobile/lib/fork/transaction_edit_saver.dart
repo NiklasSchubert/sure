@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/transaction.dart';
 import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
+import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'recurring_service.dart';
 import 'strings/transaction_edit_strings.dart';
@@ -94,6 +95,7 @@ class TransactionEditSaver {
       messenger: ScaffoldMessenger.of(context),
       publisher: TransactionEditPublisher(
         transactionsProvider: context.read<TransactionsProvider>(),
+        recalculations: AccountRecalculations.maybeOf(context),
       ),
       service: TransactionEditService(),
       isOffline: () => connectivity?.isOffline ?? false,
@@ -152,6 +154,10 @@ class TransactionEditSaver {
       return figures.hasBlockedEntries ? _refuseBlocked(figures) : _fail(strings.saveUnconfirmed);
     } on ForkApiException catch (e) {
       publisher.syncInBackground(accessToken: accessToken);
+      const figureFields = {'date', 'amount', 'nature'};
+      if (sent.keys.any(figureFields.contains)) {
+        publisher.recalculate(accessToken: accessToken, accountId: transaction.accountId);
+      }
       final isGone = e.statusCode == 404;
       return _fail(isGone ? strings.failure(e) : strings.saveUnconfirmed);
     }

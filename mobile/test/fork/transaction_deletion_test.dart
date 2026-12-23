@@ -6,10 +6,13 @@ import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/transaction_deletion.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
+import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/transaction_splits_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/transaction_splits_service.dart';
+
+import 'support/transfer_fixtures.dart' show FakeAccountsProvider;
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -75,6 +78,7 @@ void main() {
           ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
           ChangeNotifierProvider<TransactionsProvider>.value(value: transactions),
           ChangeNotifierProvider<TransactionSplitsProvider>.value(value: splits),
+          ChangeNotifierProvider<AccountsProvider>.value(value: FakeAccountsProvider([])),
         ],
         child: MaterialApp(
           locale: const Locale('en'),
@@ -98,7 +102,15 @@ void main() {
   }
 
   testWidgets('asks before looking anything up, then deletes', (tester) async {
-    await pumpAndStartDelete(tester, transaction(splitChild: false));
+    final recalculations = <String>[];
+    final toDelete = transaction(splitChild: false);
+    await http.runWithClient(
+      () => pumpAndStartDelete(tester, toDelete),
+      () => MockClient((request) async {
+        recalculations.add('${request.method} ${request.url.path}');
+        return http.Response('', 404);
+      }),
+    );
 
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(lookups, isEmpty);
@@ -106,6 +118,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
 
+    expect(recalculations, ['POST /api/v1/accounts/${toDelete.accountId}/recalculation']);
     expect(lookups, hasLength(1));
     expect(transactions.deletedIds, ['tx_1']);
     expect(deleted, isTrue);

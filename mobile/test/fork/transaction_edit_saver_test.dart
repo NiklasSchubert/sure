@@ -18,6 +18,7 @@ import 'package:sure_mobile/services/offline_storage_service.dart';
 
 import '../support/category_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
+import 'support/transfer_fixtures.dart' show RecordingRecalculations;
 
 class _FakeStorage implements OfflineStorageService {
   final rows = <String, Transaction>{};
@@ -40,12 +41,14 @@ void main() {
   late List<String> calls;
   late List<http.Request> requests;
   late TransactionFigures figures;
+  late RecordingRecalculations recalculations;
   final transaction = cachedTransaction();
 
   setUp(() {
     recordMeta(manualOrigin);
     storage = _FakeStorage();
     calls = [];
+    recalculations = RecordingRecalculations();
     requests = [];
     figures = TransactionFigures(transaction, splits: TransactionSplitsProvider());
   });
@@ -73,6 +76,7 @@ void main() {
       publisher: TransactionEditPublisher(
         transactionsProvider: FakeTransactionsProvider(calls),
         storage: storage,
+        recalculations: recalculations,
         refreshWidgets: ({required accessToken, required changedMonth}) async =>
             calls.add('widgets from ${changedMonth.year}-${changedMonth.month}'),
       ),
@@ -136,6 +140,9 @@ void main() {
     expect(storage.rows['tx']?.nature, 'income');
     expect(calls, ['widgets from 2026-10', 'reload transactions', 'sync transactions']);
     expect(categoryRevision.value, revisionBefore + 1);
+    expect(recalculations.recalculated, [
+      {transaction.accountId},
+    ]);
     expect(find.text(_strings.saved), findsOneWidget);
   });
 
@@ -147,6 +154,7 @@ void main() {
 
     expect(sentFields(requests.single), {'name': 'Baker'});
     expect(categoryRevision.value, revisionBefore);
+    expect(recalculations.recalculated, isEmpty);
     expect(calls, ['reload transactions', 'sync transactions']);
   });
 
@@ -227,6 +235,7 @@ void main() {
       expect(await save(tester, saver, edits()), isFalse);
       expect(storage.rows, isEmpty);
       expect(calls, ['sync transactions']);
+      expect(recalculations.recalculated, hasLength(1));
       expect(find.text(_strings.saveUnconfirmed), findsOneWidget);
     });
   });
