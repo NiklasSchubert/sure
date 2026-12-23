@@ -42,6 +42,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   String _nature = 'expense';
   bool _showMoreFields = false;
   bool _isSubmitting = false;
+  String? _submitError; // fork: a snackbar would be hidden behind this sheet
   models.Category? _selectedCategory;
   final _labels = ValueNotifier(const TransactionLabels());
 
@@ -125,12 +126,25 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   Future<void> _handleSubmit() async {
-    if (!_formKey.currentState!.validate()) {
+    if (_isSubmitting || !_formKey.currentState!.validate()) {
       return;
+    }
+
+    final messenger = ScaffoldMessenger.of(context);
+    final route = ModalRoute.of(context);
+    // A dismissed sheet stays mounted while it slides away
+    bool isOpen() => mounted && (route?.isCurrent ?? true);
+    void fail(String message) {
+      if (isOpen()) {
+        setState(() => _submitError = message);
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
+      }
     }
 
     setState(() {
       _isSubmitting = true;
+      _submitError = null;
     });
 
     _log.info('TransactionForm', 'Starting transaction creation...');
@@ -148,6 +162,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         context,
         listen: false,
       );
+      final connectivityService = Provider.of<ConnectivityService>(
+        context,
+        listen: false,
+      );
       final accessToken = await authProvider.getValidAccessToken();
 
       if (accessToken == null) {
@@ -155,15 +173,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
           'TransactionForm',
           'Access token is null, session expired',
         );
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l.transactionFormSessionExpired),
-              backgroundColor: Colors.red,
-            ),
-          );
-          await authProvider.logout();
-        }
+        fail(l.transactionFormSessionExpired);
+        if (mounted) await authProvider.logout();
         return;
       }
 
@@ -194,54 +205,35 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         tagNames: _labels.value.tagNames,
       );
 
-      if (mounted) {
-        if (success) {
-          _log.info(
-            'TransactionForm',
-            'Transaction created successfully (saved locally)',
-          );
+      if (success) {
+        _log.info(
+          'TransactionForm',
+          'Transaction created successfully (saved locally)',
+        );
 
-          // Check current connectivity status to show appropriate message
-          final connectivityService = Provider.of<ConnectivityService>(
-            context,
-            listen: false,
-          );
-          final isOnline = connectivityService.isOnline;
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                isOnline
-                    ? l.transactionFormCreateSuccessOnline
-                    : l.transactionFormCreateSuccessOffline,
-              ),
-              backgroundColor: Colors.green,
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              connectivityService.isOnline
+                  ? l.transactionFormCreateSuccessOnline
+                  : l.transactionFormCreateSuccessOffline,
             ),
-          );
+            backgroundColor: Colors.green,
+          ),
+        );
+        if (mounted && isOpen()) {
           Navigator.pop(context, true); // Return true to indicate success
-        } else {
-          _log.error('TransactionForm', 'Failed to create transaction');
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l.transactionFormCreateFailed),
-              backgroundColor: Colors.red,
-            ),
-          );
         }
+      } else {
+        _log.error('TransactionForm', 'Failed to create transaction');
+        fail(l.transactionFormCreateFailed);
       }
     } catch (e) {
       _log.error(
         'TransactionForm',
         'Exception during transaction creation: $e',
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l.transactionFormGenericError(e.toString())),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      fail(l.transactionFormCreateFailed);
     } finally {
       if (mounted) {
         setState(() {
@@ -527,6 +519,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         ],
 
                         const SizedBox(height: 32),
+
+                        if (_submitError case final error?) ...[
+                          Text(error, style: TextStyle(color: colorScheme.error)),
+                          const SizedBox(height: 16),
+                        ],
 
                         // Submit button
                         ElevatedButton(

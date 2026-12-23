@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -16,11 +18,13 @@ import 'package:sure_mobile/screens/transaction_form_screen.dart';
 import 'package:sure_mobile/services/connectivity_service.dart';
 
 import '../support/category_fakes.dart';
+import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
 import 'support/transfer_fixtures.dart';
 
 class _RecordingTransactions extends FakeTransactionsProvider {
   final created = <({String name, String date, String? notes})>[];
+  FutureOr<bool> Function()? answer;
 
   _RecordingTransactions() : super([]);
 
@@ -42,7 +46,7 @@ class _RecordingTransactions extends FakeTransactionsProvider {
     List<String>? tagNames,
   }) async {
     created.add((name: name, date: date, notes: notes));
-    return true;
+    return answer?.call() ?? true;
   }
 }
 
@@ -119,6 +123,47 @@ void main() {
     await save(tester);
 
     expect(transactions.created.single.date, toApiDate(picked));
+  });
+
+  group('while it is being saved', () {
+    testWidgets('a second tap does nothing, and a failure shows on the form', (tester) async {
+      final answer = Completer<bool>();
+      transactions.answer = () => answer.future;
+      await openForm(tester);
+      final submit = find.ancestor(
+        of: find.text('Transaktion erstellen'),
+        matching: find.byType(ElevatedButton),
+      );
+      final onPressed = tester.widget<ElevatedButton>(submit).onPressed!;
+      onPressed();
+      onPressed();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(transactions.created, hasLength(1));
+
+      answer.completeError(StateError('database is locked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Transaktion konnte nicht erstellt werden'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('locked'), findsNothing);
+      expect(find.text('12,50'), findsOneWidget);
+    });
+
+    testWidgets('a user who left is told when it failed', (tester) async {
+      final answer = Completer<bool>();
+      transactions.answer = () => answer.future;
+      await openForm(tester);
+      await tester.tap(find.text('Transaktion erstellen'));
+      await tester.pump();
+      await leaveScreen(tester);
+
+      answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(SnackBar, 'Transaktion konnte nicht erstellt werden'),
+        findsOneWidget,
+      );
+    });
   });
 
   test('the name is what was typed, then the merchant, then the type', () {
