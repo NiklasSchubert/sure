@@ -48,13 +48,15 @@ class TransferCandidate {
 class TransferTargetAccount {
   final String id;
   final String name;
+  final String? currency;
 
-  const TransferTargetAccount({required this.id, required this.name});
+  const TransferTargetAccount({required this.id, required this.name, this.currency});
 
   factory TransferTargetAccount.fromJson(Map<String, dynamic> json) {
     return TransferTargetAccount(
       id: json['id'].toString(),
       name: json['name']?.toString() ?? '',
+      currency: json['currency']?.toString(),
     );
   }
 }

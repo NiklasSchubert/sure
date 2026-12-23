@@ -21,6 +21,7 @@ import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_details_section.dart';
 import 'transfer_failure.dart';
+import 'transfer_match_confirmation.dart';
 import 'transfer_match_service.dart';
 import 'transfer_publisher.dart';
 import 'transfer_service.dart';
@@ -133,6 +134,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _MatchSheet(
+        transaction: widget.transaction,
         loadOptions: () async {
           final accessToken = await context.read<AuthProvider>().getValidAccessToken();
           if (accessToken == null) throw const ForkApiException(401);
@@ -312,9 +314,10 @@ class _TransferCard extends StatelessWidget {
 }
 
 class _MatchSheet extends StatefulWidget {
+  final OfflineTransaction transaction;
   final Future<TransferMatchOptions> Function() loadOptions;
 
-  const _MatchSheet({required this.loadOptions});
+  const _MatchSheet({required this.transaction, required this.loadOptions});
 
   @override
   State<_MatchSheet> createState() => _MatchSheetState();
@@ -346,7 +349,7 @@ class _MatchSheetState extends State<_MatchSheet> {
                 child: Center(child: CircularProgressIndicator()),
               );
             }
-            return _OptionList(options: options);
+            return _OptionList(transaction: widget.transaction, options: options);
           },
         ),
       ),
@@ -355,15 +358,24 @@ class _MatchSheetState extends State<_MatchSheet> {
 }
 
 class _OptionList extends StatelessWidget {
+  final OfflineTransaction transaction;
   final TransferMatchOptions options;
 
-  const _OptionList({required this.options});
+  const _OptionList({required this.transaction, required this.options});
+
+  Future<void> _choose(
+    BuildContext context,
+    _MatchChoice choice,
+    Future<bool> confirmation,
+  ) async {
+    final confirmed = await confirmation;
+    if (confirmed && context.mounted) Navigator.of(context).pop(choice);
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = TransferStrings.of(context);
     final headerStyle = Theme.of(context).textTheme.titleSmall;
-    final navigator = Navigator.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     String money(TransferCandidate candidate) => MoneyMasker.mask(
           formatMinorUnits(-candidate.amountCents, candidate.currency),
@@ -381,7 +393,11 @@ class _OptionList extends StatelessWidget {
             title: Text(candidate.name),
             subtitle: Text(_candidateDetails(candidate, strings)),
             trailing: Text(money(candidate)),
-            onTap: () => navigator.pop(_WithTransaction(candidate.transactionId)),
+            onTap: () => _choose(
+              context,
+              _WithTransaction(candidate.transactionId),
+              confirmMatch(context, transaction: transaction, candidate: candidate),
+            ),
           ),
         if (options.accounts.isNotEmpty)
           ListTile(title: Text(strings.bookOtherSideIn, style: headerStyle)),
@@ -389,7 +405,11 @@ class _OptionList extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.account_balance_outlined),
             title: Text(account.name),
-            onTap: () => navigator.pop(_InAccount(account.id)),
+            onTap: () => _choose(
+              context,
+              _InAccount(account.id),
+              confirmBooking(context, transaction: transaction, account: account),
+            ),
           ),
       ],
     );

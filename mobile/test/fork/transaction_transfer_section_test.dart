@@ -8,11 +8,15 @@ import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transaction_transfer_section.dart';
 import 'package:sure_mobile/fork/transfer_match_service.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
+import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+
+import 'support/transfer_fixtures.dart' show FakeAccountsProvider, account;
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -73,6 +77,7 @@ const _options = {
   'accounts': [
     {'id': 'savings', 'name': 'Savings', 'account_type': 'depository', 'currency': 'USD'},
     {'id': 'loan', 'name': 'Car loan', 'account_type': 'loan', 'currency': 'USD'},
+    {'id': 'franc', 'name': 'Swiss', 'account_type': 'depository', 'currency': 'CHF'},
   ],
 };
 
@@ -98,6 +103,7 @@ void main() {
     required Map<String, dynamic> recorded,
     required http.Response Function(http.Request request) respond,
     bool hideAmounts = false,
+    OfflineTransaction? shown,
   }) async {
     TransactionMetaStore.instance.record(recorded);
     requests = [];
@@ -115,13 +121,18 @@ void main() {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
           ChangeNotifierProvider<TransactionsProvider>.value(value: transactions),
+          ChangeNotifierProvider<AccountsProvider>.value(
+            value: FakeAccountsProvider([account('checking')]),
+          ),
           ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: hideAmounts)),
         ],
         child: MaterialApp(
           theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: TransactionTransferSection(
-              transaction: transaction,
+              transaction: shown ?? transaction,
               service: service,
               onTransferChanged: () => changedCount++,
             ),
@@ -130,6 +141,25 @@ void main() {
       ),
     );
   }
+
+  Future<void> choose(WidgetTester tester, String option) async {
+    await tester.tap(find.text('Match transfer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(option));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inDialog(String text) =>
+      find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+
+  Future<void> confirm(WidgetTester tester, String action) async {
+    await tester.tap(inDialog(action));
+    await tester.pumpAndSettle();
+  }
+
+  http.Response offerThenRefuse(http.Request request) => request.method == 'GET'
+      ? http.Response(jsonEncode(_options), 200)
+      : http.Response('{}', 500);
 
   String describe(http.Request request) => '${request.method} ${request.url.path}';
 
@@ -173,6 +203,14 @@ void main() {
 
     await tester.tap(find.text('From checking'));
     await tester.pumpAndSettle();
+    expect(requests.map(describe), ['GET /api/v1/transactions/tx-1/transfer_match']);
+    expect(inDialog('From: Account checking'), findsOneWidget);
+    expect(inDialog('To savings · Nov 15, 2026'), findsOneWidget);
+    expect(inDialog(r'-$250.00'), findsOneWidget);
+    expect(inDialog('To: Savings'), findsOneWidget);
+    expect(inDialog('From checking · Nov 14, 2026'), findsOneWidget);
+    expect(inDialog(r'$250.00'), findsOneWidget);
+    await confirm(tester, 'Match transfer');
 
     expect(requests.map(describe), [
       'GET /api/v1/transactions/tx-1/transfer_match',
@@ -198,6 +236,62 @@ void main() {
 
     expect(find.text('From checking'), findsOneWidget);
     expect(find.textContaining('250'), findsNothing);
+
+    await tester.tap(find.text('Car loan'));
+    await tester.pumpAndSettle();
+    expect(inDialog(r'-$••••'), findsOneWidget);
+    expect(find.textContaining('250'), findsNothing);
+  });
+
+  for (final option in ['From checking', 'Car loan']) {
+    testWidgets('cancelling $option books nothing and goes back to the options', (tester) async {
+      await pumpSection(tester, recorded: _transactionJson(), respond: offerThenRefuse);
+      await choose(tester, option);
+      await confirm(tester, 'Cancel');
+
+      expect(requests.map(describe), ['GET /api/v1/transactions/tx-1/transfer_match']);
+      expect(find.text(option), findsOneWidget);
+      expect(changedCount, 0);
+    });
+  }
+
+  testWidgets('says how an account in another currency is booked', (tester) async {
+    await pumpSection(tester, recorded: _transactionJson(), respond: offerThenRefuse);
+    await choose(tester, 'Swiss');
+
+    expect(inDialog(r'$250.00'), findsOneWidget);
+    expect(
+      inDialog('It is booked in USD and converted to CHF for the balance.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('money that came in is booked as leaving the other account', (tester) async {
+    final income = OfflineTransaction(
+      id: 'tx-1',
+      localId: 'local-tx-1',
+      accountId: 'checking',
+      name: 'Refill',
+      date: '2026-11-15',
+      amount: r'-$250.00',
+      amountDecimal: '-250.0',
+      currency: 'USD',
+      nature: 'income',
+      syncStatus: SyncStatus.synced,
+    );
+    await pumpSection(
+      tester,
+      recorded: _transactionJson(),
+      respond: offerThenRefuse,
+      shown: income,
+    );
+    await choose(tester, 'Car loan');
+
+    expect(inDialog('From: Car loan'), findsOneWidget);
+    expect(inDialog('Transfer to Account checking · Nov 15, 2026'), findsOneWidget);
+    expect(inDialog(r'-$250.00'), findsOneWidget);
+    expect(inDialog('To: Account checking'), findsOneWidget);
+    expect(inDialog(r'$250.00'), findsOneWidget);
   });
 
   testWidgets('books the other side in a picked account', (tester) async {
@@ -209,10 +303,16 @@ void main() {
           : http.Response(jsonEncode(_transactionJson(kind: 'loan_payment')), 201),
     );
 
-    await tester.tap(find.text('Match transfer'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Car loan'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'Car loan');
+    expect(requests.map(describe), ['GET /api/v1/transactions/tx-1/transfer_match']);
+    expect(inDialog('From: Account checking'), findsOneWidget);
+    expect(inDialog(r'-$250.00'), findsOneWidget);
+    expect(inDialog('To: Car loan'), findsOneWidget);
+    expect(inDialog('Transfer to Car loan · Nov 15, 2026'), findsOneWidget);
+    expect(inDialog(r'$250.00'), findsOneWidget);
+    expect(find.textContaining('creates a new transaction in Car loan'), findsOneWidget);
+    expect(find.textContaining('converted'), findsNothing);
+    await confirm(tester, 'Book');
 
     expect(jsonDecode(requests.last.body), {
       'transfer_match': {'target_account_id': 'loan'},
@@ -232,10 +332,8 @@ void main() {
             ),
     );
 
-    await tester.tap(find.text('Match transfer'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('From checking'));
-    await tester.pumpAndSettle();
+    await choose(tester, 'From checking');
+    await confirm(tester, 'Match transfer');
 
     expect(find.text('Already part of a transfer'), findsOneWidget);
     expect(changedCount, 0);

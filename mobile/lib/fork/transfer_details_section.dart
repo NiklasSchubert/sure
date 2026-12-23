@@ -1,23 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
-import '../providers/privacy_provider.dart';
 import '../services/connectivity_service.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
-import '../utils/money_masker.dart';
-import '../widgets/money_text.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
-import 'device_locale.dart';
 import 'minor_units.dart';
 import 'recurring_service.dart';
 import 'strings/tag_strings.dart';
@@ -26,6 +21,7 @@ import 'transfer_edit_sheet.dart';
 import 'transfer_failure.dart';
 import 'transfer_publisher.dart';
 import 'transfer_service.dart';
+import 'transfer_side_tile.dart';
 import 'unsaved_edits_guard.dart';
 
 /// Both sides of the confirmed transfer a transaction belongs to, with what
@@ -413,18 +409,12 @@ class _TransferSideTile extends StatelessWidget {
       return _LabelledText(label: label, text: TransferStrings.of(context).hiddenSide);
     }
 
-    final date = DateTime.tryParse(shown.date);
-    final shownDate = date == null ? shown.date : DateFormat.yMMMd(deviceLocale).format(date);
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final amount = formatMinorUnits(-shown.amountCents, shown.currency);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text('$label: ${shown.accountName}'),
-      subtitle: Text('${shown.name} · $shownDate'),
-      trailing: Text(
-        MoneyMasker.mask(amount, hidden: hideAmounts),
-        style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
-      ),
+    return TransferSideTile(
+      label: label,
+      accountName: shown.accountName,
+      name: shown.name,
+      isoDate: shown.date,
+      amount: formatMinorUnits(-shown.amountCents, shown.currency),
     );
   }
 }

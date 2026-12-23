@@ -35,6 +35,26 @@ class TransferStrings extends FeatureStrings {
       );
   String get rejectedBefore => text(en: 'rejected before', de: 'schon einmal abgelehnt');
 
+  String get matchQuestion => text(
+        en: 'Match these as a transfer?',
+        de: 'Als Überweisung zuordnen?',
+      );
+  String get matchExplanation => text(
+        en: 'Both transactions stay and are linked as one transfer.',
+        de: 'Beide Transaktionen bleiben erhalten und werden zu einer Überweisung verknüpft.',
+      );
+  String get bookQuestion => text(en: 'Book the other side?', de: 'Gegenseite buchen?');
+  String get book => text(en: 'Book', de: 'Buchen');
+  String bookExplanation(String accountName) => text(
+        en: 'This creates a new transaction in $accountName, changes the balance there and links both as one transfer.',
+        de: 'Damit entsteht eine neue Transaktion auf $accountName. Der Kontostand dort ändert sich, und beide werden zu einer Überweisung verknüpft.',
+      );
+  String bookedInCurrency(String currency, String accountCurrency) => text(
+        en: 'It is booked in $currency and converted to $accountCurrency for the balance.',
+        de: 'Sie wird in $currency gebucht und für den Kontostand in $accountCurrency umgerechnet.',
+      );
+  String get thisAccount => text(en: 'this account', de: 'dieses Konto');
+
   String get matched => text(en: 'Matched as transfer', de: 'Als Überweisung zugeordnet');
   String get confirmed => text(en: 'Transfer confirmed', de: 'Überweisung bestätigt');
   String get rejected => text(en: 'Match rejected', de: 'Zuordnung abgelehnt');
