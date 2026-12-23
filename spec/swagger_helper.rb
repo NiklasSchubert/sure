@@ -1525,6 +1525,105 @@ RSpec.configure do |config|
               }
             }
           },
+          CategorizationGroup: {
+            type: :object,
+            required: %w[name grouping_key transaction_type transactions_count totals transactions],
+            properties: {
+              name: { type: :string },
+              grouping_key: { type: :string, description: 'The text a rule for this group looks for in transaction names.' },
+              transaction_type: { type: :string, enum: %w[income expense] },
+              transactions_count: { type: :integer, description: 'All transactions of the group, also those left out of transactions.' },
+              totals: {
+                type: :array,
+                description: 'Total of the whole group per currency.',
+                items: {
+                  type: :object,
+                  required: %w[currency amount amount_cents],
+                  properties: {
+                    currency: { type: :string },
+                    amount: { type: :string },
+                    amount_cents: { type: :integer, description: 'Unsigned amount in currency minor units' }
+                  }
+                }
+              },
+              transactions: {
+                type: :array,
+                description: 'Newest first, at most 100.',
+                items: { '$ref' => '#/components/schemas/TransferTransactionSide' }
+              }
+            }
+          },
+          CategorizationGroups: {
+            type: :object,
+            required: %w[uncategorized_count recent_category_ids can_create_rules has_more groups],
+            properties: {
+              uncategorized_count: { type: :integer, description: 'Uncategorized transactions in all groups.' },
+              recent_category_ids: {
+                type: :array,
+                description: 'Categories the family picked last, latest first.',
+                items: { type: :string, format: :uuid }
+              },
+              can_create_rules: { type: :boolean, description: 'False for guests.' },
+              has_more: { type: :boolean, description: 'Whether there are groups after these.' },
+              groups: { type: :array, items: { '$ref' => '#/components/schemas/CategorizationGroup' } }
+            }
+          },
+          CategorizationRequest: {
+            type: :object,
+            required: %w[categorization],
+            properties: {
+              categorization: {
+                type: :object,
+                required: %w[category_id transaction_ids],
+                properties: {
+                  category_id: { type: :string, format: :uuid },
+                  transaction_ids: { type: :array, minItems: 1, maxItems: 100, items: { type: :string, format: :uuid } },
+                  create_rule: { type: :boolean, description: 'Also create a rule that gives the category to transactions of this type whose name contains grouping_key. Not for guests.' },
+                  grouping_key: { type: :string, description: 'Required with create_rule.' },
+                  transaction_type: { type: :string, enum: %w[income expense], description: 'Required with create_rule.' }
+                }
+              }
+            }
+          },
+          Categorization: {
+            type: :object,
+            required: %w[categorized_transaction_ids skipped_transaction_ids uncategorized_count rule rule_failed undo_token],
+            properties: {
+              categorized_transaction_ids: { type: :array, items: { type: :string, format: :uuid } },
+              skipped_transaction_ids: {
+                type: :array,
+                description: 'Transactions left alone, because they are gone, got a category meanwhile or may not be changed by the user.',
+                items: { type: :string, format: :uuid }
+              },
+              uncategorized_count: { type: :integer },
+              rule: {
+                type: :object,
+                nullable: true,
+                required: %w[id name],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  name: { type: :string }
+                }
+              },
+              rule_failed: { type: :boolean, description: 'Whether the transactions were categorized, but the requested rule could not be created.' },
+              undo_token: { type: :string, nullable: true, description: 'Takes the categorization back within an hour. Null when nothing was categorized.' }
+            }
+          },
+          CategorizationUndo: {
+            type: :object,
+            required: %w[restored_transaction_ids skipped_transaction_ids rule_kept rule_had_run uncategorized_count],
+            properties: {
+              restored_transaction_ids: { type: :array, items: { type: :string, format: :uuid } },
+              skipped_transaction_ids: {
+                type: :array,
+                description: 'Transactions left alone, because their category changed again or the user may no longer change them.',
+                items: { type: :string, format: :uuid }
+              },
+              rule_kept: { type: :boolean, description: 'Whether the rule created with it stays, because it was edited since.' },
+              rule_had_run: { type: :boolean, description: 'Whether that rule has run already. Other transactions it categorized keep the category.' },
+              uncategorized_count: { type: :integer }
+            }
+          },
           PendingDuplicate: {
             type: :object,
             required: %w[transaction in_transfer can_merge can_dismiss suggestion candidates pagination],

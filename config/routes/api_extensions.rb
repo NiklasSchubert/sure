@@ -49,6 +49,11 @@ resources :merchants, only: [ :index, :create, :update, :destroy ], controller: 
   post :merge, on: :collection
 end
 
+resource :transaction_categorization, path: "transactions/categorize", only: [ :show, :create ] do
+  get :matches
+  post :undo
+end
+
 resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]

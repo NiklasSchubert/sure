@@ -25,6 +25,28 @@ class Transaction::QuickCategorizer
     count
   end
 
+  # Leaves transactions alone that got a category since they were listed.
+  #
+  # @return [Array<Hash>] what Transaction::CategorizationUndo needs to take it
+  #   back, one per categorized transaction
+  def categorize_uncategorized!(transaction_ids, category)
+    snapshots = {}
+    changed_ids = []
+
+    Entry.transaction do
+      wanted = assignable_entries.uncategorized_transactions.where(entryable_id: transaction_ids)
+      Entry.lock_for_bulk_update!(wanted.pluck(:id))
+      # Read under the locks, as another request may have been faster
+      still_uncategorized = wanted.includes(:entryable).to_a
+
+      snapshots = still_uncategorized.to_h { |entry| [ entry.entryable_id, Transaction::CategorizationUndo.snapshot(entry) ] }
+      update_category!(still_uncategorized.map(&:id), category) { |entry| changed_ids << entry.entryable_id }
+    end
+
+    Rule.apply_immediately_later(family, changed_ids)
+    snapshots.values_at(*changed_ids)
+  end
+
   private
     attr_reader :family, :entries
 
