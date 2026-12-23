@@ -180,7 +180,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       } else {
         showMessage(isUnreadable ? strings.unreadable : strings.failure(e));
       }
-      if (mounted) await _load(token);
+      if (mounted && !e.wasNeverSent) await _load(token);
     } finally {
       if (mounted) setState(() => _upload = null);
     }
@@ -198,7 +198,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
       showMessage(isUncertain ? strings.noAnswer : strings.failure(e));
-      if (mounted) unawaited(_load(token!));
+      if (mounted && !e.wasNeverSent) unawaited(_load(token!));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

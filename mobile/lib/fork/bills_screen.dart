@@ -202,6 +202,7 @@ class _BillsScreenState extends State<BillsScreen> {
     ValueChanged<String>? onRefused,
   }) {
     if (BillsUnavailable.from(error) != null) return;
+    if (error.isUnsentWrite) return (onRefused ?? _showError)(BillsStrings.of(context).neverSent);
 
     final isServerFault = (error.statusCode ?? 0) >= 500;
     final reason = isServerFault ? null : error.message;
@@ -279,6 +280,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
   static String _reasonAfterLeaving(ForkApiException error, BillsStrings strings) {
     if (error.mayHaveSucceeded) return strings.outcomeUnknown;
+    if (error.isUnsentWrite) return strings.neverSent;
     if (error.isUnauthorized) return strings.signInAgain;
     return strings.paymentRefusal(error.errorCode) ?? error.message ?? strings.actionFailed;
   }
@@ -305,7 +307,8 @@ class _BillsScreenState extends State<BillsScreen> {
       return _showError(showsOutcome ? strings.answerLost : strings.outcomeUnknown);
     }
 
-    if (isUndo && !error.isUnauthorized) _failedUndo = null;
+    final canUndoAgain = error.isUnauthorized || error.wasNeverSent;
+    if (isUndo && !canUndoAgain) _failedUndo = null;
     if (BillsUnavailable.from(error) == BillsUnavailable.unsupportedByServer) {
       return (onRefused ?? _showError)(strings.actionUnsupported);
     }
@@ -320,7 +323,8 @@ class _BillsScreenState extends State<BillsScreen> {
       return;
     }
 
-    _noteFailure(error);
+    // The list is as current as before
+    if (!error.wasNeverSent) _noteFailure(error);
     _tellFailure(error, strings.actionFailed, onRefused: onRefused);
   }
 

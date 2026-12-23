@@ -15,9 +15,13 @@ import 'package:sure_mobile/services/preferences_service.dart';
 import '../support/budget_fixtures.dart';
 import '../support/feedback.dart';
 import 'support/budget_screen_harness.dart';
+import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late List<http.Request> loads;
   late List<http.Request> moves;
 
@@ -226,6 +230,16 @@ void main() {
       expect(loads.map((r) => r.url.path), contains('/api/v1/budgets/budget_oct'));
     });
   }
+
+  testWidgets('the sheet keeps the entries while the server is off', (tester) async {
+    await openFrom(tester, 'bc_transport', answer: () async => throw refused);
+    await choose(tester, 'target', 'Gifts');
+    await submit(tester, '50');
+
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '50'), findsOneWidget);
+    expect(loads, isEmpty);
+  });
 
   final serverMessage = jsonEncode({'error': 'parent_child', 'message': 'Not between those two'});
   for (final (name, answer, message) in [

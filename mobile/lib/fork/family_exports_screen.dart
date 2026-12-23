@@ -114,7 +114,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
       showMessage(isUncertain ? strings.noAnswer : strings.failure(e));
-      if (mounted) unawaited(_load(token!));
+      if (mounted && !e.wasNeverSent) unawaited(_load(token!));
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }

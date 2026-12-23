@@ -99,6 +99,7 @@ class TransactionEditStrings extends FeatureStrings {
       );
 
   String failure(ForkApiException error) {
+    if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.statusCode == 404) return _notFound;
     if (error.errorCode == 'forbidden') return _notAllowed;

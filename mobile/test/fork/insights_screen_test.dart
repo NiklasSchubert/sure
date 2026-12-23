@@ -25,6 +25,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/feedback.dart';
 import '../support/insight_fixtures.dart';
+import '../support/refused_connection.dart';
 
 /// Keeps insights like the server does, and records what was asked of it.
 class _Server {
@@ -70,6 +71,9 @@ http.Response json(Object body, [int status = 200]) => http.Response(
     );
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   const strings = InsightStrings(Locale('en'));
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -242,6 +246,36 @@ void main() {
     await acknowledgeFirst(tester);
     await tester.tap(find.text(strings.checkForNew));
     expect(server.writes, ['acknowledge']);
+  });
+
+  testWidgets('while the server is off, changes can be tried again', (tester) async {
+    final server = _Server([insightJson('a')]);
+    await pumpScreen(tester, server);
+    server
+      ..isRefusing = true
+      ..override = (_) => throw refused;
+    await acknowledgeFirst(tester);
+    expect(find.text(strings.neverSent), findsOneWidget);
+    expect(find.text(strings.offline), findsNothing);
+
+    server
+      ..isRefusing = false
+      ..override = null;
+    await acknowledgeFirst(tester);
+    expect(find.text(strings.acknowledged), findsOneWidget);
+
+    server
+      ..isRefusing = true
+      ..override = (_) => throw refused;
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.neverSent), findsOneWidget);
+    server
+      ..isRefusing = false
+      ..override = null;
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Insight a'), findsOneWidget);
   });
 
   testWidgets('a failed undo stays on offer', (tester) async {

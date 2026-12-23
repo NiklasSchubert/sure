@@ -19,6 +19,7 @@ String pendingDuplicateFailure(
   required String fallback,
 }) {
   final status = error.statusCode;
+  if (error.isUnsentWrite) return strings.neverSent;
   if (status == null) return strings.offline;
   if (error.isUnauthorized) return strings.signInAgain;
   if (PendingDuplicateService.isUnsupported(error)) return strings.unsupported;

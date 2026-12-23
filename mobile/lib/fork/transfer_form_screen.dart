@@ -359,13 +359,17 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
       // Nothing was booked this time, which says nothing about the time before
       const undecided = {401, 429};
       final isRefused =
-          !e.mayHaveSucceeded && !undecided.contains(e.statusCode);
+          !e.wasNeverSent && !e.mayHaveSucceeded && !undecided.contains(e.statusCode);
       final isUndecided = !isRefused && unanswered != null;
       if (!isUndecided) await _store.clear();
       if (e.errorCode == TransferService.rateUnavailable && mounted) {
         setState(() => _rate = const _MissingRate());
       }
-      _stopSaving(error: _failure(e, strings), unanswered: isUndecided ? unanswered : null);
+      final mayExist = isUndecided && e.wasNeverSent;
+      _stopSaving(
+        error: mayExist ? strings.maybeCreated : _failure(e, strings),
+        unanswered: isUndecided ? unanswered : null,
+      );
     } on UnconfirmedWriteException {
       _stopSaving(error: strings.maybeCreated, unanswered: fields);
       if (!mounted) messenger.showSnackBar(SnackBar(content: Text(strings.leaveUnconfirmed)));

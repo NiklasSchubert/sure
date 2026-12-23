@@ -118,7 +118,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
       showMessage(isUncertain ? strings.publishUncertain : strings.failure(e));
-      if (mounted && !isUncertain) unawaited(_load());
+      if (mounted && !isUncertain && !e.wasNeverSent) unawaited(_load());
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -146,7 +146,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       // Gone already, as after an earlier try whose answer got lost
       if (e.errorCode == 'record_not_found') return _leave();
       showMessage(e.mayHaveSucceeded ? strings.noAnswer : strings.failure(e));
-      if (mounted) unawaited(_load());
+      if (mounted && !e.wasNeverSent) unawaited(_load());
     } finally {
       if (mounted) setState(() => _isBusy = _isDiscarding = false);
     }

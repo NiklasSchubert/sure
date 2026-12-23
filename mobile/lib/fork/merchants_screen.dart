@@ -157,7 +157,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       if (mounted) setState(() => _isBusy = false);
       if (e.mayHaveSucceeded) _publisher.expect(expected);
       // A refusal can also mean that the list is outdated
-      if (!e.isUnauthorized) unawaited(_load(token));
+      if (!e.isUnauthorized && !e.wasNeverSent) unawaited(_load(token));
       rethrow;
     }
   }

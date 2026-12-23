@@ -145,6 +145,7 @@ class QuickCategorizeStrings extends FeatureStrings {
       );
 
   String failure(ForkApiException error, {required String fallback}) {
+    if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return offline;
     if (error.statusCode == 404) return unsupported;

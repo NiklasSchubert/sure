@@ -111,6 +111,7 @@ Future<String?> _save(
 }
 
 String _refusal(ForkApiException error, BudgetStrings strings) {
+  if (error.isUnsentWrite) return strings.neverSent;
   if (error.isUnauthorized) return strings.signInAgain;
   // The server answers a budget shared read-only as not found, like the web
   if (error.statusCode == 404) return strings.notEditable;

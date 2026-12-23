@@ -147,10 +147,14 @@ class _RecurringScreenState extends State<RecurringScreen> {
       if (token == null) return;
       await action(token);
     } on ForkApiException catch (e) {
-      final reason = e.isUnauthorized ? strings.signInAgain : strings.actionFailed;
+      final reason = switch (e) {
+        _ when e.isUnsentWrite => strings.neverSent,
+        _ when e.isUnauthorized => strings.signInAgain,
+        _ => strings.actionFailed,
+      };
       messenger.showSnackBar(SnackBar(content: Text(reason)));
       // The change may have been made although its answer got lost
-      if (mounted && !e.isUnauthorized) await _refresh();
+      if (mounted && !e.isUnauthorized && !e.wasNeverSent) await _refresh();
     } finally {
       if (mounted) {
         setState(() {

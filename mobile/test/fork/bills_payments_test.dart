@@ -19,6 +19,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/bills_fixtures.dart';
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
 
 http.Response json(Object body, [int status = 200]) => http.Response(
@@ -71,6 +72,9 @@ class _Server {
 }
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   const strings = BillsStrings(Locale('en'));
   late List<String> published;
 
@@ -596,6 +600,31 @@ void main() {
     });
   });
 
+  testWidgets('while the server is off, a change and its undo can be tried again', (tester) async {
+    var isOff = true;
+    final server = _Server(bills: [openBill]);
+    server.onChange = (request) {
+      if (isOff) throw refused;
+      final isSkip = request.url.path.endsWith('skip');
+      return json(isSkip ? billJson('b1', state: 'skipped', payments: []) : openBill);
+    };
+    await pumpScreen(tester, server);
+    await tap(tester, 'Electricity');
+    await tap(tester, strings.skip);
+    expect(find.text(strings.neverSent), findsOneWidget);
+
+    isOff = false;
+    await tap(tester, 'Electricity');
+    await tap(tester, strings.skip);
+    isOff = true;
+    await tap(tester, 'Undo');
+    expect(find.text(strings.neverSent), findsOneWidget);
+
+    isOff = false;
+    await tap(tester, 'Undo');
+    expect(find.text(strings.reopened), findsOneWidget);
+  });
+
   group('a lost answer', () {
     Future<_Server> confirmWithoutAnswer(WidgetTester tester, {required bool canReload}) async {
       final server = _Server(bills: [billJson('b1', payments: [suggestedPayment])]);
@@ -780,6 +809,29 @@ void main() {
         expect(server.changes, hasLength(2));
         expect(input, findsNothing);
         expect(find.byType(SnackBar), findsOneWidget);
+      });
+
+      testWidgets('the sheet "$action" stays open while the server is off', (tester) async {
+        var isOff = true;
+        final server = _Server(bills: [openBill]);
+        server.onChange = (_) => isOff ? throw refused : json(openBill);
+        await pumpScreen(tester, server);
+        await tap(tester, 'Electricity');
+        await tap(tester, action);
+        final input = find.widgetWithText(TextField, field);
+        await tester.enterText(input, typed);
+        await tester.tap(find.widgetWithText(FilledButton, button));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.neverSent), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.descendant(of: input, matching: find.text(typed)), findsOneWidget);
+
+        isOff = false;
+        await tester.tap(find.widgetWithText(FilledButton, button));
+        await tester.pumpAndSettle();
+        expect(server.changes, hasLength(2));
+        expect(input, findsNothing);
+        expect(find.text(strings.offline), findsNothing);
       });
 
       testWidgets('the sheet "$action" closes when the outcome is unknown', (tester) async {

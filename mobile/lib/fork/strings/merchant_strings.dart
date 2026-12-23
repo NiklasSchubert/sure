@@ -107,6 +107,7 @@ class MerchantStrings extends FeatureStrings {
       );
 
   String failure(ForkApiException error) {
+    if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return _noConnection;
     if (error.errorCode == 'not_found') return _notFound;

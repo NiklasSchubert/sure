@@ -9,6 +9,8 @@ import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/models/account.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
 
+import '../support/refused_connection.dart';
+
 class _Accounts extends ChangeNotifier implements AccountsProvider {
   final fetches = <bool>[];
   bool loading = false;
@@ -41,9 +43,25 @@ class _Accounts extends ChangeNotifier implements AccountsProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Unreachable extends RecalculationService {
+  final ForkApiException failure;
+
+  _Unreachable(this.failure);
+
+  @override
+  Future<RecalculationJob> fetchLatest({
+    required String accessToken,
+    required String accountId,
+  }) =>
+      Future.error(failure);
+}
+
 typedef _Job = ({String? id, String? status});
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late _Accounts accounts;
   late List<String> requests;
   late List<_Job?> answers;
@@ -302,6 +320,40 @@ void main() {
     );
     expect(recalculations.stateOf('a'), isNull);
     expect(requests, ['GET']);
+  });
+
+  for (final failure in [
+    const ForkApiException(null),
+    const ForkApiException.neverSent(isWrite: false),
+  ]) {
+    test('a change that waits for an answer was never sent: ${failure.wasNeverSent}', () async {
+      recalculations = AccountRecalculations(
+        accounts: accounts,
+        signedInUser: () => user,
+        service: _Unreachable(failure),
+      );
+      await expectLater(
+        write(() => fail('sent')),
+        throwsA(isA<ForkApiException>().having((e) => e.isUnsentWrite, 'isUnsentWrite', isTrue)),
+      );
+    });
+  }
+
+  test('goes on asking about a saved change while the server is off', () async {
+    answers = [oldDone, newWaiting, newDone];
+    var asked = 0;
+    recalculations = AccountRecalculations(
+      accounts: accounts,
+      signedInUser: () => user,
+      service: RecalculationService(
+        client: MockClient((request) async => ++asked == 2 ? throw refused : answer(request)),
+      ),
+      pause: (_) async {},
+    );
+    await write();
+    await settle();
+    expect(asked, greaterThan(2));
+    expect(recalculations.stateOf('a'), isNull);
   });
 
   test('a lost answer is told, and the old job proves nothing', () async {

@@ -5,6 +5,7 @@ extension BudgetChangeOutcome on ForkApiException {
   /// Without a clear refusal the server may have made the change, for example
   /// when only its answer got lost.
   bool get mayHaveChangedBudget {
+    if (wasNeverSent) return false;
     final status = statusCode;
     final isRefusal = status != null && status >= 400 && status < 500;
     return !isRefusal;
@@ -19,6 +20,7 @@ String budgetFailureMessage(
   required String unsupported,
   required String fallback,
 }) {
+  if (error.isUnsentWrite) return strings.neverSent;
   if (error.mayHaveChangedBudget) return strings.noClearAnswer;
   if (error.isUnauthorized) return strings.signInAgain;
   if (error.statusCode == 404) {

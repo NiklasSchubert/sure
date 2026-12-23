@@ -16,9 +16,13 @@ import 'package:sure_mobile/services/preferences_service.dart';
 
 import '../support/budget_fixtures.dart';
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 import 'support/budget_screen_harness.dart';
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late List<http.Request> loads;
   late List<http.Request> switches;
   late List<http.Request> edits;
@@ -267,6 +271,14 @@ void main() {
       ]);
     });
   }
+
+  testWidgets('switches back while the server is off', (tester) async {
+    await openFrom(tester, 'bc_transport', answer: () async => throw refused);
+    await tester.tap(rollover);
+    await tester.pumpAndSettle();
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(loads, isEmpty);
+  });
 
   for (final (name, status, body, message) in [
     ('a refusal', 422, '{"error":"uncategorized","message":"Not this one"}', 'Not this one'),

@@ -16,6 +16,8 @@ import 'package:sure_mobile/providers/categories_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/refused_connection.dart';
+
 class _FakeAccountsProvider extends AccountsProvider {
   @override
   String? get familyCurrency => 'EUR';
@@ -53,6 +55,9 @@ const _bill = <String, dynamic>{
 };
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   http.Response json(Object body, [int status = 200]) => http.Response(
@@ -430,6 +435,37 @@ void main() {
       });
     }
 
+  });
+
+  testWidgets('stays with the entries while the server is off', (tester) async {
+    final requests = <String>[];
+    await openForm(tester, MockClient((request) async {
+      requests.add(request.method);
+      throw refused;
+    }));
+    await tester.enterText(field('Name'), 'Rent');
+    await tester.enterText(field('Amount'), '950');
+    await save(tester);
+    await save(tester);
+
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(find.text('Rent'), findsOneWidget);
+    expect(maybeSavedCount, 0);
+    expect(requests, ['POST', 'POST']);
+  });
+
+  testWidgets('an earlier create may be saved although the server is off now', (tester) async {
+    var isOff = false;
+    await openForm(tester, MockClient((_) async {
+      throw isOff ? refused : http.ClientException('lost');
+    }));
+    await tester.enterText(field('Name'), 'Rent');
+    await tester.enterText(field('Amount'), '950');
+    await save(tester);
+    isOff = true;
+    await save(tester);
+
+    expect(find.textContaining('Your entries may have been saved'), findsOneWidget);
   });
 
   group('a lost answer', () {

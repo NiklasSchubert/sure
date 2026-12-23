@@ -19,6 +19,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 
 class _RecordingPublisher implements QuickCategorizePublisher {
   final List<(Set<String>, String?)> published = [];
@@ -176,6 +177,9 @@ class _Server {
 }
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late _Server server;
   late _RecordingPublisher publisher;
   late CategoryCache categoryCache;
@@ -628,6 +632,16 @@ void main() {
     await tapText(tester, 'Try Again');
     expect(find.text('Your last change may have been saved'), findsNothing);
     expect(groupTitle('Netflix'), findsOneWidget);
+  });
+
+  testWidgets('keeps the group while the server is off', (tester) async {
+    await pumpScreen(tester);
+    server.before = (_) => throw refused;
+    await assignFun(tester);
+
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(groupTitle('Netflix'), findsOneWidget);
+    expect(publisher.unknownCount, 0);
   });
 
   testWidgets('keeps the group when the server refuses', (tester) async {

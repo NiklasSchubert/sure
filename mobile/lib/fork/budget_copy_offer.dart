@@ -95,7 +95,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
     } on ForkApiException catch (e) {
       show(_failureMessage(e, strings));
       // Refused or unanswered, the offer may be out of date
-      if (!e.isUnauthorized) onChanged(null);
+      if (!e.isUnauthorized && !e.wasNeverSent) onChanged(null);
     } finally {
       if (mounted) setState(() => _copying = null);
     }

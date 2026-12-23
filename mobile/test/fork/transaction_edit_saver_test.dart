@@ -18,6 +18,7 @@ import 'package:sure_mobile/providers/transaction_splits_provider.dart';
 import 'package:sure_mobile/services/offline_storage_service.dart';
 
 import '../support/category_fakes.dart';
+import '../support/refused_connection.dart';
 import '../support/transaction_edit_fixtures.dart';
 import 'support/transfer_fixtures.dart' show RecordingRecalculations;
 
@@ -38,6 +39,9 @@ class _FakeStorage implements OfflineStorageService {
 const _strings = TransactionEditStrings(Locale('en'));
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late _FakeStorage storage;
   late List<String> calls;
   late List<http.Request> requests;
@@ -192,6 +196,16 @@ void main() {
 
     expect(await save(tester, saver, edits()), isTrue);
     expect(calls, contains('reload transactions'));
+  });
+
+  testWidgets('an edit made while the server is off is not looked for', (tester) async {
+    figures.amountInput.text = '20';
+    final saver = await pumpSaver(tester, (_) => throw refused);
+
+    expect(await save(tester, saver, edits()), isFalse);
+    expect([for (final request in requests) request.method], ['PATCH']);
+    expect(find.text(_strings.neverSent), findsOneWidget);
+    expect(calls, isEmpty);
   });
 
   group('a lost answer', () {

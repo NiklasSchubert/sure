@@ -67,6 +67,7 @@ abstract class AccountEntryStrings extends FeatureStrings {
 
   String failure(ForkApiException error) {
     final status = error.statusCode;
+    if (error.isUnsentWrite) return neverSent;
     if (status == null) return offline;
     if (error.isUnauthorized) return signInAgain;
     if (status == 404) return isGone(error) ? gone : unsupported;

@@ -373,7 +373,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
       try {
         created = await _service.findCreatedBill(accessToken: token, fields: unanswered);
       } on ForkApiException catch (e) {
-        final fallback = e.mayHaveSucceeded
+        final fallback = e.isNetworkError || e.mayHaveSucceeded
             ? strings.billMaybeSaved
             : _failureText(e, strings, fallback: strings.billSaveFailed);
         return (null, fallback);
@@ -759,6 +759,7 @@ String _failureText(
   RecurringStrings strings, {
   required String fallback,
 }) {
+  if (error.isUnsentWrite) return strings.neverSent;
   if (error.isNetworkError) return strings.noConnection;
   if (error.isUnauthorized) return strings.signInAgain;
   if (RecurringService.lacksBillEndpoint(error)) return strings.billsUnsupported;

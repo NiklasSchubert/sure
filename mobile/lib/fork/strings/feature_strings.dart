@@ -23,6 +23,10 @@ abstract class FeatureStrings {
         en: 'Session expired, sign in again',
         de: 'Sitzung abgelaufen, melde dich erneut an',
       );
+  String get neverSent => text(
+        en: 'Sure cannot be reached at the moment. Nothing was saved. Please try again.',
+        de: 'Sure ist gerade nicht erreichbar. Es wurde nichts gespeichert. Versuch es noch einmal.',
+      );
   String get discardQuestion => text(
         en: 'Discard your changes?',
         de: 'Änderungen verwerfen?',

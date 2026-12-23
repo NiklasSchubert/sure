@@ -22,6 +22,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
 
 class _RecordingPublisher extends CategoryChangePublisher {
@@ -103,6 +104,9 @@ class _Server {
 }
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late _Server server;
   late CategoryCache cache;
   late FakeCategoriesProvider categoriesProvider;
@@ -549,6 +553,23 @@ void main() {
       {'travel': null},
     ]);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the form keeps a new category while the server is off', (tester) async {
+    server.onWrite = (_) => throw refused;
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('New category'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Hobby');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(find.text('Hobby'), findsWidgets);
+
+    server.onWrite = (_) => _json(_category('new', 'Hobby'), 201);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextFormField), findsNothing);
   });
 
   group('when the answer gets lost', () {

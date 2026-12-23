@@ -9,6 +9,7 @@ import '../../services/api_config.dart';
 import '../../services/response_list_parser.dart';
 import '../app_language.dart';
 import '../strings/server_texts.dart';
+import 'connection_failure.dart';
 
 class ForkApiException implements Exception {
   // Null when Sure never gave a response (offline, timeout, a gateway's 401)
@@ -21,7 +22,22 @@ class ForkApiException implements Exception {
   /// a code.
   final String? message;
 
-  const ForkApiException(this.statusCode, {this.errorCode, this.message});
+  /// The request certainly did not reach the server, for lack of a connection.
+  final bool wasNeverSent;
+
+  /// A write that [wasNeverSent], so nothing was changed.
+  final bool isUnsentWrite;
+
+  const ForkApiException(this.statusCode, {this.errorCode, this.message})
+      : wasNeverSent = false,
+        isUnsentWrite = false;
+
+  const ForkApiException.neverSent({required bool isWrite})
+      : statusCode = null,
+        errorCode = null,
+        message = null,
+        wasNeverSent = true,
+        isUnsentWrite = isWrite;
 
   factory ForkApiException.fromResponse(http.Response response) {
     final body = _tryDecode(response);
@@ -44,7 +60,8 @@ class ForkApiException implements Exception {
   /// no answer, a server or proxy gave up on it, or the answer is unreadable.
   bool get mayHaveSucceeded {
     final status = statusCode;
-    return status == null || status >= 500 || (status >= 200 && status < 300);
+    if (status == null) return !wasNeverSent;
+    return status >= 500 || (status >= 200 && status < 300);
   }
 
   static final _codePattern = RegExp(r'^[a-z0-9_]+$');
@@ -148,7 +165,7 @@ class ForkApiClient {
 
   final http.Client _client;
 
-  ForkApiClient({http.Client? client}) : _client = client ?? http.Client();
+  ForkApiClient({http.Client? client}) : _client = client ?? openHttpClient();
 
   Future<Object?> get(
     String path, {
@@ -198,7 +215,7 @@ class ForkApiClient {
     TransferProgress? onProgress,
     TransferCancellation? cancellation,
   }) {
-    return _transfer(cancellation, (abort, noteProgress) async {
+    return _transfer(cancellation, isWrite: true, (abort, noteProgress) async {
       late final _UploadRequest request;
       request = _UploadRequest(
         'POST',
@@ -235,7 +252,7 @@ class ForkApiClient {
     TransferProgress? onProgress,
     TransferCancellation? cancellation,
   }) {
-    return _transfer(cancellation, (abort, noteProgress) async {
+    return _transfer(cancellation, isWrite: false, (abort, noteProgress) async {
       // A redirect would take the credentials along to another host
       final request = http.AbortableRequest('GET', _uri(path), abortTrigger: abort)
         ..followRedirects = false
@@ -268,8 +285,9 @@ class ForkApiClient {
   /// Runs [send] until it ends, is cancelled or stops making progress.
   static Future<T> _transfer<T>(
     TransferCancellation? cancellation,
-    Future<T> Function(Future<void> abort, void Function() noteProgress) send,
-  ) async {
+    Future<T> Function(Future<void> abort, void Function() noteProgress) send, {
+    required bool isWrite,
+  }) async {
     final abort = Completer<void>();
     void stop() {
       if (!abort.isCompleted) abort.complete();
@@ -286,7 +304,10 @@ class ForkApiClient {
     try {
       // A request that still connects does not notice that it was aborted
       final aborted = abort.future.then<T>((_) => throw const ForkApiException(null));
-      return await _translateFailures(() => Future.any([send(abort.future, noteProgress), aborted]));
+      return await _translateFailures(
+        () => Future.any([send(abort.future, noteProgress), aborted]),
+        isWrite: isWrite,
+      );
     } on ForkApiException {
       if (cancellation?.isCancelled ?? false) throw const TransferCancelledException();
       rethrow;
@@ -349,7 +370,7 @@ class ForkApiClient {
   static String? _encode(Map<String, dynamic>? body) => body == null ? null : jsonEncode(body);
 
   Future<Object?> _write(Future<http.Response> Function() request) async =>
-      _withExactAmounts(await _send(request));
+      _withExactAmounts(await _send(request, isWrite: true));
 
   /// The [answer] to a write with every amount in it readable for the app.
   static Object? _withExactAmounts(Object? answer) =>
@@ -366,19 +387,29 @@ class ForkApiClient {
     };
   }
 
-  Future<Object?> _send(Future<http.Response> Function() request) async =>
-      _decode(await _translateFailures(() => request().timeout(_timeout)));
+  Future<Object?> _send(
+    Future<http.Response> Function() request, {
+    bool isWrite = false,
+  }) async =>
+      _decode(await _translateFailures(() => request().timeout(_timeout), isWrite: isWrite));
 
-  static Future<T> _translateFailures<T>(Future<T> Function() request) async {
+  static Future<T> _translateFailures<T>(
+    Future<T> Function() request, {
+    required bool isWrite,
+  }) async {
+    ForkApiException translate(Object error) => isNeverSent(error)
+        ? ForkApiException.neverSent(isWrite: isWrite)
+        : const ForkApiException(null);
+
     try {
       return await request();
-    } on http.ClientException {
-      throw const ForkApiException(null);
+    } on http.ClientException catch (e) {
+      throw translate(e);
     } on FileSystemException {
       rethrow;
-    } on IOException {
+    } on IOException catch (e) {
       // The http package lets TLS failures through as they are
-      throw const ForkApiException(null);
+      throw translate(e);
     } on TimeoutException {
       throw const ForkApiException(null);
     }

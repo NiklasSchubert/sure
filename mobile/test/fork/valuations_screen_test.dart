@@ -10,6 +10,7 @@ import 'package:sure_mobile/fork/valuations_screen.dart';
 
 import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
+import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
 
 Map<String, dynamic> _valuation(
@@ -22,6 +23,9 @@ Map<String, dynamic> _valuation(
     {'id': id, 'date': date, 'amount': amount, 'currency': 'EUR', 'kind': kind, 'notes': notes};
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late List<Map<String, dynamic>> valuations;
   late int totalPages;
   late bool canEdit;
@@ -349,6 +353,18 @@ void main() {
     // Only the reload after the recalculation asks for a new one
     expect(server.auth.tokenRequests - tokensBefore, lessThanOrEqualTo(1));
     expect(server.sent('POST'), hasLength(2));
+  });
+
+  testWidgets('the form stays with what was typed while the server is off', (tester) async {
+    await open(tester);
+    await enterNewBalance(tester, '5');
+    server.respond = (_) => throw refused;
+    await tester.tap(find.widgetWithText(TextButton, 'Update balance'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('a refusal stays on the form with what was typed', (tester) async {

@@ -76,6 +76,7 @@ class ImportExportStrings extends FeatureStrings {
 
   /// [fallback] for what only the server could word, which it does not for reads.
   String failure(ForkApiException error, {String? fallback}) {
+    if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return offline;
     if (error.statusCode == 404) {

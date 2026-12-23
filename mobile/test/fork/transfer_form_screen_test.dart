@@ -354,14 +354,14 @@ void main() {
   });
 
   testWidgets('nothing is locked or remembered when the request was never sent', (tester) async {
-    recalculations.unreachable = const ForkApiException(null);
+    recalculations.unreachable = const ForkApiException.neverSent(isWrite: true);
     await openForm(tester);
     await select(tester, 'To', 'savings');
     await tester.enterText(field('Amount'), '10');
     await save(tester);
 
     expect(sent, isEmpty);
-    expect(find.text('No connection to the server'), findsOneWidget);
+    expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
     expect(find.text('Discard and start over'), findsNothing);
     expect(publisher.calls, isEmpty);
     expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
@@ -472,9 +472,11 @@ void main() {
 
     testWidgets('a refusal ends it, a missing session does not', (tester) async {
       await sendWithoutAnswer(tester);
-      recalculations.unreachable = const ForkApiException(null);
+      recalculations.unreachable = const ForkApiException.neverSent(isWrite: true);
       await restart(tester);
       await save(tester);
+      expect(find.textContaining("It won't be booked twice"), findsOneWidget);
+      expect(find.textContaining('Nothing was saved'), findsNothing);
       recalculations.unreachable = null;
       await restart(tester, onCreate: () => _json({'error': 'unauthorized'}, 401));
       await save(tester);

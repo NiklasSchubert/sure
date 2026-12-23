@@ -162,6 +162,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   static String _refusal(ForkApiException error, InsightStrings strings, {String? fallback}) =>
       switch (error.errorCode) {
+        _ when error.isUnsentWrite => strings.neverSent,
         _ when error.isUnauthorized => strings.signInAgain,
         'forbidden' => strings.notForGuests,
         _ => error.message ?? fallback ?? strings.actionFailed,
@@ -224,7 +225,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       } on ForkApiException catch (e) {
         if (!mounted) return _tellAfterLeaving(e, strings);
         if (!e.mayHaveSucceeded) {
-          return _recover(e, token, onUndo: e.isUnauthorized ? () => _undo(insight) : null);
+          final canUndoAgain = e.isUnauthorized || e.wasNeverSent;
+          return _recover(e, token, onUndo: canUndoAgain ? () => _undo(insight) : null);
         }
         failure = e;
       }
@@ -256,7 +258,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
       return;
     }
 
-    _noteFailure(error);
+    // The list is as current as before
+    if (!error.wasNeverSent) _noteFailure(error);
     _tellFailure(error, strings.actionFailed, onUndo: onUndo);
   }
 
@@ -284,7 +287,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         return _showMessage(strings.checkOutcomeUnknown);
       }
       if (InsightsService.lacksEndpoint(e)) return _showMessage(strings.actionUnsupported);
-      _noteFailure(e);
+      if (!e.wasNeverSent) _noteFailure(e);
       _tellFailure(e, strings.actionFailed);
     } finally {
       if (mounted && !isQueued) setState(() => _isChecking = false);

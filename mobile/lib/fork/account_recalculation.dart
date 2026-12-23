@@ -149,10 +149,7 @@ class AccountRecalculations extends ChangeNotifier {
     required Set<String> accountIds,
     required Future<T> Function() request,
   }) async {
-    final before = <String, RecalculationJob>{
-      for (final accountId in accountIds)
-        accountId: await _service.fetchLatest(accessToken: accessToken, accountId: accountId),
-    };
+    final before = await _latestJobs(accessToken, accountIds);
     void follow({required bool isConfirmed}) {
       for (final MapEntry(key: accountId, value: job) in before.entries) {
         unawaited(_follow(accessToken, accountId, before: job, isConfirmed: isConfirmed));
@@ -167,6 +164,22 @@ class AccountRecalculations extends ChangeNotifier {
       if (!e.mayHaveSucceeded) rethrow;
       follow(isConfirmed: false);
       throw const UnconfirmedWriteException();
+    }
+  }
+
+  Future<Map<String, RecalculationJob>> _latestJobs(
+    String accessToken,
+    Set<String> accountIds,
+  ) async {
+    try {
+      return {
+        for (final accountId in accountIds)
+          accountId: await _service.fetchLatest(accessToken: accessToken, accountId: accountId),
+      };
+    } on ForkApiException catch (e) {
+      // The change waits for this answer
+      if (e.isNetworkError) throw const ForkApiException.neverSent(isWrite: true);
+      rethrow;
     }
   }
 
@@ -284,7 +297,7 @@ class AccountRecalculations extends ChangeNotifier {
 
         note(await _service.start(accessToken: accessToken, accountId: accountId));
       } on ForkApiException catch (e) {
-        if (!e.mayHaveSucceeded) return false;
+        if (!e.isNetworkError && !e.mayHaveSucceeded) return false;
       }
     }
     return false;

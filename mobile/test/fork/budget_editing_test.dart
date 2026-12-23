@@ -19,9 +19,13 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/budget_fixtures.dart';
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     PreferencesService.resetForTest();
@@ -253,6 +257,16 @@ void main() {
       expect(edits, hasLength(2));
       expect(sheet, findsNothing);
       expect(loads, isNotEmpty);
+    });
+
+    testWidgets('the sheet keeps the amount while the server is off', (tester) async {
+      await save(tester);
+      answer.completeError(refused);
+      await tester.pumpAndSettle();
+      expect(find.text('Sure cannot be reached at the moment. Nothing was saved. Please try again.'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.widgetWithText(TextField, '350'), findsOneWidget);
+      expect(loads, isEmpty);
     });
 
     testWidgets('a lost answer closes the sheet and loads the budget', (tester) async {

@@ -92,9 +92,11 @@ class _TransactionRecurringSectionState
           ),
       };
     } on ForkApiException catch (e) {
-      final message = e.isUnauthorized
-          ? strings.signInAgain
-          : strings.markFailed;
+      final message = switch (e) {
+        _ when e.isUnsentWrite => strings.neverSent,
+        _ when e.isUnauthorized => strings.signInAgain,
+        _ => strings.markFailed,
+      };
       return (message, false);
     }
   }

@@ -10,7 +10,12 @@ import 'package:sure_mobile/fork/import_follower.dart';
 import 'support/account_entries_harness.dart';
 import 'support/automatic_import_fixtures.dart';
 
+import '../support/refused_connection.dart';
+
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   late List<String> statuses;
   late List<String> refreshes;
   late AccountServer server;
@@ -127,6 +132,16 @@ void main() {
 
     await expectLater(publish(), throwsA(isA<ForkApiException>()));
     expect(follower.isFollowing('imp'), isFalse);
+  });
+
+  test('a publishing that was never sent is not asked about', () async {
+    intercept = (_) => throw refused;
+
+    await expectLater(
+      publish(),
+      throwsA(isA<ForkApiException>().having((e) => e.isUnsentWrite, 'isUnsentWrite', isTrue)),
+    );
+    expect(server.requests, hasLength(1));
   });
 
   test('a refusal is not asked about again', () async {

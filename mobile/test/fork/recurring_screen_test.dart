@@ -22,6 +22,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/feedback.dart';
+import '../support/refused_connection.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
 
@@ -31,6 +32,9 @@ class _NoCategoriesProvider extends CategoriesProvider {
 }
 
 void main() {
+  late Object refused;
+  setUpAll(() async => refused = await refusedConnection());
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Map<String, dynamic> seriesJson(
@@ -495,6 +499,30 @@ void main() {
 
       expect(find.text('Could not update the recurring transaction'), findsOneWidget);
       expect(find.text('Paused (1)'), findsOneWidget);
+    });
+
+    testWidgets('can be tried again while the server is off', (tester) async {
+      final client = MockClient((request) async {
+        if (request.method == 'PATCH') throw refused;
+        return http.Response(
+          jsonEncode({
+            'recurring_transactions': [netflix],
+            'pagination': {'page': 1, 'total_pages': 1},
+          }),
+          200,
+          headers: _jsonHeaders,
+        );
+      });
+      await pumpScreen(tester, client);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pause'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Nothing was saved'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.text('Pause').hitTestable(), findsOneWidget);
     });
 
     testWidgets('closing the form after a lost answer loads the list again', (tester) async {
