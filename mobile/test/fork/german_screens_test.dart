@@ -123,6 +123,8 @@ class _FakeAccounts extends ChangeNotifier implements AccountsProvider {
   @override
   String? get netWorthFormatted => '€123,456.78';
   @override
+  String? get familyCurrency => 'EUR';
+  @override
   Map<String, double> get assetTotalsByCurrency => {'EUR': 370370.34};
   @override
   Map<String, double> get liabilityTotalsByCurrency => {'EUR': 123456.78};
@@ -280,6 +282,9 @@ void main() {
     await pump(tester, const MainNavigationScreen(), isOnline: false);
     expect(find.text('Nettovermögen'), findsOneWidget);
     expect(find.text('Veraltet'), findsOneWidget);
+    expect(find.text('123.456,78\u00a0€'), findsWidgets);
+    expect(find.text('370.370\u00a0€'), findsOneWidget);
+    expect(find.textContaining('123,456'), findsNothing);
     expect(find.text('Du bist offline'), findsWidgets);
     await scrollThrough(tester);
 
@@ -342,6 +347,8 @@ void main() {
     );
 
     expect(find.text('Oktober 2026'), findsOneWidget);
+    expect(find.textContaining('2.000,00'), findsWidgets);
+    expect(find.textContaining('2,000.00'), findsNothing);
     expect(find.text('Budgetiert'), findsOneWidget);
     await scrollThrough(tester);
   });
@@ -373,6 +380,19 @@ void main() {
     await pump(tester, const CalendarScreen());
 
     expect(find.text('Kontotyp'), findsOneWidget);
+    expect(find.text('+0,00\u00a0€'), findsOneWidget);
+    final weekdays = [
+      for (final day in ['M', 'F', 'S']) tester.getCenter(find.text(day).first).dx,
+    ];
+    expect(weekdays, orderedEquals([...weekdays]..sort()), reason: 'A week starts on Monday');
+    expect(find.text('S'), findsNWidgets(2));
+    final now = DateTime.now();
+    final firstMonday = List.generate(7, (day) => DateTime(now.year, now.month, day + 1))
+        .firstWhere((date) => date.weekday == DateTime.monday);
+    expect(
+      tester.getCenter(find.text('${firstMonday.day}')).dx,
+      closeTo(tester.getCenter(find.text('M').first).dx, 1),
+    );
   });
 
   testWidgets('a new transaction', (tester) async {

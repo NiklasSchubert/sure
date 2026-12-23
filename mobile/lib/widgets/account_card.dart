@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/decimal_text.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/privacy_provider.dart';
@@ -114,7 +115,7 @@ class AccountCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                MoneyMasker.mask(account.balance, hidden: hideAmounts),
+                MoneyMasker.mask(inPhoneFormat(account.balance, account.currency), hidden: hideAmounts),
                 style: SureMoney.tabular(
                   Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: SureTokens.weightMedium,

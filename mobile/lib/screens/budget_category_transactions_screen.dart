@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/transaction_figures.dart';
 import '../l10n/app_localizations.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
@@ -269,7 +270,7 @@ class _TransactionTile extends StatelessWidget {
     final isIncome = transaction.isIncome;
     final trend = isIncome ? MoneyTrend.inflow : MoneyTrend.outflow;
     final magnitude =
-        transaction.amount.replaceFirst(RegExp('^[-\u2212+]'), '');
+        shownAmountOf(transaction).replaceFirst(RegExp('^[-\u2212+]'), '');
     final amount = '${isIncome ? '+' : '-'}$magnitude';
 
     final date = DateTime.tryParse(transaction.date);

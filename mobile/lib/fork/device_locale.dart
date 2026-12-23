@@ -11,6 +11,9 @@ String get deviceLocale => Intl.verifiedLocale(
       onFailure: (_) => 'en',
     )!;
 
+/// [DateTime.monday] to [DateTime.sunday].
+int get firstWeekday => DateFormat(null, deviceLocale).dateSymbols.FIRSTDAYOFWEEK + 1;
+
 /// Must complete before the first [DateFormat] in [deviceLocale]: intl only
 /// ships English date names.
 Future<void> loadDeviceDateFormats() => initializeDateFormatting(deviceLocale);

@@ -34,7 +34,7 @@ void main() {
     server.accounts.recalculated = [testAccount(balance: '1.200,50 €')];
     server.recalculationStatus = 'failed';
     await open(tester, 'depository');
-    expect(find.text('1.000,00 €'), findsOneWidget);
+    expect(find.text('1.000,00\u00a0€'), findsOneWidget);
 
     Future<void> write() => server.recalculations.write(
           accessToken: 'token',
@@ -45,13 +45,13 @@ void main() {
     await write();
     await tester.pumpAndSettle();
     expect(find.textContaining('may be out of date'), findsOneWidget);
-    expect(find.text('1.000,00 €'), findsOneWidget);
+    expect(find.text('1.000,00\u00a0€'), findsOneWidget);
 
     server.recalculationStatus = 'completed';
     await write();
     await tester.pumpAndSettle();
     expect(find.textContaining('may be out of date'), findsNothing);
-    expect(find.text('1.200,50 €'), findsOneWidget);
+    expect(find.text('1.200,50\u00a0€'), findsOneWidget);
   });
 
   testWidgets('keeps the mark when the new accounts could not be loaded', (tester) async {
@@ -68,6 +68,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('The loan balance has not been updated yet'), findsOneWidget);
-    expect(find.text('1.000,00 €'), findsOneWidget);
+    expect(find.text('1.000,00\u00a0€'), findsOneWidget);
   });
 }

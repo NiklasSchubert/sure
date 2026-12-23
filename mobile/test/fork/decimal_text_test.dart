@@ -77,4 +77,31 @@ void main() {
     expect(isSameDecimal('10', '-10'), isFalse);
     expect(isNegativeDecimal('-0.000000000000000001'), isTrue);
   });
+
+  // The English texts of Money#format, whose separators depend on the currency
+  const serverTexts = {
+    ('€1,234.50', 'EUR'): '1.234,50\u00a0€',
+    ('-€0.05', 'EUR'): '-0,05\u00a0€',
+    ('1 234 Ft', 'HUF'): '1.234\u00a0Ft',
+    ('¥1,234', 'JPY'): '1.234\u00a0¥',
+    ('د.ك1,234.567', 'KWD'): '1.234,567\u00a0KWD',
+    (r'$1,234.50', 'USD'): '1.234,50\u00a0US\$',
+    (r'CA$1,234.50', 'CAD'): '1.234,50\u00a0CA\$',
+    (r'CL$1.234', 'CLP'): '1.234\u00a0CL\$',
+  };
+  for (final MapEntry(key: (text, currency), value: shown) in serverTexts.entries) {
+    test('shows $text as a German phone writes it', () async {
+      await useLocale('de', 'DE');
+      expect(inPhoneFormat(text, currency), shown);
+    });
+  }
+
+  test('leaves a text alone that is right or has no amount', () async {
+    await useLocale('en', 'US');
+    expect(inPhoneFormat('€1,234.50', 'EUR'), '€1,234.50');
+
+    await useLocale('de', 'DE');
+    expect(inPhoneFormat('--', 'EUR'), '--');
+    expect(inPhoneFormatOrNull(null, 'EUR'), isNull);
+  });
 }

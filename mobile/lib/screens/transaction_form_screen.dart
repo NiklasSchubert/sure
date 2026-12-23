@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/decimal_text.dart';
+import '../fork/device_locale.dart';
+import '../fork/strings/new_transaction_strings.dart';
+import '../fork/transaction_figures.dart';
 import '../fork/transaction_label_fields.dart';
 import '../models/account.dart';
 import '../models/category.dart' as models;
@@ -31,6 +35,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   final _nameController = TextEditingController();
   final _log = LogService.instance;
 
+  DateTime _date = DateTime.now(); // fork: shown as the phone writes dates
   String _nature = 'expense';
   bool _showMoreFields = false;
   bool _isSubmitting = false;
@@ -41,10 +46,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   void initState() {
     super.initState();
     // Set default values
-    final now = DateTime.now();
-    final formattedDate = DateFormat('yyyy/MM/dd').format(now);
-    _dateController.text = formattedDate;
-    _nameController.text = 'SureApp';
+    _dateController.text = DateFormat.yMMMd(deviceLocale).format(_date);
     _fetchCategories();
   }
 
@@ -97,14 +99,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   Future<void> _selectDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: _date,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
 
     if (picked != null && mounted) {
       setState(() {
-        _dateController.text = DateFormat('yyyy/MM/dd').format(picked);
+        _date = picked;
+        _dateController.text = DateFormat.yMMMd(deviceLocale).format(picked);
       });
     }
   }
@@ -121,6 +124,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     _log.info('TransactionForm', 'Starting transaction creation...');
 
     final l = AppLocalizations.of(context);
+    final name = NewTransactionStrings.of(context).nameOf(
+      typed: _nameController.text,
+      merchant: _labels.value.merchant?.name,
+      nature: _nature,
+    );
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -147,9 +155,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         return;
       }
 
-      // Convert date format from yyyy/MM/dd to yyyy-MM-dd
-      final parsedDate = DateFormat('yyyy/MM/dd').parse(_dateController.text);
-      final apiDate = DateFormat('yyyy-MM-dd').format(parsedDate);
       final canonicalAmount = AmountParser.canonicalize(
         _amountController.text,
         locale: _currentLocaleName(),
@@ -164,12 +169,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       final success = await transactionsProvider.createTransaction(
         accessToken: accessToken,
         accountId: widget.account.id,
-        name: _nameController.text.trim(),
-        date: apiDate,
+        name: name,
+        date: toApiDate(_date),
         amount: canonicalAmount,
         currency: widget.account.currency,
         nature: _nature,
-        notes: 'This transaction via mobile app.',
         categoryId: _selectedCategory?.id,
         categoryName: _selectedCategory?.name,
         merchantId: _labels.value.merchant?.id,
@@ -332,7 +336,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '${MoneyMasker.mask(widget.account.balance, hidden: hideAmounts)} ${widget.account.currency}',
+                                        '${MoneyMasker.mask(inPhoneFormat(widget.account.balance, widget.account.currency), hidden: hideAmounts)} ${widget.account.currency}',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium
@@ -437,7 +441,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             decoration: InputDecoration(
                               labelText: l.transactionFormNameLabel,
                               prefixIcon: const Icon(Icons.label),
-                              helperText: l.transactionFormNameHelper,
+                              helperText: NewTransactionStrings.of(context).nameHint,
                             ),
                           ),
                           const SizedBox(height: 16),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../fork/decimal_text.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../models/account_balance.dart';
@@ -184,7 +185,7 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        MoneyMasker.mask(_account.balance, hidden: hideAmounts),
+                        MoneyMasker.mask(inPhoneFormat(_account.balance, _account.currency), hidden: hideAmounts),
                         style: Theme.of(context)
                             .textTheme
                             .headlineSmall
@@ -232,7 +233,7 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
                   if (_account.cashBalance != null)
                     _DetailChip(
                       label: l.accountDetailCashChip(
-                        MoneyMasker.mask(_account.cashBalance!,
+                        MoneyMasker.mask(inPhoneFormat(_account.cashBalance!, _account.currency),
                             hidden: hideAmounts),
                       ),
                       icon: Icons.payments_outlined,
@@ -296,7 +297,7 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
                             ),
                           ),
                           Text(
-                            MoneyMasker.mask(holding.amount,
+                            MoneyMasker.mask(inPhoneFormat(holding.amount, holding.currency),
                                 hidden: hideAmounts),
                             style: Theme.of(context)
                                 .textTheme

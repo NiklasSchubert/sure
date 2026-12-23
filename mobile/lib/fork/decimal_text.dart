@@ -79,6 +79,25 @@ String formatDecimalMoney(String decimal, String currency) {
   return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';
 }
 
+/// An amount as the server writes it in English, in the phone's format. The
+/// separators in [text] depend on the currency, so only its digits count.
+String inPhoneFormat(String text, String currency) {
+  final digits = text.replaceAll(RegExp(r'\D'), '');
+  final isUnreadable = digits.isEmpty || currency.isEmpty;
+  if (isUnreadable || deviceLocale.startsWith('en')) return text;
+
+  final decimals = decimalsForMinorUnits(minorUnitsOf(currency));
+  final padded = digits.padLeft(decimals + 1, '0');
+  final whole = padded.substring(0, padded.length - decimals);
+  final fraction = padded.substring(padded.length - decimals);
+  final sign = text.replaceAll(_minusSigns, '-').contains('-') ? '-' : '';
+  return formatDecimalMoney('$sign$whole.${fraction.isEmpty ? '0' : fraction}', currency);
+}
+
+/// Null stays null, as [text] does without its [currency].
+String? inPhoneFormatOrNull(String? text, String? currency) =>
+    text == null || currency == null ? text : inPhoneFormat(text, currency);
+
 bool get _usesComma => NumberFormat.decimalPattern(deviceLocale).symbols.DECIMAL_SEP == ',';
 
 String _normalize(String unsigned) {

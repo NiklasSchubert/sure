@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/device_locale.dart';
+import '../fork/minor_units.dart';
 import '../fork/transaction_figures.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
@@ -527,16 +529,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final lastDayOfMonth =
         DateTime(_currentMonth.year, _currentMonth.month + 1, 0);
     final daysInMonth = lastDayOfMonth.day;
-    final startWeekday = firstDayOfMonth.weekday % 7; // 0 = Sunday
+    // fork: weeks start on the phone's first weekday
+    final startWeekday = (firstDayOfMonth.weekday - firstWeekday) % 7;
 
-    // Localized narrow weekday labels, Sunday→Saturday to match the
-    // Sunday-anchored grid math above. 2024-01-07 is a Sunday, so indices
-    // 0..6 map Sunday..Saturday.
+    // Localized narrow weekday labels to match the grid math above.
+    // 2024-01-01 is a Monday.
     final localeName = Localizations.localeOf(context).toString();
     final weekdayLabels = List.generate(
       7,
       (i) => DateFormat.E(localeName)
-          .format(DateTime(2024, 1, 7 + i))
+          .format(DateTime(2024, 1, firstWeekday + i))
           .substring(0, 1),
     );
 
@@ -682,16 +684,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   String _formatAmount(double amount) {
     // Support up to 8 decimal places, but omit unnecessary trailing zeros
-    final formatter = NumberFormat('#,##0.########');
+    final formatter = NumberFormat('#,##0.########', deviceLocale);
     final sign = amount >= 0 ? '+' : '';
     return '$sign${formatter.format(amount)}';
   }
 
   String _formatCurrency(double amount) {
-    final currencySymbol = _selectedAccount?.currency ?? '';
-    // Support up to 8 decimal places for monthly total
-    final formatter = NumberFormat('#,##0.########');
+    final currency = _selectedAccount?.currency ?? '';
+    final decimals = decimalsForMinorUnits(minorUnitsOf(currency));
     final sign = amount >= 0 ? '+' : '';
-    return '$sign$currencySymbol${formatter.format(amount.abs())}';
+    return '$sign${formatMajorUnits(amount, currency, decimals: decimals)}';
   }
 }

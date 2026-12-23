@@ -54,7 +54,7 @@ String? exactAmountOf(Transaction transaction) {
 /// plain number until the next sync.
 String shownAmountOf(Transaction transaction) => _plainDecimal.hasMatch(transaction.amount)
     ? formatDecimalMoney(transaction.amount, transaction.currency)
-    : transaction.amount;
+    : inPhoneFormat(transaction.amount, transaction.currency);
 
 /// Date, amount and type on the detail page of [transaction].
 class TransactionFigures extends ChangeNotifier {

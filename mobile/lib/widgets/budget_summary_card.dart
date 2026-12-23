@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../fork/decimal_text.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
 import '../theme/sure_colors.dart';
@@ -23,7 +24,9 @@ class BudgetSummaryCard extends StatelessWidget {
   final bool hideAmounts;
 
   String _money(String? formatted) =>
-      MoneyMasker.mask(formatted ?? '--', hidden: hideAmounts);
+      MoneyMasker.mask(
+          inPhoneFormatOrNull(formatted, budget.currency) ?? '--',
+          hidden: hideAmounts);
 
   @override
   Widget build(BuildContext context) {

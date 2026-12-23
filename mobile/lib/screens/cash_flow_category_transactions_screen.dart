@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/transaction_figures.dart';
 import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
@@ -384,7 +385,7 @@ class _CashFlowCategoryTransactionsScreenState
     // signs and accounting parentheses.
     String magnitude;
     try {
-      magnitude = AmountParser.parse(transaction.amount).displayText;
+      magnitude = AmountParser.parse(shownAmountOf(transaction)).displayText;
     } on FormatException {
       magnitude = transaction.amount;
     }

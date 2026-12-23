@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/decimal_text.dart';
+import '../fork/minor_units.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
@@ -230,20 +232,10 @@ class DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  // fork: in the phone's format
   String _formatAmount(String currency, double amount) {
-    final symbol = _getCurrencySymbol(currency);
     final isSmallAmount = amount.abs() < 1 && amount != 0;
-    final formattedAmount = amount.toStringAsFixed(isSmallAmount ? 4 : 0);
-
-    // Split into integer and decimal parts
-    final parts = formattedAmount.split('.');
-    final integerPart = parts[0].replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]},',
-    );
-
-    final finalAmount = parts.length > 1 ? '$integerPart.${parts[1]}' : integerPart;
-    return '$symbol$finalAmount $currency';
+    return formatMajorUnits(amount, currency, decimals: isSmallAmount ? 4 : 0);
   }
 
   Set<String> _getAllCurrencies(AccountsProvider accountsProvider) {
@@ -277,29 +269,6 @@ class DashboardScreenState extends State<DashboardScreen> {
     }
 
     return accounts;
-  }
-
-  String _getCurrencySymbol(String currency) {
-    switch (currency.toUpperCase()) {
-      case 'USD':
-        return '\$';
-      case 'TWD':
-        return '\$';
-      case 'BTC':
-        return '₿';
-      case 'ETH':
-        return 'Ξ';
-      case 'EUR':
-        return '€';
-      case 'GBP':
-        return '£';
-      case 'JPY':
-        return '¥';
-      case 'CNY':
-        return '¥';
-      default:
-        return ' ';
-    }
   }
 
   Future<void> _handleAccountTap(Account account) async {
@@ -510,7 +479,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                       });
                     },
                     formatAmount: _formatAmount,
-                    netWorthFormatted: accountsProvider.netWorthFormatted,
+                    netWorthFormatted: inPhoneFormatOrNull(
+                        accountsProvider.netWorthFormatted, accountsProvider.familyCurrency),
                     isStale: accountsProvider.isBalanceSheetStale,
                   ),
                 ),

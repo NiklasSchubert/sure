@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../fork/decimal_text.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
 import '../theme/sure_colors.dart';
@@ -30,7 +31,9 @@ class BudgetCategoryRow extends StatelessWidget {
   final bool indented;
 
   String _money(String? formatted) =>
-      MoneyMasker.mask(formatted ?? '--', hidden: hideAmounts);
+      MoneyMasker.mask(
+          inPhoneFormatOrNull(formatted, budgetCategory.currency) ?? '--',
+          hidden: hideAmounts);
 
   /// The API formats an overspend as a negative amount; show its magnitude.
   static String _abs(String formatted) =>
