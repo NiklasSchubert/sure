@@ -2,17 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/sure_colors.dart';
-import '../theme/sure_spacing.dart';
-import '../theme/sure_tokens.dart';
 
 /// Sure design-system text field — a tokenized [TextFormField] wrapper mirroring
-/// the web DS form field: an optional label above a filled `bg-container` input
-/// with a hairline border, rounded corners, a `textSubdued` placeholder, a
-/// stronger border on focus, and the destructive token for errors.
+/// the web DS form field: a filled `bg-container` input with a hairline border,
+/// rounded corners, a `textSubdued` placeholder, a stronger border on focus, and
+/// the destructive token for errors.
 ///
-/// It builds a complete [InputDecoration] from the active [SureColors] palette
-/// (rather than leaning on theme defaults), so the chrome is brightness-aware,
-/// self-contained, and stays in lockstep with `sure.tokens.json`.
+/// The chrome comes from the `inputDecorationTheme` of `SureTheme`, so the field
+/// matches the selects and date fields it shares a form with.
 ///
 /// ```dart
 /// SureTextField(
@@ -54,8 +51,7 @@ class SureTextField extends StatelessWidget {
 
   final TextEditingController? controller;
 
-  /// Optional label rendered above the field (DS style — not a Material floating
-  /// label, so it stays put and reads like the web `form-field__label`).
+  /// Optional label, floating like that of every other field.
   final String? label;
 
   /// Placeholder text shown when empty (rendered in `textSubdued`).
@@ -90,16 +86,6 @@ class SureTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = SureColors.of(context).palette;
-    final theme = Theme.of(context);
-
-    OutlineInputBorder borderOf(Color color, [double width = 1]) {
-      return OutlineInputBorder(
-        borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-        borderSide: BorderSide(color: color, width: width),
-      );
-    }
-
     // An obscured field is single-line by definition; otherwise grow maxLines to
     // cover minLines so a caller passing only minLines can't trip Flutter's
     // `minLines <= maxLines` assert.
@@ -108,7 +94,7 @@ class SureTextField extends StatelessWidget {
         ? 1
         : (minLines != null && minLines! > maxLines ? minLines : maxLines);
 
-    final field = TextFormField(
+    return TextFormField(
       controller: controller,
       focusNode: focusNode,
       enabled: enabled,
@@ -127,65 +113,14 @@ class SureTextField extends StatelessWidget {
       onFieldSubmitted: onFieldSubmitted,
       onTap: onTap,
       autovalidateMode: autovalidateMode,
-      style: theme.textTheme.bodyLarge?.copyWith(color: palette.textPrimary),
-      cursorColor: palette.textPrimary,
+      cursorColor: SureColors.of(context).palette.textPrimary,
       decoration: InputDecoration(
+        labelText: label,
         hintText: hint,
         helperText: helperText,
         prefixIcon: prefixIcon,
         suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: palette.container,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: SureSpacing.xl,
-          vertical: 14,
-        ),
-        hintStyle: theme.textTheme.bodyLarge?.copyWith(
-          color: palette.textSubdued,
-        ),
-        helperStyle: theme.textTheme.bodySmall?.copyWith(
-          color: palette.textSecondary,
-        ),
-        errorStyle: theme.textTheme.bodySmall?.copyWith(
-          color: palette.destructive,
-        ),
-        errorMaxLines: 2,
-        prefixIconColor: palette.textSecondary,
-        suffixIconColor: palette.textSecondary,
-        border: borderOf(palette.borderSecondary),
-        enabledBorder: borderOf(palette.borderSecondary),
-        focusedBorder: borderOf(palette.borderPrimary, 1.5),
-        disabledBorder: borderOf(palette.borderSubdued),
-        errorBorder: borderOf(palette.destructive),
-        focusedErrorBorder: borderOf(palette.destructive, 1.5),
       ),
-    );
-
-    if (label == null) return field;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The label is shown visually but excluded from semantics; it's attached
-        // to the field below instead, so screen readers announce the field with
-        // its name (parity with Material's `labelText`) rather than reading a
-        // detached label node.
-        ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.only(left: 2, bottom: SureSpacing.sm),
-            child: Text(
-              label!,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: enabled ? palette.textSecondary : palette.textSubdued,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ),
-        Semantics(label: label, child: field),
-      ],
     );
   }
 }

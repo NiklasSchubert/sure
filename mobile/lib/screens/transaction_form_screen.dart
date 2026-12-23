@@ -478,6 +478,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                   ),
                                   child: Text(
                                     l.transactionFormCategoryLoading,
+                                    style: Theme.of(context).textTheme.bodyLarge,
                                   ),
                                 );
                               }
@@ -486,6 +487,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
                               return DropdownButtonFormField<String?>(
                                 value: _selectedCategory?.id,
+                                style: Theme.of(context).textTheme.bodyLarge,
                                 decoration: InputDecoration(
                                   labelText: l.transactionFormCategoryLabel,
                                   prefixIcon: const Icon(Icons.category),

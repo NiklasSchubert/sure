@@ -461,7 +461,9 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               builder: (context, categoriesProvider, _) {
                 return DropdownButtonFormField<String?>(
                   value: _selectedCategoryId,
+                  style: Theme.of(context).textTheme.bodyLarge,
                   decoration: InputDecoration(
+                    enabled: canEdit && !_isSaving,
                     labelText: l.transactionEditCategoryLabel,
                     prefixIcon: const Icon(Icons.category),
                     helperText: l.transactionEditCategoryHelper,
@@ -479,7 +481,9 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
               builder: (context, merchantsProvider, _) {
                 return DropdownButtonFormField<String?>(
                   value: _selectedMerchantId,
+                  style: Theme.of(context).textTheme.bodyLarge,
                   decoration: InputDecoration(
+                    enabled: canEdit && !_isSaving,
                     labelText: l.transactionEditMerchantLabel,
                     prefixIcon: const Icon(Icons.storefront),
                     helperText: l.transactionEditMerchantHelper,

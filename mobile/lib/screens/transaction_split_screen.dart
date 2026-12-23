@@ -545,7 +545,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: SureSpacing.md),
+          const SizedBox(height: SureSpacing.xl),
           SureTextField(
             key: Key('split-amount-$index'),
             controller: row.amountController,
@@ -561,13 +561,14 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
             autovalidateMode: AutovalidateMode.onUserInteraction,
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: SureSpacing.md),
+          const SizedBox(height: SureSpacing.xl),
           Consumer<CategoriesProvider>(
             builder: (context, categoriesProvider, _) {
               return DropdownButtonFormField<String?>(
                 key: Key('split-category-$index'),
                 value: row.categoryId,
                 isExpanded: true,
+                style: Theme.of(context).textTheme.bodyLarge,
                 decoration: InputDecoration(
                   labelText: l.splitEditorCategoryLabel,
                 ),

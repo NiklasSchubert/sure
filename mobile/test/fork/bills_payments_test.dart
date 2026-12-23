@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bills_cache.dart';
 import 'package:sure_mobile/fork/bills_screen.dart';
 import 'package:sure_mobile/fork/bills_service.dart';
+import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/strings/bills_strings.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
@@ -313,7 +314,8 @@ void main() {
       expect(server.changes, isEmpty);
 
       await tester.enterText(find.byType(TextField), '12,5');
-      await tap(tester, strings.date);
+      await tester.tap(find.byType(RecurringTapField));
+      await tester.pumpAndSettle();
       await tap(tester, '10');
       await tap(tester, 'OK');
       await tester.tap(find.widgetWithText(FilledButton, strings.recordPayment));

@@ -74,6 +74,7 @@ class _TagDeleteDialogState extends State<_TagDeleteDialog> {
               DropdownButtonFormField<TransactionTag?>(
                 value: _replacement,
                 isExpanded: true,
+                style: Theme.of(context).textTheme.bodyLarge,
                 decoration: InputDecoration(labelText: strings.replacement),
                 items: [
                   DropdownMenuItem(value: null, child: Text(strings.noReplacement)),

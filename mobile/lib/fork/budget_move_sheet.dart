@@ -317,6 +317,7 @@ class _CategoryField extends StatelessWidget {
     return DropdownButtonFormField<String>(
       value: selected?.id,
       isExpanded: true,
+      style: Theme.of(context).textTheme.bodyLarge,
       decoration: InputDecoration(labelText: label, helperText: helperText, errorText: errorText),
       selectedItemBuilder: (_) => [for (final category in categories) name(category)],
       items: [

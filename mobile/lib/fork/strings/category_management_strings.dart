@@ -32,10 +32,7 @@ class CategoryManagementStrings extends FeatureStrings {
       );
   String get icon => text(en: 'Icon', de: 'Symbol');
   String get chooseIcon => text(en: 'Choose icon', de: 'Symbol wählen');
-  String get iconFromName => text(
-        en: 'Picked by name unless you choose one',
-        de: 'Passend zum Namen, wenn du keins wählst',
-      );
+  String get iconFromName => text(en: 'Matches the name', de: 'Passend zum Namen');
   String get parent => text(en: 'Parent category', de: 'Oberkategorie');
   String get noParent => text(en: 'None', de: 'Keine');
   String get cannotHaveParent => text(

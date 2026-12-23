@@ -297,6 +297,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
     Map<T, String> options,
     ValueChanged<T> onSelected, {
     bool enabled = true,
+    String? error,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -309,6 +310,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
             selected: selected,
             options: options,
             onSelected: onSelected,
+            error: error,
           ),
         ),
       ),
@@ -333,12 +335,18 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
               text: _security?.label ?? strings.chooseSecurity,
               icon: Icons.search,
               onTap: _chooseSecurity,
+              error: _isSecurityMissing ? strings.chooseSecurity : null,
             ),
           )
         else if (_type == TradeType.dividend && widget.securities.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: Text(strings.noSecuritiesHeld),
+            child: Text(
+              strings.noSecuritiesHeld,
+              style: TextStyle(
+                color: _isSecurityMissing ? Theme.of(context).colorScheme.error : null,
+              ),
+            ),
           )
         else
           _select<TradedSecurity?>(
@@ -352,14 +360,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
               _heldSecurity = security;
               _isSecurityMissing = false;
             }),
-          ),
-        if (_isSecurityMissing)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(
-              strings.chooseSecurity,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            error: _isSecurityMissing ? strings.chooseSecurity : null,
           ),
       ];
 

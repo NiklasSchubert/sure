@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_colors.dart';
 import '../utils/money_masker.dart';
 import '../widgets/sure_segmented_control.dart';
 import 'api/fork_api_client.dart';
@@ -156,7 +157,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
     return RecurringTapField(
       label: strings.date,
       text: text,
-      icon: Icons.calendar_today,
+      leadingIcon: Icons.calendar_today,
       onTap: _pickDate,
     );
   }
@@ -229,9 +230,13 @@ class _LockedField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final subdued = SureColors.of(context).palette.textSubdued;
     return InputDecorator(
       decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), enabled: false),
-      child: Text(text),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: subdued),
+      ),
     );
   }
 }

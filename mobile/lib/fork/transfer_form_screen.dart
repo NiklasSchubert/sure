@@ -533,24 +533,15 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
   Widget _accountInputs(List<Account> accounts, TransferStrings strings) {
     Widget select(String label, String? selectedId, ValueChanged<String?> onSelected) {
       final isMissing = _showsFieldErrors && _accountWith(selectedId) == null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          RecurringSelect<String?>(
-            label: label,
-            selected: _accountWith(selectedId)?.id,
-            options: {
-              if (_accountWith(selectedId) == null) null: strings.chooseAccount,
-              for (final account in accounts) account.id: account.name,
-            },
-            onSelected: onSelected,
-          ),
-          if (isMissing)
-            Text(
-              strings.accountMissing,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-        ],
+      return RecurringSelect<String?>(
+        label: label,
+        selected: _accountWith(selectedId)?.id,
+        options: {
+          if (_accountWith(selectedId) == null) null: strings.chooseAccount,
+          for (final account in accounts) account.id: account.name,
+        },
+        onSelected: onSelected,
+        error: isMissing ? strings.accountMissing : null,
       );
     }
 

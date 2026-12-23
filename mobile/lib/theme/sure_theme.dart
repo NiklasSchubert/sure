@@ -43,6 +43,17 @@ class SureTheme {
       borderSide: BorderSide(color: tokens.borderSecondary),
     );
 
+    // One look for every kind of field: the label rests in the empty field and
+    // moves onto the border, in the muted text of the web's field labels.
+    final fieldLabelStyle = WidgetStateTextStyle.resolveWith((states) {
+      if (states.contains(WidgetState.error)) return TextStyle(color: tokens.destructive);
+      if (states.contains(WidgetState.disabled)) return TextStyle(color: tokens.textSubdued);
+      if (states.contains(WidgetState.focused)) return TextStyle(color: tokens.link);
+      return TextStyle(color: tokens.textSecondary);
+    });
+    OutlineInputBorder fieldBorder(Color color, {double width = 1}) =>
+        inputBorder.copyWith(borderSide: BorderSide(color: color, width: width));
+
     final base = ThemeData(
       fontFamily: SureTokens.fontSans,
       fontFamilyFallback: SureTokens.fontFallback,
@@ -69,11 +80,21 @@ class SureTheme {
       inputDecorationTheme: InputDecorationTheme(
         border: inputBorder,
         enabledBorder: inputBorder,
-        focusedBorder: inputBorder.copyWith(
-          borderSide: BorderSide(color: tokens.borderPrimary),
-        ),
+        focusedBorder: fieldBorder(tokens.borderPrimary, width: 1.5),
+        disabledBorder: fieldBorder(tokens.borderSubdued),
+        errorBorder: fieldBorder(tokens.destructive),
+        focusedErrorBorder: fieldBorder(tokens.destructive, width: 1.5),
         filled: true,
         fillColor: tokens.container,
+        labelStyle: fieldLabelStyle,
+        floatingLabelStyle: fieldLabelStyle,
+        hintStyle: TextStyle(color: tokens.textSubdued),
+        helperStyle: TextStyle(color: tokens.textSecondary),
+        helperMaxLines: 4,
+        prefixIconColor: tokens.textSecondary,
+        suffixIconColor: tokens.textSecondary,
+        errorStyle: TextStyle(color: tokens.destructive),
+        errorMaxLines: 3,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

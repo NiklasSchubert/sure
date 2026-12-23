@@ -126,7 +126,8 @@ class _TransactionLabelFieldsState extends State<TransactionLabelFields> {
             RecurringTapField(
               label: strings.merchant,
               text: merchant?.name ?? strings.noMerchant,
-              icon: Icons.storefront,
+              leadingIcon: Icons.storefront,
+              icon: Icons.arrow_drop_down,
               onTap: _pickMerchant,
               trailing: merchant == null
                   ? null
@@ -139,7 +140,8 @@ class _TransactionLabelFieldsState extends State<TransactionLabelFields> {
             RecurringTapField(
               label: strings.tags,
               text: labels.tagNamesById.isEmpty ? strings.noTags : labels.tagNames.join(', '),
-              icon: Icons.sell_outlined,
+              leadingIcon: Icons.sell_outlined,
+              icon: Icons.arrow_drop_down,
               onTap: _pickTags,
             ),
           ],

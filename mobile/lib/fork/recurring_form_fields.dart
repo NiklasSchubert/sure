@@ -20,6 +20,7 @@ class RecurringSelect<T> extends StatelessWidget {
   final T selected;
   final Map<T, String> options;
   final ValueChanged<T> onSelected;
+  final String? error;
 
   const RecurringSelect({
     super.key,
@@ -27,17 +28,19 @@ class RecurringSelect<T> extends StatelessWidget {
     required this.selected,
     required this.options,
     required this.onSelected,
+    this.error,
   });
 
   @override
   Widget build(BuildContext context) {
     return InputDecorator(
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: label, errorText: error),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           value: selected,
           isExpanded: true,
           isDense: true,
+          style: Theme.of(context).textTheme.bodyLarge,
           items: [
             for (final MapEntry(key: option, value: name) in options.entries)
               DropdownMenuItem<T>(
@@ -56,17 +59,23 @@ class RecurringSelect<T> extends StatelessWidget {
 class RecurringTapField extends StatelessWidget {
   final String label;
   final String text;
-  final IconData icon;
+
+  /// Beside the label, for forms whose other fields have one there.
+  final IconData? leadingIcon;
+  final IconData? icon;
   final VoidCallback onTap;
   final Widget? trailing;
+  final String? error;
 
   const RecurringTapField({
     super.key,
     required this.label,
     required this.text,
-    required this.icon,
+    this.leadingIcon,
+    this.icon,
     required this.onTap,
     this.trailing,
+    this.error,
   });
 
   @override
@@ -74,8 +83,18 @@ class RecurringTapField extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: InputDecorator(
-        decoration: InputDecoration(labelText: label, suffixIcon: trailing ?? Icon(icon)),
-        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: error,
+          prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),
+          suffixIcon: trailing ?? (icon == null ? null : Icon(icon)),
+        ),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
       ),
     );
   }

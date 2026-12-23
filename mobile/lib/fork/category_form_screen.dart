@@ -6,6 +6,7 @@ import 'api/fork_api_client.dart';
 import 'category_avatar.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
+import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
@@ -176,6 +177,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                 DropdownButtonFormField<String?>(
                   value: _parentId,
                   isExpanded: true,
+                  style: Theme.of(context).textTheme.bodyLarge,
                   decoration: InputDecoration(labelText: strings.parent),
                   items: [
                     DropdownMenuItem(value: null, child: Text(strings.noParent)),
@@ -184,15 +186,14 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                   ],
                   onChanged: (parentId) => setState(() => _parentId = parentId),
                 ),
-              const SizedBox(height: 8),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(strings.icon),
-                subtitle: _icon == null ? Text(strings.iconFromName) : null,
-                trailing: const Icon(Icons.chevron_right),
+              const SizedBox(height: 16),
+              RecurringTapField(
+                label: strings.icon,
+                text: _icon == null ? strings.iconFromName : strings.chooseIcon,
+                icon: Icons.arrow_drop_down,
                 onTap: _pickIcon,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               Text(strings.color, style: textTheme.titleSmall),
               const SizedBox(height: 8),
               if (_parentId != null)

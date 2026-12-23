@@ -5,6 +5,7 @@ import 'bills_amount.dart';
 import 'bills_occurrence.dart';
 import 'device_locale.dart';
 import 'form_sheet.dart';
+import 'recurring_form_fields.dart';
 import 'strings/bills_strings.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -117,11 +118,11 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
               },
               onSubmitted: (_) => _save(),
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event),
-              title: Text(strings.date),
-              trailing: Text(DateFormat.yMMMEd(deviceLocale).format(_paidOn)),
+            const SizedBox(height: 16),
+            RecurringTapField(
+              label: strings.date,
+              text: DateFormat.yMMMEd(deviceLocale).format(_paidOn),
+              icon: Icons.calendar_today,
               onTap: _pickDate,
             ),
             const SizedBox(height: 12),

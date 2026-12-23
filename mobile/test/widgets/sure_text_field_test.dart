@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/theme/sure_tokens.dart';
@@ -19,8 +20,15 @@ void main() {
     );
   }
 
-  InputDecoration decorationOf(WidgetTester tester) =>
-      tester.widget<TextField>(find.byType(TextField)).decoration!;
+  InputDecoration decorationOf(WidgetTester tester) => tester
+      .widget<InputDecorator>(find.byType(InputDecorator))
+      .decoration;
+
+  Color? labelColorOf(WidgetTester tester) => tester
+      .renderObject<RenderParagraph>(find.text('Email'))
+      .text
+      .style
+      ?.color;
 
   Color sideColorOf(InputBorder? b) =>
       (b as OutlineInputBorder).borderSide.color;
@@ -56,34 +64,18 @@ void main() {
     });
   }
 
-  testWidgets('renders an external label above the field when provided', (
+  testWidgets('labels the field like every other field of the app', (
     tester,
   ) async {
     await pump(tester, const SureTextField(label: 'Email', hint: 'you@x.com'));
     expect(find.text('Email'), findsOneWidget);
-    // DS label, not a Material floating labelText baked into the decoration.
-    expect(decorationOf(tester).labelText, isNull);
+    expect(decorationOf(tester).labelText, 'Email');
   });
 
-  testWidgets('omits the label column when label is null', (tester) async {
-    await pump(tester, const SureTextField(hint: 'Search'));
-    // No DS label wrapper — the field is returned directly. (TextField's own
-    // internal Columns are descendants of it, never ancestors.)
-    expect(
-      find.ancestor(
-        of: find.byType(TextField),
-        matching: find.byType(Column),
-      ),
-      findsNothing,
-    );
-  });
-
-  testWidgets('the external label names the field for screen readers',
+  testWidgets('the label names the field for screen readers',
       (tester) async {
     final handle = tester.ensureSemantics();
     await pump(tester, const SureTextField(label: 'Email'));
-    // The field is reachable by its label (Material labelText parity), and the
-    // visual label is not announced as a separate detached node.
     expect(find.bySemanticsLabel('Email'), findsOneWidget);
     handle.dispose();
   });
@@ -91,12 +83,11 @@ void main() {
   testWidgets('label uses secondary when enabled, subdued when disabled',
       (tester) async {
     await pump(tester, const SureTextField(label: 'Email'));
-    expect(tester.widget<Text>(find.text('Email')).style?.color,
-        SureTokens.light.textSecondary);
+    expect(labelColorOf(tester), SureTokens.light.textSecondary);
 
     await pump(tester, const SureTextField(label: 'Email', enabled: false));
-    expect(tester.widget<Text>(find.text('Email')).style?.color,
-        SureTokens.light.textSubdued);
+    await tester.pumpAndSettle();
+    expect(labelColorOf(tester), SureTokens.light.textSubdued);
   });
 
   testWidgets('minLines alone does not trip the maxLines assert',
