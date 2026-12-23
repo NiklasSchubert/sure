@@ -79,19 +79,27 @@ String formatDecimalMoney(String decimal, String currency) {
   return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';
 }
 
-/// An amount as the server writes it in English, in the phone's format. The
-/// separators in [text] depend on the currency, so only its digits count.
-String inPhoneFormat(String text, String currency) {
+/// The plain decimal of an amount as the server writes it in English, or null
+/// when there is none. The separators in [text] depend on the currency, so only
+/// its digits count.
+String? decimalOfServerText(String text, String currency) {
   final digits = text.replaceAll(RegExp(r'\D'), '');
-  final isUnreadable = digits.isEmpty || currency.isEmpty;
-  if (isUnreadable || deviceLocale.startsWith('en')) return text;
+  if (digits.isEmpty) return null;
 
   final decimals = decimalsForMinorUnits(minorUnitsOf(currency));
   final padded = digits.padLeft(decimals + 1, '0');
   final whole = padded.substring(0, padded.length - decimals);
   final fraction = padded.substring(padded.length - decimals);
   final sign = text.replaceAll(_minusSigns, '-').contains('-') ? '-' : '';
-  return formatDecimalMoney('$sign$whole.${fraction.isEmpty ? '0' : fraction}', currency);
+  return '$sign$whole.${fraction.isEmpty ? '0' : fraction}';
+}
+
+/// An amount as the server writes it in English, in the phone's format.
+String inPhoneFormat(String text, String currency) {
+  final decimal = decimalOfServerText(text, currency);
+  final isUnreadable = decimal == null || currency.isEmpty;
+  if (isUnreadable || deviceLocale.startsWith('en')) return text;
+  return formatDecimalMoney(decimal, currency);
 }
 
 /// Null stays null, as [text] does without its [currency].
