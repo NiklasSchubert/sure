@@ -123,10 +123,9 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
               .whereType<AccountHolding>()
               .toList();
         }
-        if (accountResult['success'] != true &&
-            balancesResult['success'] != true) {
-          _detailsUnavailable = true;
-        }
+        // fork: also when only some of them are missing or old
+        _detailsUnavailable = [accountResult, balancesResult, holdingsResult]
+            .any((result) => result != null && result['success'] != true);
         _isLoading = false;
       });
     } finally {
