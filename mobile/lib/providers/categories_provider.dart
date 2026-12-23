@@ -1,10 +1,9 @@
 import 'package:flutter/foundation.dart';
+import '../fork/all_categories.dart';
 import '../models/category.dart' as models;
-import '../services/categories_service.dart';
 import '../services/log_service.dart';
 
 class CategoriesProvider with ChangeNotifier {
-  final CategoriesService _categoriesService = CategoriesService();
   final LogService _log = LogService.instance;
 
   List<models.Category> _categories = [];
@@ -25,10 +24,8 @@ class CategoriesProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await _categoriesService.getCategories(
-        accessToken: accessToken,
-        perPage: 100,
-      );
+      // fork: all pages, not only the first 100
+      final result = await getAllCategories(accessToken: accessToken);
 
       if (result['success'] == true) {
         _categories = result['categories'] as List<models.Category>;

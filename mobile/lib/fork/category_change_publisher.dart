@@ -84,8 +84,7 @@ class CategoryChangePublisher {
 
     String encode(Iterable<models.Category> list) =>
         jsonEncode(list.map(CategoryCache.toJson).toList());
-    final firstPage = categories.take(CategoryCache.providerPageSize);
-    return encode(_categoriesProvider.categories) != encode(firstPage);
+    return encode(_categoriesProvider.categories) != encode(categories);
   }
 
   Future<void> _providerIdle() async {

@@ -10,9 +10,6 @@ import 'session.dart';
 class CategoryCache implements LocalData {
   static const _prefsKey = 'fork.categories.v1';
 
-  /// CategoriesProvider loads this many categories and no further page.
-  static const providerPageSize = 100;
-
   static CategoryCache get instance => Session.current.keep(CategoryCache.new);
 
   final _session = Session.current;
@@ -45,12 +42,9 @@ class CategoryCache implements LocalData {
     }
   }
 
-  /// Keeps what the provider holds, unless that is less than what is known:
-  /// nothing before it loaded, or only the first page.
+  /// Keeps what the provider holds, which is nothing before it loaded.
   Future<void> save(List<models.Category> categories) async {
-    final isFirstPageOnly =
-        categories.length == providerPageSize && _categories.length > providerPageSize;
-    if (categories.isEmpty || isFirstPageOnly) return;
+    if (categories.isEmpty) return;
     await replace(categories);
   }
 

@@ -184,11 +184,7 @@ void main() {
       expect(calls, contains('fetch categories'));
     });
 
-    test('leaves a provider alone that has not loaded or only has the first page', () async {
-      final many = [for (var i = 0; i < 101; i++) models.Category(id: '$i', name: '$i')];
-
-      categoriesProvider.categories = many.take(100).toList();
-      await catchUp(many);
+    test('leaves a provider alone that has not loaded', () async {
       categoriesProvider.hasFetched = false;
       await catchUp([travel]);
 

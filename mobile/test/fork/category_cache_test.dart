@@ -59,18 +59,6 @@ void main() {
     expect(restarted.categories, isEmpty);
   });
 
-  test('the first page does not replace a longer list', () async {
-    final many = [for (var i = 0; i < 101; i++) Category(id: '$i', name: '$i')];
-    final cache = CategoryCache();
-    await cache.replace(many);
-
-    await cache.save(many.take(100).toList());
-    expect(cache.categories, hasLength(101));
-
-    await cache.save(many.take(99).toList());
-    expect(cache.categories, hasLength(99));
-  });
-
   test('starts empty when nothing was cached', () async {
     final cache = CategoryCache();
     await cache.load();
