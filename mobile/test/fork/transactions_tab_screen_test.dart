@@ -6,6 +6,7 @@ import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
+import 'package:sure_mobile/fork/transaction_filter.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transactions_tab_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -100,7 +101,10 @@ void main() {
     tagsProvider = FakeTagsProvider([]);
   });
 
-  Future<void> pumpTab(WidgetTester tester) async {
+  Future<void> pumpTab(
+    WidgetTester tester, {
+    TransactionFilter filter = TransactionFilter.none,
+  }) async {
     tester.view.physicalSize = const Size(1080, 3200);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -131,7 +135,7 @@ void main() {
           theme: SureTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: TransactionsTabScreen(storage: storage),
+          home: TransactionsTabScreen(storage: storage, initialFilter: filter),
         ),
       ),
     );
@@ -159,6 +163,13 @@ void main() {
     transactionsProvider.announceChange();
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opens with the filter it is given', (tester) async {
+    await pumpTab(tester, filter: const TransactionFilter(tagIds: {'trip'}));
+
+    expect(find.text('Hotel'), findsOneWidget);
+    expect(find.text('Bakery'), findsNothing);
+  });
 
   group('filtering by a tag', () {
     testWidgets('ends when the tag is deleted', (tester) async {

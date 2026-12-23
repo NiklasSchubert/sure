@@ -19,6 +19,7 @@ import '../theme/sure_tokens.dart';
 import '../theme/sure_typography.dart';
 import 'transaction_form_screen.dart';
 import '../fork/bank_sync_scope.dart';
+import '../fork/insights_dashboard_card.dart';
 import '../fork/sync_status.dart';
 import '../fork/transactions_tab_screen.dart';
 import '../l10n/app_localizations.dart';
@@ -517,6 +518,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                     isStale: accountsProvider.isBalanceSheetStale,
                   ),
                 ),
+
+                const SliverToBoxAdapter(child: InsightsDashboardCard()),
 
                 // Currency filter
                 SliverToBoxAdapter(

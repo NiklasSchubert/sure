@@ -42,8 +42,14 @@ import 'transfer_pairs.dart';
 class TransactionsTabScreen extends StatefulWidget {
   final Account? account;
   final OfflineStorageService? storage;
+  final TransactionFilter initialFilter;
 
-  const TransactionsTabScreen({super.key, this.account, this.storage});
+  const TransactionsTabScreen({
+    super.key,
+    this.account,
+    this.storage,
+    this.initialFilter = TransactionFilter.none,
+  });
 
   @override
   State<TransactionsTabScreen> createState() => _TransactionsTabScreenState();
@@ -64,7 +70,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   List<OfflineTransaction> _transactions = [];
   bool _isSearching = false;
   String _query = '';
-  TransactionFilter _filter = TransactionFilter.none;
+  late TransactionFilter _filter = widget.initialFilter;
   // Null while not selecting
   Set<String>? _selectedIds;
 

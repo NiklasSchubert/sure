@@ -5,9 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/bills_screen.dart';
+import 'package:sure_mobile/fork/insights_screen.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
+import 'package:sure_mobile/fork/spending_comparison_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/user.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
@@ -21,6 +24,9 @@ import '../support/category_fakes.dart';
 class _SignedOutAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
   Future<String?> getValidAccessToken() async => null;
+
+  @override
+  User? get user => null;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -80,7 +86,8 @@ void main() {
     final titles = rowTitles(tester);
     expect(titles.first, 'Assistant');
     expect(titles.indexOf('Recurring'), greaterThan(titles.indexOf('Cash Flow')));
-    expect(titles, containsAllInOrder(['Categories', 'Tags', 'Merchants']));
+    const order = ['Categories', 'Tags', 'Merchants', 'Insights', 'Spending vs normal'];
+    expect(titles, containsAllInOrder(order));
 
     await tester.tap(find.text('Assistant'));
     expect(openedCount, 1);
@@ -106,10 +113,30 @@ void main() {
     await pumpMore(tester);
 
     await tester.scrollUntilVisible(find.text('Bills'), 200);
+    await tester.ensureVisible(find.text('Bills'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bills'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BillsScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (title, screen) in [
+    ('Insights', InsightsScreen),
+    ('Spending vs normal', SpendingComparisonScreen),
+  ]) {
+    testWidgets('$title opens its screen', (tester) async {
+      await pumpMore(tester);
+
+      await tester.scrollUntilVisible(find.text(title), 200);
+      await tester.ensureVisible(find.text(title));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(screen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

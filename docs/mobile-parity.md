@@ -38,7 +38,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Cash flow by category | yes | native, as its own screen | | upstream | – | |
 | Money flow (Sankey) and spending trend | partly, cash flow totals | open | | | – | |
 | Investment summary | partly, holdings only | open | P21 | | – | |
-| Insights on the dashboard | yes | open | P12 | | – | |
+| Insights on the dashboard | yes | native, the top three | P12 | fork | no | maybe |
 | What can still be spent per day | partly, amounts and dates only | native, as Android home screen widgets | | fork | no | maybe |
 | Choose the period, hide and reorder sections | no | open | | | – | |
 
@@ -154,10 +154,10 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Feature | API | App | Package | Source | Reviewed by user | Upstream candidate |
 |---|---|---|---|---|---|---|
 | Reports: net worth, trends, investments, breakdown, biggest expenses | partly, balance sheet and cash flow | open | P19, P20 | | – | |
-| Spending compared with normal | yes | open | P12 | | – | |
+| Spending compared with normal | yes | native, without all time and custom ranges | P12 | fork | no | maybe |
 | Reports: print, CSV export, Google Sheets | no | open | | | – | |
-| Insights: list and acknowledge | yes, preview users only | open | P12 | | – | |
-| Insights: refresh, undo acknowledge | no | open | | | – | |
+| Insights: list and acknowledge | yes, preview users only | native | P12 | fork | no | maybe |
+| Insights: refresh, undo acknowledge | yes, preview users only | native | P12 | fork | no | maybe |
 | Assistant: chats, rename, delete | yes | native | | upstream | – | |
 | Assistant: retry a failed answer | yes | open | | | – | |
 
@@ -217,7 +217,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Merchants:** improve with AI
 - **Rules:** delete (P17), groups, reset the AI cache
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)
-- **Reports and insights:** print, CSV export, Google Sheets; refresh insights, undo acknowledge (P12)
+- **Reports and insights:** print, CSV export, Google Sheets
 - **Assistant:** retry a failed answer
 - **Export:** cancel, delete (P13)
 - **Settings:** language, currencies and formats, preview features, display options, profile, password, two-factor sign-in, SSO identities (all could open through P24)
