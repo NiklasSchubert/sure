@@ -8,7 +8,7 @@ class Transfer::Creator
 
   # date may be nil: a new transfer is then made today, and a retry of a keyed
   # request matches the transfer made on whichever day the first one was.
-  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil, source_fee_amount: nil, destination_fee_amount: nil, tag_ids: nil, idempotency_key: nil)
+  def initialize(family:, source_account_id:, destination_account_id:, date:, amount:, exchange_rate: nil, source_fee_amount: nil, destination_fee_amount: nil, tag_ids: nil, notes: nil, idempotency_key: nil)
     @family = family
     @source_account = family.accounts.find(source_account_id) # early throw if not found
     @destination_account = family.accounts.find(destination_account_id) # early throw if not found
@@ -18,6 +18,7 @@ class Transfer::Creator
     @source_fee_amount = source_fee_amount.to_d
     @destination_fee_amount = destination_fee_amount.to_d
     @tag_ids = Array(tag_ids).reject(&:blank?)
+    @notes = notes
     @idempotency_key = idempotency_key
 
     if exchange_rate.present?
@@ -54,7 +55,8 @@ class Transfer::Creator
       inflow_transaction: inflow_transaction,
       outflow_transaction: outflow_transaction,
       status: "confirmed",
-      amount: amount
+      amount: amount,
+      notes: notes
     )
 
     # requires_new: true opens a savepoint rather than joining whatever
@@ -106,7 +108,7 @@ class Transfer::Creator
   end
 
   private
-    attr_reader :family, :source_account, :destination_account, :date, :requested_date, :amount, :exchange_rate, :source_fee_amount, :destination_fee_amount, :tag_ids, :idempotency_key
+    attr_reader :family, :source_account, :destination_account, :date, :requested_date, :amount, :exchange_rate, :source_fee_amount, :destination_fee_amount, :tag_ids, :notes, :idempotency_key
 
     # Scoped to source_account + idempotency_key so it only ever finds a
     # transfer this same key could plausibly refer to, but the key alone
@@ -144,7 +146,7 @@ class Transfer::Creator
     # the inflow is not compared then. That also lets such a retry replay a
     # transfer made with an explicit rate: omitted means "as it was", the same
     # as an omitted date. Accounts, date, outflow amount, fees and tags still
-    # have to match.
+    # have to match. Notes do not: they may have been edited since.
     def matches_request?(transfer)
       outflow_entry = transfer.outflow_transaction.entry
       inflow_entry = transfer.inflow_transaction.entry

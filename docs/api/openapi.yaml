@@ -15200,6 +15200,226 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/transfers":
+    post:
+      summary: Create a transfer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Answers 503 when interrupted by a concurrent change; repeat it
+        with the same key then. Moves money between two accounts the user can write
+        to, booking both sides as the web form does. Repeating a request with the
+        same `idempotency_key` returns the transfer it already created (200) instead
+        of a duplicate. JSON numbers are read exactly as written, without rounding.
+        A value of the wrong type is rejected with a 422 instead of being ignored.
+      parameters: []
+      responses:
+        '201':
+          description: transfer created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDetails"
+        '200':
+          description: 'repeated request: the transfer already created for this idempotency_key'
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDetails"
+        '400':
+          description: missing transfer parameter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope, or no write access to both accounts
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found or disabled
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: idempotency_key was already used for a different transfer
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: validation_failed, or exchange_rate_unavailable when no rate
+            is known
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transfer:
+                  type: object
+                  properties:
+                    from_account_id:
+                      type: string
+                      format: uuid
+                    to_account_id:
+                      type: string
+                      format: uuid
+                    amount:
+                      oneOf:
+                      - type: number
+                      - type: string
+                      description: Positive, at most 4 decimal places, in the currency
+                        of the source account
+                    date:
+                      type: string
+                      format: date
+                      nullable: true
+                      description: Defaults to today
+                    exchange_rate:
+                      anyOf:
+                      - type: number
+                        nullable: true
+                      - type: string
+                        nullable: true
+                      description: Source-to-destination rate, greater than 0. Only
+                        for accounts in different currencies. Without it and without
+                        a received_amount, the rate of the day is used.
+                    received_amount:
+                      anyOf:
+                      - type: number
+                        nullable: true
+                      - type: string
+                        nullable: true
+                      description: What arrives, in the currency of the destination
+                        account, instead of an exchange_rate
+                    source_fee_amount:
+                      anyOf:
+                      - type: number
+                        nullable: true
+                      - type: string
+                        nullable: true
+                      description: Zero or more, booked on the source account in addition
+                        to the amount
+                    destination_fee_amount:
+                      anyOf:
+                      - type: number
+                        nullable: true
+                      - type: string
+                        nullable: true
+                      description: Zero or more, booked on the destination account
+                    tag_ids:
+                      type: array
+                      nullable: true
+                      items:
+                        type: string
+                        format: uuid
+                    notes:
+                      type: string
+                      nullable: true
+                    idempotency_key:
+                      type: string
+                      format: uuid
+                      nullable: true
+                      description: 'Makes retries safe. Reusing it with other values
+                        returns 409, except for other notes, which are ignored. A
+                        key only counts within its from_account_id: the same key with
+                        another source account makes a separate transfer.'
+                  required:
+                  - from_account_id
+                  - to_account_id
+                  - amount
+              required:
+              - transfer
+        required: true
+    get:
+      summary: List transfers
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - confirmed
+        description: Filter by transfer status
+      - name: account_id
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Filter transfers involving this account
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Filter transfers from this date
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        description: Filter transfers until this date
+      responses:
+        '200':
+          description: transfers listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransferDecisionCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: insufficient scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid filter
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/transfers/{id}":
     parameters:
     - name: id
@@ -15515,81 +15735,6 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Transaction"
-  "/api/v1/transfers":
-    get:
-      summary: List transfers
-      tags:
-      - Transfers
-      security:
-      - apiKeyAuth: []
-      parameters:
-      - name: page
-        in: query
-        required: false
-        description: 'Page number (default: 1)'
-        schema:
-          type: integer
-      - name: per_page
-        in: query
-        required: false
-        description: 'Items per page (default: 25, max: 100)'
-        schema:
-          type: integer
-      - name: status
-        in: query
-        required: false
-        schema:
-          type: string
-          enum:
-          - pending
-          - confirmed
-        description: Filter by transfer status
-      - name: account_id
-        in: query
-        required: false
-        schema:
-          type: string
-          format: uuid
-        description: Filter transfers involving this account
-      - name: start_date
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-        description: Filter transfers from this date
-      - name: end_date
-        in: query
-        required: false
-        schema:
-          type: string
-          format: date
-        description: Filter transfers until this date
-      responses:
-        '200':
-          description: transfers listed
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/TransferDecisionCollection"
-        '401':
-          description: unauthorized
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: insufficient scope
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '422':
-          description: invalid filter
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/users/reset":
     delete:
       summary: Reset account

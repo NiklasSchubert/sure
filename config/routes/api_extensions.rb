@@ -8,7 +8,7 @@ resources :budget_categories, only: :update do
   resource :rollover, only: :update, controller: "budget_rollovers"
 end
 resources :transfers, only: :update
-resources :transfers, only: :destroy, controller: "transfer_changes" do
+resources :transfers, only: [ :create, :destroy ], controller: "transfer_changes" do
   resource :details, only: [ :show, :update ], controller: "transfer_details"
 end
 resource :exchange_rate, only: :show

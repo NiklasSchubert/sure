@@ -642,6 +642,21 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     end
   end
 
+  test "a retry still replays after the notes were edited" do
+    other_depository = @family.accounts.create!(name: "Savings", balance: 1000, currency: "USD", accountable: Depository.new)
+    attributes = {
+      family: @family, source_account_id: @source_account.id, destination_account_id: other_depository.id,
+      date: @date, amount: @amount, notes: "First", idempotency_key: SecureRandom.uuid
+    }
+    first = Transfer::Creator.new(**attributes).create
+    assert_equal "First", first.notes
+    first.update!(notes: "Edited")
+
+    assert_no_difference "Transfer.count" do
+      assert_equal "Edited", Transfer::Creator.new(**attributes).create.notes
+    end
+  end
+
   test "a retry with different tags is a stale key, not a replay" do
     other_depository = @family.accounts.create!(name: "Savings", balance: 1000, currency: "USD", accountable: Depository.new)
     attributes = {
