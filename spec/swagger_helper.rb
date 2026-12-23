@@ -1637,6 +1637,84 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          AccountRecalculation: {
+            type: :object,
+            required: %w[id status in_progress],
+            properties: {
+              id: { type: :string, format: :uuid, nullable: true, description: 'Null when the account was never recalculated.' },
+              status: { type: :string, nullable: true, enum: [ 'pending', 'syncing', 'completed', 'failed', 'stale', nil ] },
+              in_progress: { type: :boolean }
+            }
+          },
+          AccountValuation: {
+            type: :object,
+            required: %w[id date amount currency kind notes],
+            properties: {
+              id: { type: :string, format: :uuid },
+              date: { type: :string, format: :date },
+              amount: { type: :string, description: 'Decimal string in major units' },
+              currency: { type: :string },
+              kind: { type: :string, enum: %w[reconciliation opening_anchor current_anchor] },
+              notes: { type: :string, nullable: true }
+            }
+          },
+          AccountValuationCollection: {
+            type: :object,
+            required: %w[account valuations pagination],
+            properties: {
+              account: {
+                type: :object,
+                required: %w[id balance currency can_edit can_add],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  balance: { type: :string, description: 'Decimal string in major units' },
+                  currency: { type: :string },
+                  can_edit: { type: :boolean, description: 'Whether the user may change the valuations.' },
+                  can_add: { type: :boolean, description: 'Whether the web offers a new balance: not when a provider reports it.' }
+                }
+              },
+              valuations: { type: :array, items: { '$ref' => '#/components/schemas/AccountValuation' } },
+              pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
+          ValuationPreviewRequest: {
+            type: :object,
+            required: %w[valuation],
+            properties: {
+              valuation: {
+                type: :object,
+                required: %w[amount date],
+                properties: {
+                  amount: { type: :string, description: 'Decimal string in major units of the account currency' },
+                  date: { type: :string, format: :date, description: 'Not in the future' },
+                  valuation_id: { type: :string, format: :uuid, description: 'The valuation to change. Leave out for a new one.' }
+                }
+              }
+            }
+          },
+          ValuationPreview: {
+            type: :object,
+            required: %w[date currency new_balance old_balance holdings_value cash_balance replaces],
+            properties: {
+              date: { type: :string, format: :date },
+              currency: { type: :string },
+              new_balance: { type: :string },
+              old_balance: { type: :string, nullable: true, description: 'The balance calculated so far for that date, or for the current date of the valuation to change. Null when there is none.' },
+              holdings_value: { type: :string, nullable: true, description: 'Investment accounts only' },
+              cash_balance: { type: :string, nullable: true, description: 'Investment accounts only' },
+              replaces: {
+                type: :object,
+                nullable: true,
+                description: 'The valuation of the same date that saving overwrites.',
+                required: %w[id amount kind],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  amount: { type: :string },
+                  kind: { type: :string }
+                }
+              }
+            }
+          },
           Valuation: {
             type: :object,
             required: %w[id date amount currency kind account created_at updated_at],

@@ -2995,6 +2995,166 @@ components:
             "$ref": "#/components/schemas/RejectedTransfer"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    AccountRecalculation:
+      type: object
+      required:
+      - id
+      - status
+      - in_progress
+      properties:
+        id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null when the account was never recalculated.
+        status:
+          type: string
+          nullable: true
+          enum:
+          - pending
+          - syncing
+          - completed
+          - failed
+          - stale
+          -
+        in_progress:
+          type: boolean
+    AccountValuation:
+      type: object
+      required:
+      - id
+      - date
+      - amount
+      - currency
+      - kind
+      - notes
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+          description: Decimal string in major units
+        currency:
+          type: string
+        kind:
+          type: string
+          enum:
+          - reconciliation
+          - opening_anchor
+          - current_anchor
+        notes:
+          type: string
+          nullable: true
+    AccountValuationCollection:
+      type: object
+      required:
+      - account
+      - valuations
+      - pagination
+      properties:
+        account:
+          type: object
+          required:
+          - id
+          - balance
+          - currency
+          - can_edit
+          - can_add
+          properties:
+            id:
+              type: string
+              format: uuid
+            balance:
+              type: string
+              description: Decimal string in major units
+            currency:
+              type: string
+            can_edit:
+              type: boolean
+              description: Whether the user may change the valuations.
+            can_add:
+              type: boolean
+              description: 'Whether the web offers a new balance: not when a provider
+                reports it.'
+        valuations:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountValuation"
+        pagination:
+          "$ref": "#/components/schemas/Pagination"
+    ValuationPreviewRequest:
+      type: object
+      required:
+      - valuation
+      properties:
+        valuation:
+          type: object
+          required:
+          - amount
+          - date
+          properties:
+            amount:
+              type: string
+              description: Decimal string in major units of the account currency
+            date:
+              type: string
+              format: date
+              description: Not in the future
+            valuation_id:
+              type: string
+              format: uuid
+              description: The valuation to change. Leave out for a new one.
+    ValuationPreview:
+      type: object
+      required:
+      - date
+      - currency
+      - new_balance
+      - old_balance
+      - holdings_value
+      - cash_balance
+      - replaces
+      properties:
+        date:
+          type: string
+          format: date
+        currency:
+          type: string
+        new_balance:
+          type: string
+        old_balance:
+          type: string
+          nullable: true
+          description: The balance calculated so far for that date, or for the current
+            date of the valuation to change. Null when there is none.
+        holdings_value:
+          type: string
+          nullable: true
+          description: Investment accounts only
+        cash_balance:
+          type: string
+          nullable: true
+          description: Investment accounts only
+        replaces:
+          type: object
+          nullable: true
+          description: The valuation of the same date that saving overwrites.
+          required:
+          - id
+          - amount
+          - kind
+          properties:
+            id:
+              type: string
+              format: uuid
+            amount:
+              type: string
+            kind:
+              type: string
     Valuation:
       type: object
       required:
@@ -6071,6 +6231,91 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/valuations":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List an account's valuations with unformatted amounts
+      tags:
+      - Valuations
+      security:
+      - apiKeyAuth: []
+      description: Newest first, with amounts as decimal strings and what the user
+        may do.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: valuations listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountValuationCollection"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/valuations/preview":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Preview a new or changed valuation
+      tags:
+      - Valuations
+      security:
+      - apiKeyAuth: []
+      description: Saves nothing. Shows what the account would be worth, for an investment
+        account split into holdings and cash, and which valuation of the same date
+        a new one would overwrite.
+      parameters: []
+      responses:
+        '200':
+          description: preview returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ValuationPreview"
+        '404':
+          description: account or valuation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid amount or date (validation_failed), or a changed valuation
+            would move to the date of another one (date_taken)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/ValuationPreviewRequest"
   "/api/v1/accounts":
     get:
       summary: List accounts
@@ -11190,6 +11435,58 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '204':
           description: token unregistered
+  "/api/v1/accounts/{account_id}/recalculation":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show the latest recalculation of an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Balances and holdings are recalculated in the background after
+        an entry of the account changed. Poll this until in_progress is false before
+        reading them.
+      responses:
+        '200':
+          description: recalculation returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountRecalculation"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Recalculate an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: 'Does not contact the bank. Answers with the recalculation already
+        in progress, if there is one. If that was started before a change, it may
+        miss the change: call again once it has ended.'
+      responses:
+        '202':
+          description: recalculation in progress
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountRecalculation"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/transactions/{id}/mark_as_recurring":
     parameters:
     - name: id
@@ -14417,6 +14714,105 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/valuations/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Valuation ID (entry ID)
+      schema:
+        type: string
+    delete:
+      summary: Delete a valuation
+      tags:
+      - Valuations
+      security:
+      - apiKeyAuth: []
+      description: Recalculates the balances of the account in the background.
+      responses:
+        '200':
+          description: valuation deleted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/DeleteResponse"
+        '404':
+          description: valuation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Retrieve a valuation
+      tags:
+      - Valuations
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: valuation retrieved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Valuation"
+        '404':
+          description: valuation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Update a valuation
+      tags:
+      - Valuations
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: valuation updated with amount and date
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Valuation"
+        '422':
+          description: validation error - only one of amount/date provided
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: account is shared with you without write access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: valuation not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valuation:
+                  type: object
+                  properties:
+                    amount:
+                      type: number
+                      description: New valuation amount (must provide with date)
+                    date:
+                      type: string
+                      format: date
+                      description: New valuation date (must provide with amount)
+                    notes:
+                      type: string
+                      description: Additional notes
+        required: true
   "/api/v1/valuations":
     get:
       summary: List valuations
@@ -14550,85 +14946,6 @@ paths:
                     behavior.
               required:
               - valuation
-        required: true
-  "/api/v1/valuations/{id}":
-    parameters:
-    - name: id
-      in: path
-      required: true
-      description: Valuation ID (entry ID)
-      schema:
-        type: string
-    get:
-      summary: Retrieve a valuation
-      tags:
-      - Valuations
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: valuation retrieved
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Valuation"
-        '404':
-          description: valuation not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-    patch:
-      summary: Update a valuation
-      tags:
-      - Valuations
-      security:
-      - apiKeyAuth: []
-      parameters: []
-      responses:
-        '200':
-          description: valuation updated with amount and date
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/Valuation"
-        '422':
-          description: validation error - only one of amount/date provided
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: account is shared with you without write access
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: valuation not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                valuation:
-                  type: object
-                  properties:
-                    amount:
-                      type: number
-                      description: New valuation amount (must provide with date)
-                    date:
-                      type: string
-                      format: date
-                      description: New valuation date (must provide with amount)
-                    notes:
-                      type: string
-                      description: Additional notes
         required: true
   "/api/v1/version":
     get:

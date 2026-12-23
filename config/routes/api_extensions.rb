@@ -55,6 +55,15 @@ resources :transactions, only: [] do
   resource :pending_duplicate, only: [ :show, :create, :destroy ]
 end
 
+resources :valuations, only: :destroy, controller: "valuation_deletions"
+
+resources :accounts, only: [] do
+  resource :recalculation, only: [ :show, :create ]
+  resources :valuations, only: :index, controller: "account_valuations" do
+    post :preview, on: :collection
+  end
+end
+
 resources :insights, only: [], controller: "insight_changes" do
   post :refresh, on: :collection
   patch :unacknowledge, on: :member
