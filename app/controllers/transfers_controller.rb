@@ -134,12 +134,7 @@ class TransfersController < ApplicationController
 
     resolved_ids = Current.family.tags.where(id: Array(params[:tag_ids]).reject(&:blank?)).pluck(:id)
 
-    Transfer.transaction do
-      [ @transfer.outflow_transaction, @transfer.inflow_transaction ].each do |transaction|
-        transaction.tag_ids = resolved_ids
-        transaction.lock_attr!(:tag_ids)
-      end
-    end
+    Transfer::Editor.new(@transfer).update_tags!(resolved_ids)
 
     render json: { tag_ids: @transfer.outflow_transaction.reload.tag_ids }
   end
@@ -147,9 +142,7 @@ class TransfersController < ApplicationController
   def destroy
     return unless require_account_permission!(unlink_permission_account, redirect_path: transactions_url)
 
-    # A link the Wise sync makes again on its own is rejected instead, so it
-    # stays removed.
-    WiseItem::InterbalanceLinker.relinks?(@transfer) ? @transfer.reject! : @transfer.destroy!
+    transfer_unlinker.unlink!
     redirect_back_or_to transactions_url, notice: t(".success")
   end
 
@@ -326,21 +319,12 @@ class TransfersController < ApplicationController
       "global"
     end
 
-    # Unlinking (reject/destroy) needs write access to one endpoint, plus every
-    # account holding a fee transaction, since destroying the transfer deletes
-    # those fees. Returns the account to run the permission check against: the
-    # first one the user cannot write to, or a writable endpoint.
     def unlink_permission_account
-      endpoints = [ @transfer.from_account, @transfer.to_account ].compact
-      fee_accounts = Account.where(id: @transfer.fee_transactions.joins(:entry).select("entries.account_id")).to_a
-      writable_ids = Current.family.accounts.writable_by(Current.user)
-                       .where(id: (endpoints + fee_accounts).map(&:id))
-                       .pluck(:id).to_set
+      transfer_unlinker.permission_account
+    end
 
-      writable_endpoint = endpoints.find { |account| writable_ids.include?(account.id) }
-      return endpoints.first unless writable_endpoint
-
-      fee_accounts.find { |account| !writable_ids.include?(account.id) } || writable_endpoint
+    def transfer_unlinker
+      @transfer_unlinker ||= Transfer::Unlinker.new(@transfer, user: Current.user)
     end
 
     def transfer_params
@@ -393,25 +377,7 @@ class TransfersController < ApplicationController
     end
 
     def update_transfer_details
-      # Confirming from the transaction list sends only the status; leave the
-      # category and notes alone unless the form actually submitted them.
-      if transfer_update_params.key?(:category_id)
-        outflow = @transfer.outflow_transaction
-        # Reloaded under its row lock, so a cleanup clearing the category
-        # meanwhile cannot leave an unchanged choice saved as a locked blank.
-        # The lock marks it the user's choice, which syncs and the
-        # stale-category cleanup leave alone, as they do a category set on the
-        # transaction itself. Dropping the automatic categorizers' claim keeps
-        # it the user's even where it is the value the AI or Bayes had set.
-        outflow.with_lock do
-          outflow.update!(category_id: transfer_update_params[:category_id])
-          outflow.lock_attr!(:category_id)
-          Transaction.drop_automatic_category_claims!([ outflow.id ])
-        end
-      end
-      if transfer_update_params.key?(:notes)
-        @transfer.update!(notes: transfer_update_params[:notes])
-      end
+      Transfer::Editor.new(@transfer).update_details!(transfer_update_params.slice(:category_id, :notes))
     end
 
     def update_transfer_fees_and_amount
