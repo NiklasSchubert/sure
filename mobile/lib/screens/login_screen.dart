@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/sso_provider.dart';
 import '../providers/auth_provider.dart';
 import '../services/api_config.dart';
@@ -130,10 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
+          content: Text(translated(
+            context,
             authProvider.errorMessage ??
                 AppLocalizations.of(context).loginApiKeyInvalid,
-          ),
+          )),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -225,7 +227,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    authProvider.errorMessage!,
+                                    translated(context, authProvider.errorMessage!),
                                     style: TextStyle(
                                         color: colorScheme.onErrorContainer),
                                   ),

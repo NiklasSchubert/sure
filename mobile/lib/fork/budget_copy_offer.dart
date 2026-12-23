@@ -79,6 +79,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
 
     final strings = BudgetStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final locale = Localizations.localeOf(context);
     // The user may move on to another month, which removes this widget
     final onChanged = widget.onChanged;
     void show(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -89,7 +90,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
       if (token == null) return show(strings.signInAgain);
 
       final budgetId = await _service.copy(accessToken: token, month: widget.month, option: option);
-      show(strings.budgetCopied(option.sourceName));
+      show(strings.budgetCopied(option.sourceName.inLanguage(locale)));
       onChanged(budgetId);
     } on ForkApiException catch (e) {
       show(_failureMessage(e, strings));
@@ -133,6 +134,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
 
   Widget _buildOffer(BuildContext context, BudgetCopyOptions options) {
     final strings = BudgetStrings.of(context);
+    final locale = Localizations.localeOf(context);
     final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
 
@@ -148,7 +150,10 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
             if (options.hasPersonalBudgets)
               Text(option.ownerName ?? strings.household, style: textTheme.titleSmall),
             Text(
-              strings.copyOffer(target: option.targetName, source: option.sourceName),
+              strings.copyOffer(
+                target: option.targetName.inLanguage(locale),
+                source: option.sourceName.inLanguage(locale),
+              ),
               textAlign: TextAlign.center,
               style: textTheme.bodyMedium?.copyWith(color: palette.textSecondary),
             ),

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../models/account_balance.dart';
 import '../models/account_holding.dart';
@@ -176,7 +177,7 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _account.displayAccountType,
+                        translated(context, _account.displayAccountType),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),

@@ -8,6 +8,7 @@ import '../fork/budget_edit_service.dart';
 import '../fork/budget_editing.dart';
 import '../fork/budget_move_service.dart';
 import '../fork/budget_move_sheet.dart';
+import '../fork/budget_period_name.dart';
 import '../fork/budget_rollover_service.dart';
 import '../fork/budget_widget_refresh.dart';
 import '../fork/strings/budget_strings.dart';
@@ -216,7 +217,11 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   static String _periodLabel(BuildContext context, DateTime month, Budget? b) {
     // The server name covers families with a custom month start
     // ("Oct 15 - Nov 14, 2026"); otherwise format the month locally.
-    if (b != null && b.name.isNotEmpty) return b.name;
+    // fork: German words the period itself
+    if (b != null && b.name.isNotEmpty) {
+      return BudgetPeriodName(b.name, start: b.startDate, end: b.endDate)
+          .inLanguage(Localizations.localeOf(context));
+    }
     final locale = Localizations.localeOf(context).toString();
     return DateFormat.yMMMM(locale).format(month);
   }

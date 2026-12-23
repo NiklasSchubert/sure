@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/offline_transaction.dart';
 
 class SyncStatusBadge extends StatelessWidget {
@@ -47,7 +48,7 @@ class SyncStatusBadge extends StatelessWidget {
 
     if (compact) {
       return Semantics(
-        label: semanticsLabel,
+        label: translated(context, semanticsLabel),
         child: Icon(
           icon,
           size: 16,
@@ -67,7 +68,7 @@ class SyncStatusBadge extends StatelessWidget {
         ),
       ),
       child: Semantics(
-        label: semanticsLabel,
+        label: translated(context, semanticsLabel),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -78,7 +79,7 @@ class SyncStatusBadge extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              text,
+              translated(context, text),
               style: TextStyle(
                 color: color,
                 fontSize: 12,

@@ -410,6 +410,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ),
             child: DropdownButtonFormField<Account>(
+              isExpanded: true,
               value: _selectedAccount,
               decoration: InputDecoration(
                 labelText: l.calendarSelectAccount,

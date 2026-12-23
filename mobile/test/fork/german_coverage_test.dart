@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/app_language.dart';
+import 'package:sure_mobile/fork/strings/server_texts.dart';
+import 'package:sure_mobile/fork/strings/upstream_texts.dart';
 
 const _dartString = r"'(?:[^'\\]|\\.)*'" '|' r'"(?:[^"\\]|\\.)*"';
 
@@ -38,6 +40,21 @@ Map<String, String> _generatedTexts() {
             .replaceAllMapped(RegExp(r'\$\{?(\w+)\}?'), (match) => '{${match[1]}}')
             .replaceAll(r"\'", "'")
             .replaceAll(r'\n', '\n'),
+  };
+}
+
+/// The texts upstream's providers and services put into an error.
+Set<String> _errorTexts(String code) {
+  final errors = RegExp(
+    r"(?:\b_error(?:Message)?\s*=(?!=)|'error':|\berror:|\bfallback:|\bfailureMessage:|_responseErrorMessage\()"
+    r'.*?(?:;|,\n)',
+    dotAll: true,
+  );
+  final quoted = RegExp(r"'([A-Z](?:[^'\\\n]|\\.)*)'" '|' r'"([A-Z](?:[^"\\\n]|\\.)*)"');
+  return {
+    for (final error in errors.allMatches(code))
+      for (final text in quoted.allMatches(error[0]!))
+        (text[1] ?? text[2]!).replaceAllMapped(RegExp(r'\\(.)'), (match) => match[1]!),
   };
 }
 
@@ -120,4 +137,98 @@ void main() {
 
     expect(untranslated.difference(sameWords), isEmpty);
   });
+
+  group('upstream\'s hard-coded texts', () {
+    test('that providers and services show have a translation', () {
+      final untranslated = {
+        for (final file in [..._dartFiles('lib/providers'), ..._dartFiles('lib/services')])
+          for (final text in _errorTexts(file.readAsStringSync()))
+            // Log tags
+            if (!text.endsWith('Provider') && _isUntranslated(text)) '${file.path}: $text',
+      };
+
+      expect(untranslated, isEmpty, reason: 'Add these to upstream_texts.dart');
+    });
+
+    test('are found however the code writes them', () {
+      for (final code in [
+        "_error = 'Failed';",
+        "_errorMessage =\n    result['error'] ?? 'Failed';",
+        '''_error = "Failed";''',
+        "return {'error':\n    'Failed',\n};",
+        "return SyncResult(success: false, error: 'Failed');",
+        "error: result['error'] as String? ?? 'Failed',\n",
+        "'error': _responseErrorMessage(body, 'Failed'),\n",
+      ]) {
+        expect(_errorTexts(code), {'Failed'}, reason: code);
+      }
+      expect(_errorTexts('''_error = "Couldn't load";'''), {"Couldn't load"});
+    });
+
+    test('passed to translated() have a translation', () {
+      final calls = RegExp("translated(?:To)?\\(\\s*(?:context|appLocale),\\s*'([^'\\\\]*)'");
+      final untranslated = {
+        for (final file in _dartFiles('lib'))
+          for (final match in calls.allMatches(file.readAsStringSync()))
+            if (!match[1]!.contains('{{') && _isUntranslated(match[1]!)) '${file.path}: ${match[1]}',
+      };
+
+      expect(untranslated, isEmpty, reason: 'Add these to upstream_texts.dart');
+    });
+
+    test('still exist when they have a translation', () {
+      final sources = [
+        for (final file in _dartFiles('lib'))
+          if (!file.path.endsWith('upstream_texts.dart')) file.readAsStringSync(),
+        for (final file in Directory('../app/controllers/api').listSync(recursive: true).whereType<File>())
+          file.readAsStringSync(),
+      ].join();
+
+      // The body of the update dialog is put together from several literals
+      final obsolete = upstreamTextsInGerman.keys.where(
+        (text) => !text.contains('{{') && !text.split('#').every(sources.contains),
+      );
+      expect(obsolete, isEmpty, reason: 'Remove these from upstream_texts.dart');
+    });
+
+    test('keep numbers and technical details', () {
+      const german = Locale('de', 'DE');
+
+      expect(
+        translatedTo(german, 'Failed to delete 3 transactions'),
+        '3 Transaktionen konnten nicht gelöscht werden',
+      );
+      expect(translatedTo(german, 'Login failed (status 502)'), 'Anmeldung fehlgeschlagen (Status 502)');
+      expect(translatedTo(german, 'Network error: reset'), 'Netzwerkfehler: reset');
+      expect(translatedTo(german, 'Said by the server'), 'Said by the server');
+      expect(translatedTo(const Locale('en'), 'Net Worth'), 'Net Worth');
+      expect(translatedTo(null, 'Net Worth'), 'Net Worth');
+    });
+  });
+
+  testWidgets('only names the server makes up are translated, not those of the user', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      Localizations(
+        locale: const Locale('de'),
+        delegates: const [DefaultWidgetsLocalizations.delegate],
+        child: Builder(builder: (inner) {
+          context = inner;
+          return const SizedBox();
+        }),
+      ),
+    );
+    await tester.pump();
+
+    expect(serverCategoryName(context, 'Uncategorized'), 'Nicht kategorisiert');
+    for (final own in ['Property', 'Loan', 'Transactions', 'Pending']) {
+      expect(serverCategoryName(context, own), own);
+    }
+  });
+}
+
+bool _isUntranslated(String english) {
+  final example = english.replaceAll(RegExp(r'\$\w+|\$\{[^}]*\}'), '7');
+  return translatedTo(const Locale('de'), example) == example &&
+      !upstreamTextsInGerman.containsKey(example);
 }

@@ -34,6 +34,7 @@ class TagStrings extends FeatureStrings {
 - Cancel, Save, Delete, Close and Try Again are in `AppLocalizations`. A few more shared words are in `FeatureStrings`.
 - Take German terms from the web's `config/locales/**/de.yml`, and address the user with "du".
 - Upstream's own texts are in `mobile/lib/l10n/app_de.arb`. `german_coverage_test.dart` lists what is missing there after an update from upstream; add it and run `flutter pub get`.
+- Texts upstream wrote into its code are in `upstream_texts.dart`. Show them with `translated(context, text)`.
 
 ## More
 

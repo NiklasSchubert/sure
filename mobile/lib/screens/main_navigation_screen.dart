@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
@@ -179,7 +180,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           padding: const EdgeInsets.only(right: 12),
           child: Center(
             child: Tooltip(
-              message: 'Toggle privacy',
+              message: translated(context, 'Toggle privacy'),
               child: InkWell(
                 onTap: () => context.read<PrivacyProvider>().toggle(),
                 child: SizedBox(
@@ -189,7 +190,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                     context.watch<PrivacyProvider>().hidden
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
-                    semanticLabel: 'Toggle privacy',
+                    semanticLabel: translated(context, 'Toggle privacy'),
                   ),
                 ),
               ),
@@ -260,7 +261,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (!enabled && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(authProvider.errorMessage ?? l.navEnableAiChatFailed),
+          content: Text(translated(context, authProvider.errorMessage ?? l.navEnableAiChatFailed)),
           backgroundColor: Colors.red,
         ),
       );

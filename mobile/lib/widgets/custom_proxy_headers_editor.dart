@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../fork/strings/upstream_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/custom_proxy_header.dart';
 import 'sure_text_field.dart';
@@ -114,7 +115,7 @@ class _HeaderRow extends StatelessWidget {
                 label: l.proxyHeadersNameLabel,
                 hint: l.proxyHeadersNameHint,
                 validator: (value) =>
-                    CustomProxyHeader.validateName(value ?? ''),
+                    _translated(context, CustomProxyHeader.validateName(value ?? '')),
                 onChanged: (_) => onChanged(),
               ),
               const SizedBox(height: 12),
@@ -123,7 +124,7 @@ class _HeaderRow extends StatelessWidget {
                 label: l.proxyHeadersValueLabel,
                 obscureText: true,
                 validator: (value) =>
-                    CustomProxyHeader.validateValue(value ?? ''),
+                    _translated(context, CustomProxyHeader.validateValue(value ?? '')),
                 onChanged: (_) => onChanged(),
               ),
             ],
@@ -138,6 +139,9 @@ class _HeaderRow extends StatelessWidget {
     );
   }
 }
+
+String? _translated(BuildContext context, String? error) =>
+    error == null ? null : translated(context, error);
 
 class _HeaderDraft {
   final TextEditingController name;

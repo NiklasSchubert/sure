@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
 import '../models/category.dart';
@@ -357,7 +358,7 @@ class _CashFlowCategoryTransactionsScreenState
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.category.name)),
+      appBar: AppBar(title: Text(serverCategoryName(context, widget.category.name))),
       body: RefreshIndicator(onRefresh: _refresh, child: body),
     );
   }

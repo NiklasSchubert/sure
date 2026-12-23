@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/strings/upstream_texts.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
@@ -65,7 +66,7 @@ class NetWorthCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Net Worth',
+                      translated(context, 'Net Worth'),
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: palette.textSecondary,
                           ),
@@ -79,7 +80,7 @@ class NetWorthCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'Outdated',
+                          translated(context, 'Outdated'),
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                                 color: palette.textSubdued,
                                 fontWeight: SureTokens.weightMedium,
@@ -226,7 +227,7 @@ class NetWorthCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    title,
+                    translated(context, title),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: SureTokens.weightMedium,
                           color: color,

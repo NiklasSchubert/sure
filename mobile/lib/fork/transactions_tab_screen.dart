@@ -30,6 +30,7 @@ import 'quick_categorize_screen.dart';
 import 'strings/category_strings.dart';
 import 'strings/quick_categorize_strings.dart';
 import 'strings/transaction_strings.dart';
+import 'strings/upstream_texts.dart';
 import 'sync_status.dart';
 import 'tag_cache.dart';
 import 'transaction_deletion.dart';
@@ -270,6 +271,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final categories = _categoriesOrCached(_categoriesProvider.categories);
     final messenger = ScaffoldMessenger.of(context);
     final strings = CategoryStrings.of(context);
+    final locale = Localizations.localeOf(context);
 
     final picked = await showCategoryPicker(
       context,
@@ -290,7 +292,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (!updated) {
       final reason = _transactionsProvider.error;
       messenger.showSnackBar(
-        SnackBar(content: Text(reason ?? strings.changeFailed)),
+        SnackBar(content: Text(translatedTo(locale, reason ?? strings.changeFailed))),
       );
     }
     await _reloadFromCache();

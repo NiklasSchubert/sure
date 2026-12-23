@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/strings/upstream_texts.dart';
 import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
 import '../models/offline_transaction.dart';
@@ -303,7 +304,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
     if (!result.success) {
       final message = result.error == TransactionSplitsProvider.offlineError
           ? l.splitEditorOffline
-          : (result.error ?? l.splitUnsplitFailed);
+          : translated(context, result.error ?? l.splitUnsplitFailed);
       messenger.showSnackBar(
         SnackBar(content: Text(message), backgroundColor: palette.destructive),
       );

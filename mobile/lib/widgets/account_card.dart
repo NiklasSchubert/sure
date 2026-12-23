@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
@@ -99,7 +100,7 @@ class AccountCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  account.displayAccountType,
+                  translated(context, account.displayAccountType),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -154,18 +155,18 @@ class AccountCard extends StatelessWidget {
             color: Colors.blue,
             borderRadius: BorderRadius.circular(SureTokens.radiusLg),
           ),
-          child: const Column(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SureIcon(
+              const SureIcon(
                 SureIcons.receipt,
                 color: Colors.white,
                 size: SureIconSize.xl,
               ),
-              SizedBox(height: 4),
+              const SizedBox(height: 4),
               Text(
-                'Transactions',
-                style: TextStyle(color: Colors.white, fontSize: 12),
+                translated(context, 'Transactions'),
+                style: const TextStyle(color: Colors.white, fontSize: 12),
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'fork/app_language.dart';
 import 'fork/bank_sync_scope.dart';
 import 'fork/budget_widget_scope.dart';
 import 'providers/auth_provider.dart';
@@ -26,6 +27,7 @@ import 'services/preferences_service.dart';
 import 'services/telemetry_service.dart';
 import 'theme/sure_theme.dart';
 import 'fork/device_locale.dart';
+import 'fork/strings/upstream_texts.dart';
 import 'l10n/app_localizations.dart';
 import 'package:upgrader/upgrader.dart';
 
@@ -347,19 +349,20 @@ class _AppWrapperState extends State<AppWrapper> with WidgetsBindingObserver {
 
 class _SureUpgraderMessages extends UpgraderMessages {
   @override
-  String get title => 'Update available';
+  String get title => translatedTo(appLocale, 'Update available');
 
   @override
-  String get body =>
+  String get body => translatedTo(
+      appLocale,
       '{{appName}} {{currentAppStoreVersion}} is now available — '
       'you have {{currentInstalledVersion}}.\n\n'
-      "What's new? Check the store for release notes.";
+      "What's new? Check the store for release notes.");
 
   @override
-  String get buttonTitleUpdate => 'Update now';
+  String get buttonTitleUpdate => translatedTo(appLocale, 'Update now');
 
   @override
-  String get buttonTitleLater => 'Later';
+  String get buttonTitleLater => translatedTo(appLocale, 'Later');
 
   @override
   String get releaseNotes => '';

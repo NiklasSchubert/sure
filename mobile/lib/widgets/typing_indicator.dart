@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../fork/strings/upstream_texts.dart';
+
 /// Animated 3-dot "Thinking..." indicator shown while the AI generates a response.
 /// Each dot bounces up in sequence, giving the classic chat typing indicator feel.
 class TypingIndicator extends StatefulWidget {
@@ -38,7 +40,7 @@ class _TypingIndicatorState extends State<TypingIndicator>
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
-          'Thinking',
+          translated(context, 'Thinking'),
           style: TextStyle(
             color: colorScheme.onSurfaceVariant,
             fontStyle: FontStyle.italic,

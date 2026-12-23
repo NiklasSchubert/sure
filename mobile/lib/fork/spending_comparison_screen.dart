@@ -20,6 +20,7 @@ import 'category_avatar.dart';
 import 'device_locale.dart';
 import 'spending_comparison.dart';
 import 'spending_comparison_period.dart';
+import 'strings/server_texts.dart';
 import 'strings/spending_comparison_strings.dart';
 import 'sync_status.dart';
 import 'transaction_filter.dart';
@@ -399,7 +400,7 @@ class _Changes extends StatelessWidget {
                   children: [
                     Expanded(
                       flex: 3,
-                      child: Text(category.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      child: Text(serverCategoryName(context, category.name), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ),
                     const SizedBox(width: SureSpacing.md),
                     Expanded(flex: 3, child: _ChangeBar(share: change / largest)),
@@ -498,7 +499,7 @@ class _SpentState extends State<_Spent> {
       return [
         _SpentRow(
           category: category,
-          name: category.name,
+          name: serverCategoryName(context, category.name),
           amounts: amounts,
           onOpen: widget.onOpen,
           trailing: hasSeveral
@@ -516,8 +517,8 @@ class _SpentState extends State<_Spent> {
               child: _SpentRow(
                 category: subcategory,
                 name: subcategory.isDirect
-                    ? strings.withoutSubcategory(subcategory.name)
-                    : subcategory.name,
+                    ? strings.withoutSubcategory(serverCategoryName(context, subcategory.name))
+                    : serverCategoryName(context, subcategory.name),
                 amounts: amounts,
                 onOpen: widget.onOpen,
               ),

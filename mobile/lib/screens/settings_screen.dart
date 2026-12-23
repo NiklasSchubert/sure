@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:upgrader/upgrader.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/merchants_provider.dart';
@@ -362,7 +363,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['error'] ?? l.settingsResetAccountFailed),
+            content: Text(translated(context, result['error'] ?? l.settingsResetAccountFailed)),
             backgroundColor: Colors.red,
           ),
         );
@@ -419,7 +420,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(result['error'] ?? l.settingsDeleteAccountFailed),
+            content: Text(translated(context, result['error'] ?? l.settingsDeleteAccountFailed)),
             backgroundColor: Colors.red,
           ),
         );

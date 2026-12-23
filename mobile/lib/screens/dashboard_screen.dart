@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../providers/accounts_provider.dart';
@@ -440,7 +441,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: SureSpacing.md),
                     Text(
-                      accountsProvider.errorMessage!,
+                      translated(context, accountsProvider.errorMessage!),
                       style: TextStyle(color: palette.textSecondary),
                       textAlign: TextAlign.center,
                     ),
@@ -639,7 +640,7 @@ class DashboardScreenState extends State<DashboardScreen> {
       final isCollapsed = _collapsedGroups.contains(accountType);
 
       // Use first account to get display name and icon
-      final displayName = groupAccounts.first.displayAccountType;
+      final displayName = translated(context, groupAccounts.first.displayAccountType);
 
       slivers.add(
         SliverToBoxAdapter(

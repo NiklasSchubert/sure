@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
 import '../l10n/app_localizations.dart';
 
@@ -117,7 +118,7 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              authProvider.errorMessage!,
+                              translated(context, authProvider.errorMessage!),
                               style: TextStyle(
                                   color: colorScheme.onErrorContainer),
                             ),

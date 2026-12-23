@@ -2,6 +2,7 @@ import 'package:http/http.dart' as http;
 
 import '../services/response_list_parser.dart';
 import 'api/fork_api_client.dart';
+import 'budget_period_name.dart';
 
 /// A budget that is not set up yet and the earlier one it could be copied from.
 class BudgetCopyOption {
@@ -9,8 +10,8 @@ class BudgetCopyOption {
 
   /// Null while the month has no budget at all.
   final String? targetId;
-  final String targetName;
-  final String sourceName;
+  final BudgetPeriodName targetName;
+  final BudgetPeriodName sourceName;
 
   /// Null for the household budget.
   final String? ownerName;
@@ -32,8 +33,8 @@ class BudgetCopyOption {
     final owner = json['owner'];
     return BudgetCopyOption._(
       targetId: target is Map ? target['id']?.toString() : null,
-      targetName: target is Map ? target['name']?.toString() ?? '' : '',
-      sourceName: source is Map ? source['name']?.toString() ?? '' : '',
+      targetName: BudgetPeriodName.fromJson(target),
+      sourceName: BudgetPeriodName.fromJson(source),
       ownerName: owner is Map ? owner['name']?.toString() : null,
       owner: owner is Map ? owner['id']?.toString() ?? '' : _household,
     );

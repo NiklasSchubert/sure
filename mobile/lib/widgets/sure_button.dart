@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
+import '../fork/strings/upstream_texts.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
@@ -162,7 +163,7 @@ class _SureButtonState extends State<SureButton> {
     return Semantics(
       button: true,
       enabled: _enabled,
-      label: widget.loading ? '${widget.label}, loading' : widget.label,
+      label: widget.loading ? '${widget.label}, ${translated(context, 'loading')}' : widget.label,
       child: FocusableActionDetector(
         enabled: _enabled,
         mouseCursor:

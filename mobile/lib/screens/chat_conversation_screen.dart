@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+import '../fork/strings/upstream_texts.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
@@ -163,7 +164,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         _messageController.text = content;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(chatProvider.errorMessage ?? l.chatConversationStartFailed),
+            content: Text(translated(context, chatProvider.errorMessage ?? l.chatConversationStartFailed)),
             backgroundColor: Colors.red,
           ),
         );
@@ -321,7 +322,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                         style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 8),
                     Text(
-                      chatProvider.errorMessage!,
+                      translated(context, chatProvider.errorMessage!),
                       style: TextStyle(color: colorScheme.onSurfaceVariant),
                       textAlign: TextAlign.center,
                     ),

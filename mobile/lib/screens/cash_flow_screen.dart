@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
 import '../providers/auth_provider.dart';
@@ -656,7 +657,7 @@ class _CategoryBreakdown extends StatelessWidget {
               SureListRow(
                 key: ValueKey('cashFlowCategory_${categories[i].id}'),
                 leading: _CategoryDot(color: colorAt(i)),
-                title: categories[i].name,
+                title: serverCategoryName(context, categories[i].name),
                 subtitle: isIncome
                     ? l.cashFlowShareOfIncome(share(categories[i].percentage))
                     : l.cashFlowShareOfExpenses(
