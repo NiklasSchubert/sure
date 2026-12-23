@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bills_cache.dart';
 import 'package:sure_mobile/fork/bills_screen.dart';
 import 'package:sure_mobile/fork/bills_service.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/strings/bills_strings.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -17,6 +18,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/bills_fixtures.dart';
+import '../support/feedback.dart';
 import '../support/unsaved_edits.dart';
 
 http.Response json(Object body, [int status = 200]) => http.Response(
@@ -707,6 +709,84 @@ void main() {
       expect(find.text(strings.outcomeUnknown), findsOneWidget);
       expect(find.text(strings.answerLost), findsNothing);
     });
+  });
+
+  group('while a change is on its way', () {
+    for (final button in [strings.linkPayment, strings.notThisOne, strings.addBill]) {
+      testWidgets('the button "$button" shows it, and its failure', (tester) async {
+        final answer = Completer<http.Response>();
+        final server = _Server(
+          bills: [
+            billJson('b1', payments: [suggestedPayment]),
+          ],
+          suggestions: [suggestionJson('s1')],
+          onChange: (_) => answer.future,
+        );
+        await pumpScreen(tester, server);
+        final possibleBills = find.text(strings.possibleBills(1));
+        await tester.tap(possibleBills);
+        await tester.pumpAndSettle();
+        expect(find.byType(BusySpinner), findsNothing);
+
+        await tester.tap(find.text(button));
+        await tester.pump();
+        await tester.tap(find.text(button));
+        await tester.pump();
+        expect(spinnerIn<TextButton>(button), findsOneWidget);
+        expect(find.byType(BusySpinner), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(server.changes, hasLength(1));
+
+        answer.complete(json({'error': 'forbidden'}, 403));
+        await tester.pumpAndSettle();
+        expect(find.text(strings.actionFailed), findsOneWidget);
+        expect(find.byType(BusySpinner), findsNothing);
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+        expect(find.text(button), findsOneWidget);
+      });
+    }
+
+    testWidgets('the page shows an action of the sheet, and its undo', (tester) async {
+      var answer = Completer<http.Response>();
+      final server = _Server(bills: [openBill], onChange: (_) => answer.future);
+      await pumpScreen(tester, server);
+      await tap(tester, 'Electricity');
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await tester.tap(find.text(strings.markPaid));
+      await pumpAnimations(tester);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      answer.complete(json({...paidBill, 'recorded_payment_id': 'p1'}));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      answer = Completer();
+      await tester.tap(find.text('Undo'));
+      await pumpAnimations(tester);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      answer.complete(json(openBill));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.reopened), findsOneWidget);
+    });
+
+    for (final (answer, message) in [
+      (json({'error': 'forbidden', 'message': 'Not allowed'}, 403), 'Not allowed'),
+      (json({'error': 'bad_gateway'}, 502), strings.outcomeUnknown),
+    ]) {
+      testWidgets('the user can leave and is told "$message"', (tester) async {
+        final pending = Completer<http.Response>();
+        final server = _Server(bills: [openBill], onChange: (_) => pending.future);
+        await pumpScreen(tester, server);
+        await tap(tester, 'Electricity');
+        await tester.tap(find.text(strings.markPaid));
+        await pumpAnimations(tester);
+
+        await leaveScreen(tester);
+        pending.complete(answer);
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('leaving during a change still caches and publishes it', (tester) async {

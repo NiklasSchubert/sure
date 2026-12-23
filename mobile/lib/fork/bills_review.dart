@@ -9,15 +9,22 @@ import '../utils/money_masker.dart';
 import 'bills_occurrence.dart';
 import 'bills_occurrence_sheet.dart';
 import 'bills_suggestion.dart';
+import 'busy.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'strings/bills_strings.dart';
 import 'strings/recurring_strings.dart';
 
+/// The answer to the match or suggestion with [id].
+typedef BillDecision = ({String id, bool confirms});
+
 /// Asks about a transaction the server takes for the payment of a bill.
 class PaymentMatchCard extends StatelessWidget {
   final SuggestedMatch match;
   final bool changesEnabled;
+
+  /// The decision being saved.
+  final BillDecision? deciding;
   final VoidCallback onConfirm;
   final VoidCallback onReject;
 
@@ -25,6 +32,7 @@ class PaymentMatchCard extends StatelessWidget {
     super.key,
     required this.match,
     required this.changesEnabled,
+    this.deciding,
     required this.onConfirm,
     required this.onReject,
   });
@@ -48,6 +56,8 @@ class PaymentMatchCard extends StatelessWidget {
       rejectLabel: strings.notThisOne,
       onConfirm: changesEnabled ? onConfirm : null,
       onReject: changesEnabled ? onReject : null,
+      isConfirming: deciding == (id: payment.id, confirms: true),
+      isRejecting: deciding == (id: payment.id, confirms: false),
     );
   }
 }
@@ -56,6 +66,9 @@ class PaymentMatchCard extends StatelessWidget {
 class BillSuggestionCard extends StatelessWidget {
   final BillSuggestion suggestion;
   final bool changesEnabled;
+
+  /// The decision being saved.
+  final BillDecision? deciding;
   final VoidCallback onConfirm;
   final VoidCallback onDismiss;
 
@@ -63,6 +76,7 @@ class BillSuggestionCard extends StatelessWidget {
     super.key,
     required this.suggestion,
     required this.changesEnabled,
+    this.deciding,
     required this.onConfirm,
     required this.onDismiss,
   });
@@ -94,6 +108,8 @@ class BillSuggestionCard extends StatelessWidget {
       rejectLabel: suggestion.isIncome ? strings.notIncome : strings.notABill,
       onConfirm: canDecide ? onConfirm : null,
       onReject: canDecide ? onDismiss : null,
+      isConfirming: deciding == (id: suggestion.id, confirms: true),
+      isRejecting: deciding == (id: suggestion.id, confirms: false),
     );
   }
 }
@@ -106,6 +122,8 @@ class _ReviewCard extends StatelessWidget {
   final String rejectLabel;
   final VoidCallback? onConfirm;
   final VoidCallback? onReject;
+  final bool isConfirming;
+  final bool isRejecting;
 
   const _ReviewCard({
     required this.title,
@@ -115,6 +133,8 @@ class _ReviewCard extends StatelessWidget {
     required this.rejectLabel,
     required this.onConfirm,
     required this.onReject,
+    required this.isConfirming,
+    required this.isRejecting,
   });
 
   @override
@@ -138,8 +158,14 @@ class _ReviewCard extends StatelessWidget {
           Wrap(
             alignment: WrapAlignment.end,
             children: [
-              TextButton(onPressed: onReject, child: Text(rejectLabel)),
-              TextButton(onPressed: onConfirm, child: Text(confirmLabel)),
+              TextButton(
+                onPressed: onReject,
+                child: BusyLabel(rejectLabel, isBusy: isRejecting),
+              ),
+              TextButton(
+                onPressed: onConfirm,
+                child: BusyLabel(confirmLabel, isBusy: isConfirming),
+              ),
             ],
           ),
         ],
