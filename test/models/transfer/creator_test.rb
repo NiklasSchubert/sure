@@ -449,6 +449,40 @@ class Transfer::CreatorTest < ActiveSupport::TestCase
     assert_nil pledge.matched_transaction_id
   end
 
+  test "a transfer saved during a running sync is counted by a full one afterwards" do
+    accounts = %w[Source Target].map { |name| @family.accounts.create!(name: name, balance: 0, currency: "USD", accountable: Depository.new) }
+    accounts.each { |account| Balance::Materializer.new(account, strategy: :forward).materialize_balances }
+    running = accounts.map { |account| account.syncs.create!(status: "syncing", window_start_date: Date.current) }
+
+    Transfer::Creator.new(
+      family: @family, source_account_id: accounts.first.id, destination_account_id: accounts.last.id,
+      date: 20.days.ago.to_date, amount: 100, source_fee_amount: 5
+    ).create
+
+    assert running.all? { |sync| sync.reload.full_resync_requested }
+    assert_equal [ 1, 1 ], accounts.map { |account| account.syncs.count }
+
+    # What a job does at its end
+    perform_enqueued_jobs(only: SyncJob) { running.each(&:finalize_if_all_children_finalized) }
+
+    assert_equal [ [ nil ], [ nil ] ], accounts.map { |account| account.syncs.where.not(id: running).pluck(:window_start_date) }
+    assert_equal [ -105, 100 ], accounts.map { |account| account.reload.balance.to_i }
+  end
+
+  test "a backdated transfer widens the window of a waiting sync" do
+    waiting = @source_account.syncs.create!(window_start_date: Date.current)
+    date = 20.days.ago.to_date
+
+    Transfer::Creator.new(
+      family: @family, source_account_id: @source_account.id, destination_account_id: @destination_account.id,
+      date: date, amount: 100
+    ).create
+
+    assert_equal date, waiting.reload.window_start_date
+    assert_not waiting.full_resync_requested
+    assert_equal [ date ], @destination_account.syncs.pluck(:window_start_date)
+  end
+
   test "a failure to schedule the account sync still reconciles the pledge of the saved transfer" do
     pledge = goal_pledges(:open_transfer)
     source = @family.accounts.create!(name: "Savings source", balance: 1000, currency: "USD", accountable: Depository.new)

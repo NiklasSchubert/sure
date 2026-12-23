@@ -245,7 +245,7 @@ class TransfersController < ApplicationController
       # Locked, so a confirmation landing meanwhile cannot change what the
       # rejection undoes after the response was chosen.
       in_place = @transfer.with_lock do
-        rejection_redraws_in_place?.tap { @transfer.reject! }
+        rejection_redraws_in_place?.tap { transfer_unlinker.reject! }
       end
 
       respond_to do |format|

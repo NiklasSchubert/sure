@@ -26,9 +26,24 @@ class Transfer::Unlinker
   # A link the Wise sync makes again on its own is rejected instead, so it
   # stays removed.
   def unlink!
-    WiseItem::InterbalanceLinker.relinks?(transfer) ? transfer.reject! : transfer.destroy!
+    return reject! if WiseItem::InterbalanceLinker.relinks?(transfer)
+
+    recalculating_fee_accounts { transfer.destroy! }
+  end
+
+  # Neither the automatic matcher nor the hint suggests the pair again.
+  def reject!
+    recalculating_fee_accounts { transfer.reject! }
   end
 
   private
     attr_reader :transfer, :user
+
+    # The deleted fees no longer lower the balances of their accounts. A sync
+    # that ran before the commit would still count them.
+    def recalculating_fee_accounts
+      fee_entries = transfer.fee_transactions.includes(entry: :account).map(&:entry)
+      yield
+      ActiveRecord.after_all_transactions_commit { Transfer.recalculate_balances(fee_entries) }
+    end
 end

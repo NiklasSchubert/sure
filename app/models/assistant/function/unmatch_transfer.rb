@@ -112,7 +112,7 @@ class Assistant::Function::UnmatchTransfer < Assistant::Function
     # Best-effort: the unlink has already committed.
     if snapshot[:deleted_fee_transactions].any?
       begin
-        accounts.each(&:sync_later)
+        accounts.each(&:sync_changes_later)
       rescue StandardError => e
         response[:warning] = "Transfer unlinked, but the account sync for the deleted fees could not be enqueued (#{e.class}). Balances will recalculate on the next sync."
       end

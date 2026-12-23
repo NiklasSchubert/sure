@@ -1,6 +1,8 @@
 require "test_helper"
 
 class Transfer::UnlinkerTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @family = families(:dylan_family)
     @source = @family.accounts.create!(name: "Source", owner: users(:family_admin), balance: 1000, currency: "USD", accountable: Depository.new)
@@ -20,6 +22,35 @@ class Transfer::UnlinkerTest < ActiveSupport::TestCase
     assert_not Transfer.exists?(@transfer.id)
     assert_equal %w[standard standard], legs.map { |transaction| transaction.reload.kind }
     assert_not Transaction.exists?(fee.id)
+  end
+
+  test "recalculates only the account whose fee is gone" do
+    Sync.where(syncable: [ @source, @destination ]).delete_all
+
+    assert_enqueued_jobs 1, only: SyncJob do
+      unlinker_for(users(:family_admin)).unlink!
+    end
+
+    assert_equal @destination, Sync.find_by!(syncable: [ @source, @destination ]).syncable
+  end
+
+  test "a sync that still counts the fee is followed by a full one" do
+    Sync.where(syncable: [ @source, @destination ]).delete_all
+    running = @destination.syncs.create!(status: "syncing")
+
+    unlinker_for(users(:family_admin)).unlink!
+
+    assert running.reload.full_resync_requested
+    assert_equal 0, @source.syncs.count
+  end
+
+  test "rejecting recalculates the account whose fee is gone, too" do
+    Sync.where(syncable: [ @source, @destination ]).delete_all
+
+    unlinker_for(users(:family_admin)).reject!
+
+    assert RejectedTransfer.exists?(inflow_transaction_id: @transfer.inflow_transaction_id)
+    assert_equal [ Date.current ], @destination.syncs.pluck(:window_start_date)
   end
 
   test "checks a side the user can write to, or the account of a fee they cannot delete" do

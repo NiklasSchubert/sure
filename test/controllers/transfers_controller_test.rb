@@ -1027,6 +1027,15 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert Transaction.exists?(unwritable_fee.id)
   end
 
+  test "rejecting a confirmed transfer recalculates the balance without its fee" do
+    transfer = cross_owner_transfer(outflow_account: accounts(:depository), inflow_account: member_loan, status: "confirmed")
+    attach_fee(transfer, account: accounts(:depository))
+
+    assert_difference -> { accounts(:depository).syncs.count } => 1, -> { member_loan.syncs.count } => 0 do
+      patch transfer_url(transfer), params: { transfer: { status: "rejected" } }
+    end
+  end
+
   test "can reject a match from one side when its fees sit in a writable account" do
     transfer = cross_owner_transfer(outflow_account: accounts(:depository), inflow_account: member_loan)
     fee = attach_fee(transfer, account: accounts(:depository))

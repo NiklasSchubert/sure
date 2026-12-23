@@ -26,6 +26,14 @@ class Transfer < ApplicationRecord
   before_destroy :lock_row, prepend: true
 
   class << self
+    # Once per account: a second call could find the sync of the first one
+    # already running and ask it for a needless full resync.
+    def recalculate_balances(entries)
+      entries.group_by(&:account).each do |account, changed|
+        account.sync_changes_later(window_start_date: changed.map(&:date).min)
+      end
+    end
+
     # The outflow leg's kind for a transfer into this account. Transfer::Creator,
     # Family::DataImporter, auto-matching, rules and manual matches all call
     # it (the inflow leg is always funds_movement, see kind_for_leg).
@@ -226,9 +234,9 @@ class Transfer < ApplicationRecord
   end
 
   def sync_account_later
-    inflow_transaction&.entry&.sync_account_later
-    outflow_transaction&.entry&.sync_account_later
-    fee_transactions.each { |t| t.entry&.sync_account_later }
+    entries = [ inflow_transaction, outflow_transaction, *fee_transactions ].filter_map { |transaction| transaction&.entry }
+    Transfer.recalculate_balances(entries)
+    entries.each { |entry| EntryScheduledSyncJob.schedule_for(entry) }
   end
 
   def to_account
