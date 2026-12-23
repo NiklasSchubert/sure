@@ -7,6 +7,7 @@ import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
+import 'package:sure_mobile/fork/text_focus.dart';
 import 'package:sure_mobile/fork/transaction_filter.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transactions_tab_screen.dart';
@@ -141,6 +142,7 @@ void main() {
           theme: SureTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          navigatorObservers: [TextFocusRelease()],
           home: TransactionsTabScreen(storage: storage, initialFilter: filter),
         ),
       ),
@@ -175,6 +177,39 @@ void main() {
 
     expect(find.text('Hotel'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);
+  });
+
+  group('the search field', () {
+    bool hasFocus(WidgetTester tester) =>
+        tester.state<EditableTextState>(find.byType(EditableText)).widget.focusNode.hasFocus;
+
+    Future<void> openSearch(WidgetTester tester) async {
+      await pumpTab(tester);
+      await tester.tap(find.byTooltip('Search transactions'));
+      await tester.pumpAndSettle();
+      expect(hasFocus(tester), isTrue);
+    }
+
+    testWidgets('stays without focus after a sheet closes', (tester) async {
+      await openSearch(tester);
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      await applyFilter(tester);
+
+      expect(hasFocus(tester), isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('stays without focus after rows were selected', (tester) async {
+      await openSearch(tester);
+      await tester.longPress(find.text('Hotel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(hasFocus(tester), isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
   });
 
   group('categorizing', () {

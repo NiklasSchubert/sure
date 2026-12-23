@@ -10,6 +10,9 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   final String? title;
   final bool isSearching;
   final TextEditingController searchController;
+
+  /// The field never takes the focus itself: whoever opens the search asks for it.
+  final FocusNode searchFocus;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onToggleSearch;
   final PreferredSizeWidget monthTabs;
@@ -23,6 +26,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     this.title,
     required this.isSearching,
     required this.searchController,
+    required this.searchFocus,
     required this.onQueryChanged,
     required this.onToggleSearch,
     required this.monthTabs,
@@ -53,14 +57,10 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     final strings = TransactionStrings.of(context);
     return AppBar(
       title: isSearching
-          ? TextField(
+          ? _SearchField(
               controller: searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: strings.searchTransactions,
-                border: InputBorder.none,
-              ),
-              onChanged: onQueryChanged,
+              focusNode: searchFocus,
+              onQueryChanged: onQueryChanged,
             )
           : TitleWithStatus(title: title ?? strings.transactionsTab, status: syncStatus),
       actions: [
@@ -72,6 +72,59 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
         ),
       ],
       bottom: _bottom,
+    );
+  }
+}
+
+class _SearchField extends StatefulWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onQueryChanged;
+
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onQueryChanged,
+  });
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> with WidgetsBindingObserver {
+  bool _isKeyboardOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Closing the keyboard leaves the focus in the field, which opens it again
+  // whenever the app comes back to the page
+  @override
+  void didChangeMetrics() {
+    final wasKeyboardOpen = _isKeyboardOpen;
+    _isKeyboardOpen = View.of(context).viewInsets.bottom > 0;
+    if (wasKeyboardOpen && !_isKeyboardOpen) widget.focusNode.unfocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      decoration: InputDecoration(
+        hintText: TransactionStrings.of(context).searchTransactions,
+        border: InputBorder.none,
+      ),
+      onChanged: widget.onQueryChanged,
     );
   }
 }

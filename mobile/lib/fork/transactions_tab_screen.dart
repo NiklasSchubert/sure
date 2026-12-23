@@ -67,6 +67,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   final _merchantCache = MerchantCache.instance;
   final _merchantService = MerchantEditService();
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
   late final TransactionsProvider _transactionsProvider;
   late final CategoriesProvider _categoriesProvider;
   late final BankSyncController _bankSync;
@@ -100,6 +101,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     _categoriesProvider.removeListener(_onCategoriesChanged);
     _bankSync.removeListener(_onBankSyncChanged);
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -201,6 +203,15 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       await resolveFailedUpload(context, transaction);
       await _reloadFromCache();
     }
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      _query = '';
+      _searchController.clear();
+    });
+    if (_isSearching) _searchFocus.requestFocus();
   }
 
   void _startSelecting(OfflineTransaction transaction) {
@@ -503,12 +514,9 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       syncStatus: watchSyncStatusText(context),
       isSearching: _isSearching,
       searchController: _searchController,
+      searchFocus: _searchFocus,
       onQueryChanged: (value) => setState(() => _query = value),
-      onToggleSearch: () => setState(() {
-        _isSearching = !_isSearching;
-        _query = '';
-        _searchController.clear();
-      }),
+      onToggleSearch: _toggleSearch,
       monthTabs: monthTabs,
       showMonthTabs: !_isFiltering,
       filterBar: filterBar,

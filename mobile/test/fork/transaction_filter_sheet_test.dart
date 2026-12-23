@@ -170,6 +170,7 @@ void main() {
               appBar: TransactionsAppBar(
                 isSearching: false,
                 searchController: TextEditingController(),
+                searchFocus: FocusNode(),
                 onQueryChanged: (_) {},
                 onToggleSearch: () {},
                 monthTabs: const TabBar(tabs: [Tab(text: 'Nov')]),

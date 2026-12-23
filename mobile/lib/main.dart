@@ -28,6 +28,7 @@ import 'services/telemetry_service.dart';
 import 'theme/sure_theme.dart';
 import 'fork/device_locale.dart';
 import 'fork/strings/upstream_texts.dart';
+import 'fork/text_focus.dart';
 import 'l10n/app_localizations.dart';
 import 'package:upgrader/upgrader.dart';
 
@@ -121,7 +122,10 @@ class SureApp extends StatelessWidget {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           debugShowCheckedModeBanner: false,
-          navigatorObservers: TelemetryService.instance.navigatorObservers,
+          navigatorObservers: [
+            ...TelemetryService.instance.navigatorObservers,
+            TextFocusRelease(),
+          ],
           theme: SureTheme.light,
           darkTheme: SureTheme.dark,
           themeMode: themeProvider.themeMode,

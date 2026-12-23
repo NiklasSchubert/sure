@@ -13,12 +13,14 @@ class _Harness extends StatefulWidget {
 
 class _HarnessState extends State<_Harness> {
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
   bool _isSearching = false;
   String _query = '';
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
 
@@ -30,12 +32,16 @@ class _HarnessState extends State<_Harness> {
         appBar: TransactionsAppBar(
           isSearching: _isSearching,
           searchController: _searchController,
+          searchFocus: _searchFocus,
           onQueryChanged: (value) => setState(() => _query = value),
-          onToggleSearch: () => setState(() {
-            _isSearching = !_isSearching;
-            _query = '';
-            _searchController.clear();
-          }),
+          onToggleSearch: () {
+            setState(() {
+              _isSearching = !_isSearching;
+              _query = '';
+              _searchController.clear();
+            });
+            if (_isSearching) _searchFocus.requestFocus();
+          },
           monthTabs: const TabBar(tabs: [Tab(text: 'Oct'), Tab(text: 'Nov')]),
           showMonthTabs: _query.isEmpty,
         ),
@@ -95,10 +101,24 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).controller?.text, '');
   });
 
+  testWidgets('gives the focus up with the keyboard', (tester) async {
+    addTearDown(tester.view.reset);
+    await openSearch(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pump();
+    expect(searchFieldHasFocus(tester), isTrue);
+
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pump();
+    expect(searchFieldHasFocus(tester), isFalse);
+  });
+
   group('bank sync status', () {
     Future<void> pumpWithStatus(WidgetTester tester, String? status) async {
       final searchController = TextEditingController();
+      final searchFocus = FocusNode();
       addTearDown(searchController.dispose);
+      addTearDown(searchFocus.dispose);
       await tester.pumpWidget(MaterialApp(
         home: DefaultTabController(
           length: 1,
@@ -106,6 +126,7 @@ void main() {
             appBar: TransactionsAppBar(
               isSearching: false,
               searchController: searchController,
+              searchFocus: searchFocus,
               onQueryChanged: (_) {},
               onToggleSearch: () {},
               monthTabs: const TabBar(tabs: [Tab(text: 'Nov')]),

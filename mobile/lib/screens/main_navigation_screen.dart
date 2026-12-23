@@ -308,7 +308,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           appBar: _buildTopBar(authProvider, introLayout),
           body: IndexedStack(
             index: _currentIndex,
-            children: screens,
+            // fork: a hidden tab stays alive and must not open the keyboard
+            children: [
+              for (final (index, screen) in screens.indexed)
+                ExcludeFocus(excluding: index != _currentIndex, child: screen),
+            ],
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: bottomNavIndex,

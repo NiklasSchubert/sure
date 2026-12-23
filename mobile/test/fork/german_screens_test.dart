@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -298,6 +299,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Darstellung'), findsOneWidget);
     await scrollThrough(tester);
+  });
+
+  testWidgets('leaving the transactions tab closes the keyboard for good', (tester) async {
+    Future<void> openTab(String tab) async {
+      final label = find.descendant(of: find.byType(NavigationBar), matching: find.text(tab));
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+    }
+
+    await pump(tester, const MainNavigationScreen());
+    await openTab('Transaktionen');
+    await tester.tap(find.byTooltip('Transaktionen suchen'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await openTab('Mehr');
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(NavigationBar)),
+        builder: (_) => const AlertDialog(content: Text('Dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Dialog'), findsNothing);
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    await openTab('Transaktionen');
+    expect(tester.testTextInput.isVisible, isFalse);
   });
 
   testWidgets('every screen of More', (tester) async {
