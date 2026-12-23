@@ -188,6 +188,8 @@ void main() {
     final copy = tester.widget<SureButton>(find.byType(SureButton)).onPressed;
     copy?.call();
     copy?.call();
+    await tester.pump();
+    expect(tester.widget<SureButton>(find.byType(SureButton)).loading, isTrue);
     answer.complete(http.Response('{}', 201));
     await tester.pumpAndSettle();
 

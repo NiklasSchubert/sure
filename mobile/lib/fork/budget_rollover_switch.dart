@@ -4,6 +4,7 @@ import '../models/budget.dart';
 import 'api/fork_api_client.dart';
 import 'budget_failure.dart';
 import 'budget_rollover_service.dart';
+import 'busy.dart';
 import 'strings/budget_strings.dart';
 
 /// What came of switching. [isOutdated] when the amounts shown may be.
@@ -100,7 +101,7 @@ class _BudgetRolloverSwitchState extends State<BudgetRolloverSwitch> {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(strings.rollover),
+          title: BusySwitchTitle(strings.rollover, isBusy: _isSaving),
           subtitle: Text(
             [
               strings.rolloverExplanation,

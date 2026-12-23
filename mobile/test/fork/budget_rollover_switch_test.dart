@@ -15,6 +15,7 @@ import 'package:sure_mobile/services/budgets_service.dart';
 import 'package:sure_mobile/services/preferences_service.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/feedback.dart';
 import 'support/budget_screen_harness.dart';
 
 void main() {
@@ -179,10 +180,12 @@ void main() {
     onChanged?.call(true);
     await tester.pump();
     expect(tester.widget<SwitchListTile>(rollover).onChanged, isNull);
+    expect(spinnerIn<SwitchListTile>('Rollover'), findsOneWidget);
     answer.complete(http.Response('{}', 200));
     await tester.pumpAndSettle();
 
     expect(switches, hasLength(1));
+    expect(spinnerIn<SwitchListTile>('Rollover'), findsNothing);
     expect(isOn(tester), isFalse);
   });
 

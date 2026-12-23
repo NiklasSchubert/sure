@@ -13,6 +13,7 @@ import 'package:sure_mobile/services/budgets_service.dart';
 import 'package:sure_mobile/services/preferences_service.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/feedback.dart';
 import 'support/budget_screen_harness.dart';
 import '../support/unsaved_edits.dart';
 
@@ -168,6 +169,8 @@ void main() {
     final move = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Move')).onPressed;
     move?.call();
     move?.call();
+    await tester.pump();
+    expect(spinnerIn<FilledButton>('Move'), findsOneWidget);
     answer.complete(http.Response('{}', 200));
     await tester.pumpAndSettle();
 

@@ -11,6 +11,7 @@ import 'budget_failure.dart';
 import 'budget_money.dart';
 import 'budget_move_rules.dart';
 import 'budget_move_service.dart';
+import 'busy.dart';
 import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'strings/budget_strings.dart';
@@ -277,7 +278,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _isMoving ? null : _move,
-              child: Text(strings.move),
+              child: BusyLabel(strings.move, isBusy: _isMoving),
             ),
           ],
         ),

@@ -48,7 +48,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
 
   /// Null until the server has answered.
   BudgetCopyOptions? _options;
-  bool _isCopying = false;
+  BudgetCopyOption? _copying;
 
   @override
   void initState() {
@@ -75,7 +75,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
   }
 
   Future<void> _copy(BudgetCopyOption option) async {
-    if (_isCopying) return;
+    if (_copying != null) return;
 
     final strings = BudgetStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -84,7 +84,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
     final onChanged = widget.onChanged;
     void show(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
 
-    setState(() => _isCopying = true);
+    setState(() => _copying = option);
     try {
       final token = await widget.accessToken();
       if (token == null) return show(strings.signInAgain);
@@ -97,7 +97,7 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
       // Refused or unanswered, the offer may be out of date
       if (!e.isUnauthorized) onChanged(null);
     } finally {
-      if (mounted) setState(() => _isCopying = false);
+      if (mounted) setState(() => _copying = null);
     }
   }
 
@@ -160,7 +160,8 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
             const SizedBox(height: SureSpacing.md),
             SureButton(
               label: strings.copyBudget,
-              onPressed: _isCopying ? null : () => _copy(option),
+              loading: _copying == option,
+              onPressed: _copying != null ? null : () => _copy(option),
             ),
           ],
         ],

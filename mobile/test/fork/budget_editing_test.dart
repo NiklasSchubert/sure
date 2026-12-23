@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/feedback.dart';
 import '../support/unsaved_edits.dart';
 
 void main() {
@@ -28,6 +30,7 @@ void main() {
   Future<List<http.Request>> pumpBudgets(
     WidgetTester tester, {
     int editStatus = 200,
+    Future<http.Response> Function()? answer,
     String currency = 'USD',
     List<http.Request>? loads,
   }) async {
@@ -44,7 +47,7 @@ void main() {
     );
     final editClient = MockClient((request) async {
       edits.add(request);
-      return http.Response(jsonEncode({'error': 'not_found'}), editStatus);
+      return await answer?.call() ?? http.Response(jsonEncode({'error': 'not_found'}), editStatus);
     });
 
     tester.view.physicalSize = const Size(1080, 2400);
@@ -209,6 +212,69 @@ void main() {
 
     expect(edits, isEmpty);
     expect(find.text('Enter an amount of 0 or more'), findsOneWidget);
+  });
+
+  group('while an amount is being saved', () {
+    late Completer<http.Response> answer;
+    late List<http.Request> edits;
+    late List<http.Request> loads;
+
+    Future<void> save(WidgetTester tester) async {
+      answer = Completer();
+      loads = [];
+      edits = await pumpBudgets(tester, answer: () => answer.future, loads: loads);
+      await tester.tap(amountLineOf('bc_transport'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '350');
+      loads.clear();
+      await tester.tap(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await pumpAnimations(tester);
+    }
+
+    final sheet = find.text('Budget for Transport');
+
+    testWidgets('the sheet shows it, and keeps the amount when it fails', (tester) async {
+      await save(tester);
+      expect(edits, hasLength(1));
+      expect(spinnerIn<FilledButton>('Save'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+
+      answer.complete(http.Response(jsonEncode({'message': 'Too much'}), 422));
+      await tester.pumpAndSettle();
+      expect(find.text('Too much'), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.widgetWithText(TextField, '350'), findsOneWidget);
+      expect(loads, isEmpty);
+
+      answer = Completer()..complete(http.Response('{}', 200));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(edits, hasLength(2));
+      expect(sheet, findsNothing);
+      expect(loads, isNotEmpty);
+    });
+
+    testWidgets('a lost answer closes the sheet and loads the budget', (tester) async {
+      await save(tester);
+      answer.completeError(http.ClientException('offline'));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(loads, isNotEmpty);
+      expect(find.textContaining('No clear answer from the server'), findsOneWidget);
+    });
+
+    testWidgets('the sheet cannot be left', (tester) async {
+      await save(tester);
+      await tester.tapAt(const Offset(10, 10));
+      await pumpAnimations(tester);
+      expect(sheet, findsOneWidget);
+      expect(find.byType(AlertDialog), findsNothing);
+
+      answer.complete(http.Response('{}', 200));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+    });
   });
 
   testWidgets('a budget shared read-only says so', (tester) async {

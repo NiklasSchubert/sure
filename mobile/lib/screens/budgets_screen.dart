@@ -159,32 +159,33 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     );
   }
 
-  Future<void> _editTotals(Budget budget) async {
+  void _editTotals(Budget budget) {
     final month = _provider.month;
-    final saved = await editBudgetTotals(
+    editBudgetTotals(
       context,
       budget: budget,
+      onChanged: () {
+        if (mounted) _reloadAfterChange(month);
+      },
       accessToken: _accessToken,
       service: _budgetEditService,
     );
-    if (saved && mounted) await _reloadAfterChange(month);
   }
 
-  Future<void> _editCategory(BudgetCategory bc) async {
+  void _editCategory(BudgetCategory bc) {
     final month = _provider.month;
-    final saved = await editBudgetCategoryAmount(
+    editBudgetCategoryAmount(
       context,
       budgetCategory: bc,
       categories: _provider.categories,
       onMoveMoney: () => _moveMoney(bc),
-      onRolloverChanged: () {
+      onChanged: () {
         if (mounted) _reloadAfterChange(month);
       },
       accessToken: _accessToken,
       service: _budgetEditService,
       rolloverService: widget.budgetRolloverService,
     );
-    if (saved && mounted) await _reloadAfterChange(month);
   }
 
   void _moveMoney(BudgetCategory bc) {

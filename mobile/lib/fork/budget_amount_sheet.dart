@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import 'budget_money.dart';
 import 'form_sheet.dart';
 import 'minor_units.dart';
+import 'saving_sheet.dart';
 import 'strings/budget_strings.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -23,22 +24,25 @@ class BudgetSheetAction {
   const BudgetSheetAction({required this.label, required this.onSelected});
 }
 
-/// Asks for one amount in [currency] per field. Completes with null when
-/// dismissed or left through [action]. [setting] saves itself.
-Future<List<BudgetMoney>?> showBudgetAmountSheet(
+/// Asks for one amount in [currency] per field. Stays open until [save] has
+/// saved them, and with the reason when it completes with one. [setting] saves
+/// itself.
+Future<void> showBudgetAmountSheet(
   BuildContext context, {
   required String title,
   required String currency,
   required List<BudgetAmountField> fields,
+  required Future<String?> Function(List<BudgetMoney> amounts) save,
   Widget? setting,
   BudgetSheetAction? action,
 }) {
-  return showFormSheet<List<BudgetMoney>>(
+  return showFormSheet<void>(
     context,
     builder: (context) => _BudgetAmountSheet(
       title: title,
       currency: currency,
       fields: fields,
+      save: save,
       setting: setting,
       action: action,
     ),
@@ -49,6 +53,7 @@ class _BudgetAmountSheet extends StatefulWidget {
   final String title;
   final String currency;
   final List<BudgetAmountField> fields;
+  final Future<String?> Function(List<BudgetMoney> amounts) save;
   final Widget? setting;
   final BudgetSheetAction? action;
 
@@ -56,6 +61,7 @@ class _BudgetAmountSheet extends StatefulWidget {
     required this.title,
     required this.currency,
     required this.fields,
+    required this.save,
     required this.setting,
     required this.action,
   });
@@ -64,7 +70,7 @@ class _BudgetAmountSheet extends StatefulWidget {
   State<_BudgetAmountSheet> createState() => _BudgetAmountSheetState();
 }
 
-class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
+class _BudgetAmountSheetState extends State<_BudgetAmountSheet> with SavingSheet {
   late final List<TextEditingController> _controllers;
   bool _showErrors = false;
 
@@ -113,7 +119,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
       setState(() => _showErrors = true);
       return;
     }
-    Navigator.of(context).pop(valid);
+    closeOnceSaved(() => widget.save(valid));
   }
 
   Future<void> _leaveThrough(BudgetSheetAction action) async {
@@ -129,6 +135,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
     return UnsavedEditsGuard(
       entries: _controllers,
       hasUnsavedEdits: () => _hasUnsavedEdits,
+      staysOpen: isSaving,
       child: _buildForm(context),
     );
   }
@@ -150,6 +157,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
               TextField(
                 controller: _controllers[index],
                 autofocus: index == 0,
+                enabled: !isSaving,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: field.label,
@@ -159,10 +167,21 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
               ),
               const SizedBox(height: 16),
             ],
-            if (widget.setting case final setting?) ...[setting, const SizedBox(height: 16)],
-            FilledButton(onPressed: _save, child: Text(AppLocalizations.of(context).commonSave)),
+            if (widget.setting case final setting?) ...[
+              AbsorbPointer(absorbing: isSaving, child: setting),
+              const SizedBox(height: 16),
+            ],
+            SheetSaveButton(
+              label: AppLocalizations.of(context).commonSave,
+              isSaving: isSaving,
+              failure: failure,
+              onSave: _save,
+            ),
             if (widget.action case final action?)
-              TextButton(onPressed: () => _leaveThrough(action), child: Text(action.label)),
+              TextButton(
+                onPressed: isSaving ? null : () => _leaveThrough(action),
+                child: Text(action.label),
+              ),
           ],
         ),
       ),
