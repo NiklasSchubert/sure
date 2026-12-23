@@ -6,15 +6,12 @@ String translated(BuildContext context, String english) =>
     translatedTo(Localizations.maybeLocaleOf(context), english);
 
 String translatedTo(Locale? locale, String english) {
+  for (final MapEntry(key: prefix, value: withoutDetail) in _textsWithDetail.entries) {
+    if (english.startsWith(prefix)) return translatedTo(locale, withoutDetail);
+  }
   if (locale?.languageCode != 'de') return english;
 
-  final german = findText(upstreamTextsInGerman, english);
-  if (german != null) return german;
-
-  for (final MapEntry(key: prefix, value: germanPrefix) in _prefixes.entries) {
-    if (english.startsWith(prefix)) return english.replaceFirst(prefix, germanPrefix);
-  }
-  return english;
+  return findText(upstreamTextsInGerman, english) ?? english;
 }
 
 /// The text for [english] in [texts], where `#` stands for a number.
@@ -29,11 +26,17 @@ String? findText(Map<String, String> texts, String english) {
 
 final _number = RegExp(r'\d+');
 
-/// Texts that go on with a technical detail.
-const _prefixes = {
-  'Network error: ': 'Netzwerkfehler: ',
-  'Failed to delete transaction: ': 'Transaktion konnte nicht gelöscht werden: ',
+/// Beginnings of texts that are or go on with an exception, a code or a raw
+/// answer, and what people get to read instead.
+const _textsWithDetail = {
+  'Network error: ': networkErrorText,
+  'Failed to delete transaction: ': 'Failed to delete transaction',
+  'unauthorized': 'Session expired. Please login again.',
 };
+
+/// What upstream says when the server cannot be reached.
+const networkErrorText =
+    'Network error. Please check your internet connection and try again.';
 
 /// `#` stands for a number.
 @visibleForTesting

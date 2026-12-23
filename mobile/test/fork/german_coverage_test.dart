@@ -210,7 +210,7 @@ void main() {
       expect(obsolete, isEmpty, reason: 'Remove these from upstream_texts.dart');
     });
 
-    test('keep numbers and technical details', () {
+    test('keep numbers and leave out technical details', () {
       const german = Locale('de', 'DE');
 
       expect(
@@ -218,7 +218,19 @@ void main() {
         '3 Transaktionen konnten nicht gelöscht werden',
       );
       expect(translatedTo(german, 'Login failed (status 502)'), 'Anmeldung fehlgeschlagen (Status 502)');
-      expect(translatedTo(german, 'Network error: reset'), 'Netzwerkfehler: reset');
+      expect(
+        translatedTo(german, 'Network error: ClientException: reset'),
+        'Netzwerkfehler. Prüf deine Internetverbindung und versuch es noch einmal.',
+      );
+      expect(translatedTo(const Locale('en'), 'Network error: reset'), networkErrorText);
+      expect(
+        translatedTo(german, 'unauthorized'),
+        'Sitzung abgelaufen. Melde dich erneut an.',
+      );
+      expect(
+        translatedTo(german, 'Failed to delete transaction: <html>'),
+        'Transaktion konnte nicht gelöscht werden',
+      );
       expect(translatedTo(german, 'Said by the server'), 'Said by the server');
       expect(translatedTo(const Locale('en'), 'Net Worth'), 'Net Worth');
       expect(translatedTo(null, 'Net Worth'), 'Net Worth');
