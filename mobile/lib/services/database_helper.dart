@@ -390,6 +390,23 @@ class DatabaseHelper {
     );
   }
 
+  /// fork: new and deleted ones, also those the server refused.
+  Future<List<Map<String, dynamic>>> getUnsyncedTransactions() async {
+    if (_useInMemoryStore) {
+      final transactions = await getTransactions();
+      return transactions
+          .where((transaction) => transaction['sync_status'] != 'synced')
+          .toList();
+    }
+    final db = await database;
+    return await db.query(
+      'transactions',
+      where: 'sync_status IN (?, ?, ?)',
+      whereArgs: ['pending', 'pending_delete', 'failed'],
+      orderBy: 'date DESC, created_at DESC',
+    );
+  }
+
   Future<int> updateTransaction(
       String localId, Map<String, dynamic> transaction) async {
     if (_useInMemoryStore) {

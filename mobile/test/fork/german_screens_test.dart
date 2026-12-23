@@ -25,6 +25,7 @@ import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
+import 'package:sure_mobile/fork/sync_banner_controller.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/transaction_meta_store.dart';
 import 'package:sure_mobile/fork/transfer_details_section.dart';
@@ -49,6 +50,7 @@ import 'package:sure_mobile/screens/calendar_screen.dart';
 import 'package:sure_mobile/screens/cash_flow_screen.dart';
 import 'package:sure_mobile/screens/login_screen.dart';
 import 'package:sure_mobile/screens/main_navigation_screen.dart';
+import 'package:sure_mobile/screens/settings_screen.dart';
 import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/screens/transaction_form_screen.dart';
 import 'package:sure_mobile/screens/transaction_split_screen.dart';
@@ -149,10 +151,6 @@ class _FakeTransactions extends FakeTransactionsProvider {
   @override
   List<Transaction> get transactions => const [];
   @override
-  int get pendingCount => 2;
-  @override
-  bool get hasPendingTransactions => true;
-  @override
   String? get error => null;
 }
 
@@ -244,8 +242,16 @@ void main() {
       isOnline: () => false,
     );
     final surePull = SurePullClock(SyncService());
+    final connectivity = _FakeConnectivity(isOnline: isOnline);
+    final syncBanner = SyncBannerController(
+      sync: SyncService(),
+      connectivity: connectivity,
+      transactions: ChangeNotifier(),
+      syncEverything: () async {},
+    );
     addTearDown(bankSync.dispose);
     addTearDown(surePull.dispose);
+    addTearDown(syncBanner.dispose);
 
     await tester.pumpWidget(
       MultiProvider(
@@ -256,7 +262,7 @@ void main() {
           ChangeNotifierProvider<TagsProvider>.value(value: FakeTagsProvider([])),
           ChangeNotifierProvider<MerchantsProvider>.value(value: FakeMerchantsProvider([])),
           ChangeNotifierProvider<TransactionsProvider>.value(value: _FakeTransactions()),
-          ChangeNotifierProvider<ConnectivityService>.value(value: _FakeConnectivity(isOnline: isOnline)),
+          ChangeNotifierProvider<ConnectivityService>.value(value: connectivity),
           ChangeNotifierProvider<LogService>.value(value: LogService.instance),
           ChangeNotifierProvider(create: (_) => ChatProvider()),
           ChangeNotifierProvider(create: (_) => TransactionSplitsProvider()),
@@ -264,6 +270,7 @@ void main() {
           ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: false)),
           ChangeNotifierProvider.value(value: bankSync),
           ChangeNotifierProvider.value(value: surePull),
+          ChangeNotifierProvider.value(value: syncBanner),
         ],
         child: MaterialApp(
           theme: SureTheme.light,
@@ -303,7 +310,11 @@ void main() {
     }
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Darstellung'), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.text('Darstellung'),
+      find.byType(SettingsScreen),
+      const Offset(0, -100),
+    );
     await scrollThrough(tester);
   });
 

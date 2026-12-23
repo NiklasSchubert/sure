@@ -33,6 +33,8 @@ import 'strings/category_strings.dart';
 import 'strings/quick_categorize_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'strings/upstream_texts.dart';
+import 'sync_banner.dart';
+import 'sync_banner_controller.dart';
 import 'sync_status.dart';
 import 'tag_cache.dart';
 import 'transaction_deletion.dart';
@@ -189,7 +191,15 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     await _merchantCache.refresh(() => _merchantService.fetchAll(accessToken: token));
   }
 
+  Future<void> _refresh() => SyncBannerController.followIn(context, _refreshFromBank);
+
   Future<void> _refreshFromBank() async {
+    final token = await _accessToken();
+    if (token == null) return;
+    // The bank can take longer than the user keeps the app open
+    final isReachable = await _transactionsProvider.uploadPending(accessToken: token);
+    if (!isReachable) return;
+
     final hasFreshBankData = await _bankSync.refresh();
     if (hasFreshBankData) return;
     await _pullFromSure();
@@ -447,7 +457,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         emptyView: _isDownloaded
             ? null
             : NotDownloadedView(isOpening: _isOpening, onLoad: _pullFromSure),
-        onRefresh: _refreshFromBank,
+        onRefresh: _refresh,
         detailPageFor: (transaction) => TransactionEditScreen(transaction: transaction),
         onDetailClosed: _reloadFromCache,
         onTap: _onRowTap,
@@ -488,6 +498,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
             ? list
             : Column(
                 children: [
+                  const SyncBanner(),
                   AccountOverview(account: account),
                   Expanded(child: list),
                 ],

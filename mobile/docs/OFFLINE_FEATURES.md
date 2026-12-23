@@ -27,7 +27,7 @@ The Sure mobile app implements a comprehensive offline-first architecture that a
 
 ### 4. Visual Indicators
 
-- **Connectivity Banner**: Shows current connection status and pending transaction count
+- **Sync Banner**: Shows connection status, unsent changes, and how a sync goes
 - **Sync Status Badges**: Individual transactions show their sync status (pending/failed/synced)
 - **Manual Sync Button**: Users can trigger sync manually when online
 
@@ -150,10 +150,10 @@ enum SyncStatus {
 
 ### UI Components
 
-#### 1. ConnectivityBanner (`lib/widgets/connectivity_banner.dart`)
-- Displays at top of screen when offline or has pending transactions
-- Shows "Sync Now" button when online with pending items
-- Auto-hides when online and all synced
+#### 1. SyncBanner (`lib/fork/sync_banner.dart`)
+- Displays under the header when offline, syncing, just synced, or after a failure
+- Shows a "Sync" button when changes have been waiting for a few seconds
+- Shows a background sync only when it takes longer than a few seconds
 
 #### 2. SyncStatusBadge (`lib/widgets/sync_status_badge.dart`)
 - Shows sync status for individual transactions
@@ -241,7 +241,8 @@ if (transactionsProvider.hasPendingTransactions) {
 The app automatically syncs in these scenarios:
 - App starts with internet connection
 - Network connection is restored after being offline
-- User manually triggers sync via "Sync Now" button
+- App comes back to the foreground with unsent changes, or after a failed sync
+- User manually triggers sync in the sync banner
 - User pulls to refresh on dashboard or transaction list
 
 ### Sync Process
@@ -250,7 +251,8 @@ The app automatically syncs in these scenarios:
    - Gets all pending transactions from local DB
    - Uploads each to server sequentially
    - Updates local records with server IDs on success
-   - Marks as 'failed' if upload fails
+   - Marks as 'failed' if the server refuses it
+   - Leaves it 'pending' and ends the sync if the server gives no answer
 
 2. **Download Phase**:
    - Fetches all transactions from server
@@ -368,8 +370,8 @@ Potential improvements for future versions:
 
 1. Check internet connection
 2. Verify you're logged in (tokens are valid)
-3. Check sync status in app (ConnectivityBanner)
-4. Try manual sync via "Sync Now" button
+3. Check sync status in app (SyncBanner)
+4. Try manual sync in the banner or by pulling to refresh
 5. Check server logs for API errors
 
 ### Database Issues

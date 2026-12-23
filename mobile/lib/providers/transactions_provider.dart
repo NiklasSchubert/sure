@@ -27,10 +27,7 @@ class TransactionsProvider with ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   ConnectivityService? _connectivityService;
-  String? _lastAccessToken;
   String? _currentAccountId; // Track current account for filtering
-  bool _isAutoSyncing = false;
-  bool _isListenerAttached = false;
   bool _isDisposed = false;
 
   /// Split children the server destroyed (by a split replace or unsplit) in
@@ -54,56 +51,11 @@ class TransactionsProvider with ChangeNotifier {
 
   bool get isLoading => _isLoading;
   String? get error => _error;
-  bool get hasPendingTransactions => _transactions.any((t) =>
-      t.syncStatus == SyncStatus.pending ||
-      t.syncStatus == SyncStatus.pendingDelete);
-  int get pendingCount => _transactions
-      .where((t) =>
-          t.syncStatus == SyncStatus.pending ||
-          t.syncStatus == SyncStatus.pendingDelete)
-      .length;
 
   SyncService get syncService => _syncService;
 
   void setConnectivityService(ConnectivityService service) {
     _connectivityService = service;
-    if (!_isListenerAttached) {
-      _connectivityService?.addListener(_onConnectivityChanged);
-      _isListenerAttached = true;
-    }
-  }
-
-  void _onConnectivityChanged() {
-    if (_isDisposed) return;
-
-    // Auto-sync when connectivity is restored
-    if (_connectivityService?.isOnline == true &&
-        hasPendingTransactions &&
-        _lastAccessToken != null &&
-        !_isAutoSyncing) {
-      _log.info('TransactionsProvider',
-          'Connectivity restored, auto-syncing $pendingCount pending transactions');
-      _isAutoSyncing = true;
-
-      // Fire and forget - we don't await to avoid blocking connectivity listener
-      // Use callbacks to handle completion and errors asynchronously
-      syncTransactions(accessToken: _lastAccessToken!).then((_) {
-        if (!_isDisposed) {
-          _log.info('TransactionsProvider', 'Auto-sync completed successfully');
-        }
-      }).catchError((e) {
-        if (!_isDisposed) {
-          _log.error(
-            'TransactionsProvider',
-            'Auto-sync failed with ${e.runtimeType}',
-          );
-        }
-      }).whenComplete(() {
-        if (!_isDisposed) {
-          _isAutoSyncing = false;
-        }
-      });
-    }
   }
 
   // Helper to check if object is still valid
@@ -116,7 +68,6 @@ class TransactionsProvider with ChangeNotifier {
     bool forceSync = false,
   }) async {
     final session = Session.current; // fork
-    _lastAccessToken = accessToken; // Store for auto-sync
     _currentAccountId = accountId; // Track current account
     _isLoading = true;
     _error = null;
@@ -210,7 +161,6 @@ class TransactionsProvider with ChangeNotifier {
     List<String>? tagNames,
   }) async {
     final session = Session.current; // fork
-    _lastAccessToken = accessToken; // Store for auto-sync
 
     try {
       final isOnline = _connectivityService?.isOnline ?? false;
@@ -311,7 +261,6 @@ class TransactionsProvider with ChangeNotifier {
     List<String>? tagIds,
   }) async {
     final session = Session.current; // fork
-    _lastAccessToken = accessToken;
     _currentAccountId = transaction.accountId;
     _isLoading = true;
     _error = null;
@@ -633,19 +582,22 @@ class TransactionsProvider with ChangeNotifier {
   }
 
   /// fork: sends what waits on this phone, without downloading anything.
-  Future<void> uploadPending({required String accessToken}) async {
-    if (_connectivityService?.isOffline == true) return;
+  /// Completes with whether the server could be reached.
+  Future<bool> uploadPending({required String accessToken}) async {
+    if (_connectivityService?.isOffline == true) return false;
 
     final session = Session.current;
     final result = await _syncService.syncPendingTransactions(accessToken);
+    final isReached = !result.isUndecided;
     final answered = (result.syncedCount ?? 0) + (result.failedCount ?? 0);
-    if (_isDisposed || session.isOver || answered == 0) return;
+    if (_isDisposed || session.isOver || answered == 0) return isReached;
 
     final updatedTransactions =
         await _offlineStorage.getTransactions(accountId: _currentAccountId);
-    if (_isDisposed || session.isOver) return;
+    if (_isDisposed || session.isOver) return isReached;
     _transactions = updatedTransactions;
     notifyListeners();
+    return isReached;
   }
 
   void clearTransactions() {
@@ -663,10 +615,6 @@ class TransactionsProvider with ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
-    if (_isListenerAttached && _connectivityService != null) {
-      _connectivityService!.removeListener(_onConnectivityChanged);
-      _isListenerAttached = false;
-    }
     _connectivityService = null;
     super.dispose();
   }

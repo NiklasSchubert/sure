@@ -9,6 +9,7 @@ import 'bank_sync_controller.dart';
 import 'bank_sync_service.dart';
 import 'session.dart';
 import 'session_scope.dart';
+import 'sync_banner_controller.dart';
 import 'sync_status.dart';
 
 /// Keeps bank data fresh while the signed-in app is in the foreground.
@@ -23,6 +24,7 @@ class BankSyncScope extends StatelessWidget {
   static MaterialPageRoute<T> route<T>(BuildContext context, WidgetBuilder builder) {
     final bankSync = context.read<BankSyncController?>();
     final surePull = context.read<SurePullClock?>();
+    final syncBanner = context.read<SyncBannerController?>();
     if (bankSync == null || surePull == null) return MaterialPageRoute<T>(builder: builder);
 
     return MaterialPageRoute<T>(
@@ -30,6 +32,7 @@ class BankSyncScope extends StatelessWidget {
         providers: [
           ChangeNotifierProvider.value(value: bankSync),
           ChangeNotifierProvider.value(value: surePull),
+          if (syncBanner != null) ChangeNotifierProvider.value(value: syncBanner),
         ],
         child: Builder(builder: builder),
       ),
@@ -52,6 +55,7 @@ class _BankSync extends StatefulWidget {
 class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
   late final BankSyncController _controller;
   late final SurePullClock _surePullClock;
+  late final SyncBannerController _syncBanner;
 
   @override
   void initState() {
@@ -62,9 +66,19 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
       refreshData: _refreshData,
       isOnline: () => context.read<ConnectivityService>().isOnline,
     );
-    _surePullClock = SurePullClock(context.read<TransactionsProvider>().syncService);
+    final transactions = context.read<TransactionsProvider>();
+    _surePullClock = SurePullClock(transactions.syncService);
+    _syncBanner = SyncBannerController(
+      sync: transactions.syncService,
+      connectivity: context.read<ConnectivityService>(),
+      transactions: transactions,
+      syncEverything: _syncEverything,
+    );
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _controller.onAppActive());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _controller.onAppActive();
+      _syncBanner.sendLeftovers();
+    });
   }
 
   @override
@@ -72,6 +86,7 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _surePullClock.dispose();
+    _syncBanner.dispose();
     super.dispose();
   }
 
@@ -80,6 +95,7 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
     switch (state) {
       case AppLifecycleState.resumed:
         _controller.onAppActive();
+        _syncBanner.catchUp();
       case AppLifecycleState.paused:
         _controller.onAppInactive();
       default:
@@ -101,12 +117,27 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
     await accounts.fetchAccounts(accessToken: token, forceSync: true);
   }
 
+  Future<void> _syncEverything() async {
+    if (!mounted) return;
+    final transactions = context.read<TransactionsProvider>();
+    final accounts = context.read<AccountsProvider>();
+    final session = Session.current;
+    final token = await context.read<AuthProvider>().getValidAccessToken();
+    if (token == null || session.isOver) return;
+
+    await transactions.syncTransactions(accessToken: token);
+    if (session.isOver) return;
+    // They are in the cache by now
+    await accounts.fetchAccounts(accessToken: token);
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _controller),
         ChangeNotifierProvider.value(value: _surePullClock),
+        ChangeNotifierProvider.value(value: _syncBanner),
       ],
       child: widget.child,
     );

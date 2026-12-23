@@ -9,6 +9,7 @@ import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
 import '../fork/budget_widget_launch.dart';
 import '../fork/budgets_tab.dart';
+import '../fork/sync_banner.dart';
 import '../fork/strings/transaction_strings.dart';
 import '../fork/transactions_tab_screen.dart';
 import 'chat_list_screen.dart';
@@ -306,13 +307,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
         return Scaffold(
           appBar: _buildTopBar(authProvider, introLayout),
-          body: IndexedStack(
-            index: _currentIndex,
-            // fork: a hidden tab stays alive and must not open the keyboard
-            children: [
-              for (final (index, screen) in screens.indexed)
-                ExcludeFocus(excluding: index != _currentIndex, child: screen),
-            ],
+          body: WithSyncBanner(
+            child: IndexedStack(
+              index: _currentIndex,
+              // fork: a hidden tab stays alive and must not open the keyboard
+              children: [
+                for (final (index, screen) in screens.indexed)
+                  ExcludeFocus(excluding: index != _currentIndex, child: screen),
+              ],
+            ),
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: bottomNavIndex,

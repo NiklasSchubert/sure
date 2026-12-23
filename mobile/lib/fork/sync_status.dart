@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../services/log_service.dart';
 import '../services/sync_service.dart';
-import 'balance_state_hint.dart';
 import 'bank_sync_controller.dart';
 import 'session.dart';
 import 'strings/sync_status_strings.dart';
@@ -121,31 +120,6 @@ class TitleWithStatus extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [titleText, Text(statusText, style: statusStyle)],
-    );
-  }
-}
-
-/// The sync status as a line of its own, for screens without an app bar.
-class SyncStatusLine extends StatelessWidget {
-  const SyncStatusLine({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final status = watchSyncStatusText(context);
-    if (status == null) return const BalanceStateHint();
-
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text(
-            status,
-            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ),
-        const BalanceStateHint(),
-      ],
     );
   }
 }

@@ -84,6 +84,9 @@ class FakeTransactionsProvider extends ChangeNotifier implements TransactionsPro
   String? get error => null;
 
   @override
+  Future<bool> uploadPending({required String accessToken}) async => true;
+
+  @override
   Future<void> fetchTransactions({
     required String accessToken,
     String? accountId,

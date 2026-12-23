@@ -34,6 +34,11 @@ class SyncRequest {
     required this.downloadsAccounts,
   });
 
+  bool coversTransactionsOf(SyncRequest other) {
+    if (!other.downloadsTransactions) return true;
+    return downloadsTransactions && (accountId == null || accountId == other.accountId);
+  }
+
   /// One request that does the work of both, with the token of [later].
   SyncRequest joinedBy(SyncRequest later) {
     return SyncRequest._(
@@ -95,6 +100,7 @@ class SyncOutcome {
       syncedCount: total((part) => part == accounts ? 0 : part.syncedCount),
       failedCount: total((part) => part.failedCount),
       error: _error,
+      isUndecided: parts.any((part) => part.isUndecided),
     );
   }
 }

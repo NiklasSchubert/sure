@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../fork/decimal_text.dart';
@@ -7,11 +6,8 @@ import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../providers/accounts_provider.dart';
-import '../providers/transactions_provider.dart';
-import '../services/log_service.dart';
 import '../services/preferences_service.dart';
 import '../widgets/account_card.dart';
-import '../widgets/connectivity_banner.dart';
 import '../widgets/net_worth_card.dart';
 import '../widgets/currency_filter.dart';
 import '../widgets/sure_button.dart';
@@ -21,9 +17,10 @@ import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../theme/sure_typography.dart';
 import '../fork/new_transaction_sheet.dart';
+import '../fork/balance_state_hint.dart';
 import '../fork/bank_sync_scope.dart';
 import '../fork/insights_dashboard_card.dart';
-import '../fork/sync_status.dart';
+import '../fork/sync_banner_controller.dart';
 import '../fork/transactions_tab_screen.dart';
 import '../l10n/app_localizations.dart';
 
@@ -35,12 +32,6 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class DashboardScreenState extends State<DashboardScreen> {
-  final LogService _log = LogService.instance;
-  bool _showSyncSuccess = false;
-  int _previousPendingCount = 0;
-  Timer? _syncSuccessTimer;
-  TransactionsProvider? _transactionsProvider;
-
   // Filter state
   AccountFilter _accountFilter = AccountFilter.all;
   Set<String> _selectedCurrencies = {};
@@ -54,53 +45,6 @@ class DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     _loadAccounts();
     _loadPreferences();
-
-    // Listen for sync completion to show success indicator
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _transactionsProvider = Provider.of<TransactionsProvider>(context, listen: false);
-      _previousPendingCount = _transactionsProvider?.pendingCount ?? 0;
-      _transactionsProvider?.addListener(_onTransactionsChanged);
-    });
-  }
-
-  @override
-  void dispose() {
-    _syncSuccessTimer?.cancel();
-    _transactionsProvider?.removeListener(_onTransactionsChanged);
-    super.dispose();
-  }
-
-  void _onTransactionsChanged() {
-    final transactionsProvider = _transactionsProvider;
-    if (transactionsProvider == null || !mounted) {
-      return;
-    }
-
-    final currentPendingCount = transactionsProvider.pendingCount;
-
-    // Show sync success when pending count decreased (local transactions uploaded)
-    if (_previousPendingCount > 0 && currentPendingCount < _previousPendingCount) {
-      _showSyncSuccessIndicator();
-    }
-
-    _previousPendingCount = currentPendingCount;
-  }
-
-  void _showSyncSuccessIndicator() {
-    _syncSuccessTimer?.cancel();
-
-    setState(() {
-      _showSyncSuccess = true;
-    });
-
-    _syncSuccessTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) {
-        setState(() {
-          _showSyncSuccess = false;
-        });
-      }
-    });
   }
 
   Future<void> _loadAccounts() async {
@@ -139,96 +83,13 @@ class DashboardScreenState extends State<DashboardScreen> {
     await _performManualSync();
   }
 
+  // fork: the banner under the header says how it goes
   Future<void> _performManualSync() async {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final transactionsProvider = Provider.of<TransactionsProvider>(context, listen: false);
-    final l = AppLocalizations.of(context);
-    final palette = SureColors.of(context).palette;
-
-    final accessToken = await authProvider.getValidAccessToken();
-    if (accessToken == null) {
+    final accountsProvider = Provider.of<AccountsProvider>(context, listen: false);
+    await context.read<SyncBannerController>().syncNow();
+    if (accountsProvider.errorMessage == 'unauthorized') {
       await authProvider.logout();
-      return;
-    }
-
-    // Show syncing indicator
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(l.dashboardSyncing)),
-            ],
-          ),
-          duration: const Duration(seconds: 30),
-        ),
-      );
-    }
-
-    try {
-      // Perform full sync: upload pending, download from server, sync accounts
-      await transactionsProvider.syncTransactions(accessToken: accessToken);
-
-      // Reload accounts to show updated balances
-      await _loadAccounts();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        if (transactionsProvider.error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  SureIcon(SureIcons.circleAlert, color: palette.textInverse),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      l.dashboardSyncFailed,
-                      style: TextStyle(color: palette.textInverse),
-                    ),
-                  ),
-                ],
-              ),
-              backgroundColor: palette.destructive,
-              duration: const Duration(seconds: 3),
-            ),
-          );
-        } else {
-          _showSyncSuccessIndicator();
-        }
-      }
-    } catch (e) {
-      _log.error('DashboardScreen', 'Error in _performManualSync: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                SureIcon(SureIcons.circleAlert, color: palette.textInverse),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    l.dashboardSyncError,
-                    style: TextStyle(color: palette.textInverse),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: palette.destructive,
-            duration: const Duration(seconds: 3),
-          ),
-        );
-      }
     }
   }
 
@@ -272,59 +133,11 @@ class DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _handleAccountTap(Account account) async {
-    final l = AppLocalizations.of(context);
-    final palette = SureColors.of(context).palette;
     final result = await showNewTransactionSheet(context, account);
 
     // Refresh accounts if transaction was created successfully
-    if (result == true && mounted) {
-      // Show loading indicator
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(l.dashboardRefreshing)),
-            ],
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-
-      // Small delay to ensure smooth UI transition
-      await Future.delayed(const Duration(milliseconds: 50));
-
-      // Refresh the accounts
+    if (result && mounted) {
       await _loadAccounts();
-
-      // Hide loading snackbar and show success
-      if (mounted) {
-        ScaffoldMessenger.of(context).clearSnackBars();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                SureIcon(SureIcons.circleCheck, color: palette.textInverse),
-                const SizedBox(width: 12),
-                Text(
-                  l.dashboardAccountsUpdated,
-                  style: TextStyle(color: palette.textInverse),
-                ),
-              ],
-            ),
-            backgroundColor: palette.success,
-            duration: const Duration(seconds: 1),
-          ),
-        );
-      }
     }
   }
 
@@ -351,34 +164,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       body: Column(
         children: [
-          const ConnectivityBanner(),
-          const SyncStatusLine(),
-          if (_showSyncSuccess)
-            AnimatedOpacity(
-              opacity: _showSyncSuccess ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 300),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: SureSpacing.xl, vertical: SureSpacing.sm),
-                color: palette.success.withValues(alpha: 0.1),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SureIcon(
-                      SureIcons.cloudCheck,
-                      color: palette.success,
-                      size: 18,
-                    ),
-                    const SizedBox(width: SureSpacing.md),
-                    Text(
-                      l.dashboardSynced,
-                      style: TextStyle(
-                          color: palette.success, fontSize: SureTypography.sm),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          const BalanceStateHint(),
           Expanded(
             child: Consumer2<AuthProvider, AccountsProvider>(
               builder: (context, authProvider, accountsProvider, _) {

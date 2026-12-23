@@ -10,6 +10,9 @@ class SyncStatusStrings extends FeatureStrings {
 
   String sureSyncedAgo(Duration age) => 'Sure ${_ago(age)}';
 
+  String lastUpdated(Duration age) =>
+      text(en: 'Last updated ${_ago(age)}', de: 'Zuletzt aktualisiert ${_ago(age)}');
+
   String _ago(Duration age) {
     final Duration(inMinutes: minutes, inHours: hours, inDays: days) = age;
     if (minutes < 1) return text(en: 'just now', de: 'gerade eben');

@@ -8,11 +8,8 @@ import 'strings/unsent_changes_strings.dart';
 /// New and deleted transactions the server does not know about yet, also those
 /// it refused.
 Future<List<OfflineTransaction>> loadUnsentChanges() async {
-  final rows = await DatabaseHelper.instance.getTransactions();
-  return rows
-      .map(OfflineTransaction.fromDatabaseMap)
-      .where((transaction) => transaction.syncStatus != SyncStatus.synced)
-      .toList();
+  final rows = await DatabaseHelper.instance.getUnsyncedTransactions();
+  return rows.map(OfflineTransaction.fromDatabaseMap).toList();
 }
 
 /// The [question] of a dialog, and what happens to unsent changes when there
