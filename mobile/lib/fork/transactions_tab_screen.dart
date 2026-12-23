@@ -16,7 +16,7 @@ import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
 import '../screens/transaction_form_screen.dart';
 import '../services/offline_storage_service.dart';
-import '../widgets/account_detail_header.dart';
+import 'account_overview.dart';
 import 'bank_sync_controller.dart';
 import 'bulk_transaction_edit.dart';
 import 'category_cache.dart';
@@ -445,7 +445,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
             ? list
             : Column(
                 children: [
-                  AccountDetailHeader(account: account),
+                  AccountOverview(account: account),
                   Expanded(child: list),
                 ],
               ),

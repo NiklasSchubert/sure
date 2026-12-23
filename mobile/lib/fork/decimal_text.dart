@@ -1,0 +1,99 @@
+import 'package:intl/intl.dart';
+
+import 'budget_money.dart';
+import 'device_locale.dart';
+
+/// Decimal numbers as text, "-1234.5" as the server writes them. Quantities and
+/// prices have more digits than a double holds, so nothing here goes through one.
+
+final _spacesAndApostrophes = RegExp("[\\s'’]");
+final _minusSigns = RegExp('[\u2212\u2012\u2013\u2014]');
+
+/// What the user typed in the phone's regional format, or null when it is not a
+/// number. The other separator counts as a decimal one unless it groups
+/// thousands: "0.125" stays an eighth on a German phone.
+String? parseDecimalInput(String text) {
+  final compact = text.replaceAll(_spacesAndApostrophes, '').replaceAll(_minusSigns, '-');
+  final isNegative = compact.startsWith('-');
+  final digits = isNegative ? compact.substring(1) : compact;
+
+  final decimalSeparator = _usesComma ? ',' : '.';
+  final otherSeparator = _usesComma ? '.' : ',';
+  final other = RegExp.escape(otherSeparator);
+  final decimal = RegExp.escape(decimalSeparator);
+
+  final isGrouped = RegExp('^[1-9]\\d{0,2}($other\\d{3})+($decimal\\d*)?\$').hasMatch(digits);
+  final isPlain = RegExp('^(\\d+$decimal?\\d*|$decimal\\d+)\$').hasMatch(digits);
+  final usesOtherAsDecimal = RegExp('^\\d*$other\\d+\$').hasMatch(digits);
+  if (!isGrouped && !isPlain && !usesOtherAsDecimal) return null;
+
+  final ungrouped = isGrouped ? digits.replaceAll(otherSeparator, '') : digits;
+  final canonical = _normalize(ungrouped.replaceFirst(',', '.'));
+  return isNegative && !isZeroDecimal(canonical) ? '-$canonical' : canonical;
+}
+
+bool isZeroDecimal(String decimal) => !decimal.contains(RegExp('[1-9]'));
+
+bool isNegativeDecimal(String decimal) => decimal.startsWith('-') && !isZeroDecimal(decimal);
+
+String absoluteDecimal(String decimal) => decimal.startsWith('-') ? decimal.substring(1) : decimal;
+
+bool isSameDecimal(String one, String other) => normalizeDecimal(one) == normalizeDecimal(other);
+
+/// Without zeros that say nothing: "10.0" becomes "10".
+String normalizeDecimal(String decimal) {
+  final digits = _normalize(absoluteDecimal(decimal));
+  return isNegativeDecimal(decimal) ? '-$digits' : digits;
+}
+
+int decimalPlaces(String decimal) => _split(normalizeDecimal(decimal)).fraction.length;
+
+int wholeDigits(String decimal) => _split(normalizeDecimal(absoluteDecimal(decimal))).whole.length;
+
+/// [decimal] as the user would type it.
+String decimalInput(String decimal) {
+  final normalized = normalizeDecimal(decimal);
+  return _usesComma ? normalized.replaceFirst('.', ',') : normalized;
+}
+
+String formatDecimal(String decimal, {int minDecimals = 0}) {
+  final (:whole, :fraction) = _split(normalizeDecimal(absoluteDecimal(decimal)));
+  final sign = isNegativeDecimal(decimal) ? '-' : '';
+  final grouped = NumberFormat.decimalPattern(deviceLocale).format(int.parse(whole));
+  final shownFraction = fraction.padRight(minDecimals, '0');
+  if (shownFraction.isEmpty) return '$sign$grouped';
+  return '$sign$grouped${_usesComma ? ',' : '.'}$shownFraction';
+}
+
+/// With the currency symbol where the phone's region puts it, and at least the
+/// decimals the currency has.
+String formatDecimalMoney(String decimal, String currency) {
+  const placeholder = 8;
+  final frame = NumberFormat.simpleCurrency(
+    locale: deviceLocale,
+    name: currency,
+    decimalDigits: 0,
+  ).format(placeholder);
+  final shownPlaceholder = NumberFormat.decimalPattern(deviceLocale).format(placeholder);
+  final amount = formatDecimal(
+    absoluteDecimal(decimal),
+    minDecimals: BudgetMoney.decimalsOf(currency),
+  );
+  final sign = isNegativeDecimal(decimal) ? '-' : '';
+  return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';
+}
+
+bool get _usesComma => NumberFormat.decimalPattern(deviceLocale).symbols.DECIMAL_SEP == ',';
+
+String _normalize(String unsigned) {
+  final (:whole, :fraction) = _split(unsigned);
+  final shortWhole = whole.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  final shortFraction = fraction.replaceFirst(RegExp(r'0+$'), '');
+  final shownWhole = shortWhole.isEmpty ? '0' : shortWhole;
+  return shortFraction.isEmpty ? shownWhole : '$shownWhole.$shortFraction';
+}
+
+({String whole, String fraction}) _split(String decimal) {
+  final [whole, ...rest] = decimal.split('.');
+  return (whole: whole, fraction: rest.join());
+}
