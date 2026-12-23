@@ -17,7 +17,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
 import '../theme/sure_typography.dart';
-import 'transaction_form_screen.dart';
+import '../fork/new_transaction_sheet.dart';
 import '../fork/bank_sync_scope.dart';
 import '../fork/insights_dashboard_card.dart';
 import '../fork/sync_status.dart';
@@ -304,12 +304,7 @@ class DashboardScreenState extends State<DashboardScreen> {
   Future<void> _handleAccountTap(Account account) async {
     final l = AppLocalizations.of(context);
     final palette = SureColors.of(context).palette;
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => TransactionFormScreen(account: account),
-    );
+    final result = await showNewTransactionSheet(context, account);
 
     // Refresh accounts if transaction was created successfully
     if (result == true && mounted) {

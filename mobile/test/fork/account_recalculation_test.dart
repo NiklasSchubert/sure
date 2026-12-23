@@ -227,6 +227,57 @@ void main() {
     expect(accounts.fetches, [true]);
   });
 
+  test('follows the full job that a running one starts at its end', () async {
+    answers = [oldRunning, oldRunning, newWaiting, newRunning, newDone];
+
+    await write();
+    await settle();
+
+    expect(requests, isNot(contains('POST')));
+    expect(accounts.fetches, [true]);
+    expect(recalculations.stateOf('a'), isNull);
+  });
+
+  test('a change that needs no job does not settle an earlier one that failed', () async {
+    const newFailed = (id: 'new', status: 'failed');
+    answers = [oldDone, newWaiting, newFailed];
+    await write();
+    await settle();
+    expect(recalculations.unsettledAccountIds, {'a'});
+
+    answers = [newFailed, newFailed, thirdWaiting, thirdDone];
+    await write();
+    await settle();
+
+    expect(requests.where((method) => method == 'POST'), hasLength(1));
+    expect(recalculations.unsettledAccountIds, isEmpty);
+  });
+
+  test('recalculates after a change that is already saved', () async {
+    answers = [newWaiting, newDone];
+    await recalculations.recalculate(accessToken: 'token', accountIds: {'a'});
+    expect(recalculations.stateOf('a'), RecalculationState.running);
+    await settle();
+
+    expect(requests, ['POST', 'GET']);
+    expect(recalculations.stateOf('a'), isNull);
+    expect(accounts.fetches, [true]);
+  });
+
+  test('marks a balance that could not be recalculated, unless the server never can', () async {
+    answers = [null];
+    await recalculations.recalculate(accessToken: 'token', accountIds: {'a'});
+    expect(recalculations.stateOf('a'), RecalculationState.overdue);
+
+    final onOldServer = AccountRecalculations(
+      accounts: accounts,
+      signedInUser: () => user,
+      service: RecalculationService(client: MockClient((_) async => http.Response('', 404))),
+    );
+    await onOldServer.recalculate(accessToken: 'token', accountIds: {'a'});
+    expect(onOldServer.stateOf('a'), isNull);
+  });
+
   test('sends nothing without a connection', () async {
     answers = [null];
     var isSent = false;

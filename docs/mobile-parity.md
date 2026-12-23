@@ -94,8 +94,8 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Match a transaction, dismiss the "Transfer?" hint | yes | native | | fork | no | maybe |
 | Confirm or reject one automatic match | yes | native | | fork | no | maybe |
 | Review automatic matches as a list, switch matching off | partly, one at a time, no setting | open | | | – | |
-| Create | partly, by booking the other side of a transaction, or as a deposit or withdrawal through trades | open | P11 | | – | |
-| Edit notes, category and tags, or remove a transfer | no | open | | | – | |
+| Create | yes | native | P11 | fork | no | maybe |
+| Edit notes, category and tags, or remove a transfer | yes | native | P11 | fork | no | maybe |
 | Mark a transfer as recurring | no | open | | | – | |
 
 ## Bills and recurring transactions
@@ -211,7 +211,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Dashboard:** money flow, spending trend, period choice, hiding and reordering sections
 - **Accounts:** disable, exclude from reports, set as default (P22), reconcile all, unlink from the provider (P24)
 - **Transactions:** bulk edit of the other fields; exclude, one-time (P29); investment activity; reconcile status; unlock; duplicate; name suggestions
-- **Transfers:** list and setting for automatic matches; edit or remove a transfer (P11); mark a transfer as recurring
+- **Transfers:** list and setting for automatic matches; mark a transfer as recurring
 - **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
 - **Budgets:** create an empty budget for a month, sharing, personal and household budgets
 - **Categories:** add defaults, lock, delete all

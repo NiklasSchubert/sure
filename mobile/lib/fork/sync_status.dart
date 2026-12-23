@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/log_service.dart';
 import '../services/sync_service.dart';
+import 'balance_state_hint.dart';
 import 'bank_sync_controller.dart';
 import 'strings/sync_status_strings.dart';
 
@@ -132,15 +133,20 @@ class SyncStatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = watchSyncStatusText(context);
-    if (status == null) return const SizedBox.shrink();
+    if (status == null) return const BalanceStateHint();
 
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Text(
-        status,
-        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-      ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            status,
+            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        const BalanceStateHint(),
+      ],
     );
   }
 }

@@ -124,13 +124,10 @@ Future<void> _restoreChanges(
   ServerTransactionSnapshot snapshot,
   DatabaseHelper? database,
 ) async {
-  final editCountAtStart = snapshot.editCountAtStart;
-  if (editCountAtStart == null) return;
-
   // Another change can be remembered while this waits for the storage
-  final changes = [..._changesById.entries];
-  for (final MapEntry(key: id, value: change) in changes) {
-    final mayBeOutdated = change.number > editCountAtStart && snapshot.serverIds.contains(id);
+  final ids = [..._changesById.keys];
+  for (final id in ids) {
+    final mayBeOutdated = snapshot.serverIds.contains(id) && _changedSince(snapshot, id);
     if (mayBeOutdated) await _restoreChange(id, storage, database);
   }
 }
@@ -148,6 +145,14 @@ Future<void> _restoreMerges(
     await storage.deleteTransactionByServerId(removedId);
     if (survivorId != null) await _restoreChange(survivorId, storage, database);
   }
+}
+
+/// Whether the fetch may be older than a change here, so that it can lack a
+/// transaction created meanwhile.
+bool _changedSince(ServerTransactionSnapshot snapshot, String? id) {
+  final change = _changesById[id];
+  final editCountAtStart = snapshot.editCountAtStart;
+  return change != null && editCountAtStart != null && change.number > editCountAtStart;
 }
 
 /// Local ids of synced rows the server no longer returns. Unsynced local
@@ -182,7 +187,10 @@ Future<int> pruneStaleTransactions(
   if (!snapshot.complete) return 0;
 
   final cached = await storage.getTransactions(accountId: snapshot.accountId);
-  final staleLocalIds = staleTransactionLocalIds(cached, snapshot);
+  final staleLocalIds = staleTransactionLocalIds(
+    cached.where((transaction) => !_changedSince(snapshot, transaction.id)),
+    snapshot,
+  );
   for (final localId in staleLocalIds) {
     await storage.deleteTransaction(localId);
   }

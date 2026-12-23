@@ -14,7 +14,6 @@ import '../providers/categories_provider.dart';
 import '../providers/tags_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
-import '../screens/transaction_form_screen.dart';
 import '../services/offline_storage_service.dart';
 import 'account_overview.dart';
 import 'bank_sync_controller.dart';
@@ -26,6 +25,7 @@ import 'device_locale.dart';
 import 'failed_upload.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
+import 'new_transaction_sheet.dart';
 import 'quick_categorize_screen.dart';
 import 'strings/category_strings.dart';
 import 'strings/quick_categorize_strings.dart';
@@ -262,12 +262,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   Future<void> _addTransaction(Account account) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => TransactionFormScreen(account: account),
-    );
+    await showNewTransactionSheet(context, account);
     await _reloadFromCache();
   }
 

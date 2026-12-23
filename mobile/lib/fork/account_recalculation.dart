@@ -124,6 +124,16 @@ class AccountRecalculations extends ChangeNotifier {
     );
   }
 
+  /// Null outside a signed-in session, which has no accounts.
+  static AccountRecalculations? maybeOf(BuildContext context) {
+    final hasAccounts =
+        context.read<AccountsProvider?>() != null && context.read<AuthProvider?>() != null;
+    return hasAccounts ? AccountRecalculations.of(context) : null;
+  }
+
+  /// The accounts whose shown balance may be old.
+  Set<String> get unsettledAccountIds => _states.keys.toSet();
+
   /// Null when nothing speaks against the balance the server sent last.
   RecalculationState? stateOf(String accountId) => _states[accountId];
 
@@ -173,6 +183,28 @@ class AccountRecalculations extends ChangeNotifier {
     ));
   }
 
+  /// Has the accounts recalculated after a change that is already saved. Never
+  /// throws: a balance that cannot be recalculated is marked as overdue.
+  Future<void> recalculate({
+    required String accessToken,
+    required Set<String> accountIds,
+  }) =>
+      Future.wait([
+        for (final accountId in accountIds) _recalculate(accessToken, accountId),
+      ]);
+
+  Future<void> _recalculate(String accessToken, String accountId) async {
+    try {
+      await restart(accessToken: accessToken, accountId: accountId);
+    } on ForkApiException catch (e) {
+      // A server without the endpoint could never clear the mark
+      if (e.statusCode == 404) return;
+      _runs[accountId] = Object();
+      _states[accountId] = RecalculationState.overdue;
+      notifyListeners();
+    }
+  }
+
   Future<void> _follow(
     String accessToken,
     String accountId, {
@@ -182,6 +214,8 @@ class AccountRecalculations extends ChangeNotifier {
   }) async {
     final run = Object();
     final user = _signedInUser();
+    // An earlier change that is not in the balance yet needs a job in any case
+    final wasUnsettled = _states.containsKey(accountId);
     _runs[accountId] = run;
     _states[accountId] = RecalculationState.running;
     notifyListeners();
@@ -196,6 +230,7 @@ class AccountRecalculations extends ChangeNotifier {
       before: before,
       includingId: includingId,
       isConfirmed: isConfirmed,
+      wasUnsettled: wasUnsettled,
       isWanted: isWanted,
     );
     final isShown =
@@ -218,6 +253,7 @@ class AccountRecalculations extends ChangeNotifier {
     String accountId, {
     required RecalculationJob before,
     required bool isConfirmed,
+    required bool wasUnsettled,
     String? includingId,
     required bool Function() isWanted,
   }) async {
@@ -243,9 +279,9 @@ class AccountRecalculations extends ChangeNotifier {
         if (latest.id != null && latest.id == provenId) return latest.hasCompleted;
 
         final isUnchanged = !before.isInProgress && latest.id == before.id;
-        if (isUnchanged && isConfirmed) return true;
+        if (isUnchanged && isConfirmed && !wasUnsettled) return true;
         // The change may still be on its way
-        if (isUnchanged) continue;
+        if (isUnchanged && !isConfirmed) continue;
 
         note(await _service.start(accessToken: accessToken, accountId: accountId));
       } on ForkApiException catch (e) {

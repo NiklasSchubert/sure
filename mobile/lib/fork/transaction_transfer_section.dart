@@ -13,21 +13,26 @@ import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
+import 'transfer_details_section.dart';
 import 'transfer_match_service.dart';
+import 'transfer_publisher.dart';
+import 'transfer_service.dart';
 import 'unsaved_edits_guard.dart';
 
-/// The web's transfer hint, "Match transfer" dialog and auto-match review for
-/// one transaction.
+/// The web's transfer hint, "Match transfer" dialog, auto-match review and
+/// transfer drawer for one transaction.
 class TransactionTransferSection extends StatefulWidget {
   final OfflineTransaction transaction;
 
-  /// Fires once the transaction was matched, or its auto-match confirmed or
-  /// rejected.
+  /// Fires once the transaction was matched, its auto-match confirmed or
+  /// rejected, its transfer removed or given another category.
   final VoidCallback onTransferChanged;
 
   /// Whether the page holds edits, which closing it would lose.
   final bool Function()? hasUnsavedEdits;
   final TransferMatchService? service;
+  final TransferService? transferService;
+  final TransferPublisher? transferPublisher;
 
   const TransactionTransferSection({
     super.key,
@@ -35,6 +40,8 @@ class TransactionTransferSection extends StatefulWidget {
     required this.onTransferChanged,
     this.hasUnsavedEdits,
     this.service,
+    this.transferService,
+    this.transferPublisher,
   });
 
   @override
@@ -59,7 +66,15 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   late final TransferMatchService _service = widget.service ?? TransferMatchService();
   bool _isWorking = false;
 
+  /// Kept after its removal, so that the details can still finish.
+  late final String? _confirmedTransferId = _findConfirmedTransferId();
+
   String get _transactionId => widget.transaction.id!;
+
+  String? _findConfirmedTransferId() {
+    final meta = TransactionMetaStore.instance.get(_transactionId);
+    return meta.isConfirmedTransfer ? meta.transferId : null;
+  }
 
   /// Runs [action] with a fresh token, then reloads every account in the
   /// background, since the other side of the transfer can be in any of them.
@@ -160,6 +175,17 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
 
   @override
   Widget build(BuildContext context) {
+    final confirmedTransferId = _confirmedTransferId;
+    if (confirmedTransferId != null) {
+      return TransferDetailsSection(
+        transactionId: _transactionId,
+        transferId: confirmedTransferId,
+        onTransactionChanged: widget.onTransferChanged,
+        hasUnsavedEdits: widget.hasUnsavedEdits,
+        service: widget.transferService,
+        publisher: widget.transferPublisher,
+      );
+    }
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
     if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
 

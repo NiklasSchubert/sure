@@ -276,17 +276,15 @@ void main() {
     expect(changedCount, 1);
   });
 
-  testWidgets('a confirmed transfer offers nothing', (tester) async {
+  testWidgets('a transfer without a link to its other side offers nothing', (tester) async {
     await pumpSection(
       tester,
-      recorded: _transactionJson(
-        kind: 'funds_movement',
-        transfer: {'id': 'transfer-1', 'status': 'confirmed'},
-      ),
+      recorded: _transactionJson(kind: 'funds_movement'),
       respond: (_) => http.Response('{}', 200),
     );
 
     expect(find.text('Match transfer'), findsNothing);
     expect(find.text('Confirm'), findsNothing);
+    expect(requests, isEmpty);
   });
 }

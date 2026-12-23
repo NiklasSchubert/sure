@@ -148,6 +148,7 @@ class TransactionMetaStore {
 
   final Map<String, TransactionMeta> _byId = {};
   final Set<String> _resolvedDuplicateIds = {};
+  final Set<String> _endedTransferIds = {};
   Future<void>? _loading;
   bool _flushScheduled = false;
 
@@ -161,10 +162,35 @@ class TransactionMetaStore {
     if (id == null || id.isEmpty) return;
 
     final isResolved = _resolvedDuplicateIds.contains(id);
-    _put(
-      id,
-      TransactionMeta.fromApiJson({...apiJson, if (isResolved) 'possible_duplicate': false}),
-    );
+    final recorded =
+        TransactionMeta.fromApiJson({...apiJson, if (isResolved) 'possible_duplicate': false});
+    final isInEndedTransfer = _endedTransferIds.contains(recorded.transferId);
+    _put(id, isInEndedTransfer ? _withoutTransfer(recorded) : recorded);
+  }
+
+  /// Makes both halves ordinary transactions for good: a sync that is already
+  /// running can still return them as a transfer.
+  void endTransfer(String transferId) {
+    _endedTransferIds.add(transferId);
+    final halves = [
+      for (final MapEntry(key: id, value: meta) in _byId.entries)
+        if (meta.transferId == transferId) (id: id, meta: meta),
+    ];
+    for (final half in halves) {
+      _put(half.id, _withoutTransfer(half.meta));
+    }
+  }
+
+  // Like the server, which leaves the kind of a pending auto-match alone
+  static TransactionMeta _withoutTransfer(TransactionMeta meta) {
+    final stored = meta.toStored()
+      ..remove('t')
+      ..remove('tp')
+      ..remove('o');
+    return TransactionMeta.fromStored({
+      ...stored,
+      if (meta.isConfirmedTransfer) 'k': 'standard',
+    });
   }
 
   /// Drops the duplicate hint for good: the server never suggests another
