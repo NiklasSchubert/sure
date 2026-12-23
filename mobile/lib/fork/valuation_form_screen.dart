@@ -116,6 +116,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
 
     await submit(
       strings,
+      action: EntryAction.save,
       onUncertain: widget.onUncertain,
       (accessToken) async {
         if (changesBalance) {
@@ -152,14 +153,16 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
       valuationId: widget.valuation?.id,
     );
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return false;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => _PreviewDialog(
-        preview: preview,
-        strings: ValuationStrings.of(context, widget.accountType),
-        currency: widget.currency,
-        date: draft.date,
-        previousDate: widget.valuation?.date ?? draft.date,
+    final confirmed = await whileAsking(
+      () => showDialog<bool>(
+        context: context,
+        builder: (_) => _PreviewDialog(
+          preview: preview,
+          strings: ValuationStrings.of(context, widget.accountType),
+          currency: widget.currency,
+          date: draft.date,
+          previousDate: widget.valuation?.date ?? draft.date,
+        ),
       ),
     );
     return confirmed == true;
@@ -188,6 +191,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
 
     await submit(
       strings,
+      action: EntryAction.delete,
       onUncertain: widget.onUncertain,
       (accessToken) async {
         await widget.recalculations.write(
@@ -212,7 +216,6 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
 
   Widget _buildForm(BuildContext context) {
     final strings = ValuationStrings.of(context, widget.accountType);
-    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final valuation = widget.valuation;
     final isNew = valuation == null;
@@ -275,13 +278,11 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
                 Text(error, style: TextStyle(color: theme.colorScheme.error)),
               ],
               const SizedBox(height: 24),
-              FilledButton(onPressed: isBusy ? null : _save, child: Text(l.commonSave)),
-              if (valuation != null)
-                TextButton(
-                  onPressed: isBusy ? null : () => _delete(valuation),
-                  style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                  child: Text(l.commonDelete),
-                ),
+              EntryButtons(
+                form: this,
+                onSave: _save,
+                onDelete: valuation == null ? null : () => _delete(valuation),
+              ),
             ],
           ),
         ),

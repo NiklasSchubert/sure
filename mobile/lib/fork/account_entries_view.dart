@@ -7,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../theme/sure_colors.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'paged_entries.dart';
 import 'system_bar_inset.dart';
 import 'strings/account_entry_strings.dart';
@@ -26,6 +27,7 @@ class RecalculationNotice extends StatelessWidget {
 
   Future<void> _restart(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
+    final strings = this.strings;
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
     if (accessToken == null) {
       messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
@@ -68,7 +70,13 @@ class RecalculationNotice extends StatelessWidget {
                 ),
               ),
               if (!isRunning)
-                TextButton(onPressed: () => _restart(context), child: Text(strings.checkAgain)),
+                BusyAction(
+                  action: () => _restart(context),
+                  builder: (_, restart) => TextButton(
+                    onPressed: restart,
+                    child: BusyLabel(strings.checkAgain, isBusy: restart == null),
+                  ),
+                ),
             ],
           ),
         );
@@ -87,7 +95,7 @@ class AccountEntriesView<T> extends StatelessWidget {
   final List<Widget> header;
   final Widget Function(T entry) rowOf;
   final Future<void> Function() onReload;
-  final VoidCallback onLoadMore;
+  final Future<void> Function() onLoadMore;
 
   const AccountEntriesView({
     super.key,
@@ -100,6 +108,20 @@ class AccountEntriesView<T> extends StatelessWidget {
     required this.onLoadMore,
   });
 
+  Widget _failure(ForkApiException error, {required Future<void> Function() onRetry}) {
+    return ListTile(
+      leading: const Icon(Icons.cloud_off),
+      title: Text(strings.failure(error)),
+      trailing: BusyAction(
+        action: onRetry,
+        builder: (_, retry) => TextButton(
+          onPressed: retry,
+          child: BusyLabel(strings.tryAgain, isBusy: retry == null),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = paged.entries;
@@ -107,20 +129,11 @@ class AccountEntriesView<T> extends StatelessWidget {
 
     if (entries == null) {
       if (error == null) return const Center(child: CircularProgressIndicator());
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(strings.failure(error), textAlign: TextAlign.center),
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: onReload, child: Text(strings.tryAgain)),
-            ],
-          ),
-        ),
-      );
+      return LoadFailedView(message: strings.failure(error), onRetry: onReload);
     }
+
+    final isAppending = paged.isAppending;
+    final loadMoreFailed = isAppending && error != null;
 
     return RefreshIndicator(
       onRefresh: onReload,
@@ -129,13 +142,8 @@ class AccountEntriesView<T> extends StatelessWidget {
         // Room for the button that floats above the last entry
         padding: const EdgeInsets.fromLTRB(16, 8, 16, floatingButtonClearance).aboveSystemBar(context),
         children: [
-          if (paged.isLoading) const LinearProgressIndicator(),
-          if (error != null)
-            ListTile(
-              leading: const Icon(Icons.cloud_off),
-              title: Text(strings.failure(error)),
-              trailing: TextButton(onPressed: onReload, child: Text(strings.tryAgain)),
-            ),
+          if (paged.isLoading && !isAppending) const LinearProgressIndicator(),
+          if (error != null && !isAppending) _failure(error, onRetry: onReload),
           ...header,
           if (entries.isEmpty)
             Padding(
@@ -143,8 +151,15 @@ class AccountEntriesView<T> extends StatelessWidget {
               child: Text(emptyText, textAlign: TextAlign.center),
             ),
           for (final entry in entries) rowOf(entry),
-          if (paged.hasMore && !paged.isLoading)
-            TextButton(onPressed: onLoadMore, child: Text(strings.loadMore)),
+          if (loadMoreFailed) _failure(error, onRetry: onLoadMore),
+          if (paged.hasMore && !loadMoreFailed)
+            BusyAction(
+              action: onLoadMore,
+              builder: (_, loadMore) => TextButton(
+                onPressed: paged.isLoading ? null : loadMore,
+                child: BusyLabel(strings.loadMore, isBusy: loadMore == null),
+              ),
+            ),
         ],
       ),
     );

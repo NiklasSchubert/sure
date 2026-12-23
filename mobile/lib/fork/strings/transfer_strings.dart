@@ -232,6 +232,10 @@ class TransferStrings extends FeatureStrings {
         de: 'Manche Kontostände sind vielleicht nicht aktuell',
       );
   String get recalculate => text(en: 'Recalculate', de: 'Neu berechnen');
+  String get recalculateFailed => text(
+        en: 'The balances could not be recalculated. Try again later.',
+        de: 'Die Kontostände konnten nicht neu berechnet werden. Versuch es später noch einmal.',
+      );
 
   String get edit => text(en: 'Edit', de: 'Bearbeiten');
   String get editTransfer => text(en: 'Edit transfer', de: 'Überweisung bearbeiten');

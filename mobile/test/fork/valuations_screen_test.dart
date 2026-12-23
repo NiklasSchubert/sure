@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:sure_mobile/fork/account_valuation.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/valuation_form_screen.dart';
 import 'package:sure_mobile/fork/valuations_screen.dart';
 
+import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
 import '../support/unsaved_edits.dart';
 
@@ -21,6 +23,7 @@ Map<String, dynamic> _valuation(
 
 void main() {
   late List<Map<String, dynamic>> valuations;
+  late int totalPages;
   late bool canEdit;
   late bool canAdd;
   late Map<String, dynamic>? replaced;
@@ -36,7 +39,7 @@ void main() {
           'can_add': canAdd,
         },
         'valuations': valuations,
-        'pagination': {'total_pages': 1},
+        'pagination': {'total_pages': totalPages},
       });
 
   setUp(() {
@@ -44,6 +47,7 @@ void main() {
       _valuation('new', notes: 'Statement'),
       _valuation('old', amount: '20.5', date: '2026-01-01', kind: 'opening_anchor'),
     ];
+    totalPages = 1;
     canEdit = true;
     canAdd = true;
     replaced = null;
@@ -326,10 +330,12 @@ void main() {
     onWrite = (_) => answer.future;
     await open(tester);
     await enterNewBalance(tester, '5');
+    expect(find.byType(BusySpinner), findsNothing);
     await tester.tap(find.widgetWithText(TextButton, 'Update balance'));
-    await tester.pumpAndSettle();
+    await pumpAnimations(tester);
+    expect(spinnerIn<FilledButton>('Save'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+    await pumpAnimations(tester);
     final tokensBefore = server.auth.tokenRequests;
 
     valuations = [_valuation('saved', amount: '5.0'), ...valuations];
@@ -362,14 +368,45 @@ void main() {
     expect(find.text("Your server can't do this yet. Update it first."), findsOneWidget);
 
     server.respond = (_) => throw http.ClientException('offline');
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(find.text('No connection to the server'), findsOneWidget);
 
     server.respond = (_) => list();
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(find.text('950,00\u00a0€'), findsOneWidget);
+  });
+
+  testWidgets('loading more shows and fails below the entries', (tester) async {
+    totalPages = 2;
+    await open(tester);
+    final answer = Completer<http.Response>();
+    server.respond = (_) => answer.future;
+
+    await tester.tap(find.text('Show more'));
+    await tester.tap(find.text('Show more'));
+    await tester.pump();
+    expect(server.requests, hasLength(2));
+    expect(spinnerIn<TextButton>('Show more'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    answer.completeError(http.ClientException('offline'));
+    await tester.pumpAndSettle();
+    final entryBottom = tester.getBottomLeft(find.text('20,50\u00a0€')).dy;
+    expect(
+      tester.getTopLeft(find.text('No connection to the server')).dy,
+      greaterThan(entryBottom),
+    );
+
+    totalPages = 1;
+    valuations = [_valuation('older', amount: '7.0')];
+    server.respond = (_) => list();
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(server.requests.last.url.queryParameters['page'], '2');
+    expect(find.text('950,00\u00a0€'), findsOneWidget);
+    expect(find.text('7,00\u00a0€'), findsOneWidget);
   });
 
   testWidgets('shows that it loads, and an empty list', (tester) async {

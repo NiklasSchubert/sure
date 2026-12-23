@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/sure_colors.dart';
 import 'account_recalculation.dart';
+import 'busy.dart';
 import 'strings/transfer_strings.dart';
 
 /// Says that some of the balances beside it may be old. Empty otherwise.
@@ -20,13 +19,16 @@ class BalanceStateHint extends StatelessWidget {
     Set<String> accountIds,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    final signInAgain = TransferStrings.of(context).signInAgain;
+    final strings = TransferStrings.of(context);
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
     if (accessToken == null) {
-      messenger.showSnackBar(SnackBar(content: Text(signInAgain)));
+      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
       return;
     }
     await following.recalculate(accessToken: accessToken, accountIds: accountIds);
+    final hasFailed =
+        accountIds.any((id) => following.stateOf(id) == RecalculationState.overdue);
+    if (hasFailed) messenger.showSnackBar(SnackBar(content: Text(strings.recalculateFailed)));
   }
 
   @override
@@ -59,9 +61,12 @@ class BalanceStateHint extends StatelessWidget {
                     ?.copyWith(color: SureColors.of(context).palette.warning),
               ),
               if (isOverdue)
-                TextButton(
-                  onPressed: () => unawaited(_recalculate(context, following, overdueIds)),
-                  child: Text(strings.recalculate),
+                BusyAction(
+                  action: () => _recalculate(context, following, overdueIds),
+                  builder: (_, recalculate) => TextButton(
+                    onPressed: recalculate,
+                    child: BusyLabel(strings.recalculate, isBusy: recalculate == null),
+                  ),
                 ),
             ],
           ),

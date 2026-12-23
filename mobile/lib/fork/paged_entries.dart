@@ -15,6 +15,7 @@ class PagedEntries<T, O> extends ChangeNotifier {
   List<T>? _entries;
   O? _overview;
   int _loadedPages = 0;
+  int _requestedPage = 1;
   int _totalPages = 1;
   bool _isLoading = false;
   ForkApiException? _error;
@@ -31,6 +32,9 @@ class PagedEntries<T, O> extends ChangeNotifier {
   List<T>? get entries => _entries;
   O? get overview => _overview;
   bool get isLoading => _isLoading;
+
+  /// Whether [isLoading] or [error] is about what follows the entries.
+  bool get isAppending => _requestedPage > 1;
   bool get hasMore => _loadedPages < _totalPages;
   ForkApiException? get error => _error;
 
@@ -41,7 +45,10 @@ class PagedEntries<T, O> extends ChangeNotifier {
     await _load(accessToken, page: _loadedPages + 1);
   }
 
-  void fail(ForkApiException error) => _change(() => _error = error);
+  void fail(ForkApiException error) => _change(() {
+        _requestedPage = 1;
+        _error = error;
+      });
 
   void remove(String id) => _change(
         () => _entries = _entries?.where((entry) => _idOf(entry) != id).toList(),
@@ -64,6 +71,7 @@ class PagedEntries<T, O> extends ChangeNotifier {
   Future<void> _load(String accessToken, {required int page}) async {
     if (_isDisposed) return;
     final generation = ++_generation;
+    _requestedPage = page;
     _isLoading = true;
     _error = null;
     notifyListeners();

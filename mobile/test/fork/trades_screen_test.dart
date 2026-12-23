@@ -8,6 +8,7 @@ import 'package:sure_mobile/fork/account_valuation.dart';
 import 'package:sure_mobile/fork/trade_form_screen.dart';
 import 'package:sure_mobile/fork/trades_screen.dart';
 
+import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
 import '../support/unsaved_edits.dart';
 
@@ -290,6 +291,23 @@ void main() {
     expect(server.sent('DELETE').single.url.path, '/api/v1/trades/buy');
     expect(find.text('Trade deleted'), findsOneWidget);
     expect(find.text('No trades in this account yet'), findsOneWidget);
+  });
+
+  testWidgets('the button that was tapped shows that a deletion runs', (tester) async {
+    final answer = Completer<http.Response>();
+    onWrite = (_) => answer.future;
+    await open(tester);
+    await tapAndSettle(tester, find.text('Buy · SAP'));
+    await tapAndSettle(tester, find.text('Delete'));
+    await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
+    await pumpAnimations(tester);
+    expect(spinnerIn<TextButton>('Delete'), findsOneWidget);
+    expect(spinnerIn<FilledButton>('Save'), findsNothing);
+
+    answer.complete(jsonResponse({'error': 'validation_failed', 'message': 'Locked'}, 422));
+    await tester.pumpAndSettle();
+    expect(find.text('Locked'), findsOneWidget);
+    expect(spinnerIn<TextButton>('Delete'), findsNothing);
   });
 
   testWidgets('a trade deleted elsewhere leaves the list', (tester) async {

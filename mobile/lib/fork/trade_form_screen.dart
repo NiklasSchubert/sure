@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../l10n/app_localizations.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
@@ -236,10 +235,11 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
     TradeStrings strings,
     Future<T> Function(String accessToken) request, {
     required void Function(String accessToken, T answer) onDone,
-    String? outcome,
+    EntryAction action = EntryAction.save,
   }) {
     return submit(
       strings,
+      action: action,
       onUncertain: widget.onUncertain,
       (accessToken) async {
         final answer = await widget.recalculations.write(
@@ -248,7 +248,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
           request: () => request(accessToken),
         );
         onDone(accessToken, answer);
-        return outcome ?? strings.saved;
+        return action == EntryAction.delete ? strings.deleted : strings.saved;
       },
     );
   }
@@ -281,7 +281,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
       strings,
       (accessToken) => widget.service.delete(accessToken: accessToken, id: trade.id),
       onDone: (accessToken, _) => widget.onDeleted(accessToken, trade.id),
-      outcome: strings.deleted,
+      action: EntryAction.delete,
     );
   }
 
@@ -452,7 +452,6 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
 
   Widget _buildForm(BuildContext context) {
     final strings = TradeStrings.of(context);
-    final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final trade = widget.trade;
     final error = formError;
@@ -522,13 +521,11 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
                 Text(error, style: TextStyle(color: theme.colorScheme.error)),
               ],
               const SizedBox(height: 24),
-              FilledButton(onPressed: isBusy ? null : _save, child: Text(l.commonSave)),
-              if (trade != null)
-                TextButton(
-                  onPressed: isBusy ? null : () => _delete(trade),
-                  style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                  child: Text(l.commonDelete),
-                ),
+              EntryButtons(
+                form: this,
+                onSave: _save,
+                onDelete: trade == null ? null : () => _delete(trade),
+              ),
             ],
           ),
         ),

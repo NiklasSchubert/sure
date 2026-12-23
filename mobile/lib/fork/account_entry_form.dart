@@ -6,19 +6,37 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'recurring_form_fields.dart';
 import 'strings/account_entry_strings.dart';
 
+enum EntryAction { save, delete }
+
 /// Saving and deleting for the forms of an account's entries. The user may leave
 /// while a request runs: its outcome is still told, and [onChanged] called.
 mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
-  bool _isBusy = false;
+  EntryAction? _running;
+  bool _isAsking = false;
   String? _error;
 
-  bool get isBusy => _isBusy;
+  bool get isBusy => _running != null;
+
+  /// Whether the button for [action] shows that it runs.
+  bool shows(EntryAction action) => _running == action && !_isAsking;
+
   String? get formError => _error;
+
+  /// Has no button pretend to work while the user is asked something.
+  Future<T> whileAsking<T>(Future<T> Function() ask) async {
+    setState(() => _isAsking = true);
+    try {
+      return await ask();
+    } finally {
+      if (mounted) setState(() => _isAsking = false);
+    }
+  }
 
   /// Runs [write], which completes with what to tell the user, or with null
   /// when they backed out. [onUncertain] gets the token once the entry may have
@@ -26,9 +44,10 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
   Future<void> submit(
     AccountEntryStrings strings,
     Future<String?> Function(String accessToken) write, {
+    required EntryAction action,
     required void Function(String accessToken) onUncertain,
   }) async {
-    if (_isBusy) return;
+    if (isBusy) return;
     final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -40,7 +59,7 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
         isOpen() ? setState(() => _error = message) : say(message);
 
     setState(() {
-      _isBusy = true;
+      _running = action;
       _error = null;
     });
     try {
@@ -63,8 +82,38 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
         complain(strings.failure(e));
       }
     } finally {
-      if (mounted) setState(() => _isBusy = false);
+      if (mounted) setState(() => _running = null);
     }
+  }
+}
+
+/// The buttons below the form of an entry. [onDelete] is null for a new one.
+class EntryButtons extends StatelessWidget {
+  final AccountEntryForm form;
+  final VoidCallback onSave;
+  final VoidCallback? onDelete;
+
+  const EntryButtons({super.key, required this.form, required this.onSave, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final onDelete = this.onDelete;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton(
+          onPressed: form.isBusy ? null : onSave,
+          child: BusyLabel(l.commonSave, isBusy: form.shows(EntryAction.save)),
+        ),
+        if (onDelete != null)
+          TextButton(
+            onPressed: form.isBusy ? null : onDelete,
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            child: BusyLabel(l.commonDelete, isBusy: form.shows(EntryAction.delete)),
+          ),
+      ],
+    );
   }
 }
 
