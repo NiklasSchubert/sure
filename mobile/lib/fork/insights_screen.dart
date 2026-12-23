@@ -13,6 +13,7 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../widgets/sure_card.dart';
 import 'api/fork_api_client.dart';
+import 'busy.dart';
 import 'device_locale.dart';
 import 'insight.dart';
 import 'insight_link.dart';
@@ -51,6 +52,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
   // The screen's own, so an undo cannot outlive the state it needs
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
+  // Tells a user who left meanwhile what became of a change
+  late ScaffoldMessengerState _outerMessenger;
+
   // Until then the list can be the previous user's
   late bool _isOpen;
 
@@ -58,6 +62,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   bool _isLoading = true;
   bool _isOffline = false;
   bool _isBusy = false;
+  String? _acknowledgingId;
 
   bool _isChecking = false;
   Timer? _nextCheck;
@@ -70,6 +75,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
     super.initState();
     _isOpen = _feed.holdsListOf(InsightsFeed.ownerOf(context));
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialLoad());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _outerMessenger = ScaffoldMessenger.of(context);
   }
 
   @override
@@ -146,14 +157,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
     final strings = InsightStrings.of(context);
     final isServerFault = (error.statusCode ?? 0) >= 500;
-    final reason = isServerFault ? null : error.message;
-    final message = switch (error.errorCode) {
-      _ when error.isUnauthorized => strings.signInAgain,
-      'forbidden' => strings.notForGuests,
-      _ => reason ?? fallback,
-    };
+    final message = isServerFault ? fallback : _refusal(error, strings, fallback: fallback);
     _showMessage(message, onUndo: onUndo);
   }
+
+  static String _refusal(ForkApiException error, InsightStrings strings, {String? fallback}) =>
+      switch (error.errorCode) {
+        _ when error.isUnauthorized => strings.signInAgain,
+        'forbidden' => strings.notForGuests,
+        _ => error.message ?? fallback ?? strings.actionFailed,
+      };
 
   bool get _changesEnabled => _feed.isUpToDate && !_isOffline && !_isBusy;
 
@@ -176,6 +189,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Future<void> _acknowledge(Insight insight) async {
     if (!_changesEnabled) return;
     final strings = InsightStrings.of(context);
+    setState(() => _acknowledgingId = insight.id);
     await _change((token) async {
       _ownChanges.add(insight.id);
       void tellDone() => _showMessage(strings.acknowledged, onUndo: () => _undo(insight));
@@ -184,7 +198,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         await _feed.acknowledge(token, insight.id);
         if (mounted) tellDone();
       } on ForkApiException catch (e) {
-        if (!mounted) return;
+        if (!mounted) return _tellAfterLeaving(e, strings);
         if (!RecurringService.mayHaveSucceeded(e)) return _recover(e, token);
 
         final isCurrent = await _load(token, isSilent: true);
@@ -193,6 +207,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         _isListed(insight.id) ? _showMessage(strings.actionFailed) : tellDone();
       }
     });
+    if (mounted) setState(() => _acknowledgingId = null);
   }
 
   /// May be sent again whatever the list shows, as it cannot be done twice.
@@ -208,7 +223,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       try {
         await _feed.unacknowledge(token, insight.id);
       } on ForkApiException catch (e) {
-        if (!mounted) return;
+        if (!mounted) return _tellAfterLeaving(e, strings);
         if (!RecurringService.mayHaveSucceeded(e)) {
           return _recover(e, token, onUndo: e.isUnauthorized ? () => _undo(insight) : null);
         }
@@ -223,6 +238,12 @@ class _InsightsScreenState extends State<InsightsScreen> {
       }
       _showMessage(isCurrent ? strings.noLongerApplies : strings.restoredNotShown);
     });
+  }
+
+  void _tellAfterLeaving(ForkApiException error, InsightStrings strings) {
+    final isUncertain = RecurringService.mayHaveSucceeded(error);
+    final message = isUncertain ? strings.outcomeUnknown : _refusal(error, strings);
+    _outerMessenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// After the server refused a change.
@@ -258,7 +279,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       _showMessageNext(strings.checkQueued);
       _scheduleCheck(0, shownAt: shownAt);
     } on ForkApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted) return _tellAfterLeaving(e, strings);
       if (RecurringService.mayHaveSucceeded(e)) {
         setState(() => _isOffline = e.isNetworkError);
         return _showMessage(strings.checkOutcomeUnknown);
@@ -310,21 +331,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _body(InsightStrings strings, List<Account> accounts) {
     final unavailable = _unavailable;
     if (unavailable != null) {
-      return _Notice(
-        text: switch (unavailable) {
+      return LoadFailedView(
+        message: switch (unavailable) {
           InsightsUnavailable.previewFeaturesOff => strings.previewFeaturesOff,
           InsightsUnavailable.unsupportedByServer => strings.unsupportedByServer,
         },
-        onTryAgain: _reload,
+        onRetry: _reload,
       );
     }
 
     final insights = _isOpen ? _feed.insights : null;
     if (insights == null) {
       if (_isLoading) return const Center(child: CircularProgressIndicator());
-      return _Notice(
-        text: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
-        onTryAgain: _reload,
+      return LoadFailedView(
+        message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
+        onRetry: _reload,
       );
     }
 
@@ -342,7 +363,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               onPressed: _isChecking || _isOffline || _isBusy ? null : _checkForNew,
-              icon: const Icon(Icons.refresh, size: 18),
+              icon: _isChecking ? const BusySpinner(size: 18) : const Icon(Icons.refresh, size: 18),
               label: Text(_isChecking ? strings.checking : strings.checkForNew),
             ),
           ),
@@ -359,6 +380,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 today: DateTime.now(),
               ),
               onAcknowledge: _changesEnabled ? () => _acknowledge(insight) : null,
+              isAcknowledging: _acknowledgingId == insight.id,
             ),
         ],
       ),
@@ -373,7 +395,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
       key: _messengerKey,
       child: Scaffold(
         appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-        body: ListenableBuilder(listenable: _feed, builder: (_, __) => _body(strings, accounts)),
+        body: ListenableBuilder(
+          listenable: _feed,
+          builder: (_, __) {
+            // A pull has its own spinner
+            final isReloading = _isLoading && _feed.insights != null && !_feed.isUpToDate;
+            return Column(
+              children: [
+                if (_isBusy || isReloading) const LinearProgressIndicator(),
+                Expanded(child: _body(strings, accounts)),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -383,12 +417,14 @@ class _InsightCard extends StatelessWidget {
   final Insight insight;
   final InsightLink? link;
   final VoidCallback? onAcknowledge;
+  final bool isAcknowledging;
 
   const _InsightCard({
     super.key,
     required this.insight,
     required this.link,
     required this.onAcknowledge,
+    required this.isAcknowledging,
   });
 
   @override
@@ -440,7 +476,9 @@ class _InsightCard extends StatelessWidget {
                       message: strings.acknowledgeHint,
                       child: TextButton.icon(
                         onPressed: onAcknowledge,
-                        icon: const Icon(Icons.check, size: 18),
+                        icon: isAcknowledging
+                            ? const BusySpinner(size: 18)
+                            : const Icon(Icons.check, size: 18),
                         label: Text(strings.acknowledge),
                       ),
                     ),
@@ -488,33 +526,6 @@ class _Hint extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: SureSpacing.lg),
       child: Text(text, style: TextStyle(color: SureColors.of(context).palette.textSecondary)),
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  final String text;
-  final VoidCallback onTryAgain;
-
-  const _Notice({required this.text, required this.onTryAgain});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SureSpacing.huge).aboveSystemBar(context),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(text, textAlign: TextAlign.center),
-            const SizedBox(height: SureSpacing.xl),
-            OutlinedButton(
-              onPressed: onTryAgain,
-              child: Text(AppLocalizations.of(context).commonTryAgain),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

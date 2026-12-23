@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/insights_dashboard_card.dart';
 import 'package:sure_mobile/fork/insights_feed.dart';
 import 'package:sure_mobile/fork/insights_screen.dart';
@@ -22,6 +23,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/feedback.dart';
 import '../support/insight_fixtures.dart';
 
 /// Keeps insights like the server does, and records what was asked of it.
@@ -32,7 +34,7 @@ class _Server {
 
   /// Answers instead of the server, which has carried out the request by then
   /// unless [isRefusing].
-  http.Response Function(http.Request request)? override;
+  FutureOr<http.Response> Function(http.Request request)? override;
   bool isRefusing = false;
 
   _Server(this.listed);
@@ -175,6 +177,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.writes, ['acknowledge']);
+  });
+
+  testWidgets('the tapped button shows that an acknowledgement runs', (tester) async {
+    final answer = Completer<http.Response>();
+    final server = _Server([insightJson('a'), insightJson('b')]);
+    await pumpScreen(tester, server);
+    server.override = (_) => answer.future;
+
+    await tester.tap(find.text(strings.acknowledge).first);
+    await tester.pump();
+    expect(find.byType(BusySpinner), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    server.override = null;
+    answer.complete(http.Response('', 204));
+    await tester.pumpAndSettle();
+    expect(find.byType(BusySpinner), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text(strings.acknowledged), findsOneWidget);
+  });
+
+  testWidgets('says when an acknowledgement failed after the user left', (tester) async {
+    final answer = Completer<http.Response>();
+    final server = _Server([insightJson('a')])..isRefusing = true;
+    await pumpScreen(tester, server);
+    server.override = (_) => answer.future;
+    await tester.tap(find.text(strings.acknowledge));
+    await tester.pump();
+
+    await leaveScreen(tester);
+    answer.complete(json({'error': 'forbidden'}, 403));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.notForGuests), findsOneWidget);
   });
 
   testWidgets('a lost answer to an acknowledgement still offers the undo', (tester) async {
