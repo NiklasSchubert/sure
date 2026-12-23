@@ -14,9 +14,11 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   static void install() {
     if (databaseFactoryOrNull == null) databaseFactory = instance;
     instance.transactions = [];
+    instance.accounts = [];
   }
 
   List<Map<String, Object?>> transactions = [];
+  List<Map<String, Object?>> accounts = [];
 
   @override
   Future<String> getDatabasesPath() async => '/databases';
@@ -42,7 +44,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     int? limit,
     int? offset,
   }) async {
-    if (table != 'transactions') return [];
+    if (table != 'transactions') return accounts;
     return [
       for (final row in transactions)
         if (_matches(row, where, whereArgs)) {...row},
@@ -56,6 +58,10 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     String? nullColumnHack,
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
+    if (table != 'transactions') {
+      accounts = [...accounts.where((row) => row['id'] != values['id']), values];
+      return 1;
+    }
     transactions = [
       ...transactions.where((row) => row['local_id'] != values['local_id']),
       values,
@@ -80,13 +86,42 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
 
   @override
   Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) async {
-    if (table != 'transactions') return 0;
+    if (table != 'transactions') {
+      accounts = [];
+      return 1;
+    }
     transactions = [
       for (final row in transactions)
         if (!_matches(row, where, whereArgs)) row,
     ];
     return 1;
   }
+
+  @override
+  Batch batch() => _FakeBatch(this);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Inserts at once instead of on commit.
+class _FakeBatch implements Batch {
+  final FakeSqflite _database;
+
+  _FakeBatch(this._database);
+
+  @override
+  void insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) =>
+      _database.insert(table, values);
+
+  @override
+  Future<List<Object?>> commit({bool? exclusive, bool? noResult, bool? continueOnError}) async =>
+      const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

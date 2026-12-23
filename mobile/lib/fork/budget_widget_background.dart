@@ -10,7 +10,7 @@ import 'budget_widget_refresh.dart';
 
 const _refreshTask = 'budget-widget-refresh';
 const _refreshInterval = Duration(minutes: 30);
-const _foregroundSinceKey = 'fork.app_foreground_since';
+const foregroundSinceKey = 'fork.app_foreground_since';
 
 // A crash can leave the mark behind; it must not stop refreshes for good
 const _foregroundMarkLifetime = Duration(hours: 12);
@@ -32,19 +32,19 @@ Future<void> scheduleBudgetWidgetRefresh() async {
 /// two refreshes of one token at the same moment would sign the user out.
 Future<void> markAppInForeground() async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.setInt(_foregroundSinceKey, DateTime.now().millisecondsSinceEpoch);
+  await prefs.setInt(foregroundSinceKey, DateTime.now().millisecondsSinceEpoch);
 }
 
 Future<void> markAppInBackground() async {
   final prefs = await SharedPreferences.getInstance();
-  await prefs.remove(_foregroundSinceKey);
+  await prefs.remove(foregroundSinceKey);
 }
 
 Future<bool> _isAppInForeground() async {
   final prefs = await SharedPreferences.getInstance();
   // Written by the app's isolate after this one cached it
   await prefs.reload();
-  final since = prefs.getInt(_foregroundSinceKey);
+  final since = prefs.getInt(foregroundSinceKey);
   if (since == null) return false;
 
   final markAge = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(since));

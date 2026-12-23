@@ -3,7 +3,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:upgrader/upgrader.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../fork/session_scope.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/unsent_changes.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/merchants_provider.dart';
@@ -223,7 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final l = AppLocalizations.of(context);
         return AlertDialog(
         title: Text(l.settingsClearDataTitle),
-        content: Text(l.settingsClearDataContent),
+        content: UnsentChangesWarning.clearData(l.settingsClearDataContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -254,6 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Provider.of<TagsProvider>(context, listen: false).clear();
           Provider.of<TransactionSplitsProvider>(context, listen: false)
               .clear();
+          await clearLocalForkData(context);
         }
         log.info('Settings', 'Local data cleared successfully');
 
@@ -437,7 +440,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final l = AppLocalizations.of(context);
         return AlertDialog(
         title: Text(l.settingsSignOutTitle),
-        content: Text(l.settingsSignOutContent),
+        content: UnsentChangesWarning.signOut(l.settingsSignOutContent),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

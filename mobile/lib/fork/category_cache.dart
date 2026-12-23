@@ -1,19 +1,21 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/category.dart' as models;
 import '../services/log_service.dart';
+import 'session.dart';
 
 /// Upstream's CategoriesProvider keeps categories in memory only, so without
 /// this copy every row loses its icon and colour when the app starts offline.
-class CategoryCache {
+class CategoryCache implements LocalData {
   static const _prefsKey = 'fork.categories.v1';
 
   /// CategoriesProvider loads this many categories and no further page.
   static const providerPageSize = 100;
 
-  static final CategoryCache instance = CategoryCache();
+  static CategoryCache get instance => Session.current.keep(CategoryCache.new);
+
+  final _session = Session.current;
 
   List<models.Category> _categories = const [];
   String? _lastWritten;
@@ -26,8 +28,7 @@ class CategoryCache {
 
   Future<void> load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _session.read(_prefsKey);
       if (raw == null) return;
 
       final decoded = jsonDecode(raw) as List<dynamic>;
@@ -61,8 +62,7 @@ class CategoryCache {
     _lastWritten = encoded;
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, encoded);
+      await _session.write(_prefsKey, encoded);
     } catch (e) {
       _lastWritten = null;
       LogService.instance.warning(
@@ -70,6 +70,13 @@ class CategoryCache {
         'Could not persist categories: ${e.runtimeType}',
       );
     }
+  }
+
+  @override
+  void clear() {
+    _categories = const [];
+    _lastWritten = null;
+    unconfirmedReplacements = const {};
   }
 
   // The shape Category.fromJson reads; upstream has no toJson

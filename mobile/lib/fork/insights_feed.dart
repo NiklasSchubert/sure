@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/auth_provider.dart';
 import '../services/log_service.dart';
@@ -10,13 +9,16 @@ import 'api/fork_api_client.dart';
 import 'insight.dart';
 import 'insights_service.dart';
 import 'recurring_service.dart';
+import 'session.dart';
 
 /// The insights the dashboard and the Insights screen share, so a change made
 /// on one shows on the other, even when its screen is gone by then.
-class InsightsFeed extends ChangeNotifier {
+class InsightsFeed extends ChangeNotifier implements LocalData {
   static const _prefsKey = 'fork.insights.v1';
 
-  static final InsightsFeed instance = InsightsFeed();
+  static InsightsFeed get instance => Session.current.keep(InsightsFeed.new);
+
+  final _session = Session.current;
 
   final InsightsService _service;
 
@@ -71,7 +73,7 @@ class InsightsFeed extends ChangeNotifier {
         if (isWithdrawn && owner == _owner) await _replace(null);
         rethrow;
       }
-      if (owner != _owner) return;
+      if (owner != _owner || _session.isOver) return;
       if (revision != _revision) continue;
 
       return _replace(fetched);
@@ -100,6 +102,9 @@ class InsightsFeed extends ChangeNotifier {
 
   /// Throws [ForkApiException].
   Future<void> generate(String accessToken) => _service.generate(accessToken: accessToken);
+
+  @override
+  void clear() => _show(null, isUpToDate: false);
 
   Future<void> _change(Future<void> Function() request) async {
     try {
@@ -130,8 +135,7 @@ class InsightsFeed extends ChangeNotifier {
 
   Future<List<Map<String, dynamic>>?> _readCache(String owner) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = prefs.getString(_prefsKey);
+      final stored = await _session.read(_prefsKey);
       if (stored == null) return null;
 
       final cached = jsonDecode(stored) as Map<String, dynamic>;
@@ -153,12 +157,9 @@ class InsightsFeed extends ChangeNotifier {
     final owner = _owner;
     final raw = _raw;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (owner == null || raw == null) {
-        await prefs.remove(_prefsKey);
-      } else {
-        await prefs.setString(_prefsKey, jsonEncode({'owner': owner, 'insights': raw}));
-      }
+      final isEmpty = owner == null || raw == null;
+      final encoded = isEmpty ? null : jsonEncode({'owner': owner, 'insights': raw});
+      await _session.write(_prefsKey, encoded);
     } catch (e) {
       LogService.instance.warning(
         'InsightsFeed',

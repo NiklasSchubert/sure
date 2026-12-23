@@ -37,7 +37,7 @@ class PhoneFilesException implements Exception {
 /// The phone's own file picker, save dialog and share sheet. Only Android has
 /// the other side of this channel, in `PhoneFilesPlugin.kt`.
 ///
-/// Every method but [delete] throws [PhoneFilesException].
+/// Every method but [delete] and [deleteAll] throws [PhoneFilesException].
 class PhoneFiles {
   static const channel = MethodChannel('am.sure.mobile/files');
 
@@ -78,6 +78,17 @@ class PhoneFiles {
       await _invoke<void>('delete', {'path': file.path});
     } on PhoneFilesException catch (e) {
       LogService.instance.warning('PhoneFiles', 'Could not delete a temporary file: ${e.reason.name}');
+    }
+  }
+
+  /// Also what is being saved or shared. Never throws.
+  Future<void> deleteAll() async {
+    try {
+      await _invoke<void>('deleteAll', const {});
+    } on PhoneFilesException catch (e) {
+      // Without the channel there are no files
+      if (e.reason == PhoneFilesFailure.unavailable) return;
+      LogService.instance.warning('PhoneFiles', 'Could not delete the temporary files: ${e.reason.name}');
     }
   }
 

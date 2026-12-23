@@ -40,6 +40,9 @@ class FakePhoneFiles implements PhoneFiles {
 
   @override
   Future<void> delete(File file) async => calls.add('delete ${file.path}');
+
+  @override
+  Future<void> deleteAll() async => calls.add('delete all');
 }
 
 PickedFile pickedFile(String name, {int size = 100}) =>

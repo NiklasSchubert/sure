@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
+import '../fork/session.dart';
 import '../fork/transaction_cache_prune.dart';
 import '../models/transaction.dart';
 import '../models/offline_transaction.dart';
@@ -113,6 +114,7 @@ class TransactionsProvider with ChangeNotifier {
     String? accountId,
     bool forceSync = false,
   }) async {
+    final session = Session.current; // fork
     _lastAccessToken = accessToken; // Store for auto-sync
     _currentAccountId = accountId; // Track current account
     _isLoading = true;
@@ -124,6 +126,7 @@ class TransactionsProvider with ChangeNotifier {
       final localTransactions = await _offlineStorage.getTransactions(
         accountId: accountId,
       );
+      if (session.isOver) return;
 
       _log.debug(
         'TransactionsProvider',
@@ -151,6 +154,7 @@ class TransactionsProvider with ChangeNotifier {
           accessToken: accessToken,
           accountId: accountId,
         );
+        if (session.isOver) return;
 
         if (result.success) {
           _log.info('TransactionsProvider',
@@ -165,6 +169,7 @@ class TransactionsProvider with ChangeNotifier {
           final updatedTransactions = await _offlineStorage.getTransactions(
             accountId: accountId,
           );
+          if (session.isOver) return;
           _log.debug('TransactionsProvider',
               'After sync, loaded ${updatedTransactions.length} transactions from local storage');
           _transactions = updatedTransactions;
@@ -203,6 +208,7 @@ class TransactionsProvider with ChangeNotifier {
     List<String>? tagIds,
     List<String>? tagNames,
   }) async {
+    final session = Session.current; // fork
     _lastAccessToken = accessToken; // Store for auto-sync
 
     try {
@@ -259,7 +265,7 @@ class TransactionsProvider with ChangeNotifier {
           source: TransactionsService.mobileIdempotencySource,
         )
             .then((result) async {
-          if (_isDisposed) return;
+          if (_isDisposed || session.isOver) return;
 
           if (result['success'] == true) {
             _log.info(
@@ -271,6 +277,7 @@ class TransactionsProvider with ChangeNotifier {
               syncStatus: SyncStatus.synced,
               serverId: serverTransaction.id,
             );
+            if (session.isOver) return;
             // Reload to update UI
             await fetchTransactions(
                 accessToken: accessToken, accountId: accountId);
@@ -279,7 +286,7 @@ class TransactionsProvider with ChangeNotifier {
                 'Server upload failed: ${result['error']}. Transaction will sync later.');
           }
         }).catchError((e) {
-          if (_isDisposed) return;
+          if (_isDisposed || session.isOver) return;
 
           _log.error(
             'TransactionsProvider',
@@ -318,6 +325,7 @@ class TransactionsProvider with ChangeNotifier {
     bool clearMerchant = false,
     List<String>? tagIds,
   }) async {
+    final session = Session.current; // fork
     _lastAccessToken = accessToken;
     _currentAccountId = transaction.accountId;
     _isLoading = true;
@@ -348,6 +356,7 @@ class TransactionsProvider with ChangeNotifier {
         clearMerchant: clearMerchant,
         tagIds: tagIds,
       );
+      if (session.isOver) return false;
 
       if (result['success'] == true) {
         var updatedTransaction = result['transaction'];
@@ -357,6 +366,7 @@ class TransactionsProvider with ChangeNotifier {
             transactionId: transactionId,
           );
           updatedTransaction = refreshed['transaction'];
+          if (session.isOver) return false;
         }
 
         final transactionToCache = updatedTransaction is Transaction
@@ -379,6 +389,7 @@ class TransactionsProvider with ChangeNotifier {
         final updatedTransactions = await _offlineStorage.getTransactions(
           accountId: transaction.accountId,
         );
+        if (session.isOver) return false;
         _transactions = updatedTransactions;
         _error = null;
         return true;
@@ -409,12 +420,14 @@ class TransactionsProvider with ChangeNotifier {
     required String accountId,
     List<String> removedChildIds = const [],
   }) {
+    final session = Session.current; // fork
     _destroyedSplitChildIds.addAll(removedChildIds);
     _accountsNeedingResync.add(accountId);
     final run = _splitRefreshTail.catchError((Object _) {}).then(
           (_) => _refreshAfterSplitChange(
             accessToken: accessToken,
             accountId: accountId,
+            session: session,
           ),
         );
     _splitRefreshTail = run;
@@ -424,9 +437,11 @@ class TransactionsProvider with ChangeNotifier {
   Future<void> _refreshAfterSplitChange({
     required String accessToken,
     required String accountId,
+    required Session session,
   }) async {
-    if (_isDisposed) return;
+    if (_isDisposed || session.isOver) return;
     await _dropDestroyedSplitChildren();
+    if (session.isOver) return;
     await fetchTransactions(
       accessToken: accessToken,
       accountId: accountId,
@@ -604,15 +619,18 @@ class TransactionsProvider with ChangeNotifier {
       return;
     }
 
+    final session = Session.current; // fork
     _isLoading = true;
     notifyListeners();
 
     try {
       final result = await _syncService.performFullSync(accessToken);
+      if (session.isOver) return;
 
       if (result.success) {
         // Reload from local storage
         final updatedTransactions = await _offlineStorage.getTransactions();
+        if (session.isOver) return;
         _transactions = updatedTransactions;
         _error = null;
       } else {

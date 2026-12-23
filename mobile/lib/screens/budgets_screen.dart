@@ -11,6 +11,7 @@ import '../fork/budget_move_sheet.dart';
 import '../fork/budget_period_name.dart';
 import '../fork/budget_rollover_service.dart';
 import '../fork/budget_widget_refresh.dart';
+import '../fork/session.dart';
 import '../fork/strings/budget_strings.dart';
 import '../fork/sync_status.dart';
 import '../l10n/app_localizations.dart';
@@ -100,6 +101,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
   }
 
   Future<void> _load({bool forceRefresh = false}) async {
+    final session = Session.current; // fork
     final token = await _accessToken();
     if (!mounted) return;
     if (token == null) {
@@ -107,7 +109,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
       return;
     }
     await _provider.loadMonth(accessToken: token, forceRefresh: forceRefresh);
-    await publishBudgetWidgets(_provider);
+    if (!session.isOver) await publishBudgetWidgets(_provider);
   }
 
   Future<void> _reloadAfterChange(DateTime changedMonth, {String? setUpBudgetId}) async {

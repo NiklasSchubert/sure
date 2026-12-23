@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/transaction_tag.dart';
 import '../services/log_service.dart';
+import 'session.dart';
 
 /// Per id of a changed tag, what it is now: its new version, the tag that took
 /// its place, or null when nothing did.
@@ -12,10 +12,12 @@ typedef TagReplacements = Map<String, TransactionTag?>;
 
 /// The last known tags, for the Tags screen. Upstream's TagsProvider keeps
 /// them in memory only.
-class TagCache extends ChangeNotifier {
+class TagCache extends ChangeNotifier implements LocalData {
   static const _prefsKey = 'fork.tags.v1';
 
-  static final TagCache instance = TagCache();
+  static TagCache get instance => Session.current.keep(TagCache.new);
+
+  final _session = Session.current;
 
   List<TransactionTag> _tags = const [];
   bool _isLoaded = false;
@@ -37,8 +39,7 @@ class TagCache extends ChangeNotifier {
   Future<void> load() async {
     if (_isLoaded) return;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _session.read(_prefsKey);
       // Replaced meanwhile by something newer
       if (_isLoaded) return;
       _isLoaded = true;
@@ -63,11 +64,21 @@ class TagCache extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, encodeTags(tags));
+      await _session.write(_prefsKey, encodeTags(tags));
     } catch (e) {
       LogService.instance.warning('TagCache', 'Could not persist tags: ${e.runtimeType}');
     }
+  }
+
+  @override
+  void clear() {
+    _isLoaded = true;
+    _tags = const [];
+    _hasList = false;
+    unconfirmedReplacements = const {};
+    // Loads under way are for the list that is gone
+    revision++;
+    notifyListeners();
   }
 }
 

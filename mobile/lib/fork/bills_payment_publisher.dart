@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'category_change_publisher.dart';
+import 'session.dart';
 
 typedef PublishLinkedPayment = Future<void> Function(String accessToken);
 
@@ -12,8 +13,6 @@ typedef PublishLinkedPayment = Future<void> Function(String accessToken);
 ///
 /// Payments linked while it is at work share one more run, started afterwards.
 class LinkedPaymentPublisher {
-  static final _shared = Expando<LinkedPaymentPublisher>();
-
   final TransactionsProvider _transactions;
 
   /// Null when nobody is signed in.
@@ -21,6 +20,7 @@ class LinkedPaymentPublisher {
 
   ({String accessToken, String? user})? _waiting;
   bool _isRunning = false;
+  final Session _session = Session.current;
 
   LinkedPaymentPublisher({
     required TransactionsProvider transactions,
@@ -33,10 +33,12 @@ class LinkedPaymentPublisher {
   factory LinkedPaymentPublisher.of(BuildContext context) {
     final transactions = context.read<TransactionsProvider>();
     final auth = context.read<AuthProvider>();
-    return _shared[transactions] ??= LinkedPaymentPublisher(
-      transactions: transactions,
-      // Signing in with an API key loads no user
-      signedInUser: () => auth.isAuthenticated ? auth.user?.id ?? '' : null,
+    return Session.current.keep(
+      () => LinkedPaymentPublisher(
+        transactions: transactions,
+        signedInUser: () => signedInUserOf(auth),
+      ),
+      owner: transactions,
     );
   }
 
@@ -49,7 +51,8 @@ class LinkedPaymentPublisher {
       for (var next = _waiting; next != null; next = _waiting) {
         _waiting = null;
         // Signing out empties the cache, which must not fill up again
-        final isStillSignedIn = next.user != null && next.user == _signedInUser();
+        final isStillSignedIn =
+            !_session.isOver && next.user != null && next.user == _signedInUser();
         if (!isStillSignedIn) continue;
 
         categoryRevision.value++;

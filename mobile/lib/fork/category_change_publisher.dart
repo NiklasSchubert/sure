@@ -11,6 +11,7 @@ import '../providers/transactions_provider.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
 import 'category_cache.dart';
+import 'session.dart';
 
 /// Per id of a changed category, what it is now: its new version, the category
 /// that took its place, or null when its transactions are uncategorized.
@@ -37,6 +38,7 @@ class CategoryChangePublisher {
   final TransactionsProvider _transactionsProvider;
   final CategoryCache _cache;
   final DatabaseHelper _database;
+  final Session _session = Session.current;
 
   CategoryChangePublisher({
     required CategoriesProvider categoriesProvider,
@@ -64,6 +66,7 @@ class CategoryChangePublisher {
     required String accessToken,
     required List<models.Category> categories,
   }) async {
+    if (_session.isOver) return;
     final byId = {for (final category in categories) category.id: category};
     final confirmed = {
       for (final MapEntry(key: id, value: replacement) in _cache.unconfirmedReplacements.entries)
@@ -104,12 +107,14 @@ class CategoryChangePublisher {
     required List<models.Category> categories,
     required CategoryReplacements replacements,
   }) async {
+    if (_session.isOver) return;
     _cache.unconfirmedReplacements = {
       for (final MapEntry(:key, :value) in _cache.unconfirmedReplacements.entries)
         if (!replacements.containsKey(key)) key: value,
     };
     await _replaceInCachedTransactions(replacements);
     await _cache.replace(categories);
+    if (_session.isOver) return;
     categoryRevision.value++;
 
     // Side by side, so that a slow server does not keep old data on screen
@@ -126,6 +131,7 @@ class CategoryChangePublisher {
       // It brings back the old list, also to the cache
       await _providerIdle();
       await _cache.replace(categories);
+      if (_session.isOver) return;
       _categoriesProvider.clear();
     }
     await _categoriesProvider.fetchCategories(accessToken: accessToken);
@@ -133,6 +139,7 @@ class CategoryChangePublisher {
 
   Future<void> _reloadTransactions(String accessToken, CategoryReplacements replacements) async {
     await _transactionsProvider.fetchTransactions(accessToken: accessToken);
+    if (_session.isOver) return;
 
     // A sync that was already running can write the old category back
     final movedTransactions = replacements.entries.any((entry) => entry.value?.id != entry.key);
@@ -148,6 +155,7 @@ class CategoryChangePublisher {
   Future<void> _replaceInCachedTransactions(CategoryReplacements replacements) async {
     try {
       for (final listed in await _database.getTransactions()) {
+        if (_session.isOver) return;
         final categoryId = listed['category_id'];
         if (!replacements.containsKey(categoryId)) continue;
 

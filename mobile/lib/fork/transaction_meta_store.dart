@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/log_service.dart';
 import '../services/transactions_service.dart';
+import 'session.dart';
 
 const oneTimeKind = 'one_time';
 
@@ -143,12 +143,14 @@ class TransactionMeta {
       );
 }
 
-class TransactionMetaStore {
+class TransactionMetaStore implements LocalData {
   static const _prefsKey = 'fork.transaction_meta.v1';
 
   TransactionMetaStore._();
 
-  static final TransactionMetaStore instance = TransactionMetaStore._();
+  static TransactionMetaStore get instance => Session.current.keep(TransactionMetaStore._);
+
+  final _session = Session.current;
 
   final Map<String, TransactionMeta> _byId = {};
   final Set<String> _resolvedDuplicateIds = {};
@@ -221,6 +223,18 @@ class TransactionMetaStore {
     );
   }
 
+  @override
+  void clear() {
+    _byId.clear();
+    _resolvedDuplicateIds.clear();
+    _endedTransferIds.clear();
+  }
+
+  void forget(Iterable<String> ids) {
+    ids.forEach(_byId.remove);
+    _scheduleFlush();
+  }
+
   void _put(String id, TransactionMeta meta) {
     if (_byId[id] == meta) return;
 
@@ -230,8 +244,7 @@ class TransactionMetaStore {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _session.read(_prefsKey);
       if (raw == null) return;
 
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -263,11 +276,10 @@ class TransactionMetaStore {
   Future<void> _flush() async {
     try {
       await load();
-      final prefs = await SharedPreferences.getInstance();
       final encoded = jsonEncode(
         _byId.map((id, meta) => MapEntry(id, meta.toStored())),
       );
-      await prefs.setString(_prefsKey, encoded);
+      await _session.write(_prefsKey, encoded);
     } catch (e) {
       LogService.instance.warning(
         'TransactionMetaStore',

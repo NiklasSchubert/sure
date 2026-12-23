@@ -6,6 +6,7 @@ import '../models/transaction.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
 import '../services/offline_storage_service.dart';
+import 'session.dart';
 import 'transaction_meta_store.dart';
 
 /// What one paginated `GET /api/v1/transactions` run returned.
@@ -43,34 +44,55 @@ typedef _AssignedCategory = ({models.Category? category});
 /// to an edit, a category given to it since, or both.
 typedef _LocalChange = ({int number, Transaction? saved, _AssignedCategory? assigned});
 
-final _changesById = <String, _LocalChange>{};
+/// Numbers the changes of all sessions, so that a sync can tell which it may
+/// have missed.
 int _changeCount = 0;
 
-/// Per transaction a merge on this device deleted, the id of the one that took
-/// its place, null when the answer got lost.
-final _survivorIdsByRemovedId = <String, String?>{};
+class _LocalChanges implements LocalData {
+  final byId = <String, _LocalChange>{};
 
-/// Grows with every change, so that a sync can tell which it may have missed.
-int get rememberedEditCount => _changeCount;
+  /// Per transaction a merge on this device deleted, the id of the one that took
+  /// its place, null when the answer got lost.
+  final survivorIdsByRemovedId = <String, String?>{};
+
+  /// A sync that began earlier is for a cache that was emptied since.
+  int startsAt = ++_changeCount;
+
+  @override
+  void clear() {
+    byId.clear();
+    survivorIdsByRemovedId.clear();
+    startsAt = ++_changeCount;
+  }
+}
+
+_LocalChanges get _changes => Session.current.keep(_LocalChanges.new);
+
+/// Grows with every change, and when the cache is emptied.
+int get rememberedEditCount {
+  // Begins counting for this session
+  _changes;
+  return _changeCount;
+}
 
 void rememberEdit(Transaction saved) {
   final id = saved.id;
   if (id == null) return;
-  _changesById[id] = (number: ++_changeCount, saved: saved, assigned: null);
+  _changes.byId[id] = (number: ++_changeCount, saved: saved, assigned: null);
 }
 
 void rememberMerge({required String removedId, required Transaction? survivor}) {
   if (survivor != null) rememberEdit(survivor);
-  _survivorIdsByRemovedId[removedId] = survivor?.id;
+  _changes.survivorIdsByRemovedId[removedId] = survivor?.id;
 }
 
 /// Whether the transaction was deleted or merged away on this device.
-bool wasRemovedHere(String? id) => _survivorIdsByRemovedId.containsKey(id);
+bool wasRemovedHere(String? id) => _changes.survivorIdsByRemovedId.containsKey(id);
 
 /// Puts back the flags that a sync, also one that failed halfway, read before
 /// a change made here since [editCountAtStart].
 void restoreOverwrittenFlags({required int editCountAtStart}) {
-  for (final change in _changesById.values) {
+  for (final change in _changes.byId.values) {
     final saved = change.saved;
     final id = saved?.id;
     if (saved == null || id == null || change.number <= editCountAtStart) continue;
@@ -88,9 +110,9 @@ Future<void> cacheAssignedCategory(
 }) async {
   final ids = transactionIds.toList();
   for (final id in ids) {
-    _changesById[id] = (
+    _changes.byId[id] = (
       number: ++_changeCount,
-      saved: _changesById[id]?.saved,
+      saved: _changes.byId[id]?.saved,
       assigned: (category: category),
     );
   }
@@ -104,7 +126,7 @@ Future<void> _writeAssignedCategory(String id, DatabaseHelper? database) async {
   final helper = database ?? DatabaseHelper.instance;
   try {
     final row = await helper.getTransactionByServerId(id);
-    final assigned = _changesById[id]?.assigned;
+    final assigned = _changes.byId[id]?.assigned;
     if (row == null || assigned == null) return;
 
     final newCategory = {
@@ -129,9 +151,9 @@ Future<void> _restoreChange(
   OfflineStorageService storage,
   DatabaseHelper? database,
 ) async {
-  final saved = _changesById[id]?.saved;
+  final saved = _changes.byId[id]?.saved;
   if (saved != null) await storage.upsertTransactionFromServer(saved);
-  if (_changesById[id]?.assigned != null) await _writeAssignedCategory(id, database);
+  if (_changes.byId[id]?.assigned != null) await _writeAssignedCategory(id, database);
 }
 
 Future<void> _restoreChanges(
@@ -140,7 +162,7 @@ Future<void> _restoreChanges(
   DatabaseHelper? database,
 ) async {
   // Another change can be remembered while this waits for the storage
-  final ids = [..._changesById.keys];
+  final ids = [..._changes.byId.keys];
   for (final id in ids) {
     final mayBeOutdated = snapshot.serverIds.contains(id) && _changedSince(snapshot, id);
     if (mayBeOutdated) await _restoreChange(id, storage, database);
@@ -154,7 +176,7 @@ Future<void> _restoreMerges(
   ServerTransactionSnapshot snapshot,
   DatabaseHelper? database,
 ) async {
-  final merges = [..._survivorIdsByRemovedId.entries];
+  final merges = [..._changes.survivorIdsByRemovedId.entries];
   for (final MapEntry(key: removedId, value: survivorId) in merges) {
     if (!snapshot.serverIds.contains(removedId)) continue;
     await storage.deleteTransactionByServerId(removedId);
@@ -165,7 +187,7 @@ Future<void> _restoreMerges(
 /// Whether the fetch may be older than a change here, so that it can lack a
 /// transaction created meanwhile.
 bool _changedSince(ServerTransactionSnapshot snapshot, String? id) {
-  final change = _changesById[id];
+  final change = _changes.byId[id];
   final editCountAtStart = snapshot.editCountAtStart;
   return change != null && editCountAtStart != null && change.number > editCountAtStart;
 }
@@ -192,11 +214,31 @@ bool _inScope(OfflineTransaction transaction, String? accountId) {
   return accountId == null || transaction.accountId == accountId;
 }
 
+/// Whether the user signed out or cleared the local data since the fetch began.
+bool _isForEmptiedCache(ServerTransactionSnapshot snapshot) {
+  final editCountAtStart = snapshot.editCountAtStart;
+  final isOutdated = editCountAtStart != null && editCountAtStart < _changes.startsAt;
+  return isOutdated || Session.current.isOver;
+}
+
+/// Drops the flags reading [fetched] left behind when the user has signed out
+/// since it was asked for.
+void forgetTransactions(Object? fetched) {
+  if (fetched is! Iterable<Transaction>) return;
+  TransactionMetaStore.instance.forget(fetched.map((transaction) => transaction.id).nonNulls);
+}
+
 Future<int> pruneStaleTransactions(
   OfflineStorageService storage,
   ServerTransactionSnapshot snapshot, {
   DatabaseHelper? database,
 }) async {
+  if (_isForEmptiedCache(snapshot)) {
+    for (final id in snapshot.serverIds) {
+      await storage.deleteTransactionByServerId(id);
+    }
+    return snapshot.serverIds.length;
+  }
   await _restoreChanges(storage, snapshot, database);
   await _restoreMerges(storage, snapshot, database);
   if (!snapshot.complete) return 0;

@@ -9,6 +9,7 @@ import '../providers/auth_provider.dart';
 import '../providers/transaction_splits_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'account_recalculation.dart';
+import 'session.dart';
 import 'transaction_cache_prune.dart';
 
 /// Split parents and children can't be deleted like plain transactions: the
@@ -143,8 +144,9 @@ void Function(String accessToken) _afterDeletionOf(
   final recalculations = AccountRecalculations.maybeOf(context);
   final splits = context.read<TransactionSplitsProvider>();
   final accountIds = {for (final transaction in transactions) transaction.accountId};
+  final session = Session.current;
   return (accessToken) {
-    if (!splits.isOnline) return;
+    if (session.isOver || !splits.isOnline) return;
     for (final transaction in transactions) {
       // Keeps an older answer from bringing it back
       rememberMerge(removedId: transaction.id!, survivor: null);

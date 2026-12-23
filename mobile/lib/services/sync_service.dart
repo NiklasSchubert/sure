@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../fork/session.dart';
 import '../fork/transaction_cache_prune.dart';
 import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
@@ -24,8 +25,18 @@ class SyncService with ChangeNotifier {
   String? get syncError => _syncError;
   DateTime? get lastSyncTime => _lastSyncTime;
 
+  // fork: nothing may go on for a user who has signed out meanwhile
+  static SyncResult _signedOut() => SyncResult(success: false);
+
+  SyncResult _abandonSync() {
+    _isSyncing = false;
+    notifyListeners();
+    return _signedOut();
+  }
+
   /// Sync pending deletes to server (internal method without sync lock check)
   Future<SyncResult> _syncPendingDeletesInternal(String accessToken) async {
+    final session = Session.current; // fork
     int successCount = 0;
     int failureCount = 0;
     String? lastError;
@@ -53,6 +64,7 @@ class SyncService with ChangeNotifier {
       }
 
       for (final transaction in pendingDeletes) {
+        if (session.isOver) return _signedOut();
         try {
           // Only attempt to delete on server if the transaction has a server ID
           if (transaction.id != null && transaction.id!.isNotEmpty) {
@@ -137,6 +149,7 @@ class SyncService with ChangeNotifier {
   /// Sync pending transactions to server (internal method without sync lock check)
   Future<SyncResult> _syncPendingTransactionsInternal(
       String accessToken) async {
+    final session = Session.current; // fork
     int successCount = 0;
     int failureCount = 0;
     String? lastError;
@@ -165,6 +178,7 @@ class SyncService with ChangeNotifier {
       }
 
       for (final transaction in pendingTransactions) {
+        if (session.isOver) return _signedOut();
         try {
           _log.info('SyncService', 'Uploading pending transaction');
           // Upload transaction to server
@@ -183,6 +197,7 @@ class SyncService with ChangeNotifier {
             externalId: transaction.localId,
             source: TransactionsService.mobileIdempotencySource,
           );
+          if (session.isOver) return _signedOut();
 
           if (result['success'] == true) {
             // Update local transaction with server ID and mark as synced
@@ -292,6 +307,7 @@ class SyncService with ChangeNotifier {
     required String accessToken,
     String? accountId,
   }) async {
+    final session = Session.current; // fork
     final editCountAtStart = rememberedEditCount;
     final telemetrySpan = TelemetryService.instance.startSpan(
       'sync.transactions_fetch',
@@ -356,6 +372,10 @@ class SyncService with ChangeNotifier {
           page: currentPage,
           perPage: perPage,
         );
+        if (session.isOver) {
+          forgetTransactions(result['transactions']);
+          return _signedOut();
+        }
 
         _log.debug('SyncService',
             'API call completed for page $currentPage, success: ${result['success']}');
@@ -507,9 +527,11 @@ class SyncService with ChangeNotifier {
 
   /// Sync accounts from server and update local cache
   Future<SyncResult> syncAccounts(String accessToken) async {
+    final session = Session.current; // fork
     try {
       final result =
           await _accountsService.getAllAccounts(accessToken: accessToken);
+      if (session.isOver) return _signedOut();
 
       if (result['success'] == true) {
         final accountsList = result['accounts'] as List<dynamic>? ?? [];
@@ -519,6 +541,7 @@ class SyncService with ChangeNotifier {
 
         // The accounts list contains Account objects, not raw JSON
         for (final account in accountsList) {
+          if (session.isOver) return _signedOut();
           await _offlineStorage.saveAccount(account);
         }
 
@@ -548,6 +571,7 @@ class SyncService with ChangeNotifier {
       return SyncResult(success: false, error: 'Sync already in progress');
     }
 
+    final session = Session.current; // fork
     _log.info('SyncService', '==== Full Sync Started ====');
     TelemetryService.instance.addBreadcrumb('sync', 'full_sync_started');
     _isSyncing = true;
@@ -561,21 +585,25 @@ class SyncService with ChangeNotifier {
       _log.info('SyncService',
           'Step 1 complete: ${deleteResult.syncedCount ?? 0} deleted, ${deleteResult.failedCount ?? 0} failed');
 
+      if (session.isOver) return _abandonSync();
       // Step 2: Upload pending transactions
       _log.info('SyncService', 'Step 2: Uploading pending transactions');
       final uploadResult = await _syncPendingTransactionsInternal(accessToken);
       _log.info('SyncService',
           'Step 2 complete: ${uploadResult.syncedCount ?? 0} uploaded, ${uploadResult.failedCount ?? 0} failed');
 
+      if (session.isOver) return _abandonSync();
       // Step 3: Download transactions from server
       _log.info('SyncService', 'Step 3: Downloading transactions from server');
       final downloadResult = await syncFromServer(accessToken: accessToken);
       _log.info('SyncService',
           'Step 3 complete: ${downloadResult.syncedCount ?? 0} downloaded');
 
+      if (session.isOver) return _abandonSync();
       // Step 4: Sync accounts
       _log.info('SyncService', 'Step 4: Syncing accounts');
       final accountsResult = await syncAccounts(accessToken);
+      if (session.isOver) return _abandonSync();
       _log.info('SyncService', 'Step 4 complete');
 
       _isSyncing = false;

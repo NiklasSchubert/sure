@@ -7,6 +7,7 @@ import '../models/offline_transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/transactions_provider.dart';
 import 'category_picker_sheet.dart';
+import 'session.dart';
 import 'strings/bulk_edit_strings.dart';
 import 'tag_creation.dart';
 import 'tag_picker_sheet.dart';
@@ -118,8 +119,10 @@ Future<bool> _updateEach(
     return false;
   }
 
+  final session = Session.current;
   var updatedCount = 0;
   for (final transaction in transactions) {
+    if (session.isOver) return false;
     if (await update(provider, accessToken, transaction)) updatedCount++;
   }
 

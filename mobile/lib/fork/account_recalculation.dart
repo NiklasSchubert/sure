@@ -9,6 +9,7 @@ import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import 'api/fork_api_client.dart';
 import 'recurring_service.dart';
+import 'session.dart';
 
 /// The server's background job that updates an account's balances and holdings.
 class RecalculationJob {
@@ -87,7 +88,6 @@ enum RecalculationState {
 /// and loads the accounts once it is done. Works on after the screen that made
 /// the change is gone.
 class AccountRecalculations extends ChangeNotifier {
-  static final _shared = Expando<AccountRecalculations>();
   static const _maxWait = Duration(seconds: 90);
   static const _longestPause = 5;
   static const _maxLoadingWait = Duration(seconds: 30);
@@ -102,6 +102,7 @@ class AccountRecalculations extends ChangeNotifier {
   final _runs = <String, Object>{};
   final _states = <String, RecalculationState>{};
   final _revisions = <String, int>{};
+  final Session _session = Session.current;
 
   AccountRecalculations({
     required AccountsProvider accounts,
@@ -117,10 +118,9 @@ class AccountRecalculations extends ChangeNotifier {
   factory AccountRecalculations.of(BuildContext context) {
     final accounts = context.read<AccountsProvider>();
     final auth = context.read<AuthProvider>();
-    return _shared[accounts] ??= AccountRecalculations(
-      accounts: accounts,
-      // Signing in with an API key loads no user
-      signedInUser: () => auth.isAuthenticated ? auth.user?.id ?? '' : null,
+    return Session.current.keep(
+      () => AccountRecalculations(accounts: accounts, signedInUser: () => signedInUserOf(auth)),
+      owner: accounts,
     );
   }
 
@@ -221,7 +221,7 @@ class AccountRecalculations extends ChangeNotifier {
     notifyListeners();
 
     bool isLatest() => _runs[accountId] == run;
-    bool isSignedIn() => user != null && user == _signedInUser();
+    bool isSignedIn() => !_session.isOver && user != null && user == _signedInUser();
     bool isWanted() => isLatest() && isSignedIn();
 
     final isRecalculated = await _waitForEnd(

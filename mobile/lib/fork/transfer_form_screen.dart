@@ -17,6 +17,7 @@ import 'api/fork_api_client.dart';
 import 'budget_money.dart';
 import 'recurring_form_fields.dart';
 import 'recurring_service.dart';
+import 'session.dart';
 import 'strings/transfer_strings.dart';
 import 'sync_status.dart';
 import 'transfer_amount.dart';
@@ -125,7 +126,8 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
     for (final controller in _controllers) {
       controller.addListener(_onEdited);
     }
-    _store = UnansweredTransferStore(userId: context.read<AuthProvider>().user?.id ?? '');
+    final userId = context.read<AuthProvider>().user?.id ?? Session.current.userId ?? '';
+    _store = UnansweredTransferStore(userId: userId);
     unawaited(_restore());
   }
 

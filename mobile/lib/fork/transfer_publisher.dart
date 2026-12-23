@@ -8,6 +8,7 @@ import '../providers/transactions_provider.dart';
 import '../services/log_service.dart';
 import '../services/offline_storage_service.dart';
 import 'category_change_publisher.dart';
+import 'session.dart';
 import 'transaction_cache_prune.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_service.dart';
@@ -19,6 +20,7 @@ import 'transfer_service.dart';
 class TransferPublisher {
   final TransactionsProvider _transactions;
   final OfflineStorageService _storage;
+  final Session _session = Session.current;
 
   TransferPublisher({
     required TransactionsProvider transactions,
@@ -38,9 +40,10 @@ class TransferPublisher {
     required String accessToken,
     required String transferId,
     TransferRemoval? removal,
-  }) {
+  }) async {
+    if (_session.isOver) return;
     TransactionMetaStore.instance.endTransfer(transferId);
-    return _publish(
+    await _publish(
       accessToken: accessToken,
       changed: removal?.transactions ?? const [],
       removedIds: removal?.removedTransactionIds ?? const [],
@@ -56,14 +59,17 @@ class TransferPublisher {
     required List<Transaction> changed,
     List<String> removedIds = const [],
   }) async {
+    if (_session.isOver) return;
     // A sync that started before the write lacks them, or has their old state
     changed.forEach(rememberEdit);
     for (final id in removedIds) {
       rememberMerge(removedId: id, survivor: null);
     }
     await _updateCache(changed, removedIds);
+    if (_session.isOver) return;
     categoryRevision.value++;
     await _transactions.fetchTransactions(accessToken: accessToken);
+    if (_session.isOver) return;
 
     unawaited(_transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
   }
@@ -74,6 +80,7 @@ class TransferPublisher {
         await _storage.deleteTransactionByServerId(id);
       }
       for (final transaction in changed) {
+        if (_session.isOver) return;
         await _storage.upsertTransactionFromServer(transaction);
       }
     } catch (e) {

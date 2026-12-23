@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../fork/session.dart';
 import '../models/account.dart';
 import '../services/accounts_service.dart';
 import '../services/balance_sheet_service.dart';
@@ -92,11 +93,19 @@ class AccountsProvider with ChangeNotifier {
     });
   }
 
+  // fork: nothing loaded for a user who has signed out meanwhile may be kept
+  bool _abandonLoad() {
+    _isLoading = false;
+    notifyListeners();
+    return false;
+  }
+
   /// Fetch accounts (offline-first approach)
   Future<bool> fetchAccounts({
     required String accessToken,
     bool forceSync = false,
   }) async {
+    final session = Session.current; // fork
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -104,6 +113,7 @@ class AccountsProvider with ChangeNotifier {
     try {
       // Always load from local storage first for instant display
       final cachedAccounts = await _offlineStorage.getAccounts();
+      if (session.isOver) return _abandonLoad();
       if (cachedAccounts.isNotEmpty) {
         _accounts = cachedAccounts;
         _isInitializing = false;
@@ -120,6 +130,7 @@ class AccountsProvider with ChangeNotifier {
         final result = await _accountsService.getAllAccounts(
           accessToken: accessToken,
         );
+        if (session.isOver) return _abandonLoad();
 
         if (result['success'] == true && result.containsKey('accounts')) {
           final serverAccounts =
@@ -128,7 +139,9 @@ class AccountsProvider with ChangeNotifier {
 
           // Save to local cache
           await _offlineStorage.clearAccounts();
+          if (session.isOver) return _abandonLoad();
           await _offlineStorage.saveAccounts(serverAccounts);
+          if (session.isOver) return _abandonLoad();
 
           // Update in-memory accounts
           _accounts = serverAccounts;
@@ -155,6 +168,7 @@ class AccountsProvider with ChangeNotifier {
       notifyListeners();
       return _accounts.isNotEmpty;
     } catch (e) {
+      if (session.isOver) return _abandonLoad();
       _log.error(
         'AccountsProvider',
         'fetchAccounts failed with ${e.runtimeType}',
@@ -193,9 +207,11 @@ class AccountsProvider with ChangeNotifier {
   /// and liabilities values for display. On failure, marks the existing
   /// values as stale rather than clearing them.
   Future<void> _fetchBalanceSheet(String accessToken) async {
+    final session = Session.current; // fork
     try {
       final result =
           await _balanceSheetService.getBalanceSheet(accessToken: accessToken);
+      if (session.isOver) return;
       if (result['success'] == true) {
         _familyCurrency = result['currency'] as String?;
         final netWorth = result['net_worth'] as Map<String, dynamic>?;
@@ -212,6 +228,7 @@ class AccountsProvider with ChangeNotifier {
         }
       }
     } catch (e) {
+      if (session.isOver) return;
       _log.error(
         'AccountsProvider',
         'Balance sheet fetch failed with ${e.runtimeType}',

@@ -9,6 +9,7 @@ import '../providers/budgets_provider.dart';
 import '../services/budgets_service.dart';
 import '../services/log_service.dart';
 import 'budget_widget_snapshot.dart';
+import 'session.dart';
 
 /// Where the widgets read their snapshot; the Android side reads the same key.
 const budgetWidgetSnapshotKey = 'budget_widget_snapshot';
@@ -30,11 +31,12 @@ Future<void> refreshBudgetWidgets({
   required String accessToken,
   BudgetsService? service,
 }) async {
+  final session = Session.current;
   final refresh = ++_latestRefresh;
   final budgets = BudgetsProvider(service: service);
   try {
     await budgets.loadMonth(accessToken: accessToken);
-    if (refresh == _latestRefresh) await publishBudgetWidgets(budgets);
+    if (refresh == _latestRefresh && !session.isOver) await publishBudgetWidgets(budgets);
   } finally {
     budgets.dispose();
   }
@@ -45,7 +47,8 @@ Future<void> refreshBudgetWidgets({
 Future<void> publishBudgetWidgets(BudgetsProvider budgets) async {
   final budget = budgets.budget;
   final isCurrentPeriod = budget != null && budget.current && budget.hasDerivedAmounts;
-  if (!_hasHomeWidgets || budgets.error != null || !isCurrentPeriod) return;
+  final isSignedOut = Session.current.isOver;
+  if (!_hasHomeWidgets || isSignedOut || budgets.error != null || !isCurrentPeriod) return;
 
   final snapshot = budgetWidgetSnapshot(budget: budget, categories: budgets.categories);
   await _writeWidgets(() async {
@@ -67,8 +70,9 @@ Future<void> refreshBudgetWidgetsAfterChange({
   final isLaterMonth = changedMonth.isAfter(DateTime.now());
   if (!_hasHomeWidgets || isPublished || isLaterMonth) return;
 
+  final session = Session.current;
   final token = await accessToken();
-  if (token != null) await refreshBudgetWidgets(accessToken: token, service: service);
+  if (token != null && !session.isOver) await refreshBudgetWidgets(accessToken: token, service: service);
 }
 
 /// Shows "Logged out" on the home screen widgets, without the numbers they
@@ -78,6 +82,14 @@ Future<void> showBudgetWidgetsLoggedOut() async {
   await _writeWidgets(() async {
     await HomeWidget.saveWidgetData<String>(budgetWidgetSnapshotKey, null);
     await HomeWidget.saveWidgetData<bool>(_loggedOutKey, true);
+  });
+}
+
+/// Empties the home screen widgets without calling the user logged out.
+Future<void> clearBudgetWidgets() async {
+  if (!_hasHomeWidgets) return;
+  await _writeWidgets(() async {
+    await HomeWidget.saveWidgetData<String>(budgetWidgetSnapshotKey, null);
   });
 }
 

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/log_service.dart';
 import '../services/sync_service.dart';
 import 'balance_state_hint.dart';
 import 'bank_sync_controller.dart';
+import 'session.dart';
 import 'strings/sync_status_strings.dart';
 
 /// When the app last downloaded transactions from Sure, kept across restarts
@@ -14,6 +14,7 @@ class SurePullClock extends ChangeNotifier {
   static const _prefsKey = 'fork.last_sure_pull';
 
   final SyncService _syncService;
+  final _session = Session.current;
   DateTime? _lastPulledAt;
 
   SurePullClock(this._syncService) {
@@ -39,8 +40,7 @@ class SurePullClock extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final stored = DateTime.tryParse(prefs.getString(_prefsKey) ?? '');
+      final stored = DateTime.tryParse(await _session.read(_prefsKey) ?? '');
       if (stored == null || _lastPulledAt != null) return;
       _lastPulledAt = stored;
       notifyListeners();
@@ -51,8 +51,7 @@ class SurePullClock extends ChangeNotifier {
 
   Future<void> _save(DateTime pulledAt) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, pulledAt.toIso8601String());
+      await _session.write(_prefsKey, pulledAt.toIso8601String());
     } catch (e) {
       LogService.instance.warning('SurePullClock', 'Could not save the last pull time: ${e.runtimeType}');
     }

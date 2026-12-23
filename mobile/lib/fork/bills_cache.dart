@@ -1,18 +1,19 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/log_service.dart';
+import 'session.dart';
 
 /// The last list the server returned, kept as raw JSON so the screen can open
 /// offline.
 class BillsCache {
   static const _prefsKey = 'fork.bills.v1';
 
+  final _session = Session.current;
+
   Future<List<Map<String, dynamic>>?> load() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
+      final raw = await _session.read(_prefsKey);
       if (raw == null) return null;
 
       final decoded = jsonDecode(raw) as List<dynamic>;
@@ -30,8 +31,7 @@ class BillsCache {
 
   Future<void> save(List<Map<String, dynamic>> bills) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, jsonEncode(bills));
+      await _session.write(_prefsKey, jsonEncode(bills));
     } catch (e) {
       LogService.instance.warning(
         'BillsCache',

@@ -14,6 +14,7 @@ import '../utils/money_masker.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
+import 'session.dart';
 import 'api/fork_api_client.dart';
 import 'recurring_minor_units.dart';
 import 'strings/transfer_strings.dart';
@@ -93,6 +94,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     final strings = TransferStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final transactions = context.read<TransactionsProvider>();
+    final session = Session.current;
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
     if (accessToken == null) {
       messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
@@ -103,6 +105,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     setState(() => _isWorking = true);
     try {
       await action(accessToken);
+      if (session.isOver) return true;
       unawaited(transactions.fetchTransactions(accessToken: accessToken, forceSync: true));
       return true;
     } on ForkApiException catch (e) {

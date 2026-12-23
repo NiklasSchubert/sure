@@ -81,6 +81,10 @@ class PhoneFilesPlugin :
                     files.delete(File(call.argument<String>("path")!!))
                     result.success(null)
                 }
+                "deleteAll" -> {
+                    files.deleteAll()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (e: ActivityNotFoundException) {

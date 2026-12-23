@@ -10,6 +10,7 @@ import '../providers/tags_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/database_helper.dart';
 import '../services/log_service.dart';
+import 'session.dart';
 import 'api/fork_api_client.dart';
 import 'tag_cache.dart';
 import 'tag_edit_service.dart';
@@ -30,6 +31,7 @@ class TagChangePublisher {
   final TagEditService _service;
   final TagCache _cache;
   final DatabaseHelper _database;
+  final Session _session = Session.current;
 
   TagChangePublisher({
     required TagsProvider tagsProvider,
@@ -54,7 +56,7 @@ class TagChangePublisher {
   /// @throws [ForkApiException]
   Future<void> refresh({required String accessToken}) async {
     final revision = ++_cache.revision;
-    bool isOvertaken() => revision != _cache.revision;
+    bool isOvertaken() => revision != _cache.revision || _session.isOver;
 
     final List<TransactionTag> fetched;
     try {
@@ -76,10 +78,11 @@ class TagChangePublisher {
     final isUpToDate = encodeTags(known) == encodeTags(fetched) && !_isProviderOutdated(fetched);
 
     await _cache.replace(fetched);
-    if (isUpToDate) return;
+    if (isUpToDate || _session.isOver) return;
 
     _confirm(gone);
     await _updateCachedTransactions(gone);
+    if (_session.isOver) return;
     await Future.wait([
       _reloadProvider(accessToken),
       _reloadTransactions(accessToken, sync: _affectsTransactions(known, fetched)),
@@ -126,6 +129,7 @@ class TagChangePublisher {
     required String accessToken,
     required TagReplacements replacements,
   }) async {
+    if (_session.isOver) return;
     final revision = ++_cache.revision;
     _confirm(replacements);
     await _cache.load();
@@ -134,6 +138,7 @@ class TagChangePublisher {
     // Otherwise a new tag would pass for the complete list
     if (_cache.hasList) await _cache.replace(changed);
     await _updateCachedTransactions(replacements);
+    if (_session.isOver) return;
 
     // Side by side, so that a slow server does not keep old data on screen
     await Future.wait([
@@ -174,6 +179,7 @@ class TagChangePublisher {
     if (hasOutdatedLoad) {
       // It brings back the old list
       await _tagsProviderIdle();
+      if (_session.isOver) return;
       _tagsProvider.clear();
     }
     await _tagsProvider.fetchTags(accessToken: accessToken);
@@ -181,6 +187,7 @@ class TagChangePublisher {
 
   Future<void> _reloadTransactions(String accessToken, {required bool sync}) async {
     await _transactionsProvider.fetchTransactions(accessToken: accessToken);
+    if (_session.isOver) return;
 
     // A sync that was already running can write the old tag back
     if (sync) {
@@ -208,6 +215,7 @@ class TagChangePublisher {
   Future<void> _updateCachedTransactions(TagReplacements replacements) async {
     try {
       for (final listed in await _database.getTransactions()) {
+        if (_session.isOver) return;
         if (_changedTagColumns(listed, replacements) == null) continue;
 
         // An upload or edit may have changed the row since it was listed

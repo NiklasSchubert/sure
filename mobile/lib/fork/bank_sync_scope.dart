@@ -7,10 +7,12 @@ import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_service.dart';
+import 'session.dart';
+import 'session_scope.dart';
 import 'sync_status.dart';
 
 /// Keeps bank data fresh while the signed-in app is in the foreground.
-class BankSyncScope extends StatefulWidget {
+class BankSyncScope extends StatelessWidget {
   final Widget child;
 
   const BankSyncScope({super.key, required this.child});
@@ -35,10 +37,19 @@ class BankSyncScope extends StatefulWidget {
   }
 
   @override
-  State<BankSyncScope> createState() => _BankSyncScopeState();
+  Widget build(BuildContext context) => SessionScope(child: _BankSync(child: child));
 }
 
-class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserver {
+class _BankSync extends StatefulWidget {
+  final Widget child;
+
+  const _BankSync({required this.child});
+
+  @override
+  State<_BankSync> createState() => _BankSyncState();
+}
+
+class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
   late final BankSyncController _controller;
   late final SurePullClock _surePullClock;
 
@@ -81,10 +92,12 @@ class _BankSyncScopeState extends State<BankSyncScope> with WidgetsBindingObserv
   Future<void> _refreshData() async {
     final transactions = context.read<TransactionsProvider>();
     final accounts = context.read<AccountsProvider>();
+    final session = Session.current;
     final token = await context.read<AuthProvider>().getValidAccessToken();
-    if (token == null) return;
+    if (token == null || session.isOver) return;
 
     await transactions.syncService.syncFromServer(accessToken: token);
+    if (session.isOver) return;
     await accounts.fetchAccounts(accessToken: token, forceSync: true);
   }
 

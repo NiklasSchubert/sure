@@ -28,6 +28,11 @@ class TemporaryFiles(context: Context) {
             ?.deleteRecursively()
     }
 
+    fun deleteAll() {
+        exports.deleteRecursively()
+        picked.deleteRecursively()
+    }
+
     /** Another app reads a shared file whenever it wants, and never says when it is done. */
     fun deleteLater(file: File) {
         handler.postDelayed({ delete(file) }, LIFETIME_MS)

@@ -11,6 +11,7 @@ import '../providers/transactions_provider.dart';
 import '../services/offline_storage_service.dart';
 import '../services/transactions_service.dart';
 import 'account_recalculation.dart';
+import 'session.dart';
 import 'strings/failed_upload_strings.dart';
 
 enum _FailedUploadChoice { retry, discard }
@@ -43,6 +44,7 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
     final transactions = context.read<TransactionsProvider>();
     final recalculations = AccountRecalculations.maybeOf(context);
     final storage = OfflineStorageService();
+    final session = Session.current;
     void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
 
     final choice = await _askWhatToDo(context, transaction, strings);
@@ -59,6 +61,7 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
       say(strings.discarded);
     } else {
       final (:uploaded, :leftOut, :error) = await _upload(accessToken, transaction);
+      if (session.isOver) return;
       if (uploaded == null) {
         say(strings.failure(error));
         return;
@@ -68,6 +71,7 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
         syncStatus: SyncStatus.synced,
         serverId: uploaded.id,
       );
+      if (session.isOver) return;
       // Drops what was left out from the cached row as well
       await storage.upsertTransactionFromServer(uploaded, accountId: transaction.accountId);
       unawaited(
@@ -78,6 +82,7 @@ Future<void> resolveFailedUpload(BuildContext context, OfflineTransaction transa
       );
       say(strings.uploaded(leftOut));
     }
+    if (session.isOver) return;
     await transactions.fetchTransactions(accessToken: accessToken);
   } finally {
     _localIdsAtWork.remove(localId);

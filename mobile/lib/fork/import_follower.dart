@@ -15,6 +15,7 @@ import 'budget_widget_refresh.dart';
 import 'category_change_publisher.dart';
 import 'category_edit_service.dart';
 import 'recurring_service.dart';
+import 'session.dart';
 import 'tag_change_publisher.dart';
 
 typedef RefreshAfterImport = Future<void> Function(String accessToken, ImportResult result);
@@ -23,7 +24,6 @@ typedef RefreshAfterImport = Future<void> Function(String accessToken, ImportRes
 /// accounts, transactions and budgets up to date once it is done. Works on after
 /// the screen is gone.
 class ImportFollower extends ChangeNotifier {
-  static final _shared = Expando<ImportFollower>();
   static const _maxWait = Duration(minutes: 10);
   static const _longestPause = 5;
   static const _overduePause = Duration(minutes: 1);
@@ -51,6 +51,7 @@ class ImportFollower extends ChangeNotifier {
   /// Seen before they were done, so the app has not been refreshed for them.
   final _unfinished = <String>{};
   final _arriving = <String>{};
+  final Session _session = Session.current;
 
   ImportFollower({
     required AutomaticImportService service,
@@ -71,19 +72,20 @@ class ImportFollower extends ChangeNotifier {
   }
 
   /// The same one for every screen.
-  factory ImportFollower.of(BuildContext context) {
-    final accounts = context.read<AccountsProvider>();
-    final existing = _shared[accounts];
-    if (existing != null) return existing;
+  factory ImportFollower.of(BuildContext context) => Session.current.keep(
+        () => ImportFollower._create(context),
+        owner: context.read<AccountsProvider>(),
+      );
 
+  factory ImportFollower._create(BuildContext context) {
     final auth = context.read<AuthProvider>();
     final categories = CategoryChangePublisher.of(context);
     final tags = TagChangePublisher.of(context);
     final transactions = LinkedPaymentPublisher.of(context);
-    return _shared[accounts] = ImportFollower(
+    return ImportFollower(
       service: AutomaticImportService(),
       recalculations: AccountRecalculations.of(context),
-      signedInUser: () => auth.isAuthenticated ? auth.user?.id ?? '' : null,
+      signedInUser: () => signedInUserOf(auth),
       newAccessToken: auth.getValidAccessToken,
       refreshLabels: (accessToken) async {
         final all = await CategoryEditService().fetchAll(accessToken: accessToken);
@@ -172,7 +174,7 @@ class ImportFollower extends ChangeNotifier {
         final pause = waited < _maxWait ? const Duration(seconds: _longestPause) : _overduePause;
         await _pause(pause);
         waited += pause;
-        final isSignedIn = user != null && user == _signedInUser();
+        final isSignedIn = !_session.isOver && user != null && user == _signedInUser();
         if (!isSignedIn || isFollowing(id) || !_unfinished.contains(id)) return;
 
         final token = await _newAccessToken() ?? accessToken;
@@ -219,7 +221,7 @@ class ImportFollower extends ChangeNotifier {
   Future<void> _follow(String accessToken, AutomaticImport published) async {
     final id = published.id;
     final user = _signedInUser();
-    bool isSignedIn() => user != null && user == _signedInUser();
+    bool isSignedIn() => !_session.isOver && user != null && user == _signedInUser();
 
     var token = accessToken;
     var import = published;

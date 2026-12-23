@@ -12,6 +12,7 @@ import 'bills_cache.dart';
 import 'managed_merchant.dart';
 import 'merchant_cache.dart';
 import 'recurring_cache.dart';
+import 'session.dart';
 
 /// What a merchant is after a change.
 class MerchantReplacement {
@@ -87,6 +88,7 @@ class MerchantChangePublisher {
   final DatabaseHelper _database;
   final RecurringCache _recurringCache;
   final BillsCache _billsCache;
+  final Session _session = Session.current;
 
   MerchantChangePublisher({
     required MerchantsProvider merchantsProvider,
@@ -118,6 +120,7 @@ class MerchantChangePublisher {
     required String accessToken,
     required List<ManagedMerchant> merchants,
   }) async {
+    if (_session.isOver) return;
     final byId = {for (final merchant in merchants) merchant.id: merchant};
     final renamed = {
       for (final known in _cache.merchants)
@@ -184,6 +187,7 @@ class MerchantChangePublisher {
     required MerchantReplacements replacements,
     bool asksServerForTransactions = false,
   }) async {
+    if (_session.isOver) return;
     _cache.unconfirmedReplacements = {
       for (final MapEntry(:key, :value) in _cache.unconfirmedReplacements.entries)
         if (!replacements.containsKey(key)) key: value,
@@ -197,6 +201,7 @@ class MerchantChangePublisher {
     await _cache.replace(merchants);
     await _replaceInCachedTransactions(replacements);
     await _replaceInCachedSeries(replacements);
+    if (_session.isOver) return;
 
     unawaited(_reloadMerchants(accessToken));
     unawaited(
@@ -206,7 +211,7 @@ class MerchantChangePublisher {
 
   Future<void> _reloadTransactions(String accessToken, {required bool needsSync}) async {
     await _transactionsProvider.fetchTransactions(accessToken: accessToken);
-    if (!needsSync) return;
+    if (!needsSync || _session.isOver) return;
 
     // A sync that was already running can write the old merchant back
     await _transactionsProvider.fetchTransactions(accessToken: accessToken, forceSync: true);
@@ -215,6 +220,7 @@ class MerchantChangePublisher {
   Future<void> _reloadMerchants(String accessToken) async {
     // A load that is still running would bring back the old list
     await _providerIdle();
+    if (_session.isOver) return;
     _merchantsProvider.clear();
     await _merchantsProvider.fetchMerchants(accessToken: accessToken);
   }
@@ -225,6 +231,7 @@ class MerchantChangePublisher {
     if (replacements.isEmpty) return;
     try {
       for (final listed in await _database.getTransactions()) {
+        if (_session.isOver) return;
         final merchantId = listed['merchant_id'];
         if (!replacements.containsKey(merchantId)) continue;
 

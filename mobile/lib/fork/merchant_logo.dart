@@ -10,8 +10,16 @@ import '../services/api_config.dart';
 import 'category_avatar.dart';
 import 'managed_merchant.dart';
 import 'merchant_cache.dart';
+import 'session.dart';
 
 typedef AccessTokenLoader = Future<String?> Function();
+
+class _FailedLogos implements LocalData {
+  final retryAt = <Uri, DateTime>{};
+
+  @override
+  void clear() => retryAt.clear();
+}
 
 /// A merchant's logo. An uploaded one comes from the user's own server and
 /// needs the access token; no other host ever gets it.
@@ -26,7 +34,6 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
   // outage may be over any moment
   static const _retryAfterRefusal = Duration(minutes: 10);
   static const _retryAfterOutage = Duration(seconds: 30);
-  static final _retryAt = <Uri, DateTime>{};
 
   @visibleForTesting
   static DateTime Function() clock = DateTime.now;
@@ -65,13 +72,14 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
       MultiFrameImageStreamCompleter(codec: _load(key, decode), scale: 1);
 
   Future<ui.Codec> _load(MerchantLogoImage key, ImageDecoderCallback decode) async {
+    final failed = Session.current.keep(_FailedLogos.new).retryAt;
     var retryAfter = _retryAfterOutage;
     try {
-      final retryAt = _retryAt[uri];
+      final retryAt = failed[uri];
       if (retryAt != null && clock().isBefore(retryAt)) {
         throw http.ClientException('Failed a moment ago', uri);
       }
-      _retryAt.remove(uri);
+      failed.remove(uri);
 
       final response = await _request().timeout(_timeout);
       final isTemporary = response.statusCode == 401 || response.statusCode >= 500;
@@ -79,7 +87,7 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
       if (response.statusCode != 200) throw http.ClientException('No logo', uri);
       return await decode(await ui.ImmutableBuffer.fromUint8List(response.bodyBytes));
     } catch (_) {
-      _retryAt.putIfAbsent(uri, () => clock().add(retryAfter));
+      failed.putIfAbsent(uri, () => clock().add(retryAfter));
       // The image cache would remember the failure for good
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
       rethrow;

@@ -10,6 +10,7 @@ import '../services/database_helper.dart';
 import 'bills_payment_publisher.dart';
 import 'budget_widget_refresh.dart';
 import 'category_change_publisher.dart';
+import 'session.dart';
 import 'transaction_cache_prune.dart';
 
 /// Brings transactions, budgets and widgets up to date after a group got a
@@ -27,6 +28,7 @@ class QuickCategorizePublisher {
   /// Of the last change no sync has followed yet.
   String? _unsyncedToken;
   bool _isClosed = false;
+  final Session _session = Session.current;
 
   QuickCategorizePublisher({
     required TransactionsProvider transactions,
@@ -61,11 +63,11 @@ class QuickCategorizePublisher {
     required Set<String> transactionIds,
     required models.Category? category,
   }) async {
-    if (transactionIds.isEmpty) return;
+    if (transactionIds.isEmpty || _session.isOver) return;
 
     await cacheAssignedCategory(transactionIds, category, database: _database);
     // Signing out empties the cache, which must not fill up again
-    if (!_isSignedIn()) return;
+    if (_session.isOver || !_isSignedIn()) return;
 
     categoryRevision.value++;
     await _transactions.fetchTransactions(accessToken: accessToken);
@@ -89,7 +91,7 @@ class QuickCategorizePublisher {
   Future<void> _syncNow() async {
     final accessToken = _unsyncedToken;
     _unsyncedToken = null;
-    if (accessToken == null || !_isSignedIn()) return;
+    if (accessToken == null || _session.isOver || !_isSignedIn()) return;
     await Future.wait([_sync(accessToken), _refreshWidgets(accessToken)]);
   }
 }
