@@ -24,6 +24,7 @@ import 'bills_payment_sheet.dart';
 import 'bills_review.dart';
 import 'bills_service.dart';
 import 'bills_suggestion.dart';
+import 'minor_units.dart';
 import 'recurring_service.dart';
 import 'strings/bills_strings.dart';
 import 'sync_status.dart';
@@ -815,7 +816,7 @@ class _LeftHeader extends StatelessWidget {
           for (final MapEntry(key: currency, value: left) in leftByCurrency.entries)
             Text(
               MoneyMasker.mask(
-                formatBillAmount(left.cents, currency, centsPerUnit: left.centsPerUnit),
+                formatMinorUnits(left.cents, currency, perUnit: left.centsPerUnit),
                 hidden: hideAmounts,
               ),
               style: SureMoney.tabular(textTheme.titleLarge),
@@ -874,7 +875,7 @@ class _BillRow extends StatelessWidget {
     final isOverdue = bill.state == BillState.overdue;
 
     String amount(int cents) => MoneyMasker.mask(
-          formatBillAmount(cents, bill.currency, centsPerUnit: bill.centsPerUnit),
+          formatMinorUnits(cents, bill.currency, perUnit: bill.centsPerUnit),
           hidden: hideAmounts,
         );
     final subtitle = [

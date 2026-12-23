@@ -7,8 +7,8 @@ import '../providers/privacy_provider.dart';
 import '../utils/money_masker.dart';
 import '../widgets/sure_segmented_control.dart';
 import 'api/fork_api_client.dart';
-import 'budget_money.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'recurring_form_fields.dart';
 import 'strings/transaction_edit_strings.dart';
 import 'transaction_edit_service.dart';
@@ -108,7 +108,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
         AmountProblem.missing => strings.amountMissing,
         AmountProblem.invalid => strings.amountInvalid,
         AmountProblem.tooPrecise =>
-          strings.amountTooPrecise(BudgetMoney.decimalsOf(_figures.transaction.currency)),
+          strings.amountTooPrecise(storedDecimalsOf(_figures.transaction.currency)),
       };
 
   @override

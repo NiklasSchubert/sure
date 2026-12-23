@@ -6,11 +6,11 @@ import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
-import 'bills_amount.dart';
 import 'bills_occurrence.dart';
 import 'bills_occurrence_sheet.dart';
 import 'bills_suggestion.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'strings/bills_strings.dart';
 import 'strings/recurring_strings.dart';
 
@@ -37,7 +37,7 @@ class PaymentMatchCard extends StatelessWidget {
 
     String mask(String amount) => MoneyMasker.mask(amount, hidden: hideAmounts);
     final amount =
-        mask(formatBillAmount(payment.cents, bill.currency, centsPerUnit: bill.centsPerUnit));
+        mask(formatMinorUnits(payment.cents, bill.currency, perUnit: bill.centsPerUnit));
     final details = billPaymentDetails(payment, strings, bill: bill, mask: mask);
 
     return _ReviewCard(
@@ -74,10 +74,10 @@ class BillSuggestionCard extends StatelessWidget {
     final canDecide = changesEnabled && suggestion.canChange;
     final schedule = suggestion.schedule;
     final nextDate = suggestion.nextDate;
-    final amount = formatBillAmount(
+    final amount = formatMinorUnits(
       suggestion.cents,
       suggestion.currency,
-      centsPerUnit: suggestion.centsPerUnit,
+      perUnit: suggestion.centsPerUnit,
     );
 
     return _ReviewCard(

@@ -4,8 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../utils/amount_parser.dart';
 import 'amount_input.dart';
-import 'budget_money.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 
 /// The server stores 15 digits before the decimal point.
 const _maxWholeDigits = 15;
@@ -22,20 +22,18 @@ String? canonicalTransferAmount(String text, String currency) {
   if (canonical.startsWith('-')) return null;
 
   final [whole, ...fraction] = canonical.split('.');
-  final isTooPrecise = fraction.join().length > BudgetMoney.decimalsOf(currency);
+  final isTooPrecise = fraction.join().length > storedDecimalsOf(currency);
   return whole.length > _maxWholeDigits || isTooPrecise ? null : canonical;
 }
 
 bool isZeroAmount(String canonical) => !canonical.contains(RegExp('[1-9]'));
 
 /// What [amount] is worth at [rate], for display only.
-String formatConvertedAmount(String amount, String rate, String currency) {
-  return NumberFormat.simpleCurrency(
-    locale: deviceLocale,
-    name: currency,
-    decimalDigits: BudgetMoney.decimalsOf(currency),
-  ).format(double.parse(amount) * double.parse(rate));
-}
+String formatConvertedAmount(String amount, String rate, String currency) => formatMajorUnits(
+      double.parse(amount) * double.parse(rate),
+      currency,
+      decimals: storedDecimalsOf(currency),
+    );
 
 /// Small rates like IDR to EUR keep their digits.
 String formatExchangeRate(String rate) {

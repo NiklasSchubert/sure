@@ -15,6 +15,7 @@ import '../widgets/sync_status_badge.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
 import 'merchant_logo.dart';
+import 'minor_units.dart';
 import 'strings/transaction_reporting_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'transaction_filter.dart';
@@ -149,10 +150,7 @@ class _Money {
     return transaction.isIncome ? magnitude : -magnitude;
   }
 
-  static String format(double amount, String currency) {
-    final formatter = NumberFormat.simpleCurrency(locale: deviceLocale, name: currency);
-    return formatter.format(amount);
-  }
+  static String format(double amount, String currency) => moneyFormat(currency).format(amount);
 
   static Map<String, List<double>> countedByCurrency(
     List<OfflineTransaction> transactions,

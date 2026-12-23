@@ -18,7 +18,7 @@ import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
-import 'recurring_minor_units.dart';
+import 'minor_units.dart';
 import 'recurring_service.dart';
 import 'strings/tag_strings.dart';
 import 'strings/transfer_strings.dart';

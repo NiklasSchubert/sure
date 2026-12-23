@@ -15,9 +15,9 @@ import '../widgets/sure_card.dart';
 import '../widgets/sure_chip.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
-import 'budget_money.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'spending_comparison.dart';
 import 'spending_comparison_period.dart';
 import 'strings/server_texts.dart';
@@ -297,17 +297,15 @@ class _Amounts {
   String whole(double amount) => _format(amount, 0);
 
   String exact(double amount) =>
-      _format(amount, min(_webDecimals, BudgetMoney.decimalsOf(currency)));
+      _format(amount, min(_webDecimals, storedDecimalsOf(currency)));
 
   String signed(double change) => '${change < 0 ? '−' : '+'}${whole(change.abs())}';
 
   String percent(double ratio) =>
       _masked(NumberFormat.percentPattern(deviceLocale).format(ratio.abs()));
 
-  String _format(double amount, int decimals) => _masked(
-        NumberFormat.simpleCurrency(locale: deviceLocale, name: currency, decimalDigits: decimals)
-            .format(amount),
-      );
+  String _format(double amount, int decimals) =>
+      _masked(formatMajorUnits(amount, currency, decimals: decimals));
 
   String _masked(String text) => MoneyMasker.mask(text, hidden: hidden);
 }

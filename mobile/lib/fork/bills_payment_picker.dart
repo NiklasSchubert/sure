@@ -10,12 +10,12 @@ import '../theme/sure_colors.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
-import 'bills_amount.dart';
 import 'bills_match_reasons.dart';
 import 'bills_occurrence.dart';
 import 'bills_payment.dart';
 import 'bills_service.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'strings/bills_strings.dart';
 
 typedef CandidatesLoader = Future<BillCandidates> Function(String query);
@@ -227,7 +227,7 @@ class _CandidateRow extends StatelessWidget {
 
     String mask(String amount) => MoneyMasker.mask(amount, hidden: hideAmounts);
     String amount(int cents) => mask(
-          formatBillAmount(cents, transaction.currency, centsPerUnit: transaction.centsPerUnit),
+          formatMinorUnits(cents, transaction.currency, perUnit: transaction.centsPerUnit),
         );
 
     final details = [

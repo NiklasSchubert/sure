@@ -11,8 +11,8 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'quick_categorize_service.dart';
-import 'recurring_minor_units.dart';
 import 'strings/quick_categorize_strings.dart';
 
 /// One group with its rule option and a checkbox for each transaction.

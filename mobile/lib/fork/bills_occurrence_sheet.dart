@@ -7,11 +7,11 @@ import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
-import 'bills_amount.dart';
 import 'bills_match_reasons.dart';
 import 'bills_occurrence.dart';
 import 'bills_payment.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'strings/bills_strings.dart';
 
 enum BillAction { pay, markPaid, skip, snooze, changeAmount, reopen, linkTransaction, recordPayment }
@@ -55,10 +55,10 @@ String billPaymentDetails(
     if (transaction?.accountName case final accountName?) accountName,
     if (isForeign)
       mask(
-        formatBillAmount(
+        formatMinorUnits(
           transaction.cents,
           transaction.currency,
-          centsPerUnit: transaction.centsPerUnit,
+          perUnit: transaction.centsPerUnit,
         ),
       ),
     if (transaction != null && payment.isSuggested)
@@ -134,7 +134,7 @@ class _BillSheet extends StatelessWidget {
 
     String mask(String amount) => MoneyMasker.mask(amount, hidden: hideAmounts);
     String amount(int cents) =>
-        mask(formatBillAmount(cents, bill.currency, centsPerUnit: bill.centsPerUnit));
+        mask(formatMinorUnits(cents, bill.currency, perUnit: bill.centsPerUnit));
 
     void close(BillChoice choice) {
       final isClosing = ModalRoute.of(context)?.isCurrent == false;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import 'budget_money.dart';
+import 'minor_units.dart';
 import 'strings/budget_strings.dart';
 
 class BudgetAmountField {
@@ -96,7 +97,7 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
       BudgetMoney() => null,
       BudgetAmountProblem.invalid => strings.amountNotValid,
       BudgetAmountProblem.tooPrecise =>
-        strings.amountTooPrecise(BudgetMoney.decimalsOf(widget.currency)),
+        strings.amountTooPrecise(storedDecimalsOf(widget.currency)),
     };
   }
 

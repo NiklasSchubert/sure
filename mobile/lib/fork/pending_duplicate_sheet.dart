@@ -8,8 +8,8 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'pending_duplicate_service.dart';
-import 'recurring_minor_units.dart';
 import 'strings/pending_duplicate_strings.dart';
 
 String pendingDuplicateFailure(

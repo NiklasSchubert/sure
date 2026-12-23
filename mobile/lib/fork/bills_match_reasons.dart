@@ -1,6 +1,6 @@
-import 'bills_amount.dart';
 import 'bills_occurrence.dart';
 import 'bills_payment.dart';
+import 'minor_units.dart';
 import 'strings/bills_strings.dart';
 
 /// Why [transaction] may pay [bill], in the words of the web.
@@ -29,7 +29,7 @@ List<String> matchReasonTexts(
     final difference = (transaction.cents - bill.expectedCents).abs();
     if (difference == 0) return strings.exactAmount;
     return strings.amountOff(
-      mask(formatBillAmount(difference, bill.currency, centsPerUnit: bill.centsPerUnit)),
+      mask(formatMinorUnits(difference, bill.currency, perUnit: bill.centsPerUnit)),
     );
   }
 

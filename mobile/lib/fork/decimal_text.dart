@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
-import 'budget_money.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 
 /// Decimal numbers as text, "-1234.5" as the server writes them. Quantities and
 /// prices have more digits than a double holds, so nothing here goes through one.
@@ -69,15 +69,11 @@ String formatDecimal(String decimal, {int minDecimals = 0}) {
 /// decimals the currency has.
 String formatDecimalMoney(String decimal, String currency) {
   const placeholder = 8;
-  final frame = NumberFormat.simpleCurrency(
-    locale: deviceLocale,
-    name: currency,
-    decimalDigits: 0,
-  ).format(placeholder);
+  final frame = moneyFormat(currency, decimals: 0).format(placeholder);
   final shownPlaceholder = NumberFormat.decimalPattern(deviceLocale).format(placeholder);
   final amount = formatDecimal(
     absoluteDecimal(decimal),
-    minDecimals: BudgetMoney.decimalsOf(currency),
+    minDecimals: storedDecimalsOf(currency),
   );
   final sign = isNegativeDecimal(decimal) ? '-' : '';
   return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';

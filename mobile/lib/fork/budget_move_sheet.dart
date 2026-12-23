@@ -11,6 +11,7 @@ import 'budget_failure.dart';
 import 'budget_money.dart';
 import 'budget_move_rules.dart';
 import 'budget_move_service.dart';
+import 'minor_units.dart';
 import 'strings/budget_strings.dart';
 
 /// Moves budgeted money between two of [categories], all of one budget.
@@ -106,7 +107,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
     final source = _source;
     return switch (input) {
       BudgetAmountProblem.tooPrecise =>
-        strings.amountTooPrecise(BudgetMoney.decimalsOf(_currency)),
+        strings.amountTooPrecise(storedDecimalsOf(_currency)),
       BudgetAmountProblem.invalid || BudgetMoney(cents: 0) =>
         _showErrors ? strings.moveAmountNotValid : null,
       BudgetMoney(:final cents) =>

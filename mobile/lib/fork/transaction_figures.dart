@@ -7,8 +7,8 @@ import '../models/transaction.dart';
 import '../providers/transaction_splits_provider.dart';
 import '../utils/amount_parser.dart';
 import 'amount_input.dart';
-import 'budget_money.dart';
 import 'decimal_text.dart';
+import 'minor_units.dart';
 import 'transaction_meta_store.dart';
 
 /// Why date, amount and type cannot all be changed, as in the web's drawer.
@@ -122,7 +122,7 @@ class TransactionFigures extends ChangeNotifier {
     final [whole, ...fraction] = amount.split('.');
     if (whole.length > _maxWholeDigits) return AmountProblem.invalid;
 
-    final isTooPrecise = fraction.join().length > BudgetMoney.decimalsOf(transaction.currency);
+    final isTooPrecise = fraction.join().length > storedDecimalsOf(transaction.currency);
     return isTooPrecise ? AmountProblem.tooPrecise : null;
   }
 

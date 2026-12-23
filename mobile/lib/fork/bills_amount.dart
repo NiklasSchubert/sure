@@ -1,38 +1,17 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
 import '../utils/amount_parser.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'strings/bills_strings.dart';
-
-const _maxDecimals = 8;
-
-/// The fewest decimals that can write one cent: 2 for 100, 0 for 1, and 1 for
-/// the 5 of the ariary.
-int _decimalsFor(int centsPerUnit) {
-  var decimals = 0;
-  while (decimals < _maxDecimals && pow(10, decimals) % centsPerUnit != 0) {
-    decimals++;
-  }
-  return decimals;
-}
-
-String formatBillAmount(int cents, String currency, {required int centsPerUnit}) {
-  return NumberFormat.simpleCurrency(
-    locale: deviceLocale,
-    name: currency,
-    decimalDigits: _decimalsFor(centsPerUnit),
-  ).format(cents / centsPerUnit);
-}
 
 /// [cents] as the user would type them.
 String billAmountInput(int cents, {required int centsPerUnit}) {
   return NumberFormat.decimalPatternDigits(
     locale: deviceLocale,
-    decimalDigits: _decimalsFor(centsPerUnit),
+    decimalDigits: decimalsForMinorUnits(centsPerUnit),
   ).format(cents / centsPerUnit);
 }
 

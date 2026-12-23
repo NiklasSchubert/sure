@@ -10,9 +10,9 @@ import 'account_entries_view.dart';
 import 'account_entry_form.dart';
 import 'account_recalculation.dart';
 import 'account_valuation.dart';
-import 'budget_money.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'strings/valuation_strings.dart';
 import 'sync_status.dart';
 
@@ -83,7 +83,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
     return decimalProblem(
       text ?? '',
       strings,
-      decimals: BudgetMoney.decimalsOf(widget.currency),
+      decimals: storedDecimalsOf(widget.currency),
       digits: _maxWholeDigits,
       mayBeNegative: true,
     );

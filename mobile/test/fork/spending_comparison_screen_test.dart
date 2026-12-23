@@ -208,7 +208,7 @@ void main() {
   for (final (currency, total, text) in [
     ('JPY', '12345.0', '¥12,345'),
     ('HUF', '12345.0', 'Ft12,345'),
-    ('KWD', '12.345', 'din12.35'),
+    ('KWD', '12.345', 'KWD12.35'),
   ]) {
     testWidgets('takes $currency as major units', (tester) async {
       final spent = _category('Food', total: total, subcategories: []);

@@ -13,8 +13,8 @@ import '../services/connectivity_service.dart';
 import '../utils/money_masker.dart';
 import 'account_recalculation.dart';
 import 'amount_input.dart';
+import 'minor_units.dart';
 import 'api/fork_api_client.dart';
-import 'budget_money.dart';
 import 'recurring_form_fields.dart';
 import 'recurring_service.dart';
 import 'session.dart';
@@ -244,7 +244,7 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
     final currency = account?.currency ?? '';
     final amount = canonicalTransferAmount(field.text, currency);
     final isValid = amount != null && !isZeroAmount(amount);
-    return isValid ? null : strings.amountInvalid(BudgetMoney.decimalsOf(currency));
+    return isValid ? null : strings.amountInvalid(storedDecimalsOf(currency));
   }
 
   String? _receivedError(TransferStrings strings) {

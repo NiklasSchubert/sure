@@ -12,9 +12,9 @@ import 'account_recalculation.dart';
 import 'account_trade.dart';
 import 'account_valuation.dart';
 import 'api/fork_api_client.dart';
-import 'budget_money.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'minor_units.dart';
 import 'recurring_form_fields.dart';
 import 'security_search_sheet.dart';
 import 'strings/trade_strings.dart';
@@ -416,7 +416,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
           : decimalProblem(
               text ?? '',
               strings,
-              decimals: BudgetMoney.decimalsOf(currency),
+              decimals: storedDecimalsOf(currency),
               digits: _amountDigits,
               mayBeZero: trade != null,
             ),
