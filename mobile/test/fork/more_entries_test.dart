@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/bills_screen.dart';
+import 'package:sure_mobile/fork/import_export_screen.dart';
 import 'package:sure_mobile/fork/insights_screen.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/spending_comparison_screen.dart';
@@ -86,7 +87,7 @@ void main() {
     final titles = rowTitles(tester);
     expect(titles.first, 'Assistant');
     expect(titles.indexOf('Recurring'), greaterThan(titles.indexOf('Cash Flow')));
-    const order = ['Categories', 'Tags', 'Merchants', 'Insights', 'Spending vs normal'];
+    const order = ['Categories', 'Tags', 'Merchants', 'Insights', 'Spending vs normal', 'Import and export'];
     expect(titles, containsAllInOrder(order));
 
     await tester.tap(find.text('Assistant'));
@@ -125,6 +126,7 @@ void main() {
   for (final (title, screen) in [
     ('Insights', InsightsScreen),
     ('Spending vs normal', SpendingComparisonScreen),
+    ('Import and export', ImportExportScreen),
   ]) {
     testWidgets('$title opens its screen', (tester) async {
       await pumpMore(tester);

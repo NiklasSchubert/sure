@@ -5,6 +5,7 @@ import '../widgets/sure_list_group.dart';
 import 'bank_sync_scope.dart';
 import 'bills_screen.dart';
 import 'categories_screen.dart';
+import 'import_export_screen.dart';
 import 'insights_screen.dart';
 import 'merchants_screen.dart';
 import 'recurring_screen.dart';
@@ -12,6 +13,7 @@ import 'spending_comparison_screen.dart';
 import 'strings/assistant_strings.dart';
 import 'strings/bills_strings.dart';
 import 'strings/category_management_strings.dart';
+import 'strings/import_export_strings.dart';
 import 'strings/insight_strings.dart';
 import 'strings/merchant_strings.dart';
 import 'strings/recurring_strings.dart';
@@ -78,6 +80,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: SpendingComparisonStrings.of(context).title,
         subtitle: SpendingComparisonStrings.of(context).moreSubtitle,
         screen: (_) => const SpendingComparisonScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.import_export,
+        title: ImportExportStrings.of(context).title,
+        subtitle: ImportExportStrings.of(context).moreSubtitle,
+        screen: (_) => const ImportExportScreen(),
       ),
     ];
 

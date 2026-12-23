@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+
+import 'bank_sync_scope.dart';
+import 'family_exports_screen.dart';
+import 'strings/family_export_strings.dart';
+import 'strings/import_export_strings.dart';
+import 'sync_status.dart';
+
+class ImportExportScreen extends StatelessWidget {
+  const ImportExportScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ImportExportStrings.of(context);
+    final exportStrings = FamilyExportStrings.of(context);
+
+    Widget row(IconData icon, String title, String subtitle, WidgetBuilder screen) {
+      return ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, BankSyncScope.route<void>(context, screen)),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
+      body: ListView(
+        children: [
+          row(
+            Icons.file_download_outlined,
+            exportStrings.title,
+            exportStrings.subtitle,
+            (_) => const FamilyExportsScreen(),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(strings.needsConnection, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
