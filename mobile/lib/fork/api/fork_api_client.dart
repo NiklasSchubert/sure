@@ -11,7 +11,7 @@ import '../app_language.dart';
 import '../strings/server_texts.dart';
 
 class ForkApiException implements Exception {
-  // Null when the request never got a response (offline, timeout)
+  // Null when Sure never gave a response (offline, timeout, a gateway's 401)
   final int? statusCode;
 
   /// The server's `error`, for telling apart answers with the same status.
@@ -25,7 +25,11 @@ class ForkApiException implements Exception {
 
   factory ForkApiException.fromResponse(http.Response response) {
     final body = _tryDecode(response);
-    if (body is! Map) return ForkApiException(response.statusCode);
+    if (body is! Map) {
+      // Sure says so in JSON, so this is a gateway in front of it
+      final isFromGateway = response.statusCode == 401;
+      return ForkApiException(isFromGateway ? null : response.statusCode);
+    }
     return ForkApiException(
       response.statusCode,
       errorCode: body['error']?.toString(),

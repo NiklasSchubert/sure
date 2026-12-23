@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../fork/background_access_token.dart';
+import '../fork/refused_session.dart';
 import '../fork/session.dart';
 import '../models/user.dart';
 import '../models/auth_tokens.dart';
@@ -46,7 +46,7 @@ class AuthProvider with ChangeNotifier {
   bool get isApiKeyAuth => _isApiKeyAuth;
   bool get isAuthenticated =>
       (_isApiKeyAuth && _apiKey != null) ||
-      (_tokens != null && !_tokens!.isExpired);
+      _tokens != null; // fork: also while an expired token cannot be refreshed
   String? get errorMessage => _errorMessage;
   bool get mfaRequired => _mfaRequired;
   bool get showMfaInput => _showMfaInput; // Expose MFA input state
@@ -89,21 +89,7 @@ class AuthProvider with ChangeNotifier {
         _tokens = await _authService.getStoredTokens();
         _user = await _authService.getStoredUser();
 
-        // If tokens exist but are expired, try to refresh only when online
-        if (_tokens != null && _tokens!.isExpired) {
-          final results = await Connectivity().checkConnectivity();
-          final isOnline = results.any((r) =>
-              r == ConnectivityResult.mobile ||
-              r == ConnectivityResult.wifi ||
-              r == ConnectivityResult.ethernet ||
-              r == ConnectivityResult.vpn ||
-              r == ConnectivityResult.bluetooth);
-          if (isOnline) {
-            await _refreshToken();
-          } else {
-            await logout();
-          }
-        }
+        // fork: the first request refreshes them when they are expired
       }
       _updateTelemetryUser(_user);
       _addTelemetryBreadcrumb(
@@ -605,13 +591,31 @@ class AuthProvider with ChangeNotifier {
         _tokens = result['tokens'] as AuthTokens?;
         return true;
       } else {
-        // Token refresh failed, clear auth state
-        await logout();
+        // fork: any other failure says nothing about the session
+        if (result['refused'] == true) await _endRefusedSession();
         return false;
       }
     } catch (e) {
-      if (!session.isOver) await logout();
+      _logAuthException('Token refresh', e);
       return false;
+    }
+  }
+
+  Future<void> _endRefusedSession() async {
+    await logout();
+    _errorMessage = 'Session expired. Please login again.';
+    notifyListeners();
+  }
+
+  /// fork: signs out after a 401 if Sure confirms that the session is over. The
+  /// 401 can also be about an expired token, or come from a gateway.
+  Future<void> signOutIfRefused() async {
+    final session = Session.current;
+    final apiKey = _apiKey;
+    if (!_isApiKeyAuth || apiKey == null) {
+      await _refreshToken();
+    } else if (await isApiKeyRefused(apiKey) && !session.isOver) {
+      await _endRefusedSession();
     }
   }
 
@@ -678,6 +682,12 @@ class AuthProvider with ChangeNotifier {
     }));
   }
 
+  // fork: a server out of reach must not hold up what is cached
+  static const _refreshPatience = Duration(seconds: 5);
+
+  /// fork: null only when nobody is signed in. While the server gives no answer
+  /// to a refresh it is the expired token, so that the request it is for fails
+  /// for the real reason.
   Future<String?> getValidAccessToken() async {
     if (_isApiKeyAuth && _apiKey != null) {
       return _apiKey;
@@ -686,8 +696,10 @@ class AuthProvider with ChangeNotifier {
     if (_tokens == null) return null;
 
     if (_tokens!.isExpired) {
-      final refreshed = await _refreshToken();
-      if (!refreshed) return null;
+      final session = Session.current;
+      await _refreshToken()
+          .timeout(_refreshPatience, onTimeout: () => false);
+      if (session.isOver) return null;
     }
 
     return _tokens?.accessToken;

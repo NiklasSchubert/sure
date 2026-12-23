@@ -44,7 +44,6 @@ class _Server {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const connectivity = MethodChannel('dev.fluttercommunity.plus/connectivity');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late _Server server;
   late Completer<void> release;
@@ -67,10 +66,7 @@ void main() {
     );
     FakeSqflite.install();
     Session.reset();
-    messenger.setMockMethodCallHandler(connectivity, (_) async => ['wifi']);
   });
-
-  tearDown(() => messenger.setMockMethodCallHandler(connectivity, null));
 
   Future<void> until(bool Function() condition) async {
     while (!condition()) {
@@ -78,19 +74,23 @@ void main() {
     }
   }
 
+  Future<AuthProvider> startApp() async {
+    final auth = AuthProvider();
+    await until(() => !auth.isInitializing);
+    return auth;
+  }
+
   Future<void> withServer(Future<void> Function() body) =>
       http.runWithClient(body, () => server.client);
 
   test('requests with an expired token share one refresh', () async {
     await withServer(() async {
-      final auth = AuthProvider();
-      await until(() => server.spent.isNotEmpty);
+      final auth = await startApp();
       final tokens = [auth.getValidAccessToken(), auth.getValidAccessToken()];
       release.complete();
 
       expect(await Future.wait(tokens), ['access-new', 'access-new']);
       expect(server.spent, ['refresh-old']);
-      await until(() => !auth.isInitializing);
       expect(auth.isAuthenticated, isTrue);
     });
   });
@@ -99,13 +99,12 @@ void main() {
     await withServer(() async {
       final background = backgroundAccessToken();
       await until(() => server.spent.isNotEmpty);
-      final auth = AuthProvider();
-      await pumpEventQueue();
-      expect(auth.isInitializing, isTrue);
+      final auth = await startApp();
+      final token = auth.getValidAccessToken();
       release.complete();
 
       expect(await background, 'access-new');
-      await until(() => !auth.isInitializing);
+      expect(await token, 'access-new');
       expect(auth.tokens?.accessToken, 'access-new');
       expect(server.spent, ['refresh-old']);
     });
@@ -113,14 +112,15 @@ void main() {
 
   test('the background waits for the app the same way', () async {
     await withServer(() async {
-      final auth = AuthProvider();
+      final auth = await startApp();
+      final token = auth.getValidAccessToken();
       await until(() => server.spent.isNotEmpty);
       final background = backgroundAccessToken();
       await pumpEventQueue();
       release.complete();
 
       expect(await background, 'access-new');
-      await until(() => !auth.isInitializing);
+      expect(await token, 'access-new');
       expect(server.spent, ['refresh-old']);
     });
   });
@@ -136,9 +136,9 @@ void main() {
 
   test('a refresh that ends after the sign-out does not sign in again', () async {
     await withServer(() async {
-      final auth = AuthProvider();
-      await until(() => server.spent.isNotEmpty);
+      final auth = await startApp();
       final token = auth.getValidAccessToken();
+      await until(() => server.spent.isNotEmpty);
       await auth.logout();
       release.complete();
 
@@ -151,7 +151,8 @@ void main() {
   test('a refresh that ends after someone else signed in leaves their session alone', () async {
     final storage = AuthService();
     await withServer(() async {
-      final auth = AuthProvider();
+      final auth = await startApp();
+      final token = auth.getValidAccessToken();
       await until(() => server.spent.isNotEmpty);
       await auth.logout();
       const secureStorage = FlutterSecureStorage();
@@ -164,7 +165,8 @@ void main() {
         value: jsonEncode({'id': 'ben', 'email': 'ben@example.com'}),
       );
       release.complete();
-      await until(() => !auth.isInitializing);
+      expect(await token, isNull);
+      await pumpEventQueue();
 
       expect((await storage.getStoredTokens())?.refreshToken, 'refresh-ben');
       expect((await storage.getStoredUser())?.id, 'ben');

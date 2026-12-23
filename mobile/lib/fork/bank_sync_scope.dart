@@ -122,10 +122,13 @@ class _BankSyncState extends State<_BankSync> with WidgetsBindingObserver {
     final transactions = context.read<TransactionsProvider>();
     final accounts = context.read<AccountsProvider>();
     final session = Session.current;
-    final token = await context.read<AuthProvider>().getValidAccessToken();
+    final auth = context.read<AuthProvider>();
+    final token = await auth.getValidAccessToken();
     if (token == null || session.isOver) return;
 
     await transactions.syncTransactions(accessToken: token);
+    if (session.isOver) return;
+    if (transactions.error == 'unauthorized') await auth.signOutIfRefused();
     if (session.isOver) return;
     // They are in the cache by now
     await accounts.fetchAccounts(accessToken: token);

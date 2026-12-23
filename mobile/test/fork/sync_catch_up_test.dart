@@ -44,6 +44,13 @@ class _Connection extends FakeConnectivity {
   }
 }
 
+class _Auth extends FakeAuthProvider {
+  int checks = 0;
+
+  @override
+  Future<void> signOutIfRefused() async => checks++;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final today = DateTime.now().toIso8601String().substring(0, 10);
@@ -51,6 +58,8 @@ void main() {
   late bool isReachable;
   late List<String> requests;
   late _Connection connection;
+  late _Auth auth;
+  http.Response? refusal;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -60,6 +69,8 @@ void main() {
     isReachable = true;
     requests = [];
     connection = _Connection();
+    auth = _Auth();
+    refusal = null;
     FakeSqflite.instance.transactions = [
       {
         ...cachedTransaction().copyWith(date: today).toDatabaseMap(),
@@ -73,6 +84,7 @@ void main() {
     final name = '${request.method} ${request.url.path.split('/').last}';
     if (!name.endsWith('merchants')) requests.add(name);
     if (!isReachable) throw http.ClientException('refused');
+    if (refusal case final refusal?) return refusal;
     final uploaded = {...transactionJson(date: today), 'id': 'new'};
     return switch (name) {
       'POST transactions' when jsonDecode(request.body)['transaction']['external_id'] == 'local' =>
@@ -91,7 +103,7 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider<AuthProvider>(create: (_) => FakeAuthProvider()),
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
             ChangeNotifierProvider<AccountsProvider>(create: (_) => _Accounts()),
             ChangeNotifierProvider<CategoriesProvider>(create: (_) => FakeCategoriesProvider([])),
             ChangeNotifierProvider<TagsProvider>(create: (_) => FakeTagsProvider([])),
@@ -132,6 +144,14 @@ void main() {
     await onTab(tester, () async {
       expect(uploads(), 1);
       expect(status(), SyncStatus.synced);
+    });
+  });
+
+  testWidgets('a sync answered with 401 has the session checked', (tester) async {
+    refusal = jsonResponse({'error': 'unauthorized'}, 401);
+    await onTab(tester, () async {
+      expect(auth.checks, 1);
+      expect(status(), SyncStatus.pending);
     });
   });
 

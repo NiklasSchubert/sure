@@ -131,7 +131,7 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
     final handler = widget.onUnauthorized;
     if (handler != null) return handler(context);
     try {
-      await context.read<AuthProvider>().logout();
+      await context.read<AuthProvider>().signOutIfRefused();
     } on ProviderNotFoundException {
       // No auth provider above this screen (e.g. in isolation).
     }

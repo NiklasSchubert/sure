@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../fork/refused_session.dart';
 import '../models/auth_tokens.dart';
 import '../models/sso_provider.dart';
 import '../models/user.dart';
@@ -309,6 +310,7 @@ class AuthService {
         return {
           'success': false,
           'error': responseData['error'] ?? 'Token refresh failed',
+          'refused': isRefreshRefusal(response.statusCode, responseData), // fork
         };
       }
     } on SocketException catch (e) {

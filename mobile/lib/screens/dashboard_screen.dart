@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../fork/decimal_text.dart';
 import '../fork/minor_units.dart';
+import '../fork/strings/unreachable_strings.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
@@ -62,7 +63,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     
     // Check if unauthorized
     if (accountsProvider.errorMessage == 'unauthorized') {
-      await authProvider.logout();
+      await authProvider.signOutIfRefused();
     }
   }
 
@@ -89,7 +90,7 @@ class DashboardScreenState extends State<DashboardScreen> {
     final accountsProvider = Provider.of<AccountsProvider>(context, listen: false);
     await context.read<SyncBannerController>().syncNow();
     if (accountsProvider.errorMessage == 'unauthorized') {
-      await authProvider.logout();
+      await authProvider.signOutIfRefused();
     }
   }
 
@@ -176,8 +177,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 }
 
           // Show error state
-          if (accountsProvider.errorMessage != null && 
-              accountsProvider.errorMessage != 'unauthorized') {
+          if (accountsProvider.errorMessage != null) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -196,7 +196,9 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: SureSpacing.md),
                     Text(
-                      translated(context, accountsProvider.errorMessage!),
+                      accountsProvider.errorMessage == 'unauthorized'
+                          ? UnreachableStrings.of(context).serverUnreachable
+                          : translated(context, accountsProvider.errorMessage!),
                       style: TextStyle(color: palette.textSecondary),
                       textAlign: TextAlign.center,
                     ),
