@@ -148,7 +148,7 @@ class AutomaticImportStrings extends ImportExportStrings {
       );
   String get publishAnyway => text(en: 'Import anyway', de: 'Trotzdem importieren');
   String get publish => text(en: 'Import', de: 'Importieren');
-  String get discard => text(en: 'Discard', de: 'Verwerfen');
+  @override
   String get discardQuestion => text(en: 'Discard this import?', de: 'Diesen Import verwerfen?');
   String get discardExplanation => text(
         en: 'The uploaded file is deleted. Nothing has been imported from it.',

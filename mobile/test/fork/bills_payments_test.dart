@@ -16,6 +16,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/bills_fixtures.dart';
+import '../support/unsaved_edits.dart';
 
 http.Response json(Object body, [int status = 200]) => http.Response(
       jsonEncode(body),
@@ -322,6 +323,25 @@ void main() {
       expect(find.text(strings.paymentRecorded), findsOneWidget);
       expect(find.textContaining('€12.50 of €80.00 paid'), findsOneWidget);
       expect(published, isEmpty);
+    });
+
+    testWidgets('leaving asks only when something was edited', (tester) async {
+      final server = _Server(bills: [openBill]);
+      final sheet = find.widgetWithText(FilledButton, strings.recordPayment);
+      await pumpScreen(tester, server);
+      Future<void> openSheet() async {
+        await tap(tester, 'Electricity');
+        await tap(tester, strings.recordPayment);
+      }
+
+      await openSheet();
+      await expectNoQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+      await openSheet();
+      await tester.enterText(find.byType(TextField), '12');
+      await tester.pump();
+      await expectQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+      expect(server.changes, isEmpty);
     });
 
     for (final (currency, centsPerUnit, cents, prefilled, sent) in [

@@ -10,6 +10,7 @@ import 'merchant_edit_service.dart';
 import 'merchant_logo.dart';
 import 'strings/merchant_strings.dart';
 import 'sync_status.dart';
+import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
 const merchantColors = [
@@ -36,11 +37,18 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
   late final _nameController = TextEditingController(text: widget.merchant?.name);
   late final _websiteController = TextEditingController(text: widget.merchant?.websiteUrl);
   late final List<String> _colors = _offeredColors();
-  late String? _color = widget.merchant == null
+  late final String? _initialColor = widget.merchant == null
       ? merchantColors[Random().nextInt(merchantColors.length)]
       : widget.merchant?.color;
+  late String? _color = _initialColor;
   bool _isSaving = false;
   String? _error;
+
+  bool get _hasUnsavedEdits =>
+      !_isSaving &&
+      (_nameController.text.trim() != (widget.merchant?.name ?? '') ||
+          _websiteController.text.trim() != (widget.merchant?.websiteUrl ?? '') ||
+          _color != _initialColor);
 
   @override
   void dispose() {
@@ -108,6 +116,14 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_nameController, _websiteController],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = MerchantStrings.of(context);
     final theme = Theme.of(context);
     final merchant = widget.merchant;

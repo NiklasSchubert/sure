@@ -11,8 +11,10 @@ import 'budget_failure.dart';
 import 'budget_money.dart';
 import 'budget_move_rules.dart';
 import 'budget_move_service.dart';
+import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'strings/budget_strings.dart';
+import 'unsaved_edits_guard.dart';
 
 /// Moves budgeted money between two of [categories], all of one budget.
 /// [opened] is where the user started: it gives the money, unless it is the
@@ -26,10 +28,8 @@ Future<void> showBudgetMoveSheet(
   required VoidCallback onChanged,
   BudgetMoveService? service,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showFormSheet<void>(
+    context,
     builder: (context) => _BudgetMoveSheet(
       opened: opened,
       rules: BudgetMoveRules(categories),
@@ -188,6 +188,14 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_amount],
+      hasUnsavedEdits: () => !_isMoving && _amount.text.trim().isNotEmpty,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = BudgetStrings.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final textTheme = Theme.of(context).textTheme;

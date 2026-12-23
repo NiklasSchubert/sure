@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/amount_parser.dart';
 import 'device_locale.dart';
+import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'strings/bills_strings.dart';
+import 'unsaved_edits_guard.dart';
 
 /// [cents] as the user would type them.
 String billAmountInput(int cents, {required int centsPerUnit}) {
@@ -33,10 +35,8 @@ Future<String?> showBillAmountSheet(
   required int centsPerUnit,
   required int? initialCents,
 }) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showFormSheet<String>(
+    context,
     builder: (_) => _BillAmountSheet(
       currency: currency,
       centsPerUnit: centsPerUnit,
@@ -86,6 +86,14 @@ class _BillAmountSheetState extends State<_BillAmountSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_controller],
+      hasUnsavedEdits: () => _controller.text.trim() != _initialText(),
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = BillsStrings.of(context);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 

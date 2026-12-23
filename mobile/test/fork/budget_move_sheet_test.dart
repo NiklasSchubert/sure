@@ -14,6 +14,7 @@ import 'package:sure_mobile/services/preferences_service.dart';
 
 import '../support/budget_fixtures.dart';
 import 'support/budget_screen_harness.dart';
+import '../support/unsaved_edits.dart';
 
 void main() {
   late List<http.Request> loads;
@@ -252,4 +253,16 @@ void main() {
       expect(loads, isEmpty);
     });
   }
+
+  testWidgets('leaving asks only when an amount was entered', (tester) async {
+    final sheet = find.byKey(const ValueKey('budget-move-source'));
+    await openFrom(tester, 'bc_transport');
+    await expectNoQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+    await openFrom(tester, 'bc_transport');
+    await tester.enterText(find.byType(TextField), '50');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+    expect(moves, isEmpty);
+  });
 }

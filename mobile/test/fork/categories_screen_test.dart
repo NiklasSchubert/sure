@@ -21,6 +21,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/unsaved_edits.dart';
 
 class _RecordingPublisher extends CategoryChangePublisher {
   final List<CategoryReplacements> published = [];
@@ -634,5 +635,19 @@ void main() {
     expect(find.text('Travel'), findsNothing);
     expect(cache.categories.map((c) => c.id), ['food', 'groceries']);
     expect(publisher.published, hasLength(1));
+  });
+
+  testWidgets('leaving a category asks only when something was edited', (tester) async {
+    final form = find.byType(CategoryFormScreen);
+    await pumpScreen(tester);
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await expectNoQuestionBeforeLeaving(tester, form);
+
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Trips');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, form);
   });
 }

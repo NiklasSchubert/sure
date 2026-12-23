@@ -359,6 +359,8 @@ void main() {
         expect(find.text('No connection to the server'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
+        await tester.tap(find.text('Discard'));
+        await tester.pumpAndSettle();
 
         expect(gardenChip(tester).selected, isFalse);
         expect(find.text('Holiday'), findsOneWidget);

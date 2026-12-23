@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../providers/categories_provider.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
+import 'form_sheet.dart';
 import 'recurring_form_fields.dart';
 import 'strings/transfer_strings.dart';
 import 'transfer_service.dart';
 import 'transfer_tags_field.dart';
+import 'unsaved_edits_guard.dart';
 
 /// Sends the changed fields and returns what went wrong, null when nothing did.
 typedef SaveTransferDetails = Future<String?> Function(Map<String, Object?> fields);
@@ -33,10 +35,8 @@ Future<void> showTransferEditSheet(
   required TransferDetails details,
   required SaveTransferDetails save,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showFormSheet<void>(
+    context,
     useSafeArea: true,
     builder: (_) => _TransferEditSheet(
       details: details,
@@ -103,7 +103,6 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
     if (_isSaving) return;
     final navigator = Navigator.of(context);
     final route = ModalRoute.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final changes = _changes();
     if (changes.isEmpty) {
       navigator.pop();
@@ -119,12 +118,7 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
       if (route != null && route.isCurrent) navigator.pop();
       return;
     }
-    // Dragging closes the sheet even while it saves
-    final isOpen = mounted && (route?.isActive ?? false);
-    if (!isOpen) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
+    if (!mounted) return;
     setState(() {
       _isSaving = false;
       _error = error;
@@ -137,8 +131,10 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final details = widget.details;
 
-    return PopScope(
-      canPop: !_isSaving,
+    return UnsavedEditsGuard(
+      entries: [_notes],
+      hasUnsavedEdits: () => _changes().isNotEmpty,
+      staysOpen: _isSaving,
       child: SingleChildScrollView(
         padding: EdgeInsets.only(bottom: keyboardInset),
         child: Column(

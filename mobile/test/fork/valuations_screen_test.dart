@@ -8,6 +8,7 @@ import 'package:sure_mobile/fork/valuation_form_screen.dart';
 import 'package:sure_mobile/fork/valuations_screen.dart';
 
 import 'support/account_entries_harness.dart';
+import '../support/unsaved_edits.dart';
 
 Map<String, dynamic> _valuation(
   String id, {
@@ -378,5 +379,24 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(find.text('No balance updates in this account yet'), findsOneWidget);
+  });
+
+  testWidgets('leaving asks only when something was edited', (tester) async {
+    final form = find.byType(ValuationFormScreen);
+    await open(tester);
+    for (final (opener, field) in [
+      (find.byType(FloatingActionButton), 'New balance'),
+      (find.text('950,00\u00a0€'), 'Notes'),
+    ]) {
+      await tester.tap(opener);
+      await tester.pumpAndSettle();
+      await expectNoQuestionBeforeLeaving(tester, form);
+
+      await tester.tap(opener);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextFormField, field), '12');
+      await tester.pump();
+      await expectQuestionBeforeLeaving(tester, form);
+    }
   });
 }

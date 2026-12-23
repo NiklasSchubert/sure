@@ -16,6 +16,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/bills_fixtures.dart';
+import '../support/unsaved_edits.dart';
 
 void main() {
   const strings = BillsStrings(Locale('en'));
@@ -310,6 +311,20 @@ void main() {
     expect(find.text(strings.answerLost), findsOneWidget);
     expect(find.text(strings.paidThisMonth), findsOneWidget);
     expect(find.text(strings.offline), findsNothing);
+  });
+
+  testWidgets('leaving the amount asks only when it was edited', (tester) async {
+    final (client, changes) = server([openBill], onChange: (_) => json(openBill));
+    final sheet = find.text(strings.changeAmountHint);
+    await pumpScreen(tester, client);
+    await choose(tester, strings.changeAmount);
+    await expectNoQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+    await choose(tester, strings.changeAmount);
+    await tester.enterText(find.byType(TextField), '12');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+    expect(changes, isEmpty);
   });
 
   for (final (currency, centsPerUnit, cents, shown, prefilled) in [

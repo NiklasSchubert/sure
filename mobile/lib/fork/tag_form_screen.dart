@@ -10,6 +10,7 @@ import 'strings/tag_strings.dart';
 import 'sync_status.dart';
 import 'tag_dot.dart';
 import 'tag_edit_service.dart';
+import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers, Tag::COLORS.
 const tagColors = [
@@ -36,9 +37,15 @@ class _TagFormScreenState extends State<TagFormScreen> {
   late final _nameController = TextEditingController(text: widget.tag?.name);
   late final List<String> _colors = _offeredColors();
   // A new tag starts with any color, as on the web
-  late String _color = widget.tag?.color ?? tagColors[Random().nextInt(tagColors.length)];
+  late final String _initialColor =
+      widget.tag?.color ?? tagColors[Random().nextInt(tagColors.length)];
+  late String _color = _initialColor;
   bool _isSaving = false;
   String? _error;
+
+  bool get _hasUnsavedEdits =>
+      !_isSaving &&
+      (_nameController.text.trim() != (widget.tag?.name ?? '') || _color != _initialColor);
 
   @override
   void dispose() {
@@ -85,6 +92,14 @@ class _TagFormScreenState extends State<TagFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_nameController],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = TagStrings.of(context);
     final error = _error;
 

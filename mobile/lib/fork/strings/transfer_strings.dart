@@ -199,6 +199,7 @@ class TransferStrings extends FeatureStrings {
         de: 'Die Überweisung war schon gespeichert und wurde seitdem geändert',
       );
 
+  @override
   String get discardQuestion => text(en: 'Discard this transfer?', de: 'Überweisung verwerfen?');
   String get leaveUnconfirmedQuestion => text(
         en: 'Leave without an answer?',
@@ -220,8 +221,6 @@ class TransferStrings extends FeatureStrings {
         en: 'The transfer may be saved already. Look for it in the list first: if you enter it again, it is booked twice.',
         de: 'Die Überweisung ist vielleicht schon gespeichert. Schau zuerst in der Liste nach: Wenn du sie noch einmal eingibst, wird sie doppelt gebucht.',
       );
-  String get keepEditing => text(en: 'Keep editing', de: 'Weiter bearbeiten');
-  String get discard => text(en: 'Discard', de: 'Verwerfen');
   String get leave => text(en: 'Leave', de: 'Verlassen');
 
   String get balancesRecalculating => text(

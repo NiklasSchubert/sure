@@ -25,6 +25,8 @@ import 'package:sure_mobile/utils/split_math.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
+import '../support/unsaved_edits.dart';
+
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   _FakeAuthProvider({this.token = 'token'});
 
@@ -174,7 +176,7 @@ class _Harness {
 
 /// Pushes [child] on top of a blank home so the editor can pop on save.
 class _Launcher extends StatefulWidget {
-  const _Launcher(this.child);
+  const _Launcher(this.child, {super.key});
 
   final Widget child;
 
@@ -452,6 +454,55 @@ void main() {
       final splits =
           ((jsonDecode(request.body) as Map)['split'] as Map)['splits'] as List;
       expect(splits.map((s) => s['amount']), ['60.0001', '40.0011']);
+    });
+
+    testWidgets('leaving asks only when something was edited', (tester) async {
+      await useTallView(tester);
+      final harness = _Harness();
+      final editor = find.byType(TransactionSplitScreen);
+      Future<void> open() async {
+        await tester.pumpWidget(
+          harness.wrap(_Launcher(key: UniqueKey(), TransactionSplitScreen(target: _target()))),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await expectNoQuestionBeforeLeaving(tester, editor);
+
+      await open();
+      await tester.enterText(_field('split-amount-0'), '60');
+      await tester.pump();
+      await expectQuestionBeforeLeaving(tester, editor);
+      expect(harness.requests, isEmpty);
+    });
+
+    testWidgets('stays open until the split is saved', (tester) async {
+      await useTallView(tester);
+      final answer = Completer<http.Response>();
+      final harness = _Harness(handler: (_) => answer.future);
+      final editor = find.byType(TransactionSplitScreen);
+      await tester.pumpWidget(
+        harness.wrap(_Launcher(TransactionSplitScreen(target: _target()))),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('split-amount-0'), '60');
+      await tester.enterText(_field('split-name-1'), 'Household');
+      await tester.enterText(_field('split-amount-1'), '40');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('split-save')));
+      await tester.pump();
+
+      await tester.pageBack();
+      await tester.pump(const Duration(seconds: 1));
+      expect(editor, findsOneWidget);
+      expect(discardQuestion, findsNothing);
+
+      answer.complete(http.Response(_splitJson(), 201));
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
+      expect(discardQuestion, findsNothing);
+      expect(harness.transactions.refreshes, hasLength(1));
     });
 
     testWidgets('masks amounts in privacy mode', (tester) async {

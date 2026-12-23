@@ -19,6 +19,12 @@ abstract class FeatureStrings {
         en: 'Session expired, sign in again',
         de: 'Sitzung abgelaufen, melde dich erneut an',
       );
+  String get discardQuestion => text(
+        en: 'Discard your changes?',
+        de: 'Änderungen verwerfen?',
+      );
+  String get keepEditing => text(en: 'Keep editing', de: 'Weiter bearbeiten');
+  String get discard => text(en: 'Discard', de: 'Verwerfen');
   String get transfer => text(en: 'Transfer', de: 'Überweisung');
   String get uncategorized => text(en: 'Uncategorized', de: 'Nicht kategorisiert');
 }

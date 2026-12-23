@@ -63,7 +63,6 @@ class UnsentChangesStrings extends FeatureStrings {
       );
 
   String keepOwn(int count) => text(en: 'Keep $count', de: '$count behalten');
-  String get discard => text(en: 'Discard', de: 'Verwerfen');
   String get accountsNotLoaded => text(
         en: 'Your accounts could not be loaded, so the app cannot tell which of them are yours.',
         de: 'Deine Konten konnten nicht geladen werden. Deshalb ist unklar, was davon dir gehört.',

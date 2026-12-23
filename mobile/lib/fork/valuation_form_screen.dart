@@ -15,6 +15,7 @@ import 'device_locale.dart';
 import 'minor_units.dart';
 import 'strings/valuation_strings.dart';
 import 'sync_status.dart';
+import 'unsaved_edits_guard.dart';
 
 /// Updates an account's balance, or edits an earlier update, [valuation].
 class ValuationFormScreen extends StatefulWidget {
@@ -63,6 +64,15 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
   String _initialAmount() {
     final valuation = widget.valuation;
     return valuation == null ? '' : decimalInput(valuation.amount);
+  }
+
+  bool get _hasUnsavedEdits {
+    if (isBusy) return false;
+    final valuation = widget.valuation;
+    final changesDate = valuation != null && !DateUtils.isSameDay(_date, valuation.date);
+    return changesDate ||
+        _amountController.text.trim() != _initialAmount() ||
+        _notesController.text.trim() != (valuation?.notes ?? '');
   }
 
   @override
@@ -192,6 +202,14 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_amountController, _notesController],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = ValuationStrings.of(context, widget.accountType);
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);

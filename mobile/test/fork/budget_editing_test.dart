@@ -17,6 +17,7 @@ import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/unsaved_edits.dart';
 
 void main() {
   setUp(() {
@@ -219,5 +220,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('This budget is shared with you read-only'), findsOneWidget);
+  });
+
+  testWidgets('leaving asks only when an amount was edited', (tester) async {
+    final edits = await pumpBudgets(tester);
+    final sheet = find.text('Budget for Transport');
+    Future<void> openSheet() async {
+      await tester.tap(amountLineOf('bc_transport'));
+      await tester.pumpAndSettle();
+    }
+
+    await openSheet();
+    await expectNoQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+    await openSheet();
+    await tester.enterText(find.byType(TextField), '350.5');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+    await openSheet();
+    await tester.enterText(find.byType(TextField), '350.5');
+    await tester.pump();
+    await tester.tap(find.text('Move money'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    expect(edits, isEmpty);
   });
 }

@@ -75,6 +75,7 @@ Nothing of a user may stay for the next one, so all of it belongs to the `Sessio
 - **Hide amounts:** pass every amount through `MoneyMasker.mask` with `PrivacyProvider.hidden`, also in totals and dialogs.
 - **Amounts and dates:** format with `deviceLocale` (`device_locale.dart`), which follows the phone's region, unlike the texts.
 - **Confirmation:** ask before deleting, merging or changing many things. See `_delete` in `recurring_screen.dart`.
+- **Forms:** wrap them in `UnsavedEditsGuard` (`unsaved_edits_guard.dart`), and open a form in a sheet with `showFormSheet` (`form_sheet.dart`): the stock sheet closes unasked when it is swiped down.
 - **States:** loading, empty, error and offline each need a view and a test.
 - **After an `await`:** check `mounted` before using `context` or `setState`.
 - **Pushed routes:** open screens with `BankSyncScope.route`, or the sync status in the title is missing. More entries do this already.

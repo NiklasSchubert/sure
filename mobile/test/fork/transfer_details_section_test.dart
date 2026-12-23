@@ -21,6 +21,7 @@ import 'package:sure_mobile/providers/tags_provider.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/unsaved_edits.dart';
 import 'support/transfer_fixtures.dart';
 
 typedef _Respond = FutureOr<http.Response> Function(http.Request request);
@@ -464,7 +465,7 @@ void main() {
       expect(changedCount, 1);
     });
 
-    testWidgets('an error is still told after the sheet was dragged shut', (tester) async {
+    testWidgets('the sheet stays open while it saves', (tester) async {
       final answer = Completer<http.Response>();
       await openPage(tester, answering(transferDetailsJson(), onWrite: (_) => answer.future));
       await openSheet(tester);
@@ -472,13 +473,26 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pump();
       await tester.fling(find.text('Edit transfer'), const Offset(0, 900), 3000);
-      await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Edit transfer'), findsNothing);
+      expect(find.text('Edit transfer'), findsOneWidget);
 
       answer.complete(_json({'error': 'validation_failed', 'message': 'Not like this'}, 422));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(SnackBar, 'Not like this'), findsOneWidget);
+      expect(find.text('Not like this'), findsOneWidget);
+      expect(find.text('Typed'), findsOneWidget);
+    });
+
+    testWidgets('leaving asks only when something was edited', (tester) async {
+      await openPage(tester, answering(transferDetailsJson(notes: 'Old')));
+      final sheet = find.text('Edit transfer');
+      await openSheet(tester);
+      await expectNoQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+
+      await openSheet(tester);
+      await tester.enterText(find.byType(TextField), 'New');
+      await tester.pump();
+      await expectQuestionBeforeLeaving(tester, sheet, leave: tapBesideSheet);
+      expect(writes(), isEmpty);
     });
 
     testWidgets('sends nothing when nothing changed', (tester) async {

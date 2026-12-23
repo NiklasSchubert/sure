@@ -11,7 +11,6 @@ class FailedUploadStrings extends FeatureStrings {
         de: '„$name“ konnte nicht hochgeladen werden und liegt nur auf diesem Gerät. Versuch es erneut oder verwirf die Transaktion endgültig.',
       );
   String get tryAgain => text(en: 'Try again', de: 'Erneut versuchen');
-  String get discard => text(en: 'Discard', de: 'Verwerfen');
   String get discarded => text(en: 'Transaction discarded', de: 'Transaktion verworfen');
 
   String uploaded(Set<UploadLabel> leftOut) {

@@ -6,6 +6,7 @@ import '../fork/device_locale.dart';
 import '../fork/strings/new_transaction_strings.dart';
 import '../fork/transaction_figures.dart';
 import '../fork/transaction_label_fields.dart';
+import '../fork/unsaved_edits_guard.dart';
 import '../models/account.dart';
 import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
@@ -35,7 +36,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   final _nameController = TextEditingController();
   final _log = LogService.instance;
 
-  DateTime _date = DateTime.now(); // fork: shown as the phone writes dates
+  final _openedOn = DateTime.now();
+  late DateTime _date = _openedOn; // fork: shown as the phone writes dates
   String _nature = 'expense';
   bool _showMoreFields = false;
   bool _isSubmitting = false;
@@ -61,6 +63,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       categoriesProvider.fetchCategories(accessToken: accessToken);
     }
   }
+
+  // fork: leaving asks first
+  bool get _hasUnsavedEdits =>
+      _amountController.text.trim().isNotEmpty ||
+      _nameController.text.trim().isNotEmpty ||
+      _selectedCategory != null ||
+      _labels.value.merchant != null ||
+      _labels.value.tagIds.isNotEmpty ||
+      !DateUtils.isSameDay(_date, _openedOn);
 
   @override
   void dispose() {
@@ -241,6 +252,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_amountController, _nameController, _labels],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      staysOpen: _isSubmitting,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
@@ -288,7 +308,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.maybePop(context),
                     ),
                   ],
                 ),

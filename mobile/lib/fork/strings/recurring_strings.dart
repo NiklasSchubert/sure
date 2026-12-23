@@ -287,12 +287,6 @@ class RecurringStrings extends FeatureStrings {
         en: 'Check the marked fields',
         de: 'Prüf die markierten Felder',
       );
-  String get discardQuestion => text(
-        en: 'Discard your changes?',
-        de: 'Änderungen verwerfen?',
-      );
-  String get keepEditing => text(en: 'Keep editing', de: 'Weiter bearbeiten');
-  String get discard => text(en: 'Discard', de: 'Verwerfen');
 
   String get billLoadFailed => text(
         en: 'Could not load this bill',

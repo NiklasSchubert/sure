@@ -8,6 +8,7 @@ import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
 import 'strings/category_management_strings.dart';
 import 'sync_status.dart';
+import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
 const categoryColors = [
@@ -40,14 +41,22 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   late final _nameController = TextEditingController(text: widget.category?.name);
   late final List<models.Category> _parents = _possibleParents();
   late final List<String> _colors = _offeredColors();
-  late String _color = widget.category?.color ??
+  late final String _initialColor = widget.category?.color ??
       categoryColors[widget.categories.length % categoryColors.length];
+  late String _color = _initialColor;
   late String? _icon = widget.category?.icon;
   late String? _parentId = widget.category?.parent?.id;
   bool _isSaving = false;
   String? _error;
 
   bool get _hasSubcategories => (widget.category?.subcategoriesCount ?? 0) > 0;
+
+  bool get _hasUnsavedEdits =>
+      !_isSaving &&
+      (_nameController.text.trim() != (widget.category?.name ?? '') ||
+          _color != _initialColor ||
+          _icon != widget.category?.icon ||
+          _parentId != widget.category?.parent?.id);
 
   @override
   void dispose() {
@@ -123,6 +132,14 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_nameController],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final l = AppLocalizations.of(context);
     final strings = CategoryManagementStrings.of(context);
     final textTheme = Theme.of(context).textTheme;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,6 +6,7 @@ import '../fork/amount_input.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import '../models/transaction_split.dart';
@@ -75,6 +77,8 @@ class _SplitRow {
   }
 }
 
+typedef _EnteredRow = ({String name, String amount, String? categoryId});
+
 /// Create or edit a transaction split: one row per child with a name, amount
 /// and category, a live "remaining" indicator, and a save that is only enabled
 /// once the rows add up exactly to the original amount. Mirrors the web
@@ -104,6 +108,17 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
   final _formKey = GlobalKey<FormState>();
   final List<_SplitRow> _rows = [];
   bool _isSaving = false;
+  late final List<_EnteredRow> _initialRows;
+
+  // fork: leaving asks first
+  List<_EnteredRow> get _enteredRows => [
+        for (final row in _rows)
+          (
+            name: row.nameController.text.trim(),
+            amount: row.amountController.text.trim(),
+            categoryId: row.categoryId,
+          ),
+      ];
 
   SplitEditorTarget get _target => widget.target;
   bool get _isEditing => widget.existing != null;
@@ -134,6 +149,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
         ..add(_SplitRow(name: _target.name, categoryId: _target.categoryId))
         ..add(_SplitRow());
     }
+    _initialRows = _enteredRows;
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadCategories());
   }
 
@@ -355,6 +371,14 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      hasUnsavedEdits: () => !listEquals(_enteredRows, _initialRows),
+      staysOpen: _isSaving,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final palette = SureColors.of(context).palette;

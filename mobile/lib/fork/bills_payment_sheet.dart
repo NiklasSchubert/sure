@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 import 'bills_amount.dart';
 import 'bills_occurrence.dart';
 import 'device_locale.dart';
+import 'form_sheet.dart';
 import 'strings/bills_strings.dart';
+import 'unsaved_edits_guard.dart';
 
 /// [amount] is a plain decimal in major units.
 typedef ManualPayment = ({String amount, DateTime paidOn});
@@ -17,10 +19,8 @@ Future<ManualPayment?> showManualPaymentSheet(
   required DateTime now,
   required bool hideAmounts,
 }) {
-  return showModalBottomSheet<ManualPayment>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showFormSheet<ManualPayment>(
+    context,
     builder: (_) => _ManualPaymentSheet(bill: bill, now: now, hideAmounts: hideAmounts),
   );
 }
@@ -57,6 +57,9 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
     return isKnown ? billAmountInput(bill.remainingCents, centsPerUnit: bill.centsPerUnit) : '';
   }
 
+  bool get _hasUnsavedEdits =>
+      _controller.text.trim() != _initialText() || !DateUtils.isSameDay(_paidOn, _today);
+
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
@@ -79,6 +82,14 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_controller],
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = BillsStrings.of(context);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 

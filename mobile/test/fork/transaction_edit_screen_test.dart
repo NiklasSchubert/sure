@@ -29,6 +29,7 @@ import '../support/fake_sqflite.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
+import '../support/unsaved_edits.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -200,6 +201,24 @@ void main() {
     });
   });
 
+  testWidgets('leaving asks only when something was edited', (tester) async {
+    final name = find.byType(TextFormField).first;
+    await onPage(tester, () async {
+      await tester.enterText(name, 'Bakery ');
+      await tester.pump();
+      await expectNoQuestionBeforeLeaving(tester, page);
+
+      for (final (field, entry) in [(name, 'Butcher'), (amountField, '20')]) {
+        await tester.tap(find.text('List'));
+        await tester.pumpAndSettle();
+        await tester.enterText(field, entry);
+        await tester.pump();
+        await expectQuestionBeforeLeaving(tester, page);
+      }
+      expect(requests, isEmpty);
+    });
+  });
+
   testWidgets('a refused edit stays on the page', (tester) async {
     respond = (_) => jsonResponse({'error': 'forbidden', 'message': 'No'}, 403);
     await onPage(tester, () async {
@@ -209,6 +228,7 @@ void main() {
 
       expect(find.textContaining('shared with you'), findsOneWidget);
       expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
+      await expectQuestionBeforeLeaving(tester, page);
     });
   });
 

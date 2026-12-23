@@ -9,6 +9,7 @@ import 'package:sure_mobile/fork/trade_form_screen.dart';
 import 'package:sure_mobile/fork/trades_screen.dart';
 
 import 'support/account_entries_harness.dart';
+import '../support/unsaved_edits.dart';
 
 Map<String, dynamic> _trade(
   String id, {
@@ -301,6 +302,25 @@ void main() {
     expect(find.text('This entry no longer exists'), findsOneWidget);
 
     await tapAndSettle(tester, find.byType(BackButton));
+    await tapAndSettle(tester, find.text('Discard'));
     expect(find.text('No trades in this account yet'), findsOneWidget);
+  });
+
+  testWidgets('leaving a trade asks only when something was edited', (tester) async {
+    final form = find.byType(TradeFormScreen);
+    await openNew(tester);
+    await expectNoQuestionBeforeLeaving(tester, form);
+    await tapAndSettle(tester, find.byType(FloatingActionButton));
+    await enter(tester, 'Quantity', '3');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, form);
+
+    await tapAndSettle(tester, find.text('Buy · SAP'));
+    await expectNoQuestionBeforeLeaving(tester, form);
+    await tapAndSettle(tester, find.text('Buy · SAP'));
+    await enter(tester, 'Quantity', '3');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, form);
+    expect(server.sent('POST'), isEmpty);
   });
 }

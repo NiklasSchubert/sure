@@ -21,6 +21,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/unsaved_edits.dart';
 
 Map<String, dynamic> _tag(String id, String name, {String color = '#e99537'}) =>
     {'id': id, 'name': name, 'color': color};
@@ -436,5 +437,19 @@ void main() {
     expect(find.text('Session expired, sign in again'), findsOneWidget);
     expect(server.writes, isEmpty);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('leaving a tag asks only when something was edited', (tester) async {
+    final form = find.byType(TagFormScreen);
+    await pumpScreen(tester);
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    await expectNoQuestionBeforeLeaving(tester, form);
+
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Journey');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, form);
   });
 }

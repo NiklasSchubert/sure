@@ -9,6 +9,7 @@ import '../fork/transaction_figures_section.dart';
 import '../fork/transaction_recurring_section.dart';
 import '../fork/transaction_reporting_section.dart';
 import '../fork/transaction_transfer_section.dart';
+import '../fork/unsaved_edits_guard.dart';
 import '../models/category.dart' as models;
 import '../models/merchant.dart';
 import '../models/offline_transaction.dart';
@@ -47,6 +48,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   late final _figures = TransactionFigures.of(context, widget.transaction);
   late final _saver = TransactionEditSaver.of(context);
   bool _isSaving = false;
+  bool _isSavingEdits = false; // fork: the user may leave meanwhile
 
   @override
   void initState() {
@@ -109,6 +111,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
 
     setState(() {
       _isSaving = true;
+      _isSavingEdits = true;
     });
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -126,6 +129,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       );
       setState(() {
         _isSaving = false;
+        _isSavingEdits = false;
       });
       return;
     }
@@ -150,6 +154,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
 
     setState(() {
       _isSaving = false;
+      _isSavingEdits = false;
     });
 
     if (success) {
@@ -171,10 +176,11 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     };
   }
 
-  bool get _hasUnsavedEdits =>
-      _isSaving ||
-      _nameController.text != widget.transaction.name ||
-      _notesController.text != (widget.transaction.notes ?? '') ||
+  bool get _hasUnsavedEdits => _isSaving || _hasEdits;
+
+  bool get _hasEdits =>
+      _nameController.text.trim() != widget.transaction.name.trim() ||
+      _notesController.text.trim() != (widget.transaction.notes ?? '').trim() ||
       _selectedCategoryId != widget.transaction.categoryId ||
       _selectedMerchantId != widget.transaction.merchantId ||
       !setEquals(_selectedTagIds, widget.transaction.tagIds.toSet()) ||
@@ -352,6 +358,14 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: [_nameController, _notesController, _figures, _figures.amountInput],
+      hasUnsavedEdits: () => !_isSavingEdits && _hasEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final transactionId = widget.transaction.id;
     final splits = context.watch<TransactionSplitsProvider>();

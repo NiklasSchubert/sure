@@ -23,6 +23,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/merchant_fakes.dart';
+import '../support/unsaved_edits.dart';
 
 class _RecordingPublisher extends MerchantChangePublisher {
   final List<Map<String, String?>> published = [];
@@ -708,5 +709,17 @@ void main() {
     expect(find.text('Bakery'), findsNothing);
     expect(cache.merchants.map((m) => m.id), ['zoo', 'acme']);
     expect(publisher.published, hasLength(1));
+  });
+
+  testWidgets('leaving a merchant asks only when something was edited', (tester) async {
+    final form = find.byType(MerchantFormScreen);
+    await pumpScreen(tester);
+    await openForm(tester, 'Zoo');
+    await expectNoQuestionBeforeLeaving(tester, form);
+
+    await openForm(tester, 'Zoo');
+    await tester.enterText(nameField(), 'Animal Park');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(tester, form);
   });
 }

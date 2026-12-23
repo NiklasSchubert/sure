@@ -19,6 +19,7 @@ import 'recurring_schedule.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
 import 'sync_status.dart';
+import 'unsaved_edits_guard.dart';
 
 const _editableKinds = ['bill', 'subscription', 'installment', 'other'];
 
@@ -402,28 +403,6 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     }
   }
 
-  Future<void> _confirmDiscard() async {
-    final strings = RecurringStrings.of(context);
-    final navigator = Navigator.of(context);
-    final discards = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(strings.discardQuestion),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(strings.keepEditing),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(strings.discard),
-          ),
-        ],
-      ),
-    );
-    if (discards == true && mounted) navigator.pop();
-  }
-
   Future<void> _pickCategory(List<models.Category> categories) async {
     final picked = await showCategoryPicker(
       context,
@@ -450,11 +429,9 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     final showsForm = !_isLoading && _loadError == null;
     final hasUnsavedChanges = showsForm && _changes().isNotEmpty;
 
-    return PopScope(
-      canPop: !hasUnsavedChanges && !_isSaving,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_isSaving) _confirmDiscard();
-      },
+    return UnsavedEditsGuard(
+      hasUnsavedEdits: () => hasUnsavedChanges,
+      staysOpen: _isSaving,
       child: Scaffold(
         appBar: AppBar(title: SyncStatusTitle(title: _title(strings))),
         body: SafeArea(child: _body(strings)),

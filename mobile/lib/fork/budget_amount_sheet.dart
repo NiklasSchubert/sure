@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import 'budget_money.dart';
+import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'strings/budget_strings.dart';
+import 'unsaved_edits_guard.dart';
 
 class BudgetAmountField {
   final String label;
@@ -31,10 +33,8 @@ Future<List<BudgetMoney>?> showBudgetAmountSheet(
   Widget? setting,
   BudgetSheetAction? action,
 }) {
-  return showModalBottomSheet<List<BudgetMoney>>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showFormSheet<List<BudgetMoney>>(
+    context,
     builder: (context) => _BudgetAmountSheet(
       title: title,
       currency: currency,
@@ -87,6 +87,11 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
   String _initialText(int? cents) =>
       cents == null ? '' : BudgetMoney(cents, widget.currency).input;
 
+  bool get _hasUnsavedEdits => widget.fields.indexed.any((entry) {
+        final (index, field) = entry;
+        return _controllers[index].text.trim() != _initialText(field.initialCents);
+      });
+
   BudgetAmountInput _parse(String text) => text.trim().isEmpty
       ? BudgetMoney(0, widget.currency)
       : BudgetMoney.parse(text, widget.currency);
@@ -111,13 +116,24 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> {
     Navigator.of(context).pop(valid);
   }
 
-  void _leaveThrough(BudgetSheetAction action) {
-    Navigator.of(context).pop();
+  Future<void> _leaveThrough(BudgetSheetAction action) async {
+    final navigator = Navigator.of(context);
+    final leaves = !_hasUnsavedEdits || await confirmDiscard(context);
+    if (!leaves || !mounted) return;
+    navigator.pop();
     action.onSelected();
   }
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: _controllers,
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
 
     return SingleChildScrollView(

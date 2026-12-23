@@ -19,6 +19,7 @@ import 'recurring_form_fields.dart';
 import 'security_search_sheet.dart';
 import 'strings/trade_strings.dart';
 import 'sync_status.dart';
+import 'unsaved_edits_guard.dart';
 
 /// What the web's header calls [trade]: its label, or else its side.
 String tradeActivity(AccountTrade trade, TradeStrings strings) {
@@ -90,13 +91,28 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
     return TextEditingController(text: trade == null ? '' : decimalInput(decimalOf(trade)));
   }
 
+  List<TextEditingController> get _controllers => [
+        _quantityController,
+        _priceController,
+        _feeController,
+        _amountController,
+        _notesController,
+      ];
+
+  bool get _hasUnsavedEdits {
+    if (isBusy) return false;
+    final trade = widget.trade;
+    if (trade != null) return _changesTo(trade).isNotEmpty;
+    return _security != null ||
+        _heldSecurity != null ||
+        _controllers.any((controller) => controller.text.trim().isNotEmpty);
+  }
+
   @override
   void dispose() {
-    _quantityController.dispose();
-    _priceController.dispose();
-    _feeController.dispose();
-    _amountController.dispose();
-    _notesController.dispose();
+    for (final controller in _controllers) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
@@ -425,6 +441,14 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
 
   @override
   Widget build(BuildContext context) {
+    return UnsavedEditsGuard(
+      entries: _controllers,
+      hasUnsavedEdits: () => _hasUnsavedEdits,
+      child: _buildForm(context),
+    );
+  }
+
+  Widget _buildForm(BuildContext context) {
     final strings = TradeStrings.of(context);
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);

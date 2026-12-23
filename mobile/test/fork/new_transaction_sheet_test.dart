@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -16,15 +18,40 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/models/transaction_tag.dart';
 import 'package:sure_mobile/providers/tags_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/unsaved_edits.dart';
 import 'support/transfer_fixtures.dart';
 
-void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+class _SlowTransactionsProvider extends ChangeNotifier implements TransactionsProvider {
+  // Created inside the test, whose clock it has to follow
+  late final creation = Completer<bool>();
 
-  testWidgets('a new transaction can become a transfer from the same account', (tester) async {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => invocation.memberName == #createTransaction
+      ? creation.future
+      : super.noSuchMethod(invocation);
+}
+
+void main() {
+  late _SlowTransactionsProvider transactions;
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    transactions = _SlowTransactionsProvider();
+  });
+
+  bool? isCreated;
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.text('add'));
+    await tester.pumpAndSettle();
+    expect(find.text('Account savings'), findsOneWidget);
+  }
+
+  Future<void> pumpPage(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -37,13 +64,14 @@ void main() {
     final surePull = SurePullClock(SyncService());
     addTearDown(bankSync.dispose);
     addTearDown(surePull.dispose);
-    bool? isCreated;
+    isCreated = null;
 
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: FakeAuthProvider()),
           ChangeNotifierProvider<ConnectivityService>.value(value: FakeConnectivity()),
+          ChangeNotifierProvider<TransactionsProvider>.value(value: transactions),
           ChangeNotifierProvider<CategoriesProvider>.value(value: FakeCategoriesProvider([])),
           ChangeNotifierProvider<AccountsProvider>.value(
             value: FakeAccountsProvider([account('checking'), account('savings')]),
@@ -78,9 +106,11 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('add'));
-    await tester.pumpAndSettle();
-    expect(find.text('Account savings'), findsOneWidget);
+  }
+
+  testWidgets('a new transaction can become a transfer from the same account', (tester) async {
+    await pumpPage(tester);
+    await openSheet(tester);
 
     await tester.tap(find.text('Transfer between accounts'));
     await tester.pumpAndSettle();
@@ -93,5 +123,65 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(isCreated, isFalse);
+  });
+
+  final form = find.text('Account savings');
+  final amount = find.byType(TextFormField);
+
+  for (final (way, leave) in [
+    ('a tap beside it', tapBesideSheet),
+    ('its close button', (WidgetTester tester) => tester.tap(find.byIcon(Icons.close))),
+    (
+      'a swipe',
+      (WidgetTester tester) => tester.fling(
+            find.text('New Transaction'),
+            const Offset(0, 300),
+            2000,
+          ),
+    ),
+  ]) {
+    testWidgets('$way asks only when something was entered', (tester) async {
+      await pumpPage(tester);
+      await openSheet(tester);
+      await expectNoQuestionBeforeLeaving(tester, form, leave: leave);
+
+      await openSheet(tester);
+      await tester.enterText(amount, '12');
+      await tester.pump();
+      await expectQuestionBeforeLeaving(tester, form, leave: leave);
+      expect(isCreated, isFalse);
+    });
+  }
+
+  testWidgets('the sheet stays open until the transaction is created', (tester) async {
+    await pumpPage(tester);
+    await openSheet(tester);
+    await tester.enterText(amount, '12');
+    await tester.ensureVisible(find.text('Create Transaction'));
+    await tester.tap(find.text('Create Transaction'));
+    await tester.pump();
+    await tapBesideSheet(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(form, findsOneWidget);
+    expect(discardQuestion, findsNothing);
+
+    transactions.creation.complete(true);
+    await tester.pumpAndSettle();
+    expect(form, findsNothing);
+    expect(discardQuestion, findsNothing);
+    expect(isCreated, isTrue);
+  });
+
+  testWidgets('switching to a transfer asks before the entries are lost', (tester) async {
+    await pumpPage(tester);
+    await openSheet(tester);
+    await tester.enterText(amount, '12');
+    await tester.pump();
+    await expectQuestionBeforeLeaving(
+      tester,
+      find.text('New Transaction'),
+      leave: (tester) => tester.tap(find.text('Transfer between accounts')),
+    );
+    expect(find.text('New transfer'), findsOneWidget);
   });
 }
