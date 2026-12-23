@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import '../fork/strings/connection_strings.dart';
 import '../models/custom_proxy_header.dart';
 import '../services/api_config.dart';
 import '../services/custom_proxy_headers_service.dart';
@@ -68,7 +71,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
   }
 
   Future<void> _testConnection() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isTesting || _isLoading || !_formKey.currentState!.validate()) return;
 
     final l = AppLocalizations.of(context);
 
@@ -95,9 +98,6 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
       final sessionsResponse =
           await http.get(sessionsUrl, headers: ApiConfig.htmlHeaders()).timeout(
         const Duration(seconds: 10),
-        onTimeout: () {
-          throw Exception(l.backendConfigTimeout);
-        },
       );
 
       if (sessionsResponse.statusCode >= 200 &&
@@ -115,11 +115,15 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
           });
         }
       }
+    } on TimeoutException {
+      if (mounted) setState(() => _errorMessage = l.backendConfigTimeout);
     } catch (e) {
+      LogService.instance.warning(
+        'BackendConfigScreen',
+        'Connection test failed with ${e.runtimeType}',
+      );
       if (mounted) {
-        setState(() {
-          _errorMessage = l.backendConfigConnectionFailed(e.toString());
-        });
+        setState(() => _errorMessage = ConnectionStrings.of(context).unreachable);
       }
     } finally {
       ApiConfig.setCustomProxyHeaders(previousHeaders);
@@ -132,9 +136,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
   }
 
   Future<void> _saveAndContinue() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final l = AppLocalizations.of(context);
+    if (_isTesting || _isLoading || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isLoading = true;
@@ -166,7 +168,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = l.backendConfigSaveFailed(e.toString());
+          _errorMessage = ConnectionStrings.of(context).notSaved;
         });
       }
     } finally {

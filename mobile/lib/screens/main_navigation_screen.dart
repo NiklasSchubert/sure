@@ -9,6 +9,7 @@ import '../providers/privacy_provider.dart';
 import '../widgets/sure_logo.dart';
 import '../fork/budget_widget_launch.dart';
 import '../fork/budgets_tab.dart';
+import '../fork/enable_ai_dialog.dart';
 import '../fork/sync_banner.dart';
 import '../fork/strings/transaction_strings.dart';
 import '../fork/transactions_tab_screen.dart';
@@ -80,7 +81,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     const chatIndex = 1;
 
     if (introLayout && index == chatIndex && !authProvider.aiEnabled) {
-      final enabled = await _showEnableAiPrompt();
+      final enabled = await askToEnableAi(context);
       if (!enabled) {
         return;
       }
@@ -220,55 +221,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   // fork: the assistant is no longer a tab, so More opens it as a page
   Future<void> _openAssistant() async {
     final authProvider = context.read<AuthProvider>();
-    if (!authProvider.aiEnabled && !await _showEnableAiPrompt()) return;
+    if (!authProvider.aiEnabled && !await askToEnableAi(context)) return;
     if (!mounted) return;
 
     await Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const ChatListScreen()),
     );
-  }
-
-  Future<bool> _showEnableAiPrompt() async {
-    final l = AppLocalizations.of(context);
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
-    final shouldEnable = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final dl = AppLocalizations.of(context);
-        return AlertDialog(
-          title: Text(dl.navEnableAiChatTitle),
-          content: Text(dl.navEnableAiChatContent),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(dl.navEnableAiChatNotNow),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(dl.navEnableAiChatConfirm),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (shouldEnable != true) {
-      return false;
-    }
-
-    final enabled = await authProvider.enableAi();
-
-    if (!enabled && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(translated(context, authProvider.errorMessage ?? l.navEnableAiChatFailed)),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
-
-    return enabled;
   }
 
   int _resolveBottomSelectedIndex(List<NavigationDestination> destinations) {

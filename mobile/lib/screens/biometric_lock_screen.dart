@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../fork/busy.dart';
 import '../l10n/app_localizations.dart';
 import '../services/biometric_service.dart';
 
@@ -10,7 +11,7 @@ class BiometricLockScreen extends StatefulWidget {
   });
 
   final VoidCallback onUnlocked;
-  final VoidCallback? onLogout;
+  final Future<void> Function()? onLogout;
 
   @override
   State<BiometricLockScreen> createState() => _BiometricLockScreenState();
@@ -76,7 +77,9 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
               const SizedBox(height: 40),
               FilledButton.icon(
                 onPressed: _isAuthenticating ? null : _authenticate,
-                icon: const Icon(Icons.fingerprint),
+                icon: _isAuthenticating
+                    ? const BusySpinner()
+                    : const Icon(Icons.fingerprint),
                 label: Text(_isAuthenticating ? l.biometricAuthenticating : l.biometricUnlock),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(200, 50),
@@ -85,11 +88,14 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                   ),
                 ),
               ),
-              if (widget.onLogout != null) ...[
+              if (widget.onLogout case final onLogout?) ...[
                 const SizedBox(height: 16),
-                TextButton(
-                  onPressed: widget.onLogout,
-                  child: Text(l.biometricLogOut),
+                BusyAction(
+                  action: onLogout,
+                  builder: (_, logOut) => TextButton(
+                    onPressed: logOut,
+                    child: BusyLabel(l.biometricLogOut, isBusy: logOut == null),
+                  ),
                 ),
               ],
             ],

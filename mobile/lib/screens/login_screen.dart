@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/open_link.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsent_changes.dart';
 import '../models/sso_provider.dart';
@@ -32,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailFocus = FocusNode();
   final _passwordFocus = FocusNode();
   bool _obscurePassword = true;
+  String? _openedSsoProvider; // fork: whose button shows the progress
   late final TapGestureRecognizer _signUpTapRecognizer;
   static const _legacyProviders = [
     SsoProvider(name: 'google_oauth2', strategy: 'google_oauth2', label: ''),
@@ -105,10 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _openSignUpPage() async {
     final l = AppLocalizations.of(context);
     final signUpUrl = Uri.parse('${ApiConfig.defaultBaseUrl}/registration/new');
-    final launched = await launchUrl(
-      signUpUrl,
-      mode: LaunchMode.externalApplication,
-    );
+    final launched = await openLinkOutside(signUpUrl);
 
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -122,31 +120,22 @@ class _LoginScreenState extends State<LoginScreen> {
     // State.dispose(), so the controller's lifecycle is tied to the dialog's
     // widget tree: no leak on barrier/back dismissal, and it is never disposed
     // out from under a still-mounted TextField during the exit transition.
-    final result = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
       builder: (_) => const ApiKeyLoginDialog(),
     );
+  }
 
-    // result: true = signed in, false = login attempt failed, null = dismissed.
-    if (result == false && mounted) {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(translated(
-            context,
-            authProvider.errorMessage ??
-                AppLocalizations.of(context).loginApiKeyInvalid,
-          )),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
+  Future<void> _startSso(AuthProvider authProvider, String provider) async {
+    setState(() => _openedSsoProvider = provider);
+    await authProvider.startSsoLogin(provider);
+    if (mounted) setState(() => _openedSsoProvider = null);
   }
 
   Future<void> _handleLogin() async {
-    if (!_formKey.currentState!.validate()) return;
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.isLoading || !_formKey.currentState!.validate()) return;
+
     final hadOtpCode =
         authProvider.showMfaInput && _otpController.text.isNotEmpty;
 
@@ -373,8 +362,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           label: l.loginSignIn,
                           size: SureButtonSize.lg,
                           fullWidth: true,
-                          loading: authProvider.isLoading,
-                          onPressed: _handleLogin,
+                          loading: authProvider.isLoading &&
+                              _openedSsoProvider == null,
+                          onPressed: authProvider.isLoading ? null : _handleLogin,
                         );
                       },
                     ),
@@ -416,7 +406,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             for (final provider in providers) ...[
                               const SizedBox(height: 16),
-                              _SsoButton(provider: provider),
+                              _SsoButton(
+                                provider: provider,
+                                isOpening: _openedSsoProvider == provider.name,
+                                onStart: _startSso,
+                              ),
                             ],
                           ],
                         );
@@ -499,7 +493,8 @@ class _LoginScreenState extends State<LoginScreen> {
 /// API-key login dialog. Owns its [TextEditingController] so it is disposed
 /// with the dialog's State — never leaked (barrier/back dismissal) and never
 /// disposed while the field is still mounted. Pops `true` on a successful
-/// sign-in, `false` on a failed attempt, and `null` when dismissed.
+/// sign-in and `null` when dismissed. A failed attempt keeps it open with the
+/// reason and the key.
 @visibleForTesting
 class ApiKeyLoginDialog extends StatefulWidget {
   const ApiKeyLoginDialog({super.key, this.controller});
@@ -517,6 +512,7 @@ class _ApiKeyLoginDialogState extends State<ApiKeyLoginDialog> {
   late final TextEditingController _apiKeyController =
       widget.controller ?? TextEditingController();
   bool _isLoading = false;
+  bool _hasFailed = false;
 
   @override
   void initState() {
@@ -535,15 +531,30 @@ class _ApiKeyLoginDialogState extends State<ApiKeyLoginDialog> {
 
   Future<void> _submit() async {
     final apiKey = _apiKeyController.text.trim();
-    if (apiKey.isEmpty) return;
+    if (apiKey.isEmpty || _isLoading) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _hasFailed = false;
+    });
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final success = await authProvider.loginWithApiKey(apiKey: apiKey);
 
     if (!mounted) return;
-    Navigator.of(context).pop(success);
+    if (success) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _isLoading = false;
+      _hasFailed = true;
+    });
+  }
+
+  String _failure(AppLocalizations l) {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    return translated(context, authProvider.errorMessage ?? l.loginApiKeyInvalid);
   }
 
   @override
@@ -566,6 +577,8 @@ class _ApiKeyLoginDialogState extends State<ApiKeyLoginDialog> {
             decoration: InputDecoration(
               labelText: l.loginApiKeyLabel,
               prefixIcon: const Icon(Icons.vpn_key_outlined),
+              errorText: _hasFailed ? _failure(l) : null,
+              errorMaxLines: 4,
             ),
             obscureText: true,
             maxLines: 1,
@@ -596,8 +609,14 @@ class _ApiKeyLoginDialogState extends State<ApiKeyLoginDialog> {
 
 class _SsoButton extends StatelessWidget {
   final SsoProvider provider;
+  final bool isOpening;
+  final void Function(AuthProvider authProvider, String provider) onStart;
 
-  const _SsoButton({required this.provider});
+  const _SsoButton({
+    required this.provider,
+    required this.isOpening,
+    required this.onStart,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -616,9 +635,10 @@ class _SsoButton extends StatelessWidget {
                   height: 18,
                 )
               : const Icon(Icons.login, size: 18),
+          loading: isOpening,
           onPressed: authProvider.isLoading
               ? null
-              : () => authProvider.startSsoLogin(provider.name),
+              : () => onStart(authProvider, provider.name),
         );
       },
     );

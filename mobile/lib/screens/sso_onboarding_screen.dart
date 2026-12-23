@@ -41,9 +41,9 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
   }
 
   Future<void> _handleLinkAccount() async {
-    if (!_linkFormKey.currentState!.validate()) return;
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.isLoading || !_linkFormKey.currentState!.validate()) return;
+
     await authProvider.ssoLinkAccount(
       email: _emailController.text.trim(),
       password: _passwordController.text,
@@ -51,9 +51,9 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
   }
 
   Future<void> _handleCreateAccount() async {
-    if (!_createFormKey.currentState!.validate()) return;
-
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.isLoading || !_createFormKey.currentState!.validate()) return;
+
     await authProvider.ssoCreateAccount(
       firstName: _firstNameController.text.trim(),
       lastName: _lastNameController.text.trim(),
