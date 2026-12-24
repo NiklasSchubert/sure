@@ -53,18 +53,27 @@ void main() async {
     );
   }
 
+  // Also before the first frame, which would else show other colors
+  final themeProvider = ThemeProvider();
+  await themeProvider.ready;
+
   await TelemetryService.instance.initialize(
-    appRunner: () => runApp(SureApp(moneyHidden: moneyHidden)),
+    appRunner: () => runApp(
+      SureApp(moneyHidden: moneyHidden, themeProvider: themeProvider),
+    ),
   );
 }
 
 class SureApp extends StatelessWidget {
   // Fail-closed default (masked) for the no-argument path; main() always passes
   // the persisted value explicitly.
-  const SureApp({super.key, this.moneyHidden = true});
+  const SureApp({super.key, this.moneyHidden = true, this.themeProvider});
 
   /// The persisted "hide amounts" state, read before `runApp` (see `main`).
   final bool moneyHidden;
+
+  /// Already loaded (see `main`).
+  final ThemeProvider? themeProvider;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +86,7 @@ class SureApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CategoriesProvider()),
         ChangeNotifierProvider(create: (_) => MerchantsProvider()),
         ChangeNotifierProvider(create: (_) => TagsProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => themeProvider ?? ThemeProvider()),
         ChangeNotifierProvider(
             create: (_) => PrivacyProvider(initialHidden: moneyHidden)),
         ChangeNotifierProxyProvider<ConnectivityService, AccountsProvider>(
@@ -126,8 +135,8 @@ class SureApp extends StatelessWidget {
             ...TelemetryService.instance.navigatorObservers,
             TextFocusRelease(),
           ],
-          theme: SureTheme.light,
-          darkTheme: SureTheme.dark,
+          theme: SureTheme.fromAccent(themeProvider.accentColor, Brightness.light),
+          darkTheme: SureTheme.fromAccent(themeProvider.accentColor, Brightness.dark),
           themeMode: themeProvider.themeMode,
           routes: {
             '/config': (context) => const BackendConfigScreen(),

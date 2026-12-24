@@ -6,6 +6,8 @@ class PreferencesService {
   static const _biometricEnabledKey = 'biometric_enabled';
   static const _showCategoryFilterKey = 'dashboard_show_category_filter';
   static const _themeModeKey = 'theme_mode';
+  static const _accentKey = 'accent';
+  static const _usesSystemColorsKey = 'uses_system_colors';
   static const _moneyHiddenKey = 'privacy_money_hidden';
 
   static PreferencesService? _instance;
@@ -80,5 +82,27 @@ class PreferencesService {
   Future<void> setThemeMode(String mode) async {
     final prefs = await _preferences;
     await prefs.setString(_themeModeKey, mode);
+  }
+
+  /// The name of the chosen accent, or null before the first choice.
+  Future<String?> getAccent() async {
+    final prefs = await _preferences;
+    return prefs.getString(_accentKey);
+  }
+
+  Future<void> setAccent(String name) async {
+    final prefs = await _preferences;
+    await prefs.setString(_accentKey, name);
+  }
+
+  /// Whether the phone's colors win over the chosen accent. Default true.
+  Future<bool> getUsesSystemColors() async {
+    final prefs = await _preferences;
+    return prefs.getBool(_usesSystemColorsKey) ?? true;
+  }
+
+  Future<void> setUsesSystemColors(bool value) async {
+    final prefs = await _preferences;
+    await prefs.setBool(_usesSystemColorsKey, value);
   }
 }

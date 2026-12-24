@@ -145,6 +145,7 @@ void main() {
     const sameWords = {
       'Name', 'Tags', 'Budget', 'Insights', //
       'April', 'August', 'September', 'November',
+      'Indigo', 'Orange', 'Pink',
     };
     final pair = RegExp('en:\\s*($_dartString),\\s*de:\\s*($_dartString)');
 

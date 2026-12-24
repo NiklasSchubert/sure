@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:upgrader/upgrader.dart';
+import '../fork/accent_settings.dart';
 import '../fork/busy.dart';
 import '../fork/open_link.dart';
 import '../fork/session_scope.dart';
@@ -749,6 +750,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
             },
           ),
+          const AccentSettings(),
 
           const Divider(),
 

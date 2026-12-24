@@ -165,7 +165,7 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    tester.view.physicalSize = const Size(1000, 6000);
+    tester.view.physicalSize = const Size(1000, 7000);
     addTearDown(tester.view.reset);
     await BillsCache().save([{'id': 'rent'}]);
     expect(await BillsCache().load(), isNotNull);

@@ -86,6 +86,9 @@ Set<String> _longLivedVariables(String source) {
   };
 }
 
+/// They belong to the phone and outlast every session.
+const _deviceSettings = {'theme_mode': 'dark', 'accent': 'red', 'uses_system_colors': false};
+
 /// They work for a session rather than keep something of it.
 const _keptServices = {
   'AccountRecalculations',
@@ -122,7 +125,7 @@ void main() {
   final fileCalls = <String>[];
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'theme_mode': 'dark'});
+    SharedPreferences.setMockInitialValues(_deviceSettings);
     FlutterSecureStorage.setMockInitialValues({});
     FakeSqflite.install();
     Session.reset();
@@ -251,7 +254,7 @@ class Feed extends Object {
 
     await Session.end();
 
-    expect(await _storedKeys(), {'theme_mode', 'fork.session_owner'});
+    expect(await _storedKeys(), {..._deviceSettings.keys, 'fork.session_owner'});
     expect(fileCalls, ['deleteAll']);
     _signIn('ben');
     await _untilReady();
@@ -264,7 +267,7 @@ class Feed extends Object {
 
     await Session.clearLocalData();
 
-    expect(await _storedKeys(), {'theme_mode'});
+    expect(await _storedKeys(), _deviceSettings.keys.toSet());
     await expectNothingKept();
     expect(MerchantCache.instance, same(merchants));
     await merchants.replace([const ManagedMerchant(id: 'shop', name: 'Shop')]);
@@ -290,7 +293,7 @@ class Feed extends Object {
     }
 
     await finishLoads();
-    expect(await _storedKeys(), {'theme_mode', 'fork.session_owner'});
+    expect(await _storedKeys(), {..._deviceSettings.keys, 'fork.session_owner'});
 
     _signIn('ben');
     await finishLoads();
@@ -316,7 +319,7 @@ class Feed extends Object {
     }));
     await loading;
 
-    expect(await _storedKeys(), {'theme_mode', 'fork.session_owner'});
+    expect(await _storedKeys(), {..._deviceSettings.keys, 'fork.session_owner'});
     expect(InsightsFeed.instance, isNot(same(feed)));
   });
 
@@ -439,7 +442,7 @@ class Feed extends Object {
 
           await auth.logout();
           expect(first.isOver, isTrue);
-          expect(await _storedKeys(), {'theme_mode', 'fork.session_owner'});
+          expect(await _storedKeys(), {..._deviceSettings.keys, 'fork.session_owner'});
         },
         () => MockClient((_) async => http.Response('{}', 200)),
       );
