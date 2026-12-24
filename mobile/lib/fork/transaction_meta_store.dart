@@ -157,6 +157,10 @@ class TransactionMetaStore implements LocalData {
   final Set<String> _endedTransferIds = {};
   Future<void>? _loading;
   bool _flushScheduled = false;
+  int _revision = 0;
+
+  /// Another number after every change.
+  int get revision => _revision;
 
   TransactionMeta get(String? transactionId) =>
       _byId[transactionId] ?? TransactionMeta.unknown;
@@ -225,6 +229,7 @@ class TransactionMetaStore implements LocalData {
 
   @override
   void clear() {
+    _revision++;
     _byId.clear();
     _resolvedDuplicateIds.clear();
     _endedTransferIds.clear();
@@ -232,6 +237,7 @@ class TransactionMetaStore implements LocalData {
 
   void forget(Iterable<String> ids) {
     ids.forEach(_byId.remove);
+    _revision++;
     _scheduleFlush();
   }
 
@@ -239,6 +245,7 @@ class TransactionMetaStore implements LocalData {
     if (_byId[id] == meta) return;
 
     _byId[id] = meta;
+    _revision++;
     _scheduleFlush();
   }
 
@@ -255,6 +262,7 @@ class TransactionMetaStore implements LocalData {
           () => TransactionMeta.fromStored(stored as Map<String, dynamic>),
         );
       });
+      _revision++;
     } catch (e) {
       LogService.instance.warning(
         'TransactionMetaStore',

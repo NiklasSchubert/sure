@@ -390,6 +390,14 @@ class DatabaseHelper {
     );
   }
 
+  /// fork: how many rows were written since the database was opened, which
+  /// SQLite counts itself. Null in the in-memory store.
+  Future<int?> changeCount() async {
+    if (_useInMemoryStore) return null;
+    final db = await database;
+    return Sqflite.firstIntValue(await db.rawQuery('SELECT total_changes()'));
+  }
+
   /// fork: new and deleted ones, also those the server refused.
   Future<List<Map<String, dynamic>>> getUnsyncedTransactions() async {
     if (_useInMemoryStore) {

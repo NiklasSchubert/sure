@@ -15,6 +15,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   static void install() {
     if (databaseFactoryOrNull == null) databaseFactory = instance;
     instance.transactions = [];
+    instance._changes++;
     instance.accounts = [];
     instance.trips = 0;
   }
@@ -24,6 +25,14 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
 
   /// How often rows were read or written, a batch being one time.
   int trips = 0;
+
+  int _changes = 0;
+
+  /// Only DatabaseHelper's question for the number of changes.
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(String sql, [List<Object?>? arguments]) async => [
+        {'total_changes()': _changes},
+      ];
 
   @override
   Future<String> getDatabasesPath() async => '/databases';
@@ -70,6 +79,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
     trips++;
+    _changes++;
     if (table != 'transactions') {
       accounts = [...accounts.where((row) => row['id'] != values['id']), values];
       return 1;
@@ -90,6 +100,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
     ConflictAlgorithm? conflictAlgorithm,
   }) async {
     trips++;
+    _changes++;
     transactions = [
       for (final row in transactions)
         if (_matches(row, where, whereArgs)) {...row, ...values} else row,
@@ -100,6 +111,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   @override
   Future<int> delete(String table, {String? where, List<Object?>? whereArgs}) async {
     trips++;
+    _changes++;
     if (table != 'transactions') {
       accounts = [];
       return 1;

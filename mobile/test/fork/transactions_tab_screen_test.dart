@@ -84,9 +84,17 @@ class _CachedTransactionsProvider extends FakeTransactionsProvider {
 
 class _FakeStorage implements OfflineStorageService {
   List<OfflineTransaction> transactions = [];
+  int? changes;
+  int reads = 0;
 
   @override
-  Future<List<OfflineTransaction>> getTransactions({String? accountId}) async => transactions;
+  Future<int?> changeCount() async => changes;
+
+  @override
+  Future<List<OfflineTransaction>> getTransactions({String? accountId}) async {
+    reads++;
+    return transactions;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -209,6 +217,49 @@ void main() {
 
     expect(find.text('Hotel'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);
+  });
+
+  group('when told that something may have changed', () {
+    Future<void> announce(WidgetTester tester) async {
+      transactionsProvider.announceChange();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('reads the cache again only after a change to it', (tester) async {
+      storage.changes = 1;
+      await pumpTab(tester);
+      final readsAtStart = storage.reads;
+
+      await announce(tester);
+      expect(storage.reads, readsAtStart);
+
+      storage
+        ..changes = 2
+        ..transactions = [_transaction('Museum')];
+      await announce(tester);
+      expect(storage.reads, readsAtStart + 1);
+      expect(find.text('Museum'), findsOneWidget);
+      expect(find.text('Hotel'), findsNothing);
+    });
+
+    testWidgets('always reads a cache that does not count its changes', (tester) async {
+      await pumpTab(tester);
+      final readsAtStart = storage.reads;
+
+      await announce(tester);
+      expect(storage.reads, readsAtStart + 1);
+    });
+
+    testWidgets('shows what is new beside an unchanged cache', (tester) async {
+      storage.changes = 1;
+      await pumpTab(tester);
+      expect(find.text('Pending'), findsNothing);
+
+      TransactionMetaStore.instance.record({'id': 'Bakery', 'pending': true});
+      addTearDown(() => TransactionMetaStore.instance.forget(['Bakery']));
+      await announce(tester);
+      expect(find.text('Pending'), findsOneWidget);
+    });
   });
 
   group('the search field', () {

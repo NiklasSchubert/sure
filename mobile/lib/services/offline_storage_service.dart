@@ -89,6 +89,9 @@ class OfflineStorageService {
     return transactions;
   }
 
+  /// fork: another number after every change to the cache. Null when unknown.
+  Future<int?> changeCount() => _dbHelper.changeCount();
+
   Future<OfflineTransaction?> getTransactionByLocalId(String localId) async {
     final map = await _dbHelper.getTransactionByLocalId(localId);
     return map != null ? OfflineTransaction.fromDatabaseMap(map) : null;

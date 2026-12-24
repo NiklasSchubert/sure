@@ -25,6 +25,8 @@ import 'category_picker_sheet.dart';
 import 'device_locale.dart';
 import 'downloaded_accounts.dart';
 import 'failed_upload.dart';
+import 'listed_transactions.dart';
+import 'memo.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
 import 'new_transaction_sheet.dart';
@@ -44,7 +46,6 @@ import 'transaction_filter_sheet.dart';
 import 'transaction_list.dart';
 import 'transaction_meta_store.dart';
 import 'transactions_app_bar.dart';
-import 'transfer_pairs.dart';
 
 /// One tab per month, like Cashew's transactions page, reading the offline
 /// cache so it works without a connection. Given an [account], it lists only
@@ -79,7 +80,14 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   late final BankSyncController _bankSync;
   DateTime? _bankSyncedAt;
 
+  final _listed = Memo<ListedTransactions>();
+  final _months = Memo<List<DateTime>>();
+  final _monthTabs = Memo<TabBar>();
+  final _filterOptions = Memo<FilterOptions>();
+  final _canCategorize = Memo<bool>();
+
   List<OfflineTransaction> _transactions = [];
+  int? _readAtChange;
   bool _isOpening = true;
   bool _isSearching = false;
   String _query = '';
@@ -151,9 +159,20 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   }
 
   Future<void> _reloadFromCache() async {
+    // Asked first, so that a change during the read leads to another one
+    final changeCount = await _storage.changeCount();
+    if (!mounted) return;
+    final isUpToDate = changeCount != null && changeCount == _readAtChange;
+    if (isUpToDate) {
+      // What is kept beside the cache can still be new
+      setState(() {});
+      return;
+    }
+
     final cached = await _storage.getTransactions(accountId: widget.account?.id);
     if (!mounted) return;
     setState(() {
+      _readAtChange = changeCount;
       _transactions = cached;
       _filter = _filter.keepingTagsOf(cached);
     });
@@ -383,8 +402,11 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   bool get _offersQuickCategorize {
     final isAccountScreen = widget.account != null;
     if (isAccountScreen) return false;
-    return _transactions.any(
-      (t) => t.isSynced && t.categoryId == null && _metaStore.get(t.id).countsTowardsTotals,
+    return _canCategorize.of(
+      [_transactions, _metaStore.revision],
+      () => _transactions.any(
+        (t) => t.isSynced && t.categoryId == null && _metaStore.get(t.id).countsTowardsTotals,
+      ),
     );
   }
 
@@ -396,39 +418,15 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
   bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
-  ({List<OfflineTransaction> rows, Set<String> pairedIds}) _visibleTransactions(
-    Map<String, models.Category> categoriesById,
-  ) {
-    final needle = _query.trim().toLowerCase();
-
-    bool matches(OfflineTransaction t) {
-      final isDeleting = t.syncStatus == SyncStatus.pendingDelete;
-      if (isDeleting) return false;
-
-      final passesFilter = _filter.matches(
-        t,
-        meta: _metaStore.get(t.id),
-        categoriesById: categoriesById,
-      );
-      if (!passesFilter) return false;
-      if (needle.isEmpty) return true;
-
-      final categoryName =
-          categoriesById[t.categoryId]?.displayName ?? t.categoryName ?? '';
-      final haystack = [t.name, t.merchantName, t.notes, categoryName]
-          .whereType<String>()
-          .join(' ')
-          .toLowerCase();
-      return haystack.contains(needle);
-    }
-
-    final visible = _transactions.where(matches).toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    return collapseTransferPairs(visible, _metaStore.get);
+  FilterOptions _currentFilterOptions(List<models.Category> categories) {
+    final accounts = context.read<AccountsProvider>().accounts;
+    return _filterOptions.of(
+      [_transactions, categories, accounts],
+      () => _collectFilterOptions(categories, accounts),
+    );
   }
 
-  FilterOptions _filterOptions(List<models.Category> categories) {
-    final accounts = context.read<AccountsProvider>().accounts;
+  FilterOptions _collectFilterOptions(List<models.Category> categories, List<Account> accounts) {
     final tagNamesById = <String, String>{};
     for (final transaction in _transactions) {
       final names = transaction.tagNames;
@@ -461,39 +459,29 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     setState(() => _filter = picked.keepingTagsOf(_transactions));
   }
 
-  List<DateTime> _monthRange(List<OfflineTransaction> transactions) {
-    final now = DateTime.now();
-    final currentMonth = DateTime(now.year, now.month);
-    final months = transactions
-        .map((t) => DateTime.tryParse(t.date))
-        .whereType<DateTime>()
-        .map((d) => DateTime(d.year, d.month))
-        .toList();
-
-    var first = currentMonth;
-    var last = currentMonth;
-    for (final month in months) {
-      if (month.isBefore(first)) first = month;
-      if (month.isAfter(last)) last = month;
-    }
-
-    return [
-      for (var m = first; !m.isAfter(last); m = DateTime(m.year, m.month + 1)) m,
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final strings = TransactionStrings.of(context);
     final categories =
         _categoriesOrCached(context.watch<CategoriesProvider>().categories);
     final categoriesById = {for (final c in categories) c.id: c};
-    final (rows: visible, :pairedIds) = _visibleTransactions(categoriesById);
-    final filterOptions = _filterOptions(categories);
+    final listed = _listed.of(
+      [_transactions, _metaStore.revision, categories, _filter, _query],
+      () => ListedTransactions.from(
+        _transactions,
+        filter: _filter,
+        query: _query,
+        categoriesById: categoriesById,
+        metaOf: _metaStore.get,
+      ),
+    );
 
-    final months = _monthRange(_transactions);
     final now = DateTime.now();
-    final currentMonthIndex = months.indexOf(DateTime(now.year, now.month));
+    final currentMonth = DateTime(now.year, now.month);
+    final months = _months.of(
+      [_transactions, currentMonth],
+      () => monthRangeOf(_transactions, currentMonth: currentMonth),
+    );
 
     TransactionList listOf(List<OfflineTransaction> transactions, String emptyText) {
       return TransactionList(
@@ -510,37 +498,38 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onAvatarTap: _changeCategory,
         onLongPress: _startSelecting,
         selectedIds: _selectedIds,
-        pairedTransferIds: pairedIds,
+        pairedTransferIds: listed.pairedIds,
         busyLocalIds: _busyLocalIds,
       );
     }
 
-    final monthTabs = TabBar(
-      isScrollable: true,
-      tabAlignment: TabAlignment.center,
-      tabs: [for (final month in months) Tab(text: _monthLabel(month))],
+    // Kept, as Flutter builds the tabs of all months, also those out of sight
+    final monthTabs = _monthTabs.of(
+      [months, currentMonth, deviceLocale],
+      () => TabBar(
+        isScrollable: true,
+        tabAlignment: TabAlignment.center,
+        tabs: [for (final month in months) Tab(text: _monthLabel(month))],
+      ),
     );
     final monthPages = TabBarView(
       children: [
         for (final month in months)
-          listOf(
-            visible.where((t) => _isInMonth(t.date, month)).toList(),
-            strings.noTransactionsThisMonth,
-          ),
+          listOf(listed.inMonth(month), strings.noTransactionsThisMonth),
       ],
     );
 
     // Search results span all months, so the month tabs give way to one list
-    final list = _isFiltering ? listOf(visible, strings.noMatchingTransactions) : monthPages;
+    final list = _isFiltering ? listOf(listed.rows, strings.noMatchingTransactions) : monthPages;
     final account = widget.account;
 
     return DefaultTabController(
       // Rebuilt only when the month range grows, so a sync keeps the selected tab
       key: ValueKey(months.length),
       length: months.length,
-      initialIndex: currentMonthIndex,
+      initialIndex: months.indexOf(currentMonth),
       child: Scaffold(
-        appBar: _buildAppBar(monthTabs, filterOptions),
+        appBar: _buildAppBar(monthTabs, categories),
         body: account == null
             ? list
             : Column(
@@ -562,14 +551,14 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
   PreferredSizeWidget _buildAppBar(
     PreferredSizeWidget monthTabs,
-    FilterOptions filterOptions,
+    List<models.Category> categories,
   ) {
     final activeFilterCount = _filter.activeCount;
     final filterBar = _filter.isEmpty
         ? null
         : ActiveFilterBar(
             filter: _filter,
-            options: filterOptions,
+            options: _currentFilterOptions(categories),
             onClear: (group) => setState(() => _filter = _filter.clear(group)),
           );
 
@@ -580,7 +569,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         running: _runningAction,
         onCancel: () => setState(() => _selectedIds = null),
         onSetCategory: _setCategoryOnSelected,
-        onSetTags: () => _setTagsOnSelected(filterOptions.tagNamesById),
+        onSetTags: () => _setTagsOnSelected(_currentFilterOptions(categories).tagNamesById),
         onDelete: _deleteSelected,
         bottom: _isFiltering ? filterBar : monthTabs,
       );
@@ -611,7 +600,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
             isLabelVisible: activeFilterCount > 0,
             child: const Icon(Icons.filter_list),
           ),
-          onPressed: () => _openFilters(filterOptions),
+          onPressed: () => _openFilters(_currentFilterOptions(categories)),
         ),
       ],
     );
@@ -621,11 +610,5 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final isThisYear = month.year == DateTime.now().year;
     final format = isThisYear ? DateFormat.MMMM(deviceLocale) : DateFormat.yMMM(deviceLocale);
     return format.format(month);
-  }
-
-  static bool _isInMonth(String isoDate, DateTime month) {
-    final date = DateTime.tryParse(isoDate);
-    if (date == null) return false;
-    return date.year == month.year && date.month == month.month;
   }
 }
