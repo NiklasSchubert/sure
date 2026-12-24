@@ -36,8 +36,7 @@ class TransactionReportingSection extends StatefulWidget {
   State<TransactionReportingSection> createState() => _TransactionReportingSectionState();
 }
 
-class _TransactionReportingSectionState extends State<TransactionReportingSection>
-    with AutomaticKeepAliveClientMixin {
+class _TransactionReportingSectionState extends State<TransactionReportingSection> {
   /// What the server last answered here, null before the first change.
   Transaction? _answered;
   ({ReportingSwitch which, bool isOn})? _saving;
@@ -46,10 +45,6 @@ class _TransactionReportingSectionState extends State<TransactionReportingSectio
   OfflineTransaction get _transaction => widget.figures.transaction;
   TransactionMeta get _meta => TransactionMetaStore.instance.get(_transaction.id);
   String? get _kind => _answered?.kind ?? _meta.kind;
-
-  // Scrolling away must not forget a change that is still being saved
-  @override
-  bool get wantKeepAlive => true;
 
   bool _isOn(ReportingSwitch which) {
     final saving = _saving;
@@ -127,7 +122,6 @@ class _TransactionReportingSectionState extends State<TransactionReportingSectio
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final isSynced = _transaction.id != null && _transaction.syncStatus == SyncStatus.synced;
     final isKnown = _kind != null;
     if (!isSynced || !isKnown) return const SizedBox.shrink();

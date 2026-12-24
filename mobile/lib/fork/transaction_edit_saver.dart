@@ -78,6 +78,9 @@ class TransactionEditSaver {
   /// an old value is sent as well.
   Set<String> _sentFields = const {};
 
+  /// Whether undoing an edit has to be saved as well.
+  bool get mayHaveSentChanges => _sentFields.isNotEmpty;
+
   TransactionEditSaver({
     required this.strings,
     required this.messenger,

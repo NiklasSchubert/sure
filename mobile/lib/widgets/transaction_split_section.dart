@@ -72,6 +72,9 @@ class TransactionSplitSection extends StatefulWidget {
   final ValueChanged<bool>? onChanged;
   final bool Function()? hasUnsavedEdits;
 
+  /// fork: whether one with [meta] that is not split can be, as on the web.
+  static bool canSplit(TransactionMeta meta) => !meta.excluded || meta.splitParent;
+
   @override
   State<TransactionSplitSection> createState() =>
       _TransactionSplitSectionState();
@@ -400,8 +403,8 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
         );
       }
 
-      final meta = TransactionMetaStore.instance.get(_id); // fork: as on the web
-      if (meta.excluded && !meta.splitParent) return const SizedBox.shrink();
+      final meta = TransactionMetaStore.instance.get(_id); // fork
+      if (!TransactionSplitSection.canSplit(meta)) return const SizedBox.shrink();
 
       final target = _targetForUnsplit();
       return _SectionCard(

@@ -12,6 +12,12 @@ class TransactionEditStrings extends FeatureStrings {
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
   String get tryAgain => text(en: 'Try again', de: 'Erneut versuchen');
+  String get changeCategory => text(en: 'Change category', de: 'Kategorie ändern');
+  String get whyLocked => text(en: 'Why is this locked?', de: 'Warum ist das gesperrt?');
+
+  String get more => text(en: 'More', de: 'Mehr');
+  String get split => text(en: 'Split', de: 'Aufteilen');
+  String get recurring => text(en: 'Recurring', de: 'Wiederkehrend');
 
   String get fromBank => text(
         en: 'This transaction came from a bank connection or another app, so its date, amount and type stay as reported.',

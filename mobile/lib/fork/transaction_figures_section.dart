@@ -2,28 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/category.dart' as models;
+import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
-import '../theme/sure_colors.dart';
 import '../utils/money_masker.dart';
-import '../widgets/sure_segmented_control.dart';
+import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'recurring_form_fields.dart';
+import 'signed_amount_field.dart';
 import 'strings/transaction_edit_strings.dart';
+import 'transaction_color_block.dart';
 import 'transaction_edit_service.dart';
 import 'transaction_figures.dart';
 
-/// Date, type and amount in the form of the detail page. What cannot be
-/// changed is shown as text, with the reason below.
+/// The head of the detail page: amount and category in colour, then the name,
+/// the date and the account. A date or amount that cannot be changed is shown as
+/// text, with a button that says why.
 class TransactionFiguresSection extends StatefulWidget {
   final TransactionFigures figures;
 
   /// False when the page as a whole is locked and says why.
   final bool isEditable;
   final bool isSaving;
+  final models.Category? category;
+  final String categoryName;
+
+  /// Stands in for the icon of [category].
+  final Widget? avatar;
+
+  /// Null while the category cannot be changed.
+  final VoidCallback? onPickCategory;
+  final Widget nameField;
+
+  /// Null when the account is unknown.
+  final String? accountName;
+
+  /// Fires once the server said where the transaction comes from, and with it
+  /// everything else about it.
+  final VoidCallback? onOriginChecked;
   final TransactionEditService? service;
 
   const TransactionFiguresSection({
@@ -31,6 +51,13 @@ class TransactionFiguresSection extends StatefulWidget {
     required this.figures,
     required this.isEditable,
     required this.isSaving,
+    required this.category,
+    required this.categoryName,
+    this.avatar,
+    required this.onPickCategory,
+    required this.nameField,
+    this.accountName,
+    this.onOriginChecked,
     this.service,
   });
 
@@ -38,8 +65,7 @@ class TransactionFiguresSection extends StatefulWidget {
   State<TransactionFiguresSection> createState() => _TransactionFiguresSectionState();
 }
 
-class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
-    with AutomaticKeepAliveClientMixin {
+class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
   // Entry.min_supported_date
   static const _supportedYears = 30;
   static final _lastDate = DateTime(2100);
@@ -49,10 +75,6 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
   bool _isChecking = false;
 
   TransactionFigures get _figures => widget.figures;
-
-  // The page's form only validates fields that were not scrolled away
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -78,13 +100,19 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
     setState(() => _isChecking = true);
 
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
+    var isAnswered = false;
     try {
       // Reading the answer records where the transaction comes from
-      if (accessToken != null) await _service.fetch(accessToken: accessToken, id: id);
+      if (accessToken != null) {
+        await _service.fetch(accessToken: accessToken, id: id);
+        isAnswered = true;
+      }
     } on ForkApiException {
       // The fields stay locked, with a button to try again
     }
-    if (mounted) setState(() => _isChecking = false);
+    if (!mounted) return;
+    setState(() => _isChecking = false);
+    if (isAnswered) widget.onOriginChecked?.call();
   }
 
   Future<void> _pickDate() async {
@@ -100,11 +128,6 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
     if (picked != null && mounted) _figures.date = toApiDate(picked);
   }
 
-  String? _reason(FigureLock lock, TransactionEditStrings strings) {
-    final isCheckingOrigin = lock == FigureLock.unknownOrigin && _isChecking;
-    return isCheckingOrigin ? strings.checkingOrigin : strings.lockReason(lock);
-  }
-
   String? _validateAmount(TransactionEditStrings strings) => switch (_figures.amountProblem) {
         null => null,
         AmountProblem.missing => strings.amountMissing,
@@ -113,130 +136,153 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection>
           strings.amountTooPrecise(storedDecimalsOf(_figures.transaction.currency)),
       };
 
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return ListenableBuilder(listenable: _figures, builder: (context, _) => _content(context));
+  Future<void> _explainLock(String reason) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.lock_outline),
+        content: SingleChildScrollView(child: Text(reason)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
   }
+
+  @override
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _figures, builder: (context, _) => _content(context));
 
   Widget _content(BuildContext context) {
     final strings = TransactionEditStrings.of(context);
     final lock = _figures.lock;
-    final reason = widget.isEditable ? _reason(lock, strings) : null;
-    final canRetry = lock == FigureLock.unknownOrigin && !_isChecking;
+    final isAmountLocked = !widget.isEditable || lock.locksAmount;
+    final isOriginUnknown = widget.isEditable && lock == FigureLock.unknownOrigin;
 
     return AbsorbPointer(
       absorbing: widget.isSaving,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 16,
         children: [
-          _dateField(strings, isLocked: !widget.isEditable || lock.locksDate),
-          if (!widget.isEditable || lock.locksAmount)
-            ..._lockedAmount(strings)
-          else ...[
-            _typeSwitch(strings),
-            _amountField(strings),
+          TransactionColorBlock(
+            category: widget.category,
+            categoryName: widget.categoryName,
+            avatar: widget.avatar,
+            onPickCategory: widget.onPickCategory,
+            amount: isAmountLocked ? _lockedAmount(strings) : _amountField(strings),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                widget.nameField,
+                _origin(strings, lock),
+                if (isOriginUnknown) ..._originCheck(strings),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// When and where the money moved, and why that cannot be changed.
+  Widget _origin(TransactionEditStrings strings, FigureLock lock) {
+    final accountName = widget.accountName;
+    final reason = widget.isEditable && lock != FigureLock.unknownOrigin
+        ? strings.lockReason(lock)
+        : null;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          _date(strings, isLocked: !widget.isEditable || lock.locksDate),
+          if (accountName != null) ...[
+            const ExcludeSemantics(child: Text('·')),
+            Text(accountName),
           ],
-          if (reason != null) RecurringHint(reason),
-          if (reason != null && canRetry)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(onPressed: _checkOrigin, child: Text(strings.tryAgain)),
+          if (reason != null)
+            IconButton(
+              tooltip: strings.whyLocked,
+              icon: const Icon(Icons.lock_outline, size: 20),
+              onPressed: () => _explainLock(reason),
             ),
         ],
       ),
     );
   }
 
-  Widget _dateField(TransactionEditStrings strings, {required bool isLocked}) {
+  List<Widget> _originCheck(TransactionEditStrings strings) => [
+        RecurringHint(_isChecking ? strings.checkingOrigin : strings.originUnknown),
+        if (!_isChecking)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(onPressed: _checkOrigin, child: Text(strings.tryAgain)),
+          ),
+      ];
+
+  Widget _date(TransactionEditStrings strings, {required bool isLocked}) {
     final date = DateTime.tryParse(_figures.date);
     final text = date == null ? _figures.date : DateFormat.yMMMd(deviceLocale).format(date);
-    if (isLocked) return _LockedField(label: strings.date, icon: Icons.calendar_today, text: text);
+    if (isLocked) return Text(text);
 
-    return RecurringTapField(
-      label: strings.date,
-      text: text,
-      leadingIcon: Icons.calendar_today,
-      onTap: _pickDate,
+    return MergeSemantics(
+      child: Semantics(
+        label: strings.date,
+        child: TextButton.icon(
+          onPressed: _pickDate,
+          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+          icon: const Icon(Icons.calendar_today, size: 18),
+          label: Text(text),
+        ),
+      ),
     );
   }
 
-  List<Widget> _lockedAmount(TransactionEditStrings strings) {
+  Widget _lockedAmount(TransactionEditStrings strings) {
     final hidden = context.watch<PrivacyProvider>().hidden;
     final transaction = _figures.transaction;
-    final exact = exactAmountOf(transaction);
-    final amount = exact == null
-        ? shownAmountOf(transaction)
-        : formatDecimalMoney(exact, transaction.currency);
-    return [
-      _LockedField(
-        label: strings.type,
-        icon: Icons.swap_vert,
-        text: transaction.isIncome ? strings.income : strings.expense,
-      ),
-      _LockedField(
-        label: strings.amount,
-        icon: Icons.payments_outlined,
-        text: MoneyMasker.mask(amount, hidden: hidden),
-      ),
-    ];
-  }
-
-  Widget _typeSwitch(TransactionEditStrings strings) {
-    return SureSegmentedControl<String>(
-      selected: _figures.nature,
-      onChanged: (nature) => _figures.nature = nature,
-      segments: [
-        SureSegment(
-          value: 'expense',
-          label: strings.expense,
-          icon: const Icon(Icons.arrow_downward),
+    final type = transaction.isIncome ? strings.income : strings.expense;
+    final shown = MoneyMasker.mask(_signedAmountOf(transaction), hidden: hidden);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        shown,
+        semanticsLabel: '$type, $shown',
+        style: SureMoney.tabular(Theme.of(context).textTheme.headlineLarge).copyWith(
+          color: DefaultTextStyle.of(context).style.color,
+          fontWeight: FontWeight.bold,
         ),
-        SureSegment(
-          value: 'income',
-          label: strings.income,
-          icon: const Icon(Icons.arrow_upward),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _amountField(TransactionEditStrings strings) {
     final hidesAmount = context.watch<PrivacyProvider>().hidden && !_amountFocus.hasFocus;
-    return TextFormField(
+    return SignedAmountField(
       controller: _figures.amountInput,
       focusNode: _amountFocus,
-      enabled: !widget.isSaving,
-      obscureText: hidesAmount,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
+      currency: _figures.transaction.currency,
+      isIncome: _figures.nature == 'income',
+      onIncomeChanged: (isIncome) => _figures.nature = isIncome ? 'income' : 'expense',
       validator: (_) => _validateAmount(strings),
-      decoration: InputDecoration(
-        labelText: strings.amount,
-        prefixIcon: const Icon(Icons.payments_outlined),
-        suffixText: _figures.transaction.currency,
-      ),
+      isEnabled: !widget.isSaving,
+      isObscured: hidesAmount,
     );
   }
 }
 
-class _LockedField extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final String text;
-
-  const _LockedField({required this.label, required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final subdued = SureColors.of(context).palette.textSubdued;
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon), enabled: false),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: subdued),
-      ),
-    );
-  }
+String _signedAmountOf(Transaction transaction) {
+  final exact = exactAmountOf(transaction);
+  final unsigned = exact == null
+      ? shownAmountOf(transaction).replaceFirst('-', '')
+      : formatDecimalMoney(exact, transaction.currency);
+  return transaction.isIncome ? unsigned : '-$unsigned';
 }

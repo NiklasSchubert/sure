@@ -25,6 +25,9 @@ class TransactionDuplicateSection extends StatefulWidget {
   /// Fires once the transaction no longer exists, while its page is on top.
   final VoidCallback onRemoved;
 
+  /// Fires once there is no suggested booking any more.
+  final VoidCallback? onSuggestionResolved;
+
   /// Whether the page holds edits, which a merge would lose.
   final bool Function() hasUnsavedEdits;
 
@@ -37,6 +40,7 @@ class TransactionDuplicateSection extends StatefulWidget {
     super.key,
     required this.transaction,
     required this.onRemoved,
+    this.onSuggestionResolved,
     required this.hasUnsavedEdits,
     this.isSaving = false,
     this.service,
@@ -119,12 +123,23 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
   @override
   void initState() {
     super.initState();
-    _suggestion = _meta.possibleDuplicate ? const _LoadingSuggestion() : const _NoSuggestion();
-    if (_meta.possibleDuplicate) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _exclusively(_loadSuggestion);
-      });
-    }
+    _suggestion = const _NoSuggestion();
+    if (_meta.possibleDuplicate) _loadFirstSuggestion();
+  }
+
+  @override
+  void didUpdateWidget(TransactionDuplicateSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page can learn of the possible duplicate while it is open
+    final isNewHint = _meta.possibleDuplicate && _suggestion is _NoSuggestion;
+    if (isNewHint && !_isBusy) _loadFirstSuggestion();
+  }
+
+  void _loadFirstSuggestion() {
+    _suggestion = const _LoadingSuggestion();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _exclusively(_loadSuggestion);
+    });
   }
 
   _Surroundings _surroundings() => _Surroundings(
@@ -194,10 +209,16 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     final booked = answer.suggestion;
     if (booked == null) {
       if (_meta.possibleDuplicate) TransactionMetaStore.instance.resolveDuplicate(_transactionId);
-      _update(() => _suggestion = const _NoSuggestion());
+      _dropSuggestion();
       return;
     }
     _update(() => _suggestion = _OpenSuggestion(booked, answer));
+  }
+
+  void _dropSuggestion() {
+    if (!mounted) return;
+    setState(() => _suggestion = const _NoSuggestion());
+    widget.onSuggestionResolved?.call();
   }
 
   Future<void> _publishRemoval(
@@ -303,7 +324,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
           if (!isDismissed) return;
         }
         TransactionMetaStore.instance.resolveDuplicate(_transactionId);
-        _update(() => _suggestion = const _NoSuggestion());
+        _dropSuggestion();
         around.say(around.strings.dismissed);
         await around.publisher.showCached(accessToken: accessToken);
       });
@@ -428,41 +449,38 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     final textTheme = Theme.of(context).textTheme;
     final palette = SureColors.of(context).palette;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: SureCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.merge, size: 18, color: palette.textSecondary),
-                const SizedBox(width: SureSpacing.md),
-                Expanded(
-                  child: Text(
-                    hasSuggestion ? strings.suggestionTitle : strings.mergerTitle,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: palette.textPrimary,
-                      fontWeight: SureTokens.weightSemibold,
-                    ),
+    return SureCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.merge, size: 18, color: palette.textSecondary),
+              const SizedBox(width: SureSpacing.md),
+              Expanded(
+                child: Text(
+                  hasSuggestion ? strings.suggestionTitle : strings.mergerTitle,
+                  style: textTheme.titleSmall?.copyWith(
+                    color: palette.textPrimary,
+                    fontWeight: SureTokens.weightSemibold,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: SureSpacing.sm),
-            Text(
-              hasSuggestion ? strings.suggestionDescription : strings.mergerDescription,
-              style: textTheme.bodySmall?.copyWith(color: palette.textSecondary),
-            ),
-            ..._suggestionDetails(suggestion, strings),
-            const SizedBox(height: SureSpacing.lg),
-            Wrap(
-              spacing: SureSpacing.md,
-              runSpacing: SureSpacing.md,
-              children: _actions(suggestion, strings),
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: SureSpacing.sm),
+          Text(
+            hasSuggestion ? strings.suggestionDescription : strings.mergerDescription,
+            style: textTheme.bodySmall?.copyWith(color: palette.textSecondary),
+          ),
+          ..._suggestionDetails(suggestion, strings),
+          const SizedBox(height: SureSpacing.lg),
+          Wrap(
+            spacing: SureSpacing.md,
+            runSpacing: SureSpacing.md,
+            children: _actions(suggestion, strings),
+          ),
+        ],
       ),
     );
   }

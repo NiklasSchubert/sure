@@ -28,6 +28,9 @@ class TransactionRecurringSection extends StatefulWidget {
     this.accessTokenLoader,
   });
 
+  /// Whether there is anything to show for a transaction with [meta].
+  static bool isOfferedFor(TransactionMeta meta) => !meta.isTransfer;
+
   @override
   State<TransactionRecurringSection> createState() =>
       _TransactionRecurringSectionState();
@@ -104,7 +107,7 @@ class _TransactionRecurringSectionState
   @override
   Widget build(BuildContext context) {
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
-    if (meta.isTransfer) return const SizedBox.shrink();
+    if (!TransactionRecurringSection.isOfferedFor(meta)) return const SizedBox.shrink();
 
     final strings = RecurringStrings.of(context);
     final theme = Theme.of(context);

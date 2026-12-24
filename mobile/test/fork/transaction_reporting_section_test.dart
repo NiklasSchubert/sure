@@ -35,6 +35,7 @@ import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
+import '../support/transaction_page.dart';
 import 'support/transfer_fixtures.dart' show transferDetailsJson;
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -156,7 +157,7 @@ void main() {
     await onPage(tester, () async {
       expect(isOn(tester, excluded), isFalse);
       expect(find.text(_strings.excludeDescription), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField).first, 'Typed');
+      await tester.enterText(nameField, 'Typed');
 
       await tester.tap(find.byKey(excluded));
       await tester.pumpAndSettle();
@@ -251,7 +252,8 @@ void main() {
 
     testWidgets('the page is neither saved nor deleted, and both work afterwards', (tester) async {
       await onPage(tester, () async {
-        await tester.enterText(find.byType(TextFormField).first, 'Baker');
+        await tester.enterText(nameField, 'Baker');
+        await tester.pump();
         final saveBefore = tester.widget<FloatingActionButton>(save).onPressed;
         final deleteBefore = tester.widget<IconButton>(delete).onPressed;
         await tester.tap(find.byKey(excluded));
@@ -286,6 +288,7 @@ void main() {
           tester.widget<SureButton>(find.widgetWithText(SureButton, label));
       const labels = ['Match transfer', 'Not a transfer', 'Find the booking'];
       await onPage(tester, () async {
+        await toggleMore(tester);
         for (final label in labels) {
           expect(button(label).onPressed, isNotNull, reason: label);
         }
@@ -354,7 +357,8 @@ void main() {
     final answer = Completer<http.Response>();
     respond = (_) => answer.future;
     await onPage(tester, () async {
-      await tester.enterText(find.byType(TextFormField).first, 'Baker');
+      await tester.enterText(nameField, 'Baker');
+      await tester.pump();
       await tester.tap(find.byType(FloatingActionButton));
       await tester.pump();
 

@@ -19,6 +19,8 @@ import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/services/transaction_splits_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/transaction_page.dart';
+
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
   Future<String?> getValidAccessToken() async => 'token';
@@ -110,13 +112,14 @@ void main() {
   }
 
   bool nameEditable(WidgetTester tester) =>
-      tester.widget<TextField>(find.byType(TextField).first).enabled ?? true;
+      tester.widget<TextFormField>(nameField).enabled;
 
   testWidgets('a row flagged unsplit is editable at once, with no lookup', (tester) async {
     await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
 
     expect(find.text(_checkingSplit), findsNothing);
     expect(nameEditable(tester), isTrue);
+    await toggleMore(tester);
     expect(find.text('Mark as recurring'), findsOneWidget);
 
     await tester.pump();
@@ -143,6 +146,8 @@ void main() {
 
     expect(find.text(_checkingSplit), findsOneWidget);
     expect(nameEditable(tester), isFalse);
+    await tester.tap(find.widgetWithText(ListTile, 'More'));
+    await tester.pump();
     expect(find.text('Mark as recurring'), findsOneWidget);
 
     lookupResponse.complete(
@@ -157,13 +162,15 @@ void main() {
 
   testWidgets('saving floats over the page without covering its end', (tester) async {
     await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    await toggleMore(tester);
+    await tester.enterText(nameField, 'Market');
     tester.view.physicalSize = const Size(1080, 1200);
     await tester.pumpAndSettle();
 
     final save = find.widgetWithText(FloatingActionButton, 'Save');
     expect(save, findsOneWidget);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -5000));
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -5000));
     await tester.pumpAndSettle();
 
     final lastContentBottom = tester.getRect(find.text('Mark as recurring')).bottom;
@@ -173,10 +180,12 @@ void main() {
   testWidgets('only a pending transaction offers to find its booking', (tester) async {
     addTearDown(() => TransactionMetaStore.instance.record({'id': 'tx_1'}));
     await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    await toggleMore(tester);
     expect(find.text('Find the booking'), findsNothing);
 
     TransactionMetaStore.instance.record({'id': 'tx_1', 'pending': true});
     await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
+    await tester.pump();
     expect(find.text('Find the booking'), findsOneWidget);
   });
 
@@ -184,16 +193,16 @@ void main() {
     addTearDown(() => TransactionMetaStore.instance.record({'id': 'tx_1'}));
     TransactionMetaStore.instance.record({'id': 'tx_1', 'pending': true});
     await pumpScreen(tester, transaction(splitParent: false, splitChild: false));
-    final notes = find.byType(TextField).at(1);
+    await toggleMore(tester);
     final warning = find.textContaining('You have unsaved changes');
 
-    await tester.enterText(notes, 'Dinner');
+    await tester.enterText(notesField, 'Dinner');
     await tester.tap(find.text('Find the booking'));
     await tester.pump();
     expect(warning, findsOneWidget);
     expect(find.text('Which transaction is the booking?'), findsNothing);
 
-    await tester.enterText(notes, '');
+    await tester.enterText(notesField, '');
     await tester.tap(find.text('Find the booking'));
     await tester.pump();
     expect(find.text('Which transaction is the booking?'), findsOneWidget);

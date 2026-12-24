@@ -38,6 +38,9 @@ class TransactionTransferSection extends StatefulWidget {
   /// rejected, its transfer removed or given another category.
   final VoidCallback onTransferChanged;
 
+  /// Fires once the hint that it may be a transfer is gone.
+  final VoidCallback? onHintDismissed;
+
   /// Whether the page holds edits, which closing it would lose.
   final bool Function()? hasUnsavedEdits;
 
@@ -51,12 +54,23 @@ class TransactionTransferSection extends StatefulWidget {
     super.key,
     required this.transaction,
     required this.onTransferChanged,
+    this.onHintDismissed,
     this.hasUnsavedEdits,
     this.isSaving = false,
     this.service,
     this.transferService,
     this.transferPublisher,
   });
+
+  /// Whether a transaction with [meta] can still become a transfer.
+  static bool canBecomeTransfer(TransactionMeta meta) =>
+      !meta.isConfirmedTransfer && !meta.isTransfer;
+
+  /// Whether the user should decide if a transaction with [meta] is a transfer.
+  static bool asksAbout(TransactionMeta meta) {
+    final isAutoMatched = meta.transferPending && meta.transferId != null;
+    return canBecomeTransfer(meta) && (isAutoMatched || meta.transferHint);
+  }
 
   @override
   State<TransactionTransferSection> createState() => _TransactionTransferSectionState();
@@ -83,9 +97,17 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
   _Action? _running;
 
   /// Kept after its removal, so that the details can still finish.
-  late final String? _confirmedTransferId = _findConfirmedTransferId();
+  late String? _confirmedTransferId = _findConfirmedTransferId();
 
   String get _transactionId => widget.transaction.id!;
+
+  @override
+  void didUpdateWidget(TransactionTransferSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page can learn of the transfer while it is open. An action that made
+    // it one closes the page itself.
+    if (_running == null) _confirmedTransferId ??= _findConfirmedTransferId();
+  }
 
   String? _findConfirmedTransferId() {
     final meta = TransactionMetaStore.instance.get(_transactionId);
@@ -186,7 +208,9 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       _Action.dismissHint,
       (accessToken) => _service.dismissHint(accessToken: accessToken, transactionId: _transactionId),
     );
-    if (succeeded) messenger.showSnackBar(SnackBar(content: Text(strings.hintDismissed)));
+    if (!succeeded) return;
+    messenger.showSnackBar(SnackBar(content: Text(strings.hintDismissed)));
+    if (mounted) widget.onHintDismissed?.call();
   }
 
   Future<void> _confirm(String transferId) => _finish(
@@ -224,7 +248,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       );
     }
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);
-    if (meta.isConfirmedTransfer || meta.isTransfer) return const SizedBox.shrink();
+    if (!TransactionTransferSection.canBecomeTransfer(meta)) return const SizedBox.shrink();
 
     final isBlocked = _running != null || widget.isSaving;
     final strings = TransferStrings.of(context);
