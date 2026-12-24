@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../fork/busy.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/sync_banner.dart';
 import '../fork/system_bar_inset.dart';
+import '../fork/tab_actions.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import 'chat_conversation_screen.dart';
@@ -233,7 +235,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
           ] else ...[
             Padding(
-              padding: const EdgeInsets.only(top: 12, right: 12),
+              padding: const EdgeInsets.only(right: 12),
               child: BusyAction(
                 action: _handleRefresh,
                 builder: (_, refresh) => InkWell(
@@ -249,9 +251,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ),
             ),
           ],
+          const TabActions(),
         ],
       ),
-      body: Consumer<ChatProvider>(
+      body: WithSyncBanner(child: Consumer<ChatProvider>(
         builder: (context, chatProvider, _) {
           if (chatProvider.isLoading && chatProvider.chats.isEmpty) {
             return const Center(
@@ -459,7 +462,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ],
           );
         },
-      ),
+      )),
       floatingActionButton: FloatingActionButton(
         onPressed: _openNewChat,
         tooltip: l.chatListNewChat,

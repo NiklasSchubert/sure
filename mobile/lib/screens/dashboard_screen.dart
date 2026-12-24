@@ -20,8 +20,11 @@ import '../theme/sure_typography.dart';
 import '../fork/new_transaction_sheet.dart';
 import '../fork/balance_state_hint.dart';
 import '../fork/bank_sync_scope.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/insights_dashboard_card.dart';
+import '../fork/sync_banner.dart';
 import '../fork/sync_banner_controller.dart';
+import '../fork/tab_actions.dart';
 import '../fork/transactions_tab_screen.dart';
 import '../l10n/app_localizations.dart';
 
@@ -162,23 +165,30 @@ class DashboardScreenState extends State<DashboardScreen> {
     final l = AppLocalizations.of(context);
     final palette = SureColors.of(context).palette;
 
-    return Scaffold(
-      body: Column(
-        children: [
-          const BalanceStateHint(),
-          Expanded(
-            child: Consumer2<AuthProvider, AccountsProvider>(
-              builder: (context, authProvider, accountsProvider, _) {
-                // Show loading state during initialization or when loading
-                if (accountsProvider.isInitializing || accountsProvider.isLoading) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
+    return Consumer2<AuthProvider, AccountsProvider>(
+      builder: (context, authProvider, accountsProvider, _) => CollapsingPage(
+        title: l.navHome,
+        actions: const [TabActions()],
+        belowHeader: const Column(children: [SyncBanner(), BalanceStateHint()]),
+        onRefresh: _handleRefresh,
+        slivers: _buildContent(l, palette, accountsProvider),
+      ),
+    );
+  }
+
+  List<Widget> _buildContent(
+    AppLocalizations l,
+    SureTokenPalette palette,
+    AccountsProvider accountsProvider,
+  ) {
+          // Show loading state during initialization or when loading
+          if (accountsProvider.isInitializing || accountsProvider.isLoading) {
+            return const [PageFill(child: CircularProgressIndicator())];
+          }
 
           // Show error state
           if (accountsProvider.errorMessage != null) {
-            return Center(
+            return [PageFill(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -211,12 +221,12 @@ class DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-            );
+            )];
           }
 
           // Show empty state
           if (accountsProvider.accounts.isEmpty) {
-            return Center(
+            return [PageFill(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -247,14 +257,11 @@ class DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
               ),
-            );
+            )];
           }
 
           // Show accounts list
-          return RefreshIndicator(
-            onRefresh: _handleRefresh,
-            child: CustomScrollView(
-              slivers: [
+          return [
                 // Net Worth Card with Asset/Liability filter
                 SliverToBoxAdapter(
                   child: NetWorthCard(
@@ -300,15 +307,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                 const SliverToBoxAdapter(
                   child: SizedBox(height: 24),
                 ),
-              ],
-            ),
-          );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+          ];
   }
 
   List<Widget> _buildFilteredAccountsSection(AccountsProvider accountsProvider) {

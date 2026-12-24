@@ -530,15 +530,17 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       initialIndex: months.indexOf(currentMonth),
       child: Scaffold(
         appBar: _buildAppBar(monthTabs, categories),
-        body: account == null
-            ? list
-            : Column(
-                children: [
-                  const SyncBanner(),
-                  AccountOverview(account: account),
-                  Expanded(child: list),
-                ],
-              ),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              const SyncBanner(),
+              if (account != null) AccountOverview(account: account),
+              Expanded(child: list),
+            ],
+          ),
+        ),
         floatingActionButton: account == null
             ? null
             : FloatingActionButton(
@@ -586,13 +588,15 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       monthTabs: monthTabs,
       showMonthTabs: !_isFiltering,
       filterBar: filterBar,
-      actions: [
+      menuEntries: [
         if (_offersQuickCategorize)
-          IconButton(
-            tooltip: QuickCategorizeStrings.of(context).title,
-            icon: const Icon(Icons.playlist_add_check),
-            onPressed: _openQuickCategorize,
+          (
+            icon: Icons.playlist_add_check,
+            label: QuickCategorizeStrings.of(context).title,
+            onSelected: _openQuickCategorize,
           ),
+      ],
+      actions: [
         IconButton(
           tooltip: TransactionStrings.of(context).filters,
           icon: Badge.count(

@@ -11,6 +11,7 @@ import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/fork/tab_actions.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
 import 'package:sure_mobile/fork/text_focus.dart';
 import 'package:sure_mobile/fork/transaction_filter.dart';
@@ -126,6 +127,7 @@ void main() {
   late _FakeStorage storage;
   late _CachedTransactionsProvider transactionsProvider;
   late FakeTagsProvider tagsProvider;
+  late int settingsOpened;
 
   // The store is shared and loads once, which must not happen inside a widget
   // test: no later one could await it.
@@ -145,6 +147,7 @@ void main() {
       ];
     transactionsProvider = _CachedTransactionsProvider();
     tagsProvider = FakeTagsProvider([]);
+    settingsOpened = 0;
   });
 
   Future<void> pumpTab(
@@ -183,7 +186,10 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           navigatorObservers: [TextFocusRelease()],
-          home: TransactionsTabScreen(storage: storage, initialFilter: filter),
+          home: TabActionsScope(
+            onOpenSettings: () => settingsOpened++,
+            child: TransactionsTabScreen(storage: storage, initialFilter: filter),
+          ),
         ),
       ),
     );
@@ -206,6 +212,23 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> closeMenu(WidgetTester tester) async {
+    await tester.tapAt(const Offset(5, 1000));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsNothing);
+  }
+
+  Future<void> chooseInMenu(WidgetTester tester, String entry) async {
+    await openMenu(tester);
+    await tester.tap(find.text(entry));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> deleteTrip(WidgetTester tester) async {
     storage.transactions = [_transaction('Hotel'), _transaction('Bakery')];
     transactionsProvider.announceChange();
@@ -217,6 +240,16 @@ void main() {
 
     expect(find.text('Hotel'), findsOneWidget);
     expect(find.text('Bakery'), findsNothing);
+  });
+
+  testWidgets('keeps clear of a cutout at the side', (tester) async {
+    await pumpTab(tester);
+    final before = tester.getRect(find.byType(CategoryAvatar).first).left;
+
+    // Physical pixels, of which two make one
+    tester.view.padding = const FakeViewPadding(left: 80);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(CategoryAvatar).first).left, before + 40);
   });
 
   group('when told that something may have changed', () {
@@ -295,6 +328,52 @@ void main() {
     });
   });
 
+  group('hiding amounts', () {
+    testWidgets('while searching keeps the query and the focus', (tester) async {
+      await pumpTab(tester);
+      await tester.tap(find.byTooltip('Search transactions'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'hot');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('10.00'), findsWidgets);
+
+      void expectSearching() {
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller?.text, 'hot');
+        expect(field.focusNode?.hasFocus, isTrue);
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(find.text('Hotel'), findsOneWidget);
+        expect(find.text('Bakery'), findsNothing);
+      }
+
+      await chooseInMenu(tester, 'Hide amounts');
+      expect(find.textContaining('10.00'), findsNothing);
+      expectSearching();
+
+      await openMenu(tester);
+      await closeMenu(tester);
+      expectSearching();
+    });
+
+    testWidgets('while selecting keeps the selection', (tester) async {
+      await pumpTab(tester);
+      await tester.longPress(find.text('Hotel'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('10.00'), findsWidgets);
+
+      await chooseInMenu(tester, 'Hide amounts');
+      expect(find.textContaining('10.00'), findsNothing);
+      expect(find.text('1 selected'), findsOneWidget);
+      await tester.tap(find.text('Bakery'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+
+      await chooseInMenu(tester, 'Settings');
+      expect(settingsOpened, 1);
+      expect(find.text('2 selected'), findsOneWidget);
+    });
+  });
+
   group('while a change is on its way', () {
     final food = Category(id: 'food', name: 'Food');
 
@@ -367,16 +446,20 @@ void main() {
   });
 
   group('categorizing', () {
-    const tooltip = 'Categorize transactions';
+    const label = 'Categorize transactions';
 
     testWidgets('is offered while a transaction has no category', (tester) async {
       await pumpTab(tester);
-      expect(find.byTooltip(tooltip), findsOneWidget);
+      await openMenu(tester);
+      expect(find.text(label), findsOneWidget);
+      await closeMenu(tester);
 
       storage.transactions = [_transaction('Hotel', categoryId: 'travel')];
       transactionsProvider.announceChange();
       await tester.pumpAndSettle();
-      expect(find.byTooltip(tooltip), findsNothing);
+      await openMenu(tester);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text(label), findsNothing);
     });
 
     testWidgets('leaves out transfers and excluded transactions', (tester) async {
@@ -386,12 +469,15 @@ void main() {
       storage.transactions = [_transaction('To savings'), _transaction('Ignored')];
       await pumpTab(tester);
 
-      expect(find.byTooltip(tooltip), findsNothing);
+      await openMenu(tester);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text(label), findsNothing);
     });
 
     testWidgets('opens its screen', (tester) async {
       await pumpTab(tester);
-      await tester.tap(find.byTooltip(tooltip));
+      await openMenu(tester);
+      await tester.tap(find.text(label));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 

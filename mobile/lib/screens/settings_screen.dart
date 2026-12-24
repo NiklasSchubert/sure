@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:upgrader/upgrader.dart';
 import '../fork/accent_settings.dart';
 import '../fork/busy.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/open_link.dart';
 import '../fork/session_scope.dart';
 import '../fork/strings/connection_strings.dart';
+import '../fork/strings/settings_strings.dart';
 import '../fork/strings/upstream_texts.dart';
+import '../fork/sync_banner.dart';
 import '../fork/unsent_changes.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
@@ -29,7 +32,10 @@ import '../widgets/custom_proxy_headers_editor.dart';
 import '../l10n/app_localizations.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  // fork: it lies in the stack of tabs, so the navigation takes it away again
+  final VoidCallback? onBack;
+
+  const SettingsScreen({super.key, this.onBack});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -575,8 +581,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final authProvider = Provider.of<AuthProvider>(context);
     final l = AppLocalizations.of(context);
 
-    return Scaffold(
-      body: ListView(
+    return CollapsingPage(
+      title: SettingsStrings.of(context).title,
+      onBack: widget.onBack,
+      belowHeader: const SyncBanner(),
+      slivers: [PageList(
         children: [
           // User info section
           Container(
@@ -904,7 +913,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ],
-      ),
+      )],
     );
   }
 }

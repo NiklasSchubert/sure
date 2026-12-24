@@ -3,7 +3,10 @@ import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_tokens.dart';
 import '../widgets/sure_list_group.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/more_entries.dart';
+import '../fork/sync_banner.dart';
+import '../fork/tab_actions.dart';
 import 'calendar_screen.dart';
 import 'cash_flow_screen.dart';
 
@@ -16,12 +19,12 @@ class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      // Setting an explicit ListView padding opts out of the scroll view's
-      // automatic safe-area inset, so restore it with SafeArea (keeps the group
-      // clear of the status bar / home indicator).
-      body: SafeArea(
-        child: ListView(
+    return CollapsingPage(
+      title: l.navMore,
+      actions: const [TabActions()],
+      belowHeader: const SyncBanner(),
+      slivers: [
+        PageList(
           padding: const EdgeInsets.all(16),
           children: [
             SureListGroup(
@@ -61,7 +64,7 @@ class MoreScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 

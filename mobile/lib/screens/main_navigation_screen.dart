@@ -3,14 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
-import '../providers/privacy_provider.dart';
-import '../widgets/sure_logo.dart';
 import '../fork/budget_widget_launch.dart';
 import '../fork/budgets_tab.dart';
 import '../fork/enable_ai_dialog.dart';
 import '../fork/sync_banner.dart';
+import '../fork/tab_actions.dart';
 import '../fork/strings/transaction_strings.dart';
 import '../fork/transactions_tab_screen.dart';
 import 'chat_list_screen.dart';
@@ -32,6 +30,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   static const _budgetsIndex = 2;
 
   int _currentIndex = 0;
+  // fork: the settings lie over the tabs, which wait behind them
+  bool _isSettingsOpen = false;
   final _dashboardKey = GlobalKey<DashboardScreenState>();
   StreamSubscription<Uri?>? _budgetWidgetLaunches;
 
@@ -49,7 +49,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   void _openBudgets() {
     if (!mounted || context.read<AuthProvider>().isIntroLayout) return;
-    setState(() => _currentIndex = _budgetsIndex);
+    setState(() {
+      _currentIndex = _budgetsIndex;
+      _isSettingsOpen = false;
+    });
   }
 
   List<Widget> _buildScreens(bool introLayout, VoidCallback? onStartChat) {
@@ -64,11 +67,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
 
     if (introLayout) {
-      screens.add(IntroScreen(onStartChat: onStartChat));
+      screens.add(_introTab(IntroScreen(onStartChat: onStartChat)));
       screens.add(const ChatListScreen());
     }
 
-    screens.add(const SettingsScreen());
+    screens.add(SettingsScreen(onBack: _closeSettings));
 
     return screens;
   }
@@ -90,6 +93,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (mounted) {
       setState(() {
         _currentIndex = index;
+        _isSettingsOpen = false;
       });
 
       if (!introLayout && index == 0) {
@@ -98,9 +102,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     }
   }
 
-  Future<void> _handleSelectSettings(AuthProvider authProvider, bool introLayout) async {
-    final settingsIndex = introLayout ? 2 : 4;
-    await _handleDestinationSelected(settingsIndex, authProvider, introLayout);
+  void _openSettings() => setState(() => _isSettingsOpen = true);
+
+  void _closeSettings() {
+    setState(() => _isSettingsOpen = false);
+    _dashboardKey.currentState?.reloadPreferences();
   }
 
   List<NavigationDestination> _buildDestinations(bool introLayout, AppLocalizations l) {
@@ -160,61 +166,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return destinations;
   }
 
-  PreferredSizeWidget _buildTopBar(AuthProvider authProvider, bool introLayout) {
-    return AppBar(
-      automaticallyImplyLeading: false,
-      toolbarHeight: 60,
-      elevation: 0,
-      titleSpacing: 0,
-      centerTitle: false,
-      actionsPadding: EdgeInsets.zero,
-      title: Container(
-        width: 60,
-        height: 60,
-        alignment: Alignment.topLeft,
-        child: const Padding(
-          padding: EdgeInsets.only(top: 12, left: 12),
-          child: SureLogo(),
-        ),
+  // fork: every other tab brings its own header
+  Widget _introTab(Widget screen) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(AppLocalizations.of(context).navIntro),
+        actions: const [TabActions()],
       ),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Center(
-            child: Tooltip(
-              message: translated(context, 'Toggle privacy'),
-              child: InkWell(
-                onTap: () => context.read<PrivacyProvider>().toggle(),
-                child: SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: Icon(
-                    context.watch<PrivacyProvider>().hidden
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    semanticLabel: translated(context, 'Toggle privacy'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: Center(
-            child: InkWell(
-              onTap: () {
-                _handleSelectSettings(authProvider, introLayout);
-              },
-              child: const SizedBox(
-                width: 36,
-                height: 36,
-                child: Icon(Icons.settings_outlined),
-              ),
-            ),
-          ),
-        ),
-      ],
+      body: WithSyncBanner(child: screen),
     );
   }
 
@@ -229,22 +188,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  int _resolveBottomSelectedIndex(List<NavigationDestination> destinations) {
-    if (destinations.isEmpty) {
-      return 0;
-    }
-
-    if (_currentIndex < 0) {
-      return 0;
-    }
-
-    if (_currentIndex >= destinations.length) {
-      return destinations.length - 1;
-    }
-
-    return _currentIndex;
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -257,26 +200,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           () => _handleDestinationSelected(chatIndex, authProvider, introLayout),
         );
         final destinations = _buildDestinations(introLayout, l);
-        final bottomNavIndex = _resolveBottomSelectedIndex(destinations);
 
-        if (_currentIndex >= screens.length) {
+        if (_currentIndex >= destinations.length) {
           _currentIndex = 0;
         }
+        final shownIndex = _isSettingsOpen ? screens.length - 1 : _currentIndex;
 
         return Scaffold(
-          appBar: _buildTopBar(authProvider, introLayout),
-          body: WithSyncBanner(
-            child: IndexedStack(
-              index: _currentIndex,
-              // fork: a hidden tab stays alive and must not open the keyboard
-              children: [
-                for (final (index, screen) in screens.indexed)
-                  ExcludeFocus(excluding: index != _currentIndex, child: screen),
-              ],
+          body: PopScope(
+            canPop: !_isSettingsOpen,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _closeSettings();
+            },
+            child: TabActionsScope(
+              onOpenSettings: _openSettings,
+              child: IndexedStack(
+                index: shownIndex,
+                // fork: a hidden tab stays alive and must not open the keyboard
+                children: [
+                  for (final (index, screen) in screens.indexed)
+                    ExcludeFocus(excluding: index != shownIndex, child: screen),
+                ],
+              ),
             ),
           ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: bottomNavIndex,
+            selectedIndex: _currentIndex,
             onDestinationSelected: (index) {
               _handleDestinationSelected(index, authProvider, introLayout);
             },

@@ -11,10 +11,11 @@ import '../fork/budget_move_sheet.dart';
 import '../fork/budget_period_name.dart';
 import '../fork/budget_rollover_service.dart';
 import '../fork/budget_widget_refresh.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/session.dart';
 import '../fork/strings/budget_strings.dart';
-import '../fork/sync_status.dart';
-import '../fork/system_bar_inset.dart';
+import '../fork/sync_banner.dart';
+import '../fork/tab_actions.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
 import '../providers/auth_provider.dart';
@@ -244,34 +245,33 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
     final l = AppLocalizations.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(title: l.budgetsTitle),
-        actions: [
-          if (provider.budget case final budget?)
-            IconButton(
-              tooltip: BudgetStrings.of(context).editBudget,
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => _editTotals(budget),
-            ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () => _load(forceRefresh: true),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
+    return CollapsingPage(
+      title: l.budgetsTitle,
+      actions: [
+        if (provider.budget case final budget?)
+          IconButton(
+            tooltip: BudgetStrings.of(context).editBudget,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _editTotals(budget),
+          ),
+        const TabActions(),
+      ],
+      belowHeader: const SyncBanner(),
+      onRefresh: () => _load(forceRefresh: true),
+      slivers: [
+        PageList(
           padding: const EdgeInsets.fromLTRB(
             SureSpacing.xl,
             SureSpacing.md,
             SureSpacing.xl,
             SureSpacing.huge,
-          ).aboveSystemBar(context),
+          ),
           children: [
             _buildMonthHeader(context, provider),
             ..._buildBody(context, provider, hideAmounts),
           ],
         ),
-      ),
+      ],
     );
   }
 

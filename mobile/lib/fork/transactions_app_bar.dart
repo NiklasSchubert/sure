@@ -5,6 +5,7 @@ import 'busy.dart';
 import 'strings/bulk_edit_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'sync_status.dart';
+import 'tab_actions.dart';
 
 class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Null for the tab that lists every account's transactions.
@@ -20,6 +21,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   final bool showMonthTabs;
   final PreferredSizeWidget? filterBar;
   final List<Widget> actions;
+  final List<HeaderMenuEntry> menuEntries;
   final String? syncStatus;
 
   const TransactionsAppBar({
@@ -34,6 +36,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
     required this.showMonthTabs,
     this.filterBar,
     this.actions = const [],
+    this.menuEntries = const [],
     this.syncStatus,
   });
 
@@ -57,6 +60,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
   Widget build(BuildContext context) {
     final strings = TransactionStrings.of(context);
     return AppBar(
+      backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
       title: isSearching
           ? _SearchField(
               controller: searchController,
@@ -71,6 +75,7 @@ class TransactionsAppBar extends StatelessWidget implements PreferredSizeWidget 
           icon: Icon(isSearching ? Icons.close : Icons.search),
           onPressed: onToggleSearch,
         ),
+        TabActionsMenu(entries: menuEntries),
       ],
       bottom: _bottom,
     );
@@ -173,12 +178,17 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
         );
 
     return AppBar(
+      backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
       leading: IconButton(
         tooltip: l.commonCancel,
         icon: const Icon(Icons.close),
         onPressed: isIdle ? onCancel : null,
       ),
-      title: Text(strings.selectedCount(selectedCount)),
+      titleSpacing: 0,
+      title: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(strings.selectedCount(selectedCount)),
+      ),
       actions: [
         button(
           SelectionAction.setCategory,
@@ -188,6 +198,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         button(SelectionAction.setTags, strings.setTags, Icons.sell_outlined, onSetTags),
         button(SelectionAction.delete, l.commonDelete, Icons.delete, onDelete),
+        const TabActionsMenu(),
       ],
       bottom: bottom,
     );

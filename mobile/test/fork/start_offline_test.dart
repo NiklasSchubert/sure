@@ -184,7 +184,7 @@ void main() {
               locale: const Locale('en'),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: const BankSyncScope(child: WithSyncBanner(child: DashboardScreen())),
+              home: const BankSyncScope(child: DashboardScreen()),
             ),
           ),
         );
@@ -209,7 +209,7 @@ void main() {
     testWidgets('shows no banner at a normal start', (tester) async {
       cacheAccount();
       await start(tester, () async {
-        expect(tester.getSize(find.byType(SyncBanner)).height, 0);
+        expect(tester.getSize(find.byType(SyncBanner, skipOffstage: false)).height, 0);
         expect(find.text('Outdated'), findsNothing);
       });
     });

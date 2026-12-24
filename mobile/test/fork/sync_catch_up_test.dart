@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_scope.dart';
 import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/session.dart';
-import 'package:sure_mobile/fork/sync_banner.dart';
 import 'package:sure_mobile/fork/transactions_tab_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
@@ -118,7 +117,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const BankSyncScope(child: WithSyncBanner(child: TransactionsTabScreen())),
+            home: const BankSyncScope(child: TransactionsTabScreen()),
           ),
         ),
       );
