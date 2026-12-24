@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/busy.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
+import '../support/contrast.dart';
+import '../support/sure_palette.dart';
 import 'support/app_fonts.dart';
 import 'support/phone_harness.dart';
 
@@ -92,15 +95,17 @@ void main() {
     }
   }
 
-  testWidgets('a disabled button is dimmed', (tester) async {
+  testWidgets('a disabled button has Material\'s disabled colors', (tester) async {
     await pump(
       tester,
       SureTheme.light,
       const FilledButton(onPressed: null, child: Text('Save')),
     );
 
-    final fill = lookOf(tester, find.byType(FilledButton)).fill;
-    expect(fill, SureTokens.light.buttonPrimary.withValues(alpha: 0.5));
+    final look = lookOf(tester, find.byType(FilledButton));
+    final onSurface = SureTheme.light.colorScheme.onSurface;
+    expect(look.fill, onSurface.withValues(alpha: 0.12));
+    expect(look.text, onSurface.withValues(alpha: 0.38));
   });
 
   testWidgets('buttons side by side share a height and the width', (tester) async {
@@ -141,14 +146,43 @@ void main() {
     expect(delete.width, lessThan(120));
   });
 
-  testWidgets('a spinner takes the color of the text in its button', (tester) async {
-    await pump(
-      tester,
-      SureTheme.light,
-      const FilledButton(onPressed: null, child: CircularProgressIndicator()),
-    );
+  for (final (brightness, theme) in [('light', SureTheme.light), ('dark', SureTheme.dark)]) {
+    for (final button in const <ButtonStyleButton>[
+      FilledButton(onPressed: null, child: BusyLabel('Save', isBusy: true)),
+      OutlinedButton(onPressed: null, child: BusyLabel('Save', isBusy: true)),
+      TextButton(onPressed: null, child: BusyLabel('Save', isBusy: true)),
+    ]) {
+      testWidgets('a ${button.runtimeType} stays readable while it saves ($brightness)',
+          (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: button),
+          ),
+        );
 
-    final spinner = tester.element(find.byType(CircularProgressIndicator));
-    expect(ProgressIndicatorTheme.of(spinner).color, SureTokens.light.textInverse);
+        final look = lookOf(tester, find.byType(button.runtimeType));
+        final fill = Color.alphaBlend(look.fill!, theme.colorScheme.surface);
+        final spinner =
+            tester.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator));
+        expect(contrast(look.text!, fill), greaterThanOrEqualTo(4.5));
+        expect(contrast(spinner.color!, fill), greaterThanOrEqualTo(4.5));
+      });
+    }
+  }
+
+  testWidgets('a spinner alone takes the color of the text in its button', (tester) async {
+    Color? spinnerColor() => ProgressIndicatorTheme.of(
+          tester.element(find.byType(CircularProgressIndicator)),
+        ).color;
+    const spinner = CircularProgressIndicator();
+
+    await pump(tester, SureTheme.light, FilledButton(onPressed: () {}, child: spinner));
+    expect(spinnerColor(), lightPalette.textInverse);
+
+    await pump(tester, SureTheme.light, const FilledButton(onPressed: null, child: spinner));
+    expect(spinnerColor(), lightPalette.textPrimary);
   });
 }

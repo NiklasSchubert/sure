@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/app_look.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_text_field.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(
@@ -36,8 +38,8 @@ void main() {
   // Brightness-aware by contract — the field builds its chrome from the palette,
   // so assert it resolves the right tokens in both themes.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets('builds the field chrome from tokens (${brightness.name})', (
       tester,
@@ -50,14 +52,14 @@ void main() {
 
       final deco = decorationOf(tester);
       expect(deco.filled, isTrue);
-      expect(deco.fillColor, tokens.container);
-      expect(sideColorOf(deco.enabledBorder), tokens.borderSecondary);
-      expect(sideColorOf(deco.focusedBorder), tokens.borderPrimary);
+      expect(deco.fillColor, tokens.surfaceInset);
+      expect(sideColorOf(deco.enabledBorder), Colors.transparent);
+      expect(sideColorOf(deco.focusedBorder), tokens.link);
       expect(sideColorOf(deco.errorBorder), tokens.destructive);
-      expect(sideColorOf(deco.disabledBorder), tokens.borderSubdued);
+      expect(sideColorOf(deco.disabledBorder), Colors.transparent);
       expect(
         (deco.enabledBorder as OutlineInputBorder).borderRadius,
-        BorderRadius.circular(SureTokens.radiusLg),
+        AppRadii.controlBorder,
       );
       expect(deco.hintStyle?.color, tokens.textSubdued);
       expect(deco.errorStyle?.color, tokens.destructive);
@@ -83,11 +85,11 @@ void main() {
   testWidgets('label uses secondary when enabled, subdued when disabled',
       (tester) async {
     await pump(tester, const SureTextField(label: 'Email'));
-    expect(labelColorOf(tester), SureTokens.light.textSecondary);
+    expect(labelColorOf(tester), lightPalette.textSecondary);
 
     await pump(tester, const SureTextField(label: 'Email', enabled: false));
     await tester.pumpAndSettle();
-    expect(labelColorOf(tester), SureTokens.light.textSubdued);
+    expect(labelColorOf(tester), lightPalette.textSubdued);
   });
 
   testWidgets('minLines alone does not trip the maxLines assert',
@@ -124,7 +126,7 @@ void main() {
     await tester.pump();
     expect(find.text('Required'), findsOneWidget);
     final error = tester.widget<Text>(find.text('Required'));
-    expect(error.style?.color, SureTokens.light.destructive);
+    expect(error.style?.color, lightPalette.destructive);
   });
 }
 

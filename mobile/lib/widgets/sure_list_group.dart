@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../fork/app_look.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
-import '../theme/sure_tokens.dart';
 import 'sure_icon.dart';
 
-/// Sure design-system grouped list — a tokenized container that stacks
-/// [SureListRow]s behind a single rounded surface with a hairline border, the
-/// subtle DS shadow, and inset dividers between rows. Mirrors the web grouped
-/// inset list (`bg-container` + `rounded-lg` + `shadow-border-xs`, rows clipped
-/// and separated by `border-divider`).
+/// Sure design-system grouped list — stacks [SureListRow]s on a single rounded,
+/// tinted surface with inset dividers between rows.
 ///
-/// Colors resolve from the active [SureColors] palette, so the chrome stays in
-/// lockstep with `sure.tokens.json` and reads correctly in light and dark.
+/// Colors resolve from the active [SureColors] palette, so they follow the accent
+/// and the brightness.
 ///
 /// ```dart
 /// SureListGroup(
@@ -46,13 +43,10 @@ class SureListGroup extends StatelessWidget {
     if (children.isEmpty) return const SizedBox.shrink();
 
     final palette = SureColors.of(context).palette;
-    final radius = BorderRadius.circular(SureTokens.radiusLg);
 
     final rows = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
-        // Inset hairline between rows, lighter than the group's edge so the
-        // separators read as internal (classic grouped-list look).
         rows.add(Divider(
           height: 1,
           thickness: 1,
@@ -68,9 +62,7 @@ class SureListGroup extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.container,
-        borderRadius: radius,
-        border: Border.all(color: palette.borderSecondary),
-        boxShadow: palette.shadowXs,
+        borderRadius: AppRadii.cardBorder,
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: rows),
     );

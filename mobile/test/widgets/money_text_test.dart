@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/money_text.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   group('SureMoney.trendForAmount', () {
@@ -38,19 +39,19 @@ void main() {
         (tester) async {
       final context = await pumpContext(tester, SureTheme.light);
       expect(SureMoney.color(context, MoneyTrend.inflow),
-          SureTokens.light.success);
+          lightPalette.success);
       expect(SureMoney.color(context, MoneyTrend.outflow),
-          SureTokens.light.destructive);
+          lightPalette.destructive);
       expect(SureMoney.color(context, MoneyTrend.neutral),
-          SureTokens.light.textSubdued);
+          lightPalette.textSubdued);
     });
 
     testWidgets('dark theme resolves the dark palette', (tester) async {
       final context = await pumpContext(tester, SureTheme.dark);
       expect(
-          SureMoney.color(context, MoneyTrend.inflow), SureTokens.dark.success);
+          SureMoney.color(context, MoneyTrend.inflow), darkPalette.success);
       expect(SureMoney.color(context, MoneyTrend.outflow),
-          SureTokens.dark.destructive);
+          darkPalette.destructive);
     });
   });
 
@@ -66,7 +67,7 @@ void main() {
       );
 
       final text = tester.widget<Text>(find.text('+\$10.00'));
-      expect(text.style?.color, SureTokens.light.success);
+      expect(text.style?.color, lightPalette.success);
       expect(text.style?.fontFeatures,
           contains(const FontFeature.tabularFigures()));
     });

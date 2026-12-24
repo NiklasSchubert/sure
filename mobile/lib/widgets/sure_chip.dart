@@ -4,12 +4,11 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 
 /// Sure design-system filter chip — a tokenized selectable pill mirroring the web
-/// DS pill: a rounded-full chip that reads as bordered/neutral when unselected
-/// and filled (neutral `buttonPrimary` + inverse label) when selected.
+/// DS pill: a rounded-full chip with a tinted fill when unselected and the accent
+/// fill (`buttonPrimary` + inverse label) when selected.
 ///
-/// Colors resolve from the active [SureColors] palette, so it's brightness-aware
-/// and stays in lockstep with `sure.tokens.json` (and avoids the Material
-/// `primaryContainer` tint the raw `FilterChip` falls back to).
+/// Colors resolve from the active [SureColors] palette, so they follow the accent
+/// and the brightness.
 ///
 /// ```dart
 /// SureChip(
@@ -46,14 +45,7 @@ class SureChip extends StatelessWidget {
     final theme = Theme.of(context);
     final interactive = enabled && onSelected != null;
 
-    // Selected: filled neutral pill with an inverse label. Unselected: a
-    // transparent pill with a hairline border. The border lives on the shape so
-    // Material paints it and clips the ink to the stadium.
-    final shape = StadiumBorder(
-      side: selected
-          ? BorderSide.none
-          : BorderSide(color: palette.borderSecondary),
-    );
+    const shape = StadiumBorder();
 
     final content = ConstrainedBox(
       // Enforce a comfortable minimum tap target regardless of context
@@ -88,7 +80,7 @@ class SureChip extends StatelessWidget {
       child: Opacity(
         opacity: enabled ? 1.0 : 0.5,
         child: Material(
-          color: selected ? palette.buttonPrimary : const Color(0x00000000),
+          color: selected ? palette.buttonPrimary : palette.surfaceInset,
           shape: shape,
           clipBehavior: Clip.antiAlias,
           child: InkWell(

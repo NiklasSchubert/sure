@@ -1,12 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/sure_colors.dart';
-
 /// Sure design-system text field — a tokenized [TextFormField] wrapper mirroring
-/// the web DS form field: a filled `bg-container` input with a hairline border,
-/// rounded corners, a `textSubdued` placeholder, a stronger border on focus, and
-/// the destructive token for errors.
+/// the web DS form field: a tinted fill with rounded corners, a `textSubdued`
+/// placeholder, an accent border on focus, and the destructive token for errors.
 ///
 /// The chrome comes from the `inputDecorationTheme` of `SureTheme`, so the field
 /// matches the selects and date fields it shares a form with.
@@ -113,7 +110,6 @@ class SureTextField extends StatelessWidget {
       onFieldSubmitted: onFieldSubmitted,
       onTap: onTap,
       autovalidateMode: autovalidateMode,
-      cursorColor: SureColors.of(context).palette.textPrimary,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,

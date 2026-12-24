@@ -6,8 +6,9 @@ import 'package:sure_mobile/models/account.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/account_card.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   setUp(() {
@@ -47,13 +48,13 @@ void main() {
       (tester) async {
     await pump(tester, account('liability'));
     final balance = tester.widget<Text>(find.text('USD 100.00'));
-    expect(balance.style?.color, SureTokens.light.destructive);
+    expect(balance.style?.color, lightPalette.destructive);
   });
 
   testWidgets('asset balance keeps default (non-destructive) color',
       (tester) async {
     await pump(tester, account('asset'));
     final balance = tester.widget<Text>(find.text('USD 100.00'));
-    expect(balance.style?.color, isNot(SureTokens.light.destructive));
+    expect(balance.style?.color, isNot(lightPalette.destructive));
   });
 }

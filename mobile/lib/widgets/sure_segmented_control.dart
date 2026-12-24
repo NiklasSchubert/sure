@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../fork/app_look.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
+
+const _trackPadding = 3.0;
+const _segmentBorder =
+    BorderRadius.all(Radius.circular(AppRadii.control - _trackPadding));
 
 /// One segment of a [SureSegmentedControl].
 class SureSegment<T> {
@@ -18,13 +23,11 @@ class SureSegment<T> {
 
 /// Sure design-system segmented control — a tokenized single-select toggle
 /// mirroring the web DS `segmented-control`: an inset track holding equal-width
-/// segments, where the selected segment is a raised surface (container fill +
-/// the subtle DS shadow) and unselected segments are flat `textSecondary` labels.
+/// segments, where the selected segment is filled with the accent and unselected
+/// segments are flat `textSecondary` labels.
 ///
-/// Colors resolve from the active [SureColors] palette, so it's brightness-aware
-/// and stays in lockstep with `sure.tokens.json` (and avoids the Material
-/// `SegmentedButton` `secondaryContainer` look). Expects a bounded width — the
-/// segments share it equally.
+/// Colors resolve from the active [SureColors] palette, so they follow the accent
+/// and the brightness. Expects a bounded width — the segments share it equally.
 ///
 /// ```dart
 /// SureSegmentedControl<String>(
@@ -59,19 +62,12 @@ class SureSegmentedControl<T> extends StatelessWidget {
     );
     final palette = SureColors.of(context).palette;
     final theme = Theme.of(context);
-    // The palette has no single "raised surface" token that reads correctly in
-    // both modes, so pick the brightness-appropriate one: white-ish in light, a
-    // lighter-than-track inset in dark — both sit *above* the track.
-    final isLight = theme.brightness == Brightness.light;
-    final selectedBg =
-        isLight ? palette.container : palette.containerInsetHover;
 
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(_trackPadding),
       decoration: BoxDecoration(
         color: palette.surfaceInset,
-        borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-        border: Border.all(color: palette.borderSecondary),
+        borderRadius: AppRadii.controlBorder,
       ),
       child: Row(
         children: [
@@ -80,7 +76,6 @@ class SureSegmentedControl<T> extends StatelessWidget {
               child: _Segment<T>(
                 segment: segment,
                 selected: segment.value == selected,
-                selectedBg: selectedBg,
                 palette: palette,
                 textStyle: theme.textTheme.labelLarge,
                 onTap: () => onChanged(segment.value),
@@ -96,7 +91,6 @@ class _Segment<T> extends StatefulWidget {
   const _Segment({
     required this.segment,
     required this.selected,
-    required this.selectedBg,
     required this.palette,
     required this.textStyle,
     required this.onTap,
@@ -104,7 +98,6 @@ class _Segment<T> extends StatefulWidget {
 
   final SureSegment<T> segment;
   final bool selected;
-  final Color selectedBg;
   final SureTokenPalette palette;
   final TextStyle? textStyle;
   final VoidCallback onTap;
@@ -120,7 +113,7 @@ class _SegmentState<T> extends State<_Segment<T>> {
   Widget build(BuildContext context) {
     final palette = widget.palette;
     final selected = widget.selected;
-    final fg = selected ? palette.textPrimary : palette.textSecondary;
+    final fg = selected ? palette.textInverse : palette.textSecondary;
 
     return Semantics(
       button: true,
@@ -150,19 +143,11 @@ class _SegmentState<T> extends State<_Segment<T>> {
               horizontal: SureSpacing.md,
             ),
             decoration: BoxDecoration(
-              color: selected ? widget.selectedBg : const Color(0x00000000),
-              borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-              boxShadow: [
-                if (selected) ...palette.shadowXs,
-                // Non-displacing focus ring so it doesn't shift the layout.
-                if (_focused)
-                  BoxShadow(
-                    color: palette.focusRing,
-                    blurRadius: 0,
-                    spreadRadius: 2,
-                  ),
-              ],
+              color: selected ? palette.buttonPrimary : const Color(0x00000000),
+              borderRadius: _segmentBorder,
             ),
+            foregroundDecoration:
+                _focused ? focusRing(palette.focusRing, _segmentBorder) : null,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,

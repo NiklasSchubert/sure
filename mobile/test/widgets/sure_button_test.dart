@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) {
@@ -24,9 +25,9 @@ void main() {
       tester,
       SureButton(label: 'Save', onPressed: () {}),
     );
-    expect(decoration(tester).color, SureTokens.light.buttonPrimary);
+    expect(decoration(tester).color, lightPalette.buttonPrimary);
     final label = tester.widget<Text>(find.text('Save'));
-    expect(label.style?.color, SureTokens.light.textInverse);
+    expect(label.style?.color, lightPalette.textInverse);
     expect(label.style?.fontWeight, FontWeight.w500);
   });
 
@@ -39,7 +40,7 @@ void main() {
         onPressed: () {},
       ),
     );
-    expect(decoration(tester).color, SureTokens.light.buttonDestructive);
+    expect(decoration(tester).color, lightPalette.buttonDestructive);
   });
 
   testWidgets('secondary uses the inset-surface token', (tester) async {
@@ -51,7 +52,7 @@ void main() {
         onPressed: () {},
       ),
     );
-    expect(decoration(tester).color, SureTokens.light.surfaceInset);
+    expect(decoration(tester).color, lightPalette.surfaceInset);
   });
 
   testWidgets('outline is transparent with a border and primary text',
@@ -66,10 +67,10 @@ void main() {
     );
     final deco = decoration(tester);
     expect(deco.color, const Color(0x00000000));
-    expect((deco.border as Border).top.color, SureTokens.light.borderSecondary);
+    expect((deco.border as Border).top.color, lightPalette.borderPrimary);
     expect(
       tester.widget<Text>(find.text('Outline')).style?.color,
-      SureTokens.light.textPrimary,
+      lightPalette.textPrimary,
     );
   });
 
@@ -128,7 +129,7 @@ void main() {
     await tester.pumpWidget(build(false)); // re-enabled
     await tester.pump();
     // Background must be the base token, not the pressed (hover) token.
-    expect(decoration(tester).color, SureTokens.light.buttonPrimary);
+    expect(decoration(tester).color, lightPalette.buttonPrimary);
     await gesture.up();
   });
 
@@ -146,7 +147,8 @@ void main() {
     );
     // Tapping a disabled button must not throw, and it stays dimmed.
     await tester.tap(find.byType(SureButton));
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.38);
+    expect(decoration(tester).color, lightPalette.textPrimary.withValues(alpha: 0.12));
   });
 
   testWidgets('loading shows a spinner and blocks taps', (tester) async {
@@ -158,6 +160,29 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await tester.tap(find.byType(SureButton));
     expect(taps, 0);
+  });
+
+  testWidgets('loading keeps the button at full strength', (tester) async {
+    await pump(tester, const SureButton(label: 'Saving', onPressed: null, loading: true));
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+    expect(decoration(tester).color, lightPalette.buttonPrimary);
+  });
+
+  testWidgets('the focus ring leaves a ghost button see-through', (tester) async {
+    await pump(
+      tester,
+      SureButton(label: 'Go', variant: SureButtonVariant.ghost, onPressed: () {}),
+    );
+    BoxDecoration? ring() => tester
+        .widget<AnimatedContainer>(find.byType(AnimatedContainer))
+        .foregroundDecoration as BoxDecoration?;
+    expect(ring(), isNull);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect((ring()?.border as Border).top.color, lightPalette.focusRing);
+    expect(ring()?.color, isNull);
+    expect(decoration(tester).boxShadow, isNull);
   });
 
   testWidgets('activates via the keyboard (focus + Enter)', (tester) async {
@@ -209,7 +234,7 @@ void main() {
         }),
       ),
     );
-    expect(primaryIconColor, SureTokens.light.textInverse);
+    expect(primaryIconColor, lightPalette.textInverse);
 
     Color? outlineIconColor;
     await pump(
@@ -224,7 +249,7 @@ void main() {
         }),
       ),
     );
-    expect(outlineIconColor, SureTokens.light.textPrimary);
+    expect(outlineIconColor, lightPalette.textPrimary);
   });
 
   testWidgets('size maps to the canonical min-height', (tester) async {

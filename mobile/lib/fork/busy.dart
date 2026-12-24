@@ -35,12 +35,15 @@ class BusyLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!isBusy) return Text(text);
+    // A busy button is disabled and fades its text, but not its spinners
+    final color =
+        ProgressIndicatorTheme.of(context).color ?? DefaultTextStyle.of(context).style.color;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        BusySpinner(size: 16, color: DefaultTextStyle.of(context).style.color),
+        BusySpinner(size: 16, color: color),
         const SizedBox(width: SureSpacing.md),
-        Flexible(child: Text(text)),
+        Flexible(child: Text(text, style: TextStyle(color: color))),
       ],
     );
   }

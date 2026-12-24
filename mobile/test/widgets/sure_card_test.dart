@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/app_look.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_card.dart';
+
+import '../support/contrast.dart';
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child,
@@ -27,8 +30,8 @@ void main() {
   // Brightness-aware by contract — assert the chrome resolves the right palette
   // in both themes so a token regression in either mode is caught.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets('paints the Sure card chrome from tokens (${brightness.name})',
         (tester) async {
@@ -37,17 +40,30 @@ void main() {
 
       final deco = decorationOf(tester);
       expect(deco.color, tokens.container);
-      expect((deco.border as Border).top.color, tokens.borderSecondary);
-      expect(deco.borderRadius, BorderRadius.circular(SureTokens.radiusLg));
-      expect(deco.boxShadow, tokens.shadowXs);
+      expect(deco.border, isNull);
+      expect(deco.borderRadius, AppRadii.cardBorder);
+      expect(deco.boxShadow, isNull);
       expect(find.text('Body'), findsOneWidget);
     });
   }
 
-  testWidgets('elevated: false drops the shadow', (tester) async {
-    await pump(tester, const SureCard(elevated: false, child: Text('Body')));
-    expect(decorationOf(tester).boxShadow, isNull);
-  });
+  for (final (brightness, tokens) in [
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
+  ]) {
+    testWidgets('elevated: false is visible on the page and on a card (${brightness.name})',
+        (tester) async {
+      await pump(tester, const SureCard(elevated: false, child: Text('Body')),
+          brightness: brightness);
+
+      final deco = decorationOf(tester);
+      final border = (deco.border as Border).top.color;
+      expect(contrast(deco.color!, tokens.surface), greaterThanOrEqualTo(visibleSurface));
+      expect(contrast(deco.color!, tokens.surfaceInset), greaterThanOrEqualTo(visibleSurface));
+      expect(contrast(border, tokens.surface), greaterThanOrEqualTo(visibleSurface));
+      expect(contrast(border, tokens.container), greaterThanOrEqualTo(visibleSurface));
+    });
+  }
 
   testWidgets('onTap fires and is clipped to the card (InkWell present)',
       (tester) async {
@@ -57,7 +73,7 @@ void main() {
       SureCard(onTap: () => taps++, child: const Text('Tap me')),
     );
     final inkWell = tester.widget<InkWell>(find.byType(InkWell));
-    expect(inkWell.borderRadius, BorderRadius.circular(SureTokens.radiusLg));
+    expect(inkWell.borderRadius, AppRadii.cardBorder);
     await tester.tap(find.text('Tap me'));
     expect(taps, 1);
   });

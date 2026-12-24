@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_segmented_control.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(
@@ -30,14 +31,12 @@ void main() {
         ],
       );
 
-  // The selected segment's raised fill is the only chrome that differs by
-  // brightness, so assert it resolves correctly in both.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets(
-        'selected segment is a raised surface above the track '
+        'selected segment has the accent on the tinted track '
         '(${brightness.name})', (tester) async {
       await pump(tester, control('expense', (_) {}), brightness: brightness);
 
@@ -53,10 +52,6 @@ void main() {
           .decoration as BoxDecoration;
       expect(track.color, tokens.surfaceInset);
 
-      // Selected segment fill = brightness-appropriate raised token + shadow.
-      final selectedBg = brightness == Brightness.light
-          ? tokens.container
-          : tokens.containerInsetHover;
       final selectedSeg = tester
           .widget<AnimatedContainer>(
             find
@@ -67,10 +62,10 @@ void main() {
                 .first,
           )
           .decoration as BoxDecoration;
-      expect(selectedSeg.color, selectedBg);
-      expect(selectedSeg.boxShadow, tokens.shadowXs);
+      expect(selectedSeg.color, tokens.buttonPrimary);
+      expect(selectedSeg.boxShadow, isNull);
 
-      // Unselected segment is flat (transparent, no shadow).
+      // Unselected segment is flat (transparent).
       final unselectedSeg = tester
           .widget<AnimatedContainer>(
             find
@@ -82,7 +77,7 @@ void main() {
           )
           .decoration as BoxDecoration;
       expect(unselectedSeg.color, const Color(0x00000000));
-      expect(unselectedSeg.boxShadow, isEmpty);
+      expect(unselectedSeg.boxShadow, isNull);
     });
   }
 
@@ -92,11 +87,11 @@ void main() {
     await pump(tester, control('expense', (_) {}));
     expect(
       tester.widget<Text>(find.text('Expense')).style?.color,
-      SureTokens.light.textPrimary,
+      lightPalette.textInverse,
     );
     expect(
       tester.widget<Text>(find.text('Income')).style?.color,
-      SureTokens.light.textSecondary,
+      lightPalette.textSecondary,
     );
   });
 

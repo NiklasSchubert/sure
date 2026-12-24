@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/app_look.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_icon.dart';
 import 'package:sure_mobile/widgets/sure_list_group.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child,
@@ -32,8 +34,8 @@ void main() {
   // Brightness-aware by contract — assert the chrome resolves the right palette
   // in both themes so a token regression in either mode is caught.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets('paints the group chrome from tokens (${brightness.name})',
         (tester) async {
@@ -45,15 +47,15 @@ void main() {
 
       final deco = groupDecorationOf(tester);
       expect(deco.color, tokens.container);
-      expect((deco.border as Border).top.color, tokens.borderSecondary);
-      expect(deco.borderRadius, BorderRadius.circular(SureTokens.radiusLg));
-      expect(deco.boxShadow, tokens.shadowXs);
+      expect(deco.border, isNull);
+      expect(deco.borderRadius, AppRadii.cardBorder);
+      expect(deco.boxShadow, isNull);
     });
   }
 
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets(
         'inserts subdued interior dividers but not at the edges (${brightness.name})',
@@ -88,8 +90,8 @@ void main() {
   });
 
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets(
         'row renders title and subtitle with tokenized colors (${brightness.name})',

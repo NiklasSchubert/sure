@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
+import '../fork/app_look.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
@@ -16,15 +17,15 @@ enum SureButtonSize { sm, md, lg }
 
 /// Sure design-system button — a custom, non-Material control mirroring the web
 /// `DS::Button`: tokenized variant colors, `font-medium` label, sizes, and a
-/// flat custom press feedback (no Material ripple). `onPressed: null` (or
-/// [loading]) renders a disabled button.
+/// flat custom press feedback (no Material ripple). `onPressed: null` renders a
+/// disabled button.
 ///
-/// Colors resolve from the active [SureColors] palette, so the button is
-/// brightness-aware and stays in lockstep with `sure.tokens.json`.
+/// Colors resolve from the active [SureColors] palette, so the button
+/// follows the accent and the brightness.
 class SureButton extends StatefulWidget {
   final String label;
 
-  /// Tap handler. When null the button is disabled (50% opacity, no taps).
+  /// Tap handler. When null the button is disabled (greyed out, no taps).
   final VoidCallback? onPressed;
 
   final SureButtonVariant variant;
@@ -74,7 +75,9 @@ class _SureButtonState extends State<SureButton> {
   @override
   Widget build(BuildContext context) {
     final palette = SureColors.of(context).palette;
-    final style = _SureButtonStyle.resolve(widget.variant, palette);
+    final isDisabled = widget.onPressed == null && !widget.loading;
+    final variantStyle = _SureButtonStyle.resolve(widget.variant, palette);
+    final style = isDisabled ? variantStyle.disabled(palette.textPrimary) : variantStyle;
     final metrics = _SureButtonMetrics.resolve(widget.size);
 
     final background = _pressed && _enabled ? style.pressedBackground : style.background;
@@ -146,23 +149,18 @@ class _SureButtonState extends State<SureButton> {
       padding: EdgeInsets.symmetric(horizontal: metrics.horizontalPadding),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(metrics.radius),
+        borderRadius: AppRadii.controlBorder,
         border: style.border == null
             ? null
             : Border.all(color: style.border!),
-        // Keyboard/switch-control focus ring (drawn as a non-displacing ring so
-        // it doesn't shift layout). borderPrimary is brightness-aware.
-        boxShadow: _focused
-            ? [
-                BoxShadow(
-                  color: palette.borderPrimary,
-                  blurRadius: 0,
-                  spreadRadius: 2,
-                ),
-              ]
-            : null,
       ),
-      child: Center(widthFactor: widget.fullWidth ? null : 1.0, child: content),
+      foregroundDecoration:
+          _focused ? focusRing(palette.focusRing, AppRadii.controlBorder) : null,
+      child: Center(
+        widthFactor: widget.fullWidth ? null : 1.0,
+        // Not in the text color, as a leading logo brings its own
+        child: Opacity(opacity: isDisabled ? AppDisabled.content : 1, child: content),
+      ),
     );
 
     return Semantics(
@@ -182,28 +180,25 @@ class _SureButtonState extends State<SureButton> {
             },
           ),
         },
-        child: Opacity(
-          opacity: _enabled ? 1.0 : 0.5,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            // Keep all tap callbacks present (a stable gesture arena) and gate
-            // on `_enabled` inside them. Swapping them to null when the button
-            // is disabled mid-press would dispose the recognizer during the
-            // rebuild and fire onTapCancel -> setState() during build.
-            onTapDown: (_) {
-              if (_enabled) setState(() => _pressed = true);
-            },
-            onTapUp: (_) {
-              if (_pressed) setState(() => _pressed = false);
-            },
-            onTapCancel: () {
-              if (_pressed) setState(() => _pressed = false);
-            },
-            onTap: () {
-              if (_enabled) widget.onPressed?.call();
-            },
-            child: button,
-          ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          // Keep all tap callbacks present (a stable gesture arena) and gate
+          // on `_enabled` inside them. Swapping them to null when the button
+          // is disabled mid-press would dispose the recognizer during the
+          // rebuild and fire onTapCancel -> setState() during build.
+          onTapDown: (_) {
+            if (_enabled) setState(() => _pressed = true);
+          },
+          onTapUp: (_) {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          onTapCancel: () {
+            if (_pressed) setState(() => _pressed = false);
+          },
+          onTap: () {
+            if (_enabled) widget.onPressed?.call();
+          },
+          child: button,
         ),
       ),
     );
@@ -222,6 +217,18 @@ class _SureButtonStyle {
   final Color pressedBackground;
   final Color foreground;
   final Color? border;
+
+  /// The caller fades the content.
+  _SureButtonStyle disabled(Color textColor) {
+    final faded = textColor.withValues(alpha: AppDisabled.fill);
+    final fill = background.a > 0 ? faded : background;
+    return _SureButtonStyle(
+      background: fill,
+      pressedBackground: fill,
+      foreground: textColor,
+      border: border == null ? null : faded,
+    );
+  }
 
   static _SureButtonStyle resolve(
     SureButtonVariant variant,
@@ -251,7 +258,7 @@ class _SureButtonStyle {
           background: const Color(0x00000000),
           pressedBackground: p.surfaceHover,
           foreground: p.textPrimary,
-          border: p.borderSecondary,
+          border: p.borderPrimary,
         );
       case SureButtonVariant.ghost:
         return _SureButtonStyle(
@@ -268,13 +275,11 @@ class _SureButtonMetrics {
     required this.height,
     required this.horizontalPadding,
     required this.fontSize,
-    required this.radius,
   });
 
   final double height;
   final double horizontalPadding;
   final double fontSize;
-  final double radius;
 
   static _SureButtonMetrics resolve(SureButtonSize size) {
     switch (size) {
@@ -283,21 +288,18 @@ class _SureButtonMetrics {
           height: 28,
           horizontalPadding: SureSpacing.lg,
           fontSize: SureTypography.sm,
-          radius: SureTokens.radiusMd,
         );
       case SureButtonSize.md:
         return const _SureButtonMetrics(
           height: 36,
           horizontalPadding: SureSpacing.xl,
           fontSize: SureTypography.sm,
-          radius: SureTokens.radiusLg,
         );
       case SureButtonSize.lg:
         return const _SureButtonMetrics(
           height: 48,
           horizontalPadding: SureSpacing.xxl,
           fontSize: SureTypography.base,
-          radius: SureTokens.radiusLg,
         );
     }
   }

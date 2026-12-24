@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/sure_chip.dart';
+
+import '../support/sure_palette.dart';
 
 void main() {
   Future<void> pump(
@@ -30,11 +31,11 @@ void main() {
   // Brightness-aware by contract — assert both selection states resolve the
   // right tokens in light and dark.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets(
-      'selected chip fills with the neutral token (${brightness.name})',
+      'selected chip fills with the accent (${brightness.name})',
       (tester) async {
         await pump(
           tester,
@@ -45,7 +46,6 @@ void main() {
         final label = tester.widget<Text>(find.text('USD'));
         expect(label.style?.color, tokens.textInverse);
         expect(label.style?.fontWeight, FontWeight.w600);
-        // Filled chip drops the border.
         expect(
           (materialOf(tester).shape as StadiumBorder).side,
           BorderSide.none,
@@ -54,17 +54,17 @@ void main() {
     );
 
     testWidgets(
-      'unselected chip is a bordered transparent pill (${brightness.name})',
+      'unselected chip is a tinted pill without a border (${brightness.name})',
       (tester) async {
         await pump(
           tester,
           const SureChip(label: 'USD'),
           brightness: brightness,
         );
-        expect(materialOf(tester).color, const Color(0x00000000));
+        expect(materialOf(tester).color, tokens.surfaceInset);
         expect(
-          (materialOf(tester).shape as StadiumBorder).side.color,
-          tokens.borderSecondary,
+          (materialOf(tester).shape as StadiumBorder).side,
+          BorderSide.none,
         );
         final label = tester.widget<Text>(find.text('USD'));
         expect(label.style?.color, tokens.textSecondary);

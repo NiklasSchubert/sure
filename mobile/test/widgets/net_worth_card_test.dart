@@ -6,6 +6,8 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/net_worth_card.dart';
 
+import '../support/sure_palette.dart';
+
 void main() {
   Future<void> pump(WidgetTester tester, {Brightness brightness = Brightness.light}) {
     return tester.pumpWidget(
@@ -33,8 +35,8 @@ void main() {
   // The hero card must resolve the canonical Sure card chrome (mirrors
   // SureCard) in both themes, so a token regression in either mode is caught.
   for (final (brightness, tokens) in [
-    (Brightness.light, SureTokens.light),
-    (Brightness.dark, SureTokens.dark),
+    (Brightness.light, lightPalette),
+    (Brightness.dark, darkPalette),
   ]) {
     testWidgets('net worth card paints Sure card chrome from tokens (${brightness.name})',
         (tester) async {
