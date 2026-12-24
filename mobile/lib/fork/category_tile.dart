@@ -29,6 +29,20 @@ class CategoryTile extends StatelessWidget {
     this.avatarSize = categoryTileAvatarSize,
   });
 
+  /// Of a tile that does not show its parent, for lists that need it up front.
+  static double heightFor(BuildContext context, {double avatarSize = categoryTileAvatarSize}) {
+    final style = Theme.of(context).textTheme.labelMedium;
+    final label = TextPainter(
+      text: TextSpan(text: ' ', style: style),
+      strutStyle: _fixedLineHeight(style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final labelHeight = label.height;
+    label.dispose();
+    return avatarSize + _LabelledTile.labelGap + labelHeight + _LabelledTile.padding.vertical;
+  }
+
   @override
   Widget build(BuildContext context) {
     final uncategorized = CategoryStrings.of(context).uncategorized;
@@ -90,7 +104,14 @@ class NewCategoryTile extends StatelessWidget {
 /// That of a [CategoryAvatar], which is 18 at a size of 68.
 BorderRadius _avatarRadius(double avatarSize) => BorderRadius.circular(avatarSize * 18 / 68);
 
+/// Keeps emojis in a name from making its line higher than the others.
+StrutStyle? _fixedLineHeight(TextStyle? style) =>
+    style == null ? null : StrutStyle.fromTextStyle(style, forceStrutHeight: true);
+
 class _LabelledTile extends StatelessWidget {
+  static const padding = EdgeInsets.symmetric(vertical: 4, horizontal: 2);
+  static const labelGap = 4.0;
+
   final Widget picture;
   final String label;
   final String? caption;
@@ -127,12 +148,12 @@ class _LabelledTile extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            padding: padding,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 picture,
-                const SizedBox(height: 4),
+                const SizedBox(height: labelGap),
                 _OneLine(
                   label,
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -169,6 +190,7 @@ class _OneLine extends StatelessWidget {
       softWrap: false,
       overflow: TextOverflow.fade,
       textAlign: TextAlign.center,
+      strutStyle: _fixedLineHeight(style),
       style: style,
     );
   }

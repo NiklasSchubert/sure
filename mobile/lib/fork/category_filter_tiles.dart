@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
-import 'category_avatar.dart';
+import 'category_hierarchy.dart';
+import 'category_tile.dart';
 import 'strings/category_strings.dart';
 import 'transaction_filter.dart';
 
@@ -30,15 +31,6 @@ class CategoryFilterTiles extends StatefulWidget {
 class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
   String? _openParentId;
 
-  List<models.Category> _childrenOf(String parentId) {
-    final children = widget.categories.where((c) => c.parent?.id == parentId).toList()
-      ..sort(_byName);
-    return children;
-  }
-
-  static int _byName(models.Category a, models.Category b) =>
-      a.name.toLowerCase().compareTo(b.name.toLowerCase());
-
   void _toggle(String id) {
     final selected = widget.selectedIds;
     final next = selected.contains(id) ? selected.difference({id}) : {...selected, id};
@@ -47,34 +39,33 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
 
   void _tapParent(models.Category parent) {
     _toggle(parent.id);
-    final hasChildren = _childrenOf(parent.id).isNotEmpty;
+    final hasChildren = subcategoriesOf(widget.categories, parent).isNotEmpty;
     setState(() => _openParentId = hasChildren ? parent.id : null);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = CategoryStrings.of(context);
-    final parents = widget.categories.where((c) => c.parent == null).toList()..sort(_byName);
-    final openParentId = _openParentId;
-    final openChildren = openParentId == null ? const <models.Category>[] : _childrenOf(openParentId);
+    final categories = widget.categories;
+    final openParent = categories.where((c) => c.id == _openParentId).firstOrNull;
+    final openChildren =
+        openParent == null ? const <models.Category>[] : subcategoriesOf(categories, openParent);
     final anySelectedParentHasChildren =
-        widget.selectedIds.any((id) => _childrenOf(id).isNotEmpty);
+        categories.any((c) => widget.selectedIds.contains(c.parent?.id));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _TileRow(
           children: [
-            _CategoryTile(
+            _FilterTile(
               category: null,
-              label: strings.uncategorized,
               selected: widget.selectedIds.contains(TransactionFilter.uncategorizedId),
               onTap: () => _toggle(TransactionFilter.uncategorizedId),
             ),
-            for (final parent in parents)
-              _CategoryTile(
+            for (final parent in topLevelCategories(categories))
+              _FilterTile(
                 category: parent,
-                label: parent.name,
                 selected: widget.selectedIds.contains(parent.id),
                 onTap: () => _tapParent(parent),
               ),
@@ -84,9 +75,8 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
           _TileRow(
             children: [
               for (final child in openChildren)
-                _CategoryTile(
+                _FilterTile(
                   category: child,
-                  label: child.name,
                   selected: widget.selectedIds.contains(child.id),
                   onTap: () => _toggle(child.id),
                 ),
@@ -104,9 +94,8 @@ class _CategoryFilterTilesState extends State<CategoryFilterTiles> {
   }
 }
 
+/// Builds only the tiles in view, as each loads an icon.
 class _TileRow extends StatelessWidget {
-  static const _height = 96.0;
-
   final List<Widget> children;
 
   const _TileRow({required this.children});
@@ -114,65 +103,34 @@ class _TileRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: _height,
-      child: ListView(scrollDirection: Axis.horizontal, children: children),
+      height: CategoryTile.heightFor(context, avatarSize: _FilterTile.avatarSize),
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemExtent: _FilterTile.width,
+        itemCount: children.length,
+        itemBuilder: (_, index) => children[index],
+      ),
     );
   }
 }
 
-class _CategoryTile extends StatelessWidget {
-  static const _width = 76.0;
-  static const _avatarSize = 44.0;
+class _FilterTile extends StatelessWidget {
+  static const width = 76.0;
+  static const avatarSize = 56.0;
 
   final models.Category? category;
-  final String label;
   final bool selected;
   final VoidCallback onTap;
 
-  const _CategoryTile({
-    required this.category,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _FilterTile({required this.category, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ringColor = selected ? theme.colorScheme.primary : Colors.transparent;
-
-    return InkWell(
+    return CategoryTile(
+      category: category,
+      selected: selected,
+      avatarSize: avatarSize,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: _width,
-        child: Column(
-          children: [
-            const SizedBox(height: 4),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ringColor, width: 2),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(2),
-                child: CategoryAvatar(category: category, size: _avatarSize),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.fade,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: selected ? FontWeight.w600 : null,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
