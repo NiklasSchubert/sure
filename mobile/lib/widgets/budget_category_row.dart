@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../fork/category_avatar.dart';
 import '../fork/decimal_text.dart';
 import '../l10n/app_localizations.dart';
 import '../models/budget.dart';
@@ -45,7 +46,8 @@ class BudgetCategoryRow extends StatelessWidget {
     final palette = SureColors.of(context).palette;
     final textTheme = Theme.of(context).textTheme;
     final bc = budgetCategory;
-    final color = parseCategoryColor(bc.category.color) ?? palette.textSubdued;
+    final categoryColor = parseCategoryColor(bc.category.color);
+    final color = categoryColor ?? palette.textSubdued;
     final over = bc.hasDerivedAmounts && bc.isOverBudget;
     final near = bc.hasDerivedAmounts && bc.isNearLimit;
 
@@ -85,9 +87,9 @@ class BudgetCategoryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _CategoryAvatar(
-              name: bc.name,
-              color: color,
+            CategoryIconTile(
+              iconName: bc.category.lucideIcon,
+              color: categoryColor,
               size: indented ? 28 : 36,
             ),
             const SizedBox(width: SureSpacing.lg),
@@ -187,44 +189,6 @@ class BudgetCategoryRow extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryAvatar extends StatelessWidget {
-  const _CategoryAvatar({
-    required this.name,
-    required this.color,
-    required this.size,
-  });
-
-  final String name;
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    // First user-perceived character, so a name starting with an emoji (a
-    // surrogate pair or a ZWJ sequence) isn't cut in half.
-    final trimmed = name.trim();
-    final initial =
-        trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        shape: BoxShape.circle,
-      ),
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: color,
-          fontWeight: SureTokens.weightSemibold,
-          fontSize: size * 0.42,
         ),
       ),
     );
