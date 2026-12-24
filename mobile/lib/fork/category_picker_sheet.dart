@@ -1,9 +1,15 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/category.dart' as models;
-import 'category_avatar.dart';
+import '../services/connectivity_service.dart';
+import 'category_creation.dart';
 import 'category_hierarchy.dart';
+import 'category_tile.dart';
 import 'strings/category_strings.dart';
+import 'system_bar_inset.dart';
 
 /// A [category] of null means the user picked "Uncategorized".
 class CategoryChoice {
@@ -14,24 +20,34 @@ class CategoryChoice {
   String? get categoryId => category?.id;
 }
 
-/// Completes with null when the sheet is dismissed without a choice.
+/// Completes with null when the sheet is dismissed without a choice. Turn
+/// [offersNew] off where not every new category would be a valid choice.
 Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
   String? selectedCategoryId,
   bool offersUncategorized = true,
+  bool offersNew = true,
 }) {
+  return _showTileSheet(
+    context,
+    _CategoryPickerSheet(
+      categories: categories,
+      selectedCategoryId: selectedCategoryId,
+      offersUncategorized: offersUncategorized,
+      offersNew: offersNew,
+    ),
+  );
+}
+
+Future<CategoryChoice?> _showTileSheet(BuildContext context, Widget sheet) {
   return showModalBottomSheet<CategoryChoice>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (context) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: _CategoryPickerSheet(
-        categories: categories,
-        selectedCategoryId: selectedCategoryId,
-        offersUncategorized: offersUncategorized,
-      ),
+      child: sheet,
     ),
   );
 }
@@ -40,11 +56,13 @@ class _CategoryPickerSheet extends StatefulWidget {
   final List<models.Category> categories;
   final String? selectedCategoryId;
   final bool offersUncategorized;
+  final bool offersNew;
 
   const _CategoryPickerSheet({
     required this.categories,
     required this.selectedCategoryId,
     required this.offersUncategorized,
+    required this.offersNew,
   });
 
   @override
@@ -52,65 +70,262 @@ class _CategoryPickerSheet extends StatefulWidget {
 }
 
 class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
+  late List<models.Category> _categories = widget.categories;
   String _query = '';
+
+  void _pick(CategoryChoice choice) {
+    final isOpen = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isOpen) Navigator.of(context).pop(choice);
+  }
+
+  Future<void> _pickBelow(models.Category parent) async {
+    final choice = await _showTileSheet(
+      context,
+      _SubcategorySheet(
+        parent: parent,
+        subcategories: subcategoriesOf(_categories, parent),
+        selectedCategoryId: widget.selectedCategoryId,
+      ),
+    );
+    if (choice != null && mounted) _pick(choice);
+  }
+
+  void _createCategory() {
+    final isOffline = context.read<ConnectivityService?>()?.isOffline ?? false;
+    if (isOffline) {
+      _showNotice(CategoryStrings.of(context).creationNeedsConnection);
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    openNewCategoryForm(
+      context,
+      parents: _categories,
+      onAdded: _add,
+      onFailedAfterLeaving: (reason) {
+        final isOpen = mounted && (ModalRoute.of(context)?.isActive ?? false);
+        if (isOpen) {
+          _showNotice(reason);
+        } else {
+          messenger.showSnackBar(SnackBar(content: Text(reason)));
+        }
+      },
+    );
+  }
+
+  void _add(List<models.Category> added) {
+    if (!mounted) return;
+    final addedIds = {for (final category in added) category.id};
+    setState(() {
+      _categories = [..._categories.where((c) => !addedIds.contains(c.id)), ...added];
+    });
+  }
+
+  // A snack bar would stay hidden behind the sheet
+  void _showNotice(String text) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _searchResults(String needle) {
+    final matches = orderedByHierarchy(_categories)
+        .where((category) => category.displayName.toLowerCase().contains(needle));
+    return [
+      for (final category in matches)
+        CategoryTile(
+          category: category,
+          showsParent: true,
+          selected: category.id == widget.selectedCategoryId,
+          onTap: () => _pick(CategoryChoice(category)),
+        ),
+    ];
+  }
+
+  List<Widget> _topLevelTiles() {
+    final selectedId = widget.selectedCategoryId;
+    return [
+      if (widget.offersUncategorized)
+        CategoryTile(
+          category: null,
+          selected: selectedId == null,
+          onTap: () => _pick(const CategoryChoice(null)),
+        ),
+      for (final category in topLevelCategories(_categories)) _topLevelTile(category, selectedId),
+    ];
+  }
+
+  Widget _topLevelTile(models.Category category, String? selectedId) {
+    final subcategories = subcategoriesOf(_categories, category);
+    final hasSelectedBelow = subcategories.any((c) => c.id == selectedId);
+    return CategoryTile(
+      category: category,
+      selected: category.id == selectedId || hasSelectedBelow,
+      onTap: () =>
+          subcategories.isEmpty ? _pick(CategoryChoice(category)) : _pickBelow(category),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = CategoryStrings.of(context);
     final needle = _query.trim().toLowerCase();
-    final visible = orderedByHierarchy(widget.categories)
-        .where((c) => c.displayName.toLowerCase().contains(needle))
-        .toList();
-    final maxHeight = MediaQuery.of(context).size.height * 0.75;
+    final isSearching = needle.isNotEmpty;
+    final tiles = isSearching ? _searchResults(needle) : _topLevelTiles();
+
+    return _TileSheet(
+      title: strings.chooseCategory,
+      header: [
+        TextField(
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: strings.searchCategories,
+          ),
+          onChanged: (query) => setState(() => _query = query),
+        ),
+        if (isSearching && tiles.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(strings.nothingFound, textAlign: TextAlign.center),
+          ),
+      ],
+      tiles: [...tiles, if (widget.offersNew) NewCategoryTile(onTap: _createCategory)],
+    );
+  }
+}
+
+class _SubcategorySheet extends StatelessWidget {
+  final models.Category parent;
+  final List<models.Category> subcategories;
+  final String? selectedCategoryId;
+
+  const _SubcategorySheet({
+    required this.parent,
+    required this.subcategories,
+    required this.selectedCategoryId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _TileSheet(
+      title: parent.name,
+      tiles: [
+        for (final category in [parent, ...subcategories])
+          CategoryTile(
+            category: category,
+            selected: category.id == selectedCategoryId,
+            onTap: () => Navigator.of(context).pop(CategoryChoice(category)),
+          ),
+      ],
+    );
+  }
+}
+
+/// A large title, [header] and a grid. All of it scrolls, so that it also fits
+/// above the keyboard with large text.
+class _TileSheet extends StatelessWidget {
+  static const _maxHeightShare = 0.75;
+  static const _horizontalPadding = 12.0;
+  static const _minTileWidth = 96.0;
+  static const _phoneColumns = 4;
+  static const _phoneColumnsWithLargeText = 3;
+  static const _largeTextScale = 1.3;
+
+  final String title;
+  final List<Widget> header;
+  final List<Widget> tiles;
+
+  const _TileSheet({required this.title, this.header = const [], required this.tiles});
+
+  static int _columnsFor(double width, TextScaler textScaler) {
+    final textScale = textScaler.scale(_minTileWidth) / _minTileWidth;
+    final minColumns = textScale > _largeTextScale ? _phoneColumnsWithLargeText : _phoneColumns;
+    return max(minColumns, width ~/ (_minTileWidth * textScale));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * _maxHeightShare;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: strings.searchCategories,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final gridWidth = constraints.maxWidth - 2 * _horizontalPadding;
+          final columns = _columnsFor(gridWidth, MediaQuery.textScalerOf(context));
+          return CustomScrollView(
+            shrinkWrap: true,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: SliverList.list(children: [_SheetTitle(title), ...header]),
               ),
-              onChanged: (value) => setState(() => _query = value),
-            ),
-          ),
-          if (needle.isEmpty && widget.offersUncategorized)
-            ListTile(
-              leading: const CategoryAvatar(category: null, size: 36),
-              title: Text(strings.uncategorized),
-              trailing: widget.selectedCategoryId == null
-                  ? const Icon(Icons.check)
-                  : null,
-              onTap: () =>
-                  Navigator.of(context).pop(const CategoryChoice(null)),
-            ),
-          Flexible(
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: visible.length,
-              itemBuilder: (context, index) {
-                final category = visible[index];
-                final isChild = hasParentIn(widget.categories, category);
-                return ListTile(
-                  contentPadding: EdgeInsets.only(
-                    left: isChild ? 40 : 16,
-                    right: 16,
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(_horizontalPadding, 0, _horizontalPadding, 16)
+                    .aboveSystemBar(context),
+                sliver: SliverList.builder(
+                  itemCount: (tiles.length / columns).ceil(),
+                  itemBuilder: (context, row) => _TileRow(
+                    tiles: tiles.skip(row * columns).take(columns).toList(),
+                    columns: columns,
                   ),
-                  leading: CategoryAvatar(category: category, size: 36),
-                  title: Text(category.name),
-                  trailing: category.id == widget.selectedCategoryId
-                      ? const Icon(Icons.check)
-                      : null,
-                  onTap: () =>
-                      Navigator.of(context).pop(CategoryChoice(category)),
-                );
-              },
-            ),
-          ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SheetTitle extends StatelessWidget {
+  static const _longTitleLength = 16;
+
+  final String title;
+
+  const _SheetTitle(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final isLong = title.length > _longTitleLength;
+    final style = isLong ? textTheme.headlineSmall : textTheme.headlineMedium;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        header: true,
+        child: Text(title, style: style?.copyWith(fontWeight: FontWeight.w700)),
+      ),
+    );
+  }
+}
+
+/// Unlike a grid it takes its height from the tiles, which grow with the text.
+class _TileRow extends StatelessWidget {
+  final List<Widget> tiles;
+  final int columns;
+
+  const _TileRow({required this.tiles, required this.columns});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final tile in tiles) Expanded(child: tile),
+          if (tiles.length < columns) Spacer(flex: columns - tiles.length),
         ],
       ),
     );

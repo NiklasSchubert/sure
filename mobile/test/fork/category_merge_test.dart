@@ -1,5 +1,7 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/category_merge.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/models/category.dart';
 
 void main() {
@@ -23,5 +25,26 @@ void main() {
 
   test('there may be no target left', () {
     expect(targetIds([food, travel]), isEmpty);
+  });
+
+  testWidgets('only possible targets are offered, and no new category', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => chooseMergeTarget(context, sources: [food], categories: all),
+              child: const Text('merge'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('merge'));
+    await tester.pumpAndSettle();
+
+    final offered = tester.widgetList<CategoryTile>(find.byType(CategoryTile));
+    expect(offered.map((tile) => tile.category?.id), ['travel']);
+    expect(find.byType(NewCategoryTile), findsNothing);
   });
 }

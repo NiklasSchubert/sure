@@ -18,4 +18,13 @@ void main() {
   test('keeps subcategories whose parent is not in the list', () {
     expect(orderedIds([travel, groceries]), ['groceries', 'travel']);
   });
+
+  test('counts them as top-level, and only the others as subcategories', () {
+    final orphan = Category(id: 'hotel', name: 'Hotel', parent: travel);
+    final categories = [orphan, groceries, food, bakery];
+
+    expect(topLevelCategories(categories).map((c) => c.id), ['food', 'hotel']);
+    expect(subcategoriesOf(categories, food).map((c) => c.id), ['bakery', 'groceries']);
+    expect(subcategoriesOf(categories, orphan), isEmpty);
+  });
 }

@@ -38,6 +38,8 @@ Future<models.Category?> chooseMergeTarget(
     context,
     categories: targets,
     offersUncategorized: false,
+    // It could be a subcategory, which is no target for a category with its own
+    offersNew: false,
   );
   final target = picked?.category;
   if (target == null || !context.mounted) return null;

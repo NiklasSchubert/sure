@@ -114,7 +114,8 @@ void main() {
     usePhone(tester, keyboardHeight: keyboardHeight);
     await tester.pumpAndSettle();
 
-    await scrollToEnd(tester, find.byType(Scrollable).last);
+    final sheet = find.byType(BottomSheet);
+    await scrollToEnd(tester, find.descendant(of: sheet, matching: find.byType(Scrollable)).first);
     expect(
       tester.getBottomLeft(find.text('Zoo')).dy,
       lessThan(phoneSize.height - keyboardHeight),
