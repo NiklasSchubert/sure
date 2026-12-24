@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/sure_icon.dart';
+import 'category_avatar.dart';
+import 'category_colors.dart';
 import 'strings/category_management_strings.dart';
 import 'system_bar_inset.dart';
 
@@ -41,7 +42,7 @@ Future<String?> showCategoryIconPicker(BuildContext context, {String? selected})
 }
 
 class _CategoryIconSheet extends StatelessWidget {
-  static const _tileExtent = 56.0;
+  static const _tileExtent = 72.0;
 
   final String? selected;
 
@@ -49,7 +50,6 @@ class _CategoryIconSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final height = MediaQuery.of(context).size.height * 0.6;
 
     return SizedBox(
@@ -70,19 +70,80 @@ class _CategoryIconSheet extends StatelessWidget {
               itemCount: categoryIcons.length,
               itemBuilder: (context, index) {
                 final name = categoryIcons[index];
-                return IconButton(
-                  tooltip: name,
-                  isSelected: name == selected,
-                  style: IconButton.styleFrom(
-                    backgroundColor: name == selected ? colorScheme.primaryContainer : null,
+                return Center(
+                  child: _IconChoice(
+                    name: name,
+                    isSelected: name == selected,
+                    onTap: () => Navigator.of(context).pop(name),
                   ),
-                  icon: SureIcon(name),
-                  onPressed: () => Navigator.of(context).pop(name),
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IconChoice extends StatelessWidget {
+  static const _tileSize = 50.0;
+  static const _ringWidth = 3.0;
+  static const _ringGap = 2.0;
+  static const _size = _tileSize + 2 * (_ringWidth + _ringGap);
+  static const _inkOpacity = 0.3;
+
+  final String name;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _IconChoice({
+    required this.name,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final borderRadius = CategoryIconTile.borderRadiusFor(_size);
+    final ring = Border.all(color: accent, width: _ringWidth);
+    final ink = categoryTone(accent, theme.brightness).withValues(alpha: _inkOpacity);
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: Tooltip(
+          message: name,
+          child: Container(
+            width: _size,
+            height: _size,
+            foregroundDecoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: isSelected ? ring : null,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // The neutral tile has the same grey as parts of some icons
+                CategoryIconTile(iconName: name, color: accent, size: _tileSize),
+                // Above the tile, which would hide the ink
+                Positioned.fill(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      borderRadius: borderRadius,
+                      overlayColor: WidgetStatePropertyAll(ink),
+                      onTap: onTap,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
