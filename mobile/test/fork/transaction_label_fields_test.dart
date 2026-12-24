@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_change_publisher.dart';
@@ -29,6 +30,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
+import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
@@ -284,6 +286,134 @@ void main() {
 
       expect(find.text('Florist'), findsOneWidget);
       expect(find.text('Garden'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a tag deleted on the server can no longer be picked, unless it was already chosen',
+      (tester) async {
+    await onForm(tester, () async {
+      await pickTags(tester, ['Trip']);
+
+      final answer = Completer<http.Response>();
+      respond = (request) {
+        if (request.url.path == '/api/v1/tags') return answer.future;
+        return offline(request);
+      };
+      await tap(tester, find.widgetWithText(RecurringTapField, 'Tags'));
+      await tap(tester, find.widgetWithText(FilterChip, 'Gift'));
+
+      answer.complete(
+        jsonResponse([
+          {'id': 't3', 'name': 'Garden', 'color': '#4da568'},
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Gift'), findsNothing);
+      expect(find.widgetWithText(FilterChip, 'Trip'), findsOneWidget);
+
+      await tap(tester, find.widgetWithText(FilterChip, 'Garden'));
+      await tap(tester, find.text('Apply'));
+      expect(find.text('Trip, Garden'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a tag just created stays when the list of the server arrives', (tester) async {
+    await onForm(tester, () async {
+      final list = Completer<http.Response>();
+      respond = (request) {
+        final isCreation = request.method == 'POST';
+        if (isCreation) return jsonResponse({'id': 't9', 'name': 'Brand new'}, 201);
+        if (request.url.path == '/api/v1/tags') return list.future;
+        return offline(request);
+      };
+      await tap(tester, find.widgetWithText(RecurringTapField, 'Tags'));
+      await tap(tester, find.text('New tag'));
+      await tester.enterText(find.byType(TextFormField).last, 'Brand new');
+      await tap(tester, find.text('Save'));
+      list.complete(
+        jsonResponse([
+          {'id': 't1', 'name': 'Trip'},
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(FilterChip, 'Gift'), findsNothing);
+
+      await tap(tester, find.text('Apply'));
+      expect(find.text('Brand new'), findsOneWidget);
+    });
+  });
+
+  group('with nothing kept on this device', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      MerchantCache.instance.clear();
+      TagCache.instance.clear();
+    });
+
+    testWidgets('the tags are loading, fail and can be loaded again', (tester) async {
+      await onForm(tester, () async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        await tester.ensureVisible(find.widgetWithText(RecurringTapField, 'Tags'));
+        await tester.tap(find.widgetWithText(RecurringTapField, 'Tags'));
+        await pumpAnimations(tester);
+        final spinner =
+            find.descendant(of: find.byType(BottomSheet), matching: find.byType(BusySpinner));
+        expect(spinner, findsOneWidget);
+        expect(find.text('No tags yet'), findsNothing);
+
+        answer.complete(jsonResponse({'error': 'boom'}, 500));
+        await tester.pumpAndSettle();
+        expect(find.text('Could not load the tags'), findsOneWidget);
+
+        respond = (_) => jsonResponse([
+              {'id': 't3', 'name': 'Garden'},
+            ]);
+        await tap(tester, find.text('Try Again'));
+        expect(find.widgetWithText(FilterChip, 'Garden'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the sheet says so when the server has no tags', (tester) async {
+      respond = (_) => jsonResponse(<Object>[]);
+      await onForm(tester, () async {
+        await tap(tester, find.widgetWithText(RecurringTapField, 'Tags'));
+        expect(find.text('No tags yet'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the merchants are loaded before their sheet opens', (tester) async {
+      await onForm(tester, () async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final field = find.widgetWithText(RecurringTapField, 'Merchant');
+        await tester.ensureVisible(field);
+        await tester.tap(field);
+        await tester.tap(field);
+        await pumpAnimations(tester);
+        expect(find.byType(BusySpinner), findsOneWidget);
+        expect(find.byType(ListTile), findsNothing);
+        expect(requests.where((request) => request.url.path == '/api/v1/merchants'), hasLength(1));
+
+        answer.complete(
+          jsonResponse([
+            {'id': 'm3', 'name': 'Florist'},
+          ]),
+        );
+        await tester.pumpAndSettle();
+        await tap(tester, find.widgetWithText(ListTile, 'Florist'));
+        expect(find.text('Florist'), findsOneWidget);
+      });
+    });
+
+    testWidgets('it says why there are no merchants to pick', (tester) async {
+      await onForm(tester, () async {
+        respond = (_) => jsonResponse({'error': 'boom'}, 500);
+        await tap(tester, find.widgetWithText(RecurringTapField, 'Merchant'));
+        expect(find.text('Could not load the merchants'), findsOneWidget);
+        expect(find.text('No merchants found'), findsNothing);
+        expect(find.byType(BusySpinner), findsNothing);
+      });
     });
   });
 
