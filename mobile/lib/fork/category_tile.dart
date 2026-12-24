@@ -57,7 +57,7 @@ class CategoryTile extends StatelessWidget {
       picture: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          borderRadius: _avatarRadius(avatarSize),
+          borderRadius: CategoryIconTile.borderRadiusFor(avatarSize),
           border: Border.all(color: borderColor, width: _borderWidth),
         ),
         child: CategoryAvatar(category: category, size: avatarSize),
@@ -92,7 +92,7 @@ class NewCategoryTile extends StatelessWidget {
         width: categoryTileAvatarSize,
         height: categoryTileAvatarSize,
         decoration: BoxDecoration(
-          borderRadius: _avatarRadius(categoryTileAvatarSize),
+          borderRadius: CategoryIconTile.borderRadiusFor(categoryTileAvatarSize),
           border: Border.all(color: colorScheme.outline, width: 1.5),
         ),
         child: Icon(Icons.add, size: 28, color: colorScheme.onSurfaceVariant),
@@ -100,9 +100,6 @@ class NewCategoryTile extends StatelessWidget {
     );
   }
 }
-
-/// That of a [CategoryAvatar], which is 18 at a size of 68.
-BorderRadius _avatarRadius(double avatarSize) => BorderRadius.circular(avatarSize * 18 / 68);
 
 /// Keeps emojis in a name from making its line higher than the others.
 StrutStyle? _fixedLineHeight(TextStyle? style) =>

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../models/category.dart' as models;
 import '../services/connectivity_service.dart';
+import 'app_look.dart';
 import 'category_creation.dart';
 import 'category_hierarchy.dart';
 import 'category_tile.dart';
@@ -288,23 +289,17 @@ class _TileSheet extends StatelessWidget {
 }
 
 class _SheetTitle extends StatelessWidget {
-  static const _longTitleLength = 16;
-
   final String title;
 
   const _SheetTitle(this.title);
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final isLong = title.length > _longTitleLength;
-    final style = isLong ? textTheme.headlineSmall : textTheme.headlineMedium;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
         header: true,
-        child: Text(title, style: style?.copyWith(fontWeight: FontWeight.w700)),
+        child: Text(title, style: AppTitles.ofSheet(context, title)),
       ),
     );
   }

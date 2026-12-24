@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/category.dart' as models;
 import '../theme/sure_spacing.dart';
 import 'category_avatar.dart';
+import 'category_colors.dart';
 import 'strings/transaction_edit_strings.dart';
 
 const _colorChange = Duration(milliseconds: 300);
@@ -71,7 +72,7 @@ class TransactionColorBlock extends StatelessWidget {
     return ExcludeSemantics(
       child: InkWell(
         onTap: onPickCategory,
-        borderRadius: BorderRadius.circular(_iconSize / 4),
+        borderRadius: CategoryIconTile.borderRadiusFor(_iconSize),
         child: AnimatedSwitcher(
           duration: duration,
           child: KeyedSubtree(
@@ -119,10 +120,7 @@ class TransactionColorBlock extends StatelessWidget {
   const evenLuminance = 0.179;
 
   final base = parseHexColor(category?.color) ?? scheme.primary;
-  final isDark = scheme.brightness == Brightness.dark;
-  final veil =
-      isDark ? Colors.black.withValues(alpha: 0.35) : Colors.white.withValues(alpha: 0.55);
-  final fill = Color.alphaBlend(veil, base);
+  final fill = categoryPastel(base, scheme.brightness);
   final isLightFill = fill.computeLuminance() > evenLuminance;
   return (fill: fill, text: isLightFill ? Colors.black : Colors.white);
 }
