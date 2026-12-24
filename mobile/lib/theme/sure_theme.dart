@@ -19,14 +19,12 @@ class SureTheme {
     final tokens = paletteFromScheme(colorScheme);
 
     // The fill marks the field, so only a focus or an error draws a border
-    OutlineInputBorder fieldBorder(Color color, {double width = 1}) => OutlineInputBorder(
-          borderRadius: AppRadii.controlBorder,
-          borderSide: BorderSide(color: color, width: width),
-        );
+    FilledFieldBorder fieldBorder(Color color, {double width = 1}) =>
+        FilledFieldBorder(borderSide: BorderSide(color: color, width: width));
     final restingBorder = fieldBorder(Colors.transparent);
 
     // One look for every kind of field: the label rests in the empty field and
-    // moves onto its edge.
+    // moves above the text inside it.
     final fieldLabelStyle = WidgetStateTextStyle.resolveWith((states) {
       if (states.contains(WidgetState.error)) return TextStyle(color: tokens.destructive);
       if (states.contains(WidgetState.disabled)) return TextStyle(color: tokens.textSubdued);
@@ -74,6 +72,9 @@ class SureTheme {
         focusedErrorBorder: fieldBorder(tokens.destructive, width: 2),
         filled: true,
         fillColor: tokens.surfaceInset,
+        // Fills the height of an icon with one line of text, which keeps the text of
+        // a field without a label in the middle
+        contentPadding: const EdgeInsets.all(SureSpacing.lg),
         labelStyle: fieldLabelStyle,
         floatingLabelStyle: fieldLabelStyle,
         hintStyle: TextStyle(color: tokens.textSubdued),

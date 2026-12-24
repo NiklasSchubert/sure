@@ -14,6 +14,75 @@ abstract final class AppRadii {
   static const cardBorder = BorderRadius.all(Radius.circular(card));
 }
 
+/// A line around a filled field. Unlike an [OutlineInputBorder] it is no outline
+/// to Material, which then keeps the floating label inside the field.
+class FilledFieldBorder extends InputBorder {
+  final BorderRadius borderRadius;
+
+  const FilledFieldBorder({super.borderSide, this.borderRadius = AppRadii.controlBorder});
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(borderSide.width);
+
+  @override
+  FilledFieldBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius}) =>
+      FilledFieldBorder(
+        borderSide: borderSide ?? this.borderSide,
+        borderRadius: borderRadius ?? this.borderRadius,
+      );
+
+  @override
+  FilledFieldBorder scale(double t) =>
+      FilledFieldBorder(borderSide: borderSide.scale(t), borderRadius: borderRadius * t);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      a is FilledFieldBorder ? _between(a, this, t) : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      b is FilledFieldBorder ? _between(this, b, t) : super.lerpTo(b, t);
+
+  static FilledFieldBorder _between(FilledFieldBorder a, FilledFieldBorder b, double t) =>
+      FilledFieldBorder(
+        borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t),
+        borderRadius: BorderRadius.lerp(a.borderRadius, b.borderRadius, t)!,
+      );
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(borderRadius.toRRect(rect).deflate(borderSide.width));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) =>
+      Path()..addRRect(borderRadius.toRRect(rect));
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) {
+    final line = borderRadius.toRRect(rect).deflate(borderSide.width / 2);
+    canvas.drawRRect(line, borderSide.toPaint());
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FilledFieldBorder &&
+      other.borderSide == borderSide &&
+      other.borderRadius == borderRadius;
+
+  @override
+  int get hashCode => Object.hash(borderSide, borderRadius);
+}
+
 /// The app's strong titles, on the text theme's `titleLarge` for pages and on
 /// `headlineMedium` and `headlineSmall` for sheets.
 abstract final class AppTitles {

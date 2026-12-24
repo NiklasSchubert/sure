@@ -32,8 +32,7 @@ void main() {
       .style
       ?.color;
 
-  Color sideColorOf(InputBorder? b) =>
-      (b as OutlineInputBorder).borderSide.color;
+  Color? sideColorOf(InputBorder? border) => border?.borderSide.color;
 
   // Brightness-aware by contract — the field builds its chrome from the palette,
   // so assert it resolves the right tokens in both themes.
@@ -58,7 +57,7 @@ void main() {
       expect(sideColorOf(deco.errorBorder), tokens.destructive);
       expect(sideColorOf(deco.disabledBorder), Colors.transparent);
       expect(
-        (deco.enabledBorder as OutlineInputBorder).borderRadius,
+        (deco.enabledBorder as FilledFieldBorder).borderRadius,
         AppRadii.controlBorder,
       );
       expect(deco.hintStyle?.color, tokens.textSubdued);
