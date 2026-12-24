@@ -16,6 +16,10 @@ gem "bech32", "1.5.1"
 gem "puma", ">= 7.2.1"
 gem "bootsnap", require: false
 
+# Without it, Ruby falls back to its bundled copy, whose security holes
+# bundler-audit does not see
+gem "psych", ">= 5.5.4"
+
 # Assets
 gem "importmap-rails"
 gem "propshaft"
