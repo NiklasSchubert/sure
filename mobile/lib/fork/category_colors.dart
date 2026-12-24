@@ -1,0 +1,36 @@
+import 'package:flutter/material.dart';
+
+const _whiteOverPastel = 0.55;
+const _blackOverPastel = 0.35;
+const _readableContrast = 4.5;
+const _toneSteps = 10;
+
+/// The fill of category tiles and of larger blocks in the category's colour.
+Color categoryPastel(Color categoryColor, Brightness brightness) {
+  final veil = brightness == Brightness.dark
+      ? Colors.black.withValues(alpha: _blackOverPastel)
+      : Colors.white.withValues(alpha: _whiteOverPastel);
+  return Color.alphaBlend(veil, categoryColor);
+}
+
+/// The category's colour, shifted until text in it is readable on
+/// [categoryPastel].
+Color categoryTone(Color categoryColor, Brightness brightness) {
+  final pastel = categoryPastel(categoryColor, brightness);
+  // A light category colour stays too light for white text even in dark mode
+  final isWhiteReadable = _contrast(Colors.white, pastel) >= _readableContrast;
+  final extreme = isWhiteReadable ? Colors.white : Colors.black;
+
+  return Iterable.generate(_toneSteps, (step) => step / _toneSteps)
+      .map((share) => Color.lerp(categoryColor, extreme, share) ?? extreme)
+      .firstWhere(
+        (tone) => _contrast(tone, pastel) >= _readableContrast,
+        orElse: () => extreme,
+      );
+}
+
+/// The WCAG contrast ratio, from 1 to 21.
+double _contrast(Color a, Color b) {
+  final luminances = [a.computeLuminance(), b.computeLuminance()]..sort();
+  return (luminances.last + 0.05) / (luminances.first + 0.05);
+}
