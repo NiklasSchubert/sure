@@ -112,14 +112,26 @@ class TitleWithStatus extends StatelessWidget {
     final statusText = status;
     if (statusText == null) return titleText;
 
-    final theme = Theme.of(context);
-    final statusStyle = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [titleText, Text(statusText, style: statusStyle)],
+      children: [titleText, SyncStatusLine(statusText)],
+    );
+  }
+}
+
+/// The small text beneath a title.
+class SyncStatusLine extends StatelessWidget {
+  final String status;
+
+  const SyncStatusLine(this.status, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      status,
+      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );
   }
 }

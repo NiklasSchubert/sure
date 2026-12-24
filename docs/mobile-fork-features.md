@@ -40,6 +40,26 @@ class TagStrings extends FeatureStrings {
 
 Add one `_MoreEntry` to the list in `more_entries.dart`. When two features add one, the merge conflict is keeping both.
 
+## Pages
+
+Give a page that scrolls the large header with `CollapsingPage` (`collapsing_page.dart`). It brings the back button, the sync status and pull to refresh, and keeps the content clear of the system bar and of a floating button.
+
+```dart
+CollapsingPage(
+  title: strings.title,
+  belowHeader: isBusy ? const LinearProgressIndicator() : null,
+  onRefresh: canRefresh ? _refresh : null,
+  slivers: [if (isLoading) const PageFill(child: CircularProgressIndicator()) else PageList(children: rows)],
+)
+```
+
+- `PageList` takes the children of a `ListView`, `PageFill` centers a loading, empty or error view. Use `SliverList.builder` for a long list.
+- Form fields go into a `Column` in a `SliverToBoxAdapter`, with the `Form` around the page. `PageList` drops fields that are scrolled far away, and `validate()` then skips them. `bottomBar` keeps the save button above the keyboard.
+- To load more on scroll, put a `NotificationListener<ScrollNotification>` around the page.
+- Pass `null` to `belowHeader` and `onRefresh` instead of building another page, so the scroll position stays.
+- Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
+- Forms in a sheet and pages that swap their bar while selecting keep a normal `AppBar`.
+
 ## API service
 
 Build on `ForkApiClient` (`api/fork_api_client.dart`), as `recurring_service.dart` does. It adds the auth headers and the timeout, decodes JSON, and `getAllPages` follows the paging. A list as a query value repeats its key.
