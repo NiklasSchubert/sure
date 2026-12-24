@@ -1,0 +1,5 @@
+---
+ignore:
+  # css_parser: slow parsing of crafted CSS, no fixed version yet. Only Lookbook
+  # uses it, which is not mounted in production. Remove once there is a fix.
+  - CVE-2026-152881
