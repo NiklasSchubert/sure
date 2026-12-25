@@ -242,6 +242,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
     final asksNext = widget.asksForSubcategory && subcategories.isNotEmpty;
     return CategoryTile(
       category: category,
+      showsParent: category.parent != null,
       selected: category.id == selectedId || hasSelectedBelow,
       onTap: () =>
           asksNext ? _pickBelow(category) : _pick(category),

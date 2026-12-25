@@ -261,6 +261,26 @@ void main() {
     expect((await choice)?.categoryId, 'bakery');
   });
 
+  testWidgets('subcategories of one name are told apart by parents that cannot be picked',
+      (tester) async {
+    await openPicker(
+      tester,
+      categories: [
+        Category(id: 'food-other', name: 'Other', parent: food),
+        Category(id: 'travel-other', name: 'Other', parent: travel),
+      ],
+    );
+    final others = find.widgetWithText(CategoryTile, 'Other');
+    expect(others, findsNWidgets(2));
+    for (final parent in ['Food', 'Travel']) {
+      expect(find.descendant(of: others, matching: find.text(parent)), findsOneWidget);
+    }
+
+    await tester.tap(find.widgetWithText(CategoryTile, 'Travel'));
+    await tester.pumpAndSettle();
+    expect((await choice)?.categoryId, 'travel-other');
+  });
+
   testWidgets('dismissing the sheet returns nothing', (tester) async {
     await openPicker(tester);
     await tester.tapAt(const Offset(10, 10));
