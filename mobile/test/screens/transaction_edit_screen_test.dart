@@ -19,6 +19,7 @@ import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/services/transaction_splits_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/feedback.dart';
 import '../support/transaction_page.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -147,7 +148,7 @@ void main() {
     expect(find.text(_checkingSplit), findsOneWidget);
     expect(nameEditable(tester), isFalse);
     await tester.tap(find.widgetWithText(ListTile, 'More'));
-    await tester.pump();
+    await pumpAnimations(tester);
     expect(find.text('Mark as recurring'), findsOneWidget);
 
     lookupResponse.complete(

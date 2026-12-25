@@ -6,6 +6,7 @@ import '../fork/busy.dart';
 import '../fork/category_avatar.dart';
 import '../fork/category_picker_sheet.dart';
 import '../fork/category_source.dart';
+import '../fork/fold_away.dart';
 import '../fork/managed_merchant.dart';
 import '../fork/strings/pending_duplicate_strings.dart';
 import '../fork/strings/transaction_edit_strings.dart';
@@ -641,7 +642,11 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       child: ListTile(
         title: Text(TransactionEditStrings.of(context).more),
         subtitle: Text(actions.join(' · ')),
-        trailing: Icon(_showsMore ? Icons.expand_less : Icons.expand_more),
+        trailing: AnimatedRotation(
+          turns: _showsMore ? 0.5 : 0,
+          duration: FoldAway.durationOf(context),
+          child: const Icon(Icons.expand_more),
+        ),
         onTap: () => setState(() => _showsMore = !_showsMore),
       ),
     );
@@ -691,9 +696,13 @@ class _PlacedSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Visibility(
-      visible: isOffered && (place != _Place.more || isUnfolded),
+      visible: isOffered,
       maintainState: true,
-      child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: child),
+      child: FoldAway(
+        isFoldable: place == _Place.more,
+        isUnfolded: place != _Place.more || isUnfolded,
+        child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: child),
+      ),
     );
   }
 }
