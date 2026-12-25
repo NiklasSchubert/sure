@@ -6,6 +6,7 @@ import '../models/category.dart' as models;
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
@@ -13,11 +14,12 @@ import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'recurring_form_fields.dart';
-import 'signed_amount_field.dart';
 import 'strings/transaction_edit_strings.dart';
+import 'transaction_amount_field.dart';
 import 'transaction_color_block.dart';
 import 'transaction_edit_service.dart';
 import 'transaction_figures.dart';
+import 'transaction_type_tabs.dart';
 
 /// The head of the detail page: amount and category in colour, then the name,
 /// the date and the account. A date or amount that cannot be changed is shown as
@@ -32,7 +34,7 @@ class TransactionFiguresSection extends StatefulWidget {
   final String categoryName;
 
   /// Stands in for the icon of [category].
-  final Widget? avatar;
+  final String? iconName;
 
   /// Null while the category cannot be changed.
   final VoidCallback? onPickCategory;
@@ -53,7 +55,7 @@ class TransactionFiguresSection extends StatefulWidget {
     required this.isSaving,
     required this.category,
     required this.categoryName,
-    this.avatar,
+    this.iconName,
     required this.onPickCategory,
     required this.nameField,
     this.accountName,
@@ -115,6 +117,11 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     if (isAnswered) widget.onOriginChecked?.call();
   }
 
+  void _editAmount() {
+    // Unlike a request for the focus, it also brings a closed keyboard back
+    _amountFocus.context?.findAncestorStateOfType<EditableTextState>()?.requestKeyboard();
+  }
+
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final firstDate = DateTime(now.year - _supportedYears, now.month, now.day + 1);
@@ -170,8 +177,10 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
           TransactionColorBlock(
             category: widget.category,
             categoryName: widget.categoryName,
-            avatar: widget.avatar,
+            iconName: widget.iconName,
             onPickCategory: widget.onPickCategory,
+            onEditAmount: isAmountLocked || widget.isSaving ? null : _editAmount,
+            tabs: isAmountLocked ? null : _typeTabs(),
             amount: isAmountLocked ? _lockedAmount(strings) : _amountField(strings),
           ),
           Padding(
@@ -251,27 +260,42 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     final transaction = _figures.transaction;
     final type = transaction.isIncome ? strings.income : strings.expense;
     final shown = MoneyMasker.mask(_signedAmountOf(transaction), hidden: hidden);
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(
-        shown,
-        semanticsLabel: '$type, $shown',
-        style: SureMoney.tabular(Theme.of(context).textTheme.headlineLarge).copyWith(
-          color: DefaultTextStyle.of(context).style.color,
-          fontWeight: FontWeight.bold,
+    final style = SureMoney.tabular(Theme.of(context).textTheme.headlineLarge);
+    // Built here, so that the colour is the one the block sets for its text
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SureSpacing.lg),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            shown,
+            semanticsLabel: '$type, $shown',
+            style: style.copyWith(
+              color: DefaultTextStyle.of(context).style.color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ),
     );
   }
 
+  Widget _typeTabs() {
+    return TransactionTypeTabs(
+      category: widget.category,
+      isIncome: _figures.nature == 'income',
+      onIncomeChanged: widget.isSaving
+          ? null
+          : (isIncome) => _figures.nature = isIncome ? 'income' : 'expense',
+    );
+  }
+
   Widget _amountField(TransactionEditStrings strings) {
     final hidesAmount = context.watch<PrivacyProvider>().hidden && !_amountFocus.hasFocus;
-    return SignedAmountField(
+    return TransactionAmountField(
       controller: _figures.amountInput,
       focusNode: _amountFocus,
       currency: _figures.transaction.currency,
-      isIncome: _figures.nature == 'income',
-      onIncomeChanged: (isIncome) => _figures.nature = isIncome ? 'income' : 'expense',
       validator: (_) => _validateAmount(strings),
       isEnabled: !widget.isSaving,
       isObscured: hidesAmount,

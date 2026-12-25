@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sure_mobile/fork/signed_amount_field.dart';
+import 'package:sure_mobile/fork/transaction_amount_field.dart';
 
 /// The fields of a transaction's page.
 final amountField =
-    find.descendant(of: find.byType(SignedAmountField), matching: find.byType(TextFormField));
+    find.descendant(of: find.byType(TransactionAmountField), matching: find.byType(TextFormField));
 final nameField = find.widgetWithText(TextFormField, 'Name');
 final notesField = find.widgetWithText(TextFormField, 'Notes');
 

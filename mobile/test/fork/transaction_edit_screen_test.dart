@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/strings/transaction_edit_strings.dart';
+import 'package:sure_mobile/fork/transaction_color_block.dart';
 import 'package:sure_mobile/fork/transaction_figures_section.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
@@ -145,7 +146,7 @@ void main() {
       await tester.tap(find.text('3'));
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Income'));
+      await tester.tap(find.text('Income'));
       await tester.enterText(amountField, '20,5');
       await tester.pump();
       expect(find.text('Nov 3, 2026'), findsOneWidget);
@@ -370,7 +371,7 @@ void main() {
     await onPage(tester, () async {
       await expectLockReason(tester, _strings.fromBank);
       expect(amountField, findsNothing);
-      expect(find.byTooltip('Income'), findsNothing);
+      expect(find.text('Income'), findsNothing);
       expect(inSection(find.text('-€12.50')), findsOneWidget);
 
       expect(saveButton, findsNothing);
@@ -426,6 +427,32 @@ void main() {
       await tester.tap(amountField);
       await tester.pump();
       expect(isObscured(), isFalse);
+    });
+  });
+
+  testWidgets('a tap on the category name edits the amount and keeps what was typed',
+      (tester) async {
+    await onPage(tester, () async {
+      final categoryName = find.descendant(
+        of: find.byType(TransactionColorBlock),
+        matching: find.text('Current category'),
+      );
+      await tester.tap(categoryName);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText('20');
+
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
+
+      tester.testTextInput.hide();
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.tap(categoryName);
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
     });
   });
 

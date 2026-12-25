@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/category_colors.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
@@ -168,7 +169,7 @@ void main() {
 
     testWidgets('gets another category from the sheet', (tester) async {
       await onPage(tester, meta: meta, () async {
-        await tester.tap(inBlock(find.text('Food')));
+        await tester.tapAt(tester.getCenter(inBlock(find.text('Food'))));
         await tester.pumpAndSettle();
         await tester.tap(
           find.descendant(of: find.byType(BottomSheet), matching: find.text('Rent')),
@@ -235,10 +236,68 @@ void main() {
     await onPage(tester, meta: {...manualOrigin, 'kind': 'standard'}, () async {
       expect(amountField.hitTestable(), findsOneWidget);
       expect(find.byTooltip('Why is this locked?'), findsNothing);
-      await tester.tap(find.byTooltip('Income'));
+      await tester.tap(find.text('Income'));
       await save(tester);
       expect(sentTransaction(), {'nature': 'income', 'user_modified': true});
     });
+  });
+
+  testWidgets('another type can be saved until it is changed back', (tester) async {
+    await onPage(tester, meta: {...manualOrigin, 'kind': 'standard'}, () async {
+      expect(saveButton, findsNothing);
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      expect(saveButton, findsOneWidget);
+
+      await tester.tap(find.text('Expense'));
+      await tester.pumpAndSettle();
+      expect(saveButton, findsNothing);
+    });
+  });
+
+  testWidgets('the type is announced as disabled while it saves', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final answer = Completer<http.Response>();
+    await onPage(tester, meta: {...manualOrigin, 'kind': 'standard'}, () async {
+      Matcher isEnabled(bool enabled) =>
+          containsSemantics(hasEnabledState: true, isEnabled: enabled);
+      await tester.tap(find.text('Income'));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.text('Expense')), isEnabled(true));
+
+      respond = (_) => answer.future;
+      await tester.tap(saveButton);
+      await pumpAnimations(tester);
+      expect(patches(), hasLength(1));
+      expect(tester.getSemantics(find.text('Expense')), isEnabled(false));
+
+      answer.complete(jsonResponse({'error': 'forbidden'}, 403));
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(find.text('Expense')), isEnabled(true));
+    });
+    semantics.dispose();
+  });
+
+  testWidgets('a locked amount is readable on a light category in dark mode', (tester) async {
+    final light = models.Category(id: 'food', name: 'Food', color: '#ffff00');
+    await onPage(
+      tester,
+      meta: bankOrigin,
+      categories: [light],
+      theme: SureTheme.dark,
+      () async {
+        final fill = tester.widget<DecoratedBox>(inBlock(find.byType(DecoratedBox)).first);
+        final fillColor = (fill.decoration as BoxDecoration).color;
+        final amountColor = tester.widget<Text>(inBlock(find.text('-€12.50'))).style?.color;
+        expect(
+          contrastRatio(
+            amountColor ?? Colors.transparent,
+            fillColor ?? Colors.transparent,
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+      },
+    );
   });
 
   testWidgets('an unknown account is left out', (tester) async {

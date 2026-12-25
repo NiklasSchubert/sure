@@ -17,20 +17,21 @@ Color categoryPastel(Color categoryColor, Brightness brightness) {
 /// [categoryPastel].
 Color categoryTone(Color categoryColor, Brightness brightness) {
   final pastel = categoryPastel(categoryColor, brightness);
-  // A light category colour stays too light for white text even in dark mode
-  final isWhiteReadable = _contrast(Colors.white, pastel) >= _readableContrast;
-  final extreme = isWhiteReadable ? Colors.white : Colors.black;
+  final extreme = textColorOn(pastel);
 
   return Iterable.generate(_toneSteps, (step) => step / _toneSteps)
       .map((share) => Color.lerp(categoryColor, extreme, share) ?? extreme)
-      .firstWhere(
-        (tone) => _contrast(tone, pastel) >= _readableContrast,
-        orElse: () => extreme,
-      );
+      .firstWhere((tone) => isReadableOn(pastel, tone), orElse: () => extreme);
 }
 
+/// Black or white, whichever is readable on [fill]. A light category colour
+/// stays too light for white text even in dark mode.
+Color textColorOn(Color fill) => isReadableOn(fill, Colors.white) ? Colors.white : Colors.black;
+
+bool isReadableOn(Color fill, Color text) => contrastRatio(text, fill) >= _readableContrast;
+
 /// The WCAG contrast ratio, from 1 to 21.
-double _contrast(Color a, Color b) {
+double contrastRatio(Color a, Color b) {
   final luminances = [a.computeLuminance(), b.computeLuminance()]..sort();
   return (luminances.last + 0.05) / (luminances.first + 0.05);
 }

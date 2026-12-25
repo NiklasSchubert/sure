@@ -25,13 +25,13 @@ class CategoryAvatar extends StatelessWidget {
 }
 
 class TransferAvatar extends StatelessWidget {
-  final double size;
+  static const iconName = 'arrow-left-right';
 
-  const TransferAvatar({super.key, this.size = CategoryAvatar.defaultSize});
+  const TransferAvatar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return CategoryIconTile(iconName: 'arrow-left-right', color: null, size: size);
+    return const CategoryIconTile(iconName: iconName, color: null);
   }
 }
 

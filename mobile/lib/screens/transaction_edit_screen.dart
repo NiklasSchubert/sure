@@ -468,7 +468,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       isSaving: _isSaving,
       category: category,
       categoryName: _categoryName(category),
-      avatar: isTransferWithoutCategory ? const TransferAvatar(size: 64) : null,
+      iconName: isTransferWithoutCategory ? TransferAvatar.iconName : null,
       onPickCategory: canEdit && !_isSaving ? _pickCategory : null,
       accountName: account?.name,
       onOriginChecked: _placeSectionsAgain,
