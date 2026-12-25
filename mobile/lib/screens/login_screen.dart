@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/app_look.dart';
 import '../fork/open_link.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsent_changes.dart';
@@ -217,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             margin: const EdgeInsets.only(bottom: 16),
                             decoration: BoxDecoration(
                               color: colorScheme.errorContainer,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: AppRadii.controlBorder,
                             ),
                             child: Row(
                               children: [
@@ -319,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 decoration: BoxDecoration(
                                   color: colorScheme.primaryContainer
                                       .withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: AppRadii.controlBorder,
                                 ),
                                 child: Row(
                                   children: [
@@ -431,13 +432,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     // Backend URL info
                     InkWell(
                       onTap: () => _openSettings(),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: AppRadii.controlBorder,
                       child: Ink(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: colorScheme.surfaceContainerHighest
                               .withValues(alpha: 0.3),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadii.controlBorder,
                         ),
                         child: Column(
                           children: [

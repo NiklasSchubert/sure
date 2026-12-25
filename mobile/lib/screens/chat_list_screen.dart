@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../fork/app_look.dart';
 import '../fork/busy.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/sync_banner.dart';
@@ -10,6 +11,7 @@ import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import 'chat_conversation_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/sure_colors.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -63,6 +65,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final locale = Localizations.localeOf(context);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+    final palette = SureColors.of(context).palette;
     setState(() => _isDeleting = true);
     try {
       final accessToken = await authProvider.getValidAccessToken();
@@ -78,7 +81,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
         messenger.showSnackBar(
           SnackBar(
             content: Text(translatedTo(locale, failed)),
-            backgroundColor: Colors.red,
+            backgroundColor: palette.destructive,
           ),
         );
       }
@@ -137,7 +140,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(dl.commonDelete, style: const TextStyle(color: Colors.red)),
+              child: Text(dl.commonDelete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
           ],
         );
@@ -165,7 +168,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(l.chatListDeletedSuccess),
-        backgroundColor: Colors.green,
+        backgroundColor: SureColors.of(context).palette.success,
       ),
     );
   }
@@ -215,12 +218,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
           if (_isSelectionMode) ...[
             IconButton(
               icon: _isDeleting ? const BusySpinner() : const Icon(Icons.delete),
+              tooltip: l.commonDelete,
               onPressed: _selectedChatIds.isNotEmpty && !_isDeleting
                   ? _deleteSelectedChats
                   : null,
             ),
             IconButton(
               icon: const Icon(Icons.select_all),
+              tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
               onPressed: () {
                 final allIds = Provider.of<ChatProvider>(context, listen: false)
                     .chats
@@ -231,6 +236,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ),
             IconButton(
               icon: const Icon(Icons.close),
+              tooltip: l.commonCancel,
               onPressed: _toggleSelectionMode,
             ),
           ] else ...[
@@ -333,12 +339,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       ? DismissDirection.none
                       : DismissDirection.endToStart,
                   background: Container(
-                    color: Colors.red,
+                    color: colorScheme.error,
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(right: 16),
                     child: _isDeleting
-                        ? const BusySpinner(color: Colors.white)
-                        : const Icon(Icons.delete, color: Colors.white),
+                        ? BusySpinner(color: colorScheme.onError)
+                        : Icon(Icons.delete, color: colorScheme.onError),
                   ),
                   confirmDismiss: (direction) async {
                     if (_isDeleting) return false;
@@ -356,7 +362,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                             ),
                             TextButton(
                               onPressed: () => Navigator.pop(context, true),
-                              child: Text(l.commonDelete, style: const TextStyle(color: Colors.red)),
+                              child: Text(l.commonDelete, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                             ),
                           ],
                         );
@@ -374,6 +380,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                     return false;
                   },
                   child: ListTile(
+                    shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardBorder),
                     leading: _isSelectionMode
                         ? Checkbox(
                             value: isSelected,

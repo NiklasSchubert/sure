@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/app_look.dart';
 import '../fork/ink_above.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
@@ -111,7 +112,7 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadii.controlBorder,
                       ),
                       child: Row(
                         children: [
@@ -139,7 +140,7 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: AppRadii.controlBorder,
                       ),
                       child: Row(
                         children: [
@@ -192,7 +193,7 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.controlBorder,
             ),
             child: Row(
               children: [
@@ -276,7 +277,7 @@ class _SsoOnboardingScreenState extends State<SsoOnboardingScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.controlBorder,
             ),
             child: Row(
               children: [
@@ -361,13 +362,13 @@ class _TabButton extends StatelessWidget {
 
     final tab = InkAbove(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppRadii.controlBorder,
       child: Container(
         constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: isSelected ? colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppRadii.controlBorder,
         ),
         child: Text(
           label,

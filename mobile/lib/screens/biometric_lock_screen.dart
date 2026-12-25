@@ -83,9 +83,6 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
                 label: Text(_isAuthenticating ? l.biometricAuthenticating : l.biometricUnlock),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(200, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
                 ),
               ),
               if (widget.onLogout case final onLogout?) ...[

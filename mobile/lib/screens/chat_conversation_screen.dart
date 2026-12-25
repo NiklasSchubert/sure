@@ -168,7 +168,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(translated(context, chatProvider.errorMessage ?? l.chatConversationStartFailed)),
-            backgroundColor: Colors.red,
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
         return;
@@ -228,7 +228,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             controller: controller,
             decoration: InputDecoration(
               labelText: dl.chatConversationTitleLabel,
-              border: const OutlineInputBorder(),
             ),
             autofocus: true,
           ),
@@ -425,13 +424,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                 ),
                 decoration: BoxDecoration(
                   color: colorScheme.surface,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2),
-                    ),
-                  ],
                 ),
                 child: Shortcuts(
                   shortcuts: const {
@@ -454,9 +446,6 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
                             controller: _messageController,
                             decoration: InputDecoration(
                               hintText: l.chatConversationMessageHint,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 12,
@@ -667,9 +656,6 @@ class _EmptyState extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 alignment: Alignment.centerLeft,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
                 foregroundColor: colorScheme.onSurface,
               ),
             ),
