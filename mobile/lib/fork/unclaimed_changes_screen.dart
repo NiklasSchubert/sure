@@ -5,8 +5,10 @@ import '../l10n/app_localizations.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../services/accounts_service.dart';
+import '../theme/sure_spacing.dart';
+import '../widgets/sure_card.dart';
+import 'collapsing_page.dart';
 import 'session.dart';
-import 'system_bar_inset.dart';
 import 'strings/unsent_changes_strings.dart';
 
 /// Asks what to do with changes an earlier sign-in left unsent, before anything
@@ -77,58 +79,61 @@ class _UnclaimedChangesScreenState extends State<UnclaimedChangesScreen> {
     final own = _own;
     final foreignCount = own == null ? 0 : changes.count - own.count;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(strings.title)),
-      body: ListView(
-        padding: const EdgeInsets.all(24).aboveSystemBar(context),
-        children: [
-          Text(
-            strings.found(changes.transactions.length, hasTransfer: changes.transfer != null),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 12),
-          Text(strings.origin),
-          if (foreignCount > 0) ...[
-            const SizedBox(height: 12),
-            Text(strings.foreign(foreignCount)),
-          ],
-          if (!_isBusy && own == null) ...[
-            const SizedBox(height: 12),
-            Text(strings.accountsNotLoaded),
-          ],
-          const SizedBox(height: 12),
-          Text(strings.discardWarning),
-          if (_hasFailed) ...[
-            const SizedBox(height: 12),
-            Text(
-              strings.settleFailed,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-          const SizedBox(height: 24),
-          if (_isBusy)
-            const Center(child: CircularProgressIndicator())
-          else ...[
-            if (own == null)
-              FilledButton(onPressed: _retry, child: Text(l10n.commonTryAgain))
-            else if (own.count > 0)
-              FilledButton(
-                onPressed: () => _settle(own),
-                child: Text(strings.keepOwn(own.count)),
+    return CollapsingPage(
+      title: strings.title,
+      slivers: [
+        PageList(
+          padding: const EdgeInsets.all(SureSpacing.xl),
+          children: [
+            SureCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: SureSpacing.lg,
+                children: [
+                  Text(
+                    strings.found(
+                      changes.transactions.length,
+                      hasTransfer: changes.transfer != null,
+                    ),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(strings.origin),
+                  if (foreignCount > 0) Text(strings.foreign(foreignCount)),
+                  if (!_isBusy && own == null) Text(strings.accountsNotLoaded),
+                  Text(strings.discardWarning),
+                  if (_hasFailed)
+                    Text(
+                      strings.settleFailed,
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                ],
               ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => _settle(UnclaimedChanges.none),
-              child: Text(strings.discard),
             ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => context.read<AuthProvider>().logout(),
-              child: Text(l10n.settingsSignOut),
-            ),
+            const SizedBox(height: SureSpacing.xxxl),
+            if (_isBusy)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              if (own == null)
+                FilledButton(onPressed: _retry, child: Text(l10n.commonTryAgain))
+              else if (own.count > 0)
+                FilledButton(
+                  onPressed: () => _settle(own),
+                  child: Text(strings.keepOwn(own.count)),
+                ),
+              const SizedBox(height: SureSpacing.md),
+              OutlinedButton(
+                onPressed: () => _settle(UnclaimedChanges.none),
+                child: Text(strings.discard),
+              ),
+              const SizedBox(height: SureSpacing.md),
+              TextButton(
+                onPressed: () => context.read<AuthProvider>().logout(),
+                child: Text(l10n.settingsSignOut),
+              ),
+            ],
           ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

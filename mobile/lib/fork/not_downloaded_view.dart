@@ -35,19 +35,26 @@ class NotDownloadedView extends StatelessWidget {
         children: [
           if (isLoading)
             const CircularProgressIndicator()
-          else if (hasFailed)
-            SureIcon(SureIcons.circleAlert, size: SureIconSize.xxl, color: palette.destructive),
+          else
+            Icon(
+              hasFailed ? Icons.error_outline : Icons.cloud_download_outlined,
+              size: 56,
+              color: palette.textSubdued,
+            ),
           Semantics(
             liveRegion: true,
             child: Text(
               isLoading ? strings.loading : outcome,
               textAlign: TextAlign.center,
-              style: TextStyle(color: palette.textSecondary),
+              style: isLoading
+                  ? TextStyle(color: palette.textSecondary)
+                  : Theme.of(context).textTheme.titleMedium,
             ),
           ),
           if (!isLoading)
             SureButton(
               label: AppLocalizations.of(context).commonTryAgain,
+              variant: SureButtonVariant.outline,
               leading: const SureIcon(SureIcons.refresh, size: SureIconSize.sm),
               onPressed: onLoad,
             ),
