@@ -335,7 +335,11 @@ class _HeaderContent extends StatelessWidget {
               ),
               _slot(
                 _HeaderSlot.actions,
-                Row(mainAxisSize: MainAxisSize.min, children: actions),
+                // Ink of the bar's own Material would lie behind the color above
+                Material(
+                  type: MaterialType.transparency,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                ),
               ),
             ],
           ),

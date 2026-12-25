@@ -7,6 +7,7 @@ import 'package:sure_mobile/fork/collapsing_page.dart';
 import 'package:sure_mobile/fork/system_bar_inset.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/ink.dart';
 import 'support/app_fonts.dart';
 
 const _statusBar = 24.0;
@@ -273,6 +274,26 @@ void main() {
     await collapse(tester);
     await tester.tap(find.byIcon(Icons.edit));
     expect(taps, 2);
+  });
+
+  testWidgets('an action without a surface of its own shows its ink, open and collapsed',
+      (tester) async {
+    await pump(
+      tester,
+      CollapsingPage(
+        title: 'Tags',
+        actions: [InkWell(onTap: () {}, child: const SizedBox.square(dimension: 48))],
+        slivers: [rows()],
+      ),
+    );
+    Future<void> expectActionInk() {
+      final action = tester.getRect(find.byType(InkWell));
+      return expectInk(tester, position: action.center, shape: action, isRounded: false);
+    }
+
+    await expectActionInk();
+    await collapse(tester);
+    await expectActionInk();
   });
 
   group('the back button', () {
