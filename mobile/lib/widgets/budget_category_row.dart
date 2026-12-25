@@ -234,7 +234,7 @@ class _Badge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
+        borderRadius: AppRadii.controlBorder,
       ),
       child: Text(
         label,

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
-import '../theme/sure_tokens.dart';
 import '../widgets/sure_list_group.dart';
+import '../fork/category_avatar.dart';
 import '../fork/collapsing_page.dart';
 import '../fork/more_entries.dart';
 import '../fork/sync_banner.dart';
@@ -74,7 +74,7 @@ class MoreScreen extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: palette.surfaceInset,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
+        borderRadius: CategoryIconTile.borderRadiusFor(40),
       ),
       child: Icon(icon, color: palette.textPrimary),
     );

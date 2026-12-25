@@ -516,7 +516,7 @@ class _CollapsibleTypeHeader extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
               decoration: BoxDecoration(
                 color: palette.surfaceInset,
-                borderRadius: BorderRadius.circular(SureTokens.radiusLg),
+                borderRadius: AppRadii.controlBorder,
               ),
               child: Text(
                 count.toString(),

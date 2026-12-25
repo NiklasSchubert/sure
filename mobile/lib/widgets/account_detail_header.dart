@@ -190,7 +190,7 @@ class _AccountDetailHeaderState extends State<AccountDetailHeader> {
                             .headlineSmall
                             ?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: _account.isLiability ? Colors.red : null,
+                              color: _account.isLiability ? colorScheme.error : null,
                             ),
                       ),
                     ],

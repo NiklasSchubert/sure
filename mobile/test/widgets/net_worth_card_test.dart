@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
+import 'package:sure_mobile/fork/app_look.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
-import 'package:sure_mobile/theme/sure_tokens.dart';
 import 'package:sure_mobile/widgets/net_worth_card.dart';
 
+import '../support/ink.dart';
 import '../support/sure_palette.dart';
 
 void main() {
@@ -17,7 +18,7 @@ void main() {
           theme:
               brightness == Brightness.light ? SureTheme.light : SureTheme.dark,
           home: Scaffold(
-            body: NetWorthCard(
+            body: ListView(children: [NetWorthCard(
               assetTotalsByCurrency: const {'USD': 125000.0},
               liabilityTotalsByCurrency: const {'USD': 32000.0},
               currentFilter: AccountFilter.all,
@@ -25,7 +26,7 @@ void main() {
               formatAmount: (currency, amount) =>
                   '\$${amount.toStringAsFixed(0)} $currency',
               netWorthFormatted: '\$93,000',
-            ),
+            )]),
           ),
         ),
       ),
@@ -49,10 +50,26 @@ void main() {
           .decoration as BoxDecoration;
 
       expect(deco.color, tokens.container);
-      expect((deco.border as Border).top.color, tokens.borderSecondary);
-      expect(deco.borderRadius, BorderRadius.circular(SureTokens.radiusLg));
-      expect(deco.boxShadow, tokens.shadowXs);
+      expect(deco.border, isNull);
+      expect(deco.borderRadius, AppRadii.cardBorder);
       expect(find.text('\$93,000'), findsOneWidget);
     });
   }
+
+  testWidgets('the ink of a half ends at the corner of the card', (tester) async {
+    await pump(tester);
+    final half = tester.getRect(
+      find.ancestor(of: find.text('\$125000 USD'), matching: find.byType(InkWell)),
+    );
+    final resting = await ScreenPixels.read(tester);
+    final gesture = await tester.startGesture(half.center);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
+    final pressed = await ScreenPixels.read(tester);
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+
+    expect(pressed.differsAt(resting, half.topLeft + const Offset(1, 1)), isTrue);
+    expect(pressed.differsAt(resting, half.bottomLeft + const Offset(1, -2)), isFalse);
+  });
 }

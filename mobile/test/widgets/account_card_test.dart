@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/app_look.dart';
 import 'package:sure_mobile/models/account.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/services/preferences_service.dart';
@@ -49,6 +50,36 @@ void main() {
     await pump(tester, account('liability'));
     final balance = tester.widget<Text>(find.text('USD 100.00'));
     expect(balance.style?.color, lightPalette.destructive);
+  });
+
+  testWidgets('a swipe uncovers the accent in the shape of the card', (tester) async {
+    var swipes = 0;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<PrivacyProvider>(
+        create: (_) => PrivacyProvider(initialHidden: false),
+        child: MaterialApp(
+          theme: SureTheme.dark,
+          home: Scaffold(body: AccountCard(account: account('asset'), onSwipe: () => swipes++)),
+        ),
+      ),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(find.text('Test account')));
+    await gesture.moveBy(const Offset(-30, 0));
+    await gesture.moveBy(const Offset(-400, 0));
+    await tester.pump();
+
+    final uncovered = tester.widget<Container>(
+      find.ancestor(of: find.text('Transactions'), matching: find.byType(Container)).first,
+    );
+    final decoration = uncovered.decoration! as BoxDecoration;
+    expect(decoration.color, darkPalette.buttonPrimary);
+    expect(decoration.borderRadius, AppRadii.cardBorder);
+    expect(tester.widget<Text>(find.text('Transactions')).style?.color, darkPalette.textInverse);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(swipes, 1);
+    expect(find.text('Test account').hitTestable(), findsOneWidget);
   });
 
   testWidgets('asset balance keeps default (non-destructive) color',

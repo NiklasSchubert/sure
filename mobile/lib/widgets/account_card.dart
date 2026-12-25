@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
@@ -156,21 +157,21 @@ class AccountCard extends StatelessWidget {
           alignment: Alignment.centerRight,
           padding: const EdgeInsets.only(right: 20),
           decoration: BoxDecoration(
-            color: Colors.blue,
-            borderRadius: BorderRadius.circular(SureTokens.radiusLg),
+            color: colorScheme.primary,
+            borderRadius: AppRadii.cardBorder,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SureIcon(
+              SureIcon(
                 SureIcons.receipt,
-                color: Colors.white,
+                color: colorScheme.onPrimary,
                 size: SureIconSize.xl,
               ),
               const SizedBox(height: 4),
               Text(
                 translated(context, 'Transactions'),
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: colorScheme.onPrimary, fontSize: 12),
               ),
             ],
           ),

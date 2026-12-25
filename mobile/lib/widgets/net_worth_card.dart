@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/app_look.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
@@ -44,15 +45,10 @@ class NetWorthCard extends StatelessWidget {
     return Container(
       key: const ValueKey('netWorthCardChrome'),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        // Align the hero card with the Sure card chrome (mirrors SureCard /
-        // AccountCard): tokenized container fill, hairline border, the subtle
-        // DS shadow, and the canonical radius — instead of Material's
-        // surfaceContainerHighest/outline.
         color: palette.container,
-        borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-        border: Border.all(color: palette.borderSecondary),
-        boxShadow: palette.shadowXs,
+        borderRadius: AppRadii.cardBorder,
       ),
       child: Column(
         children: [
@@ -77,7 +73,7 @@ class NetWorthCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
                           color: palette.surfaceInset,
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: AppRadii.controlBorder,
                         ),
                         child: Text(
                           translated(context, 'Outdated'),
@@ -203,7 +199,6 @@ class NetWorthCard extends StatelessWidget {
             children: [
               // Title with icon
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SureIcon(
                     title == 'Assets'
@@ -215,10 +210,8 @@ class NetWorthCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     translated(context, title),
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: SureTokens.weightMedium,
-                          color: color,
-                        ),
+                    style: AppTitles.ofSheet(context, translated(context, title))
+                        ?.copyWith(color: color),
                   ),
                 ],
               ),
