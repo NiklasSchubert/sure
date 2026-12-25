@@ -17,16 +17,22 @@ import 'package:sure_mobile/fork/category_edit_service.dart';
 import 'package:sure_mobile/fork/category_form_screen.dart';
 import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
+import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart' as models;
+import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/categories_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/refused_connection.dart';
 import '../support/unsaved_edits.dart';
+import 'support/transfer_fixtures.dart' show FakeAuthProvider;
 
 class _RecordingPublisher extends CategoryChangePublisher {
   final List<CategoryReplacements> published = [];
@@ -120,7 +126,9 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     server = _Server();
-    cache = CategoryCache();
+    FakeSqflite.install();
+    Session.reset();
+    cache = CategoryCache.instance;
     categoriesProvider = FakeCategoriesProvider([])
       ..categories = server.categories.map(models.Category.fromJson).toList();
     publisher = _RecordingPublisher(categoriesProvider: categoriesProvider, cache: cache);
@@ -144,20 +152,27 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: SureTheme.light,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: bankSync),
-            ChangeNotifierProvider.value(value: surePull),
-          ],
-          child: CategoriesScreen(
-            service: CategoryEditService(client: client ?? server.client),
-            cache: cache,
-            publisher: publisher,
-            accessTokenLoader: () async => 'token',
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>(create: (_) => FakeAuthProvider()),
+          ChangeNotifierProvider<CategoriesProvider>.value(value: categoriesProvider),
+          ChangeNotifierProvider<TransactionsProvider>(create: (_) => FakeTransactionsProvider([])),
+        ],
+        child: MaterialApp(
+          theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MultiProvider(
+            providers: [
+              ChangeNotifierProvider.value(value: bankSync),
+              ChangeNotifierProvider.value(value: surePull),
+            ],
+            child: CategoriesScreen(
+              service: CategoryEditService(client: client ?? server.client),
+              cache: cache,
+              publisher: publisher,
+              accessTokenLoader: () async => 'token',
+            ),
           ),
         ),
       ),
@@ -727,6 +742,141 @@ void main() {
     expect(publisher.published, [
       {'travel': null},
     ]);
+  });
+
+  group('a category created in the picker of a deletion', () {
+    Future<void> createWhileDeleting(WidgetTester tester) async {
+      server.onWrite = (request) {
+        if (request.method == 'POST') return _json(_category('new', 'Hobby'), 201);
+        server.onList = () => _json({'error': 'internal_server_error'}, 500);
+        return http.Response('', 204);
+      };
+      await pumpScreen(tester);
+      await tester.tap(deleteButtonOf('Travel'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText('Uncategorized'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(NewCategoryTile));
+      await tester.tap(find.byType(NewCategoryTile));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Hobby');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+
+    // The picker makes a service of its own
+    Future<void> withServer(Future<void> Function() body) =>
+        http.runWithClient(body, () => server.client);
+
+    testWidgets('stays when the reload afterwards fails', (tester) async {
+      await withServer(() async {
+        await createWhileDeleting(tester);
+        await tester.tap(
+          find.descendant(of: find.byType(BottomSheet), matching: find.text('Hobby')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await tester.pumpAndSettle();
+
+        expect(server.writes.last.url.queryParameters, {'replacement_category_id': 'new'});
+        expect(find.text('Travel'), findsNothing);
+        expect(find.text('Hobby'), findsOneWidget);
+        expect(cache.categories.map((c) => c.id), ['food', 'groceries', 'new']);
+      });
+    });
+
+    /// Leaves the form while it saves, picks Food and confirms the deletion.
+    Future<Completer<http.Response>> deleteBeforeItIsCreated(WidgetTester tester) async {
+      final created = Completer<http.Response>();
+      await pumpScreen(tester);
+      final listed = server.onWrite;
+      server.onWrite =
+          (request) => request.method == 'POST' ? created.future : listed(request);
+      await tester.tap(deleteButtonOf('Travel'));
+      await tester.pumpAndSettle();
+      await tester.tap(dialogText('Uncategorized'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(NewCategoryTile));
+      await tester.tap(find.byType(NewCategoryTile));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Hobby');
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      return created;
+    }
+
+    testWidgets('is listed when its answer comes after the dialog closed', (tester) async {
+      await withServer(() async {
+        final created = await deleteBeforeItIsCreated(tester);
+        await tester.tap(dialogText('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Hobby'), findsNothing);
+
+        created.complete(_json(_category('new', 'Hobby'), 201));
+        await tester.pumpAndSettle();
+        expect(find.text('Hobby'), findsOneWidget);
+      });
+    });
+
+    testWidgets('does not bring back what was deleted before its answer came', (tester) async {
+      server.onWrite = (_) {
+        server.onList = () => _json({'error': 'internal_server_error'}, 500);
+        return http.Response('', 204);
+      };
+      await withServer(() async {
+        final created = await deleteBeforeItIsCreated(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await tester.pumpAndSettle();
+        expect(find.text('Travel'), findsNothing);
+
+        created.complete(_json(_category('new', 'Hobby'), 201));
+        await tester.pumpAndSettle();
+        expect(find.text('Hobby'), findsOneWidget);
+        expect(find.text('Travel'), findsNothing);
+        expect(cache.categories.map((c) => c.id), ['food', 'groceries', 'new']);
+      });
+    });
+
+    testWidgets('stays when the list that is loading was requested before', (tester) async {
+      server.onWrite = (_) {
+        server.remove('travel');
+        return http.Response('', 204);
+      };
+      await withServer(() async {
+        final created = await deleteBeforeItIsCreated(tester);
+        final slowList = Completer<http.Response>();
+        server.onList = () => slowList.future;
+        await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+        await pumpAnimations(tester);
+
+        created.complete(_json(_category('new', 'Hobby'), 201));
+        await pumpAnimations(tester);
+        slowList.complete(server.list());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Hobby'), findsOneWidget);
+        expect(find.text('Travel'), findsNothing);
+        expect(cache.categories.map((c) => c.id), ['food', 'groceries', 'new']);
+      });
+    });
+
+    testWidgets('is listed when the deletion is cancelled', (tester) async {
+      await withServer(() async {
+        await createWhileDeleting(tester);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        await tester.tap(dialogText('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(server.writes.map((request) => request.method), ['POST']);
+        expect(find.text('Hobby'), findsOneWidget);
+        expect(find.text('Travel'), findsOneWidget);
+      });
+    });
   });
 
   testWidgets('a deletion reaches the other screens before the list is loaded again',

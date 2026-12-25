@@ -46,6 +46,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   late final CategoryChangePublisher _publisher;
 
   List<models.Category> _categories = const [];
+
+  /// All that were ever listed here, so also the deleted ones. What else turns up in the
+  /// cache was created in a picker.
+  Set<String> _listedIds = const {};
+  List<models.Category> _createdElsewhere = const [];
   String _query = '';
   bool _isLoading = true;
   bool _isOffline = false;
@@ -60,13 +65,27 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     super.initState();
     // Kept, so a change is still published when the user leaves meanwhile
     _publisher = widget.publisher ?? CategoryChangePublisher.of(context);
+    categoryRevision.addListener(_addCreatedElsewhere);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initialLoad());
+  }
+
+  @override
+  void dispose() {
+    categoryRevision.removeListener(_addCreatedElsewhere);
+    super.dispose();
+  }
+
+  void _show(List<models.Category> categories) {
+    setState(() {
+      _categories = categories;
+      _listedIds = {..._listedIds, for (final category in categories) category.id};
+    });
   }
 
   Future<void> _initialLoad() async {
     await _cache.load();
     if (!mounted) return;
-    setState(() => _categories = _cache.categories);
+    _show(_cache.categories);
     await _refresh();
   }
 
@@ -93,16 +112,27 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     });
   }
 
+  /// With what was created while the request ran, which its answer may lack.
+  Future<List<models.Category>> _fetchAll(String token) async {
+    final createdBefore = _createdElsewhere.length;
+    final fetched = await _service.fetchAll(accessToken: token);
+    final fetchedIds = {for (final category in fetched) category.id};
+    return [
+      ...fetched,
+      ..._createdElsewhere.skip(createdBefore).where((c) => !fetchedIds.contains(c.id)),
+    ];
+  }
+
   Future<void> _load(String token) async {
     final load = ++_latestLoad;
     try {
-      final fetched = await _service.fetchAll(accessToken: token);
+      final fetched = await _fetchAll(token);
       // Overtaken by a change or a newer load, so the list may be outdated
       if (load != _latestLoad) return;
 
       if (mounted) {
+        _show(fetched);
         setState(() {
-          _categories = fetched;
           _isOffline = false;
           _hasLoadFailed = false;
         });
@@ -124,7 +154,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Future<void> _publishChange(String token, CategoryReplacements replacements) async {
     _latestLoad++;
     final known = withReplacements(_categories, replacements);
-    if (mounted) setState(() => _categories = known);
+    if (mounted) _show(known);
 
     await _publisher.publish(
       accessToken: token,
@@ -133,12 +163,16 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
 
     try {
-      final fetched = await _service.fetchAll(accessToken: token);
-      if (mounted) setState(() => _categories = fetched);
+      final fetched = await _fetchAll(token);
+      if (mounted) _show(fetched);
       await _cache.replace(fetched);
     } on ForkApiException catch (e) {
       // The change itself is saved, so go on with what is known about it
-      if (mounted) setState(() => _isOffline = e.isNetworkError);
+      if (mounted) {
+        setState(() => _isOffline = e.isNetworkError);
+        // What was created meanwhile and this change have overwritten each other there
+        await _cache.replace(_categories);
+      }
     }
     if (mounted) setState(() => _isBusy = false);
   }
@@ -223,7 +257,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       categories: _categories,
       transactionCount: _countTransactions(category),
     );
-    if (choice == null || !mounted) return;
+    if (!mounted) return;
+    final chosen = choice?.category;
+    _addCreated([..._cache.categories, if (chosen != null) chosen]);
+    if (choice == null) return;
 
     final replacements = {category.id: choice.category};
     await _changeFromList(expected: replacements, (token) async {
@@ -234,6 +271,26 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       );
       return replacements;
     });
+  }
+
+  void _addCreatedElsewhere() {
+    final hasCreated = _cache.categories.any((c) => !_listedIds.contains(c.id));
+    if (!hasCreated) return;
+    _addCreated(_cache.categories);
+    // The picker published it with a list that may still have what was deleted here
+    unawaited(_cache.replace(_categories));
+  }
+
+  /// Lists those of [candidates] that were created in a picker, which only publishes them.
+  void _addCreated(List<models.Category> candidates) {
+    final created = {
+      for (final candidate in candidates)
+        if (!_listedIds.contains(candidate.id)) candidate.id: candidate,
+    };
+    if (created.isEmpty) return;
+
+    _createdElsewhere = [..._createdElsewhere, ...created.values];
+    _show([..._categories, ...created.values]);
   }
 
   Future<void> _mergeSelected() async {
