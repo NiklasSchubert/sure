@@ -7,11 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
+import 'package:sure_mobile/fork/category_cache.dart';
+import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/spending_comparison.dart';
 import 'package:sure_mobile/fork/spending_comparison_screen.dart';
 import 'package:sure_mobile/fork/strings/spending_comparison_strings.dart';
 import 'package:sure_mobile/fork/transaction_filter.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
@@ -240,6 +244,23 @@ void main() {
     });
   }
 
+  testWidgets('shows a category with the icon it has in the app', (tester) async {
+    Session.reset();
+    addTearDown(Session.reset);
+    await CategoryCache.instance.replace([models.Category(id: 'Food', name: 'Food', icon: 'pizza')]);
+    await pumpScreen(tester, (_) async => _json(_comparison([food, rent])));
+
+    CategoryIconTile tileOf(String name) => tester.widget(
+          find.descendant(
+            of: find.widgetWithText(InkWell, name).last,
+            matching: find.byType(CategoryIconTile),
+          ),
+        );
+    expect(tileOf('Food').iconName, 'pizza');
+    expect(tileOf('Food').color, const Color(0xFFAABBCC));
+    expect(tileOf('Rent').iconName, isNull);
+  });
+
   testWidgets('shows the subcategories on request', (tester) async {
     await pumpScreen(tester, (_) async => _json(_comparison([food])));
     expect(find.text('Dining'), findsNothing);
@@ -359,7 +380,7 @@ void main() {
     });
 
     isOnline = false;
-    await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
     await tester.pumpAndSettle();
 
     expect(find.text(strings.outdated), findsOneWidget);

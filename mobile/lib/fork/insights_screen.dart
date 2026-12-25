@@ -14,14 +14,14 @@ import '../theme/sure_spacing.dart';
 import '../widgets/sure_card.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
+import 'collapsing_page.dart';
 import 'device_locale.dart';
 import 'insight.dart';
 import 'insight_link.dart';
 import 'insights_feed.dart';
 import 'insights_service.dart';
+import 'list_page_parts.dart';
 import 'strings/insight_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 class InsightsScreen extends StatefulWidget {
   final InsightsFeed? feed;
@@ -330,10 +330,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
   }
 
-  Widget _body(InsightStrings strings, List<Account> accounts) {
+  Widget _buildMissing(InsightStrings strings) {
     final unavailable = _unavailable;
     if (unavailable != null) {
-      return LoadFailedView(
+      return PageMessage.failed(
         message: switch (unavailable) {
           InsightsUnavailable.previewFeaturesOff => strings.previewFeaturesOff,
           InsightsUnavailable.unsupportedByServer => strings.unsupportedByServer,
@@ -342,26 +342,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
       );
     }
 
-    final insights = _isOpen ? _feed.insights : null;
-    if (insights == null) {
-      if (_isLoading) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(
-        message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
-        onRetry: _reload,
-      );
-    }
+    if (_isLoading) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: _isOffline,
+      message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
+      onRetry: _reload,
+    );
+  }
 
+  Widget _buildList(InsightStrings strings, List<Insight> insights, List<Account> accounts) {
     final isOutdated = !_feed.isUpToDate && !_isLoading && !_isBusy;
 
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
-        children: [
-          if (_isOffline || isOutdated)
-            _Hint(text: _isOffline ? strings.offline : strings.outdated),
-          Align(
+    return PageList(
+      padding: const EdgeInsets.only(bottom: SureSpacing.xl),
+      children: [
+        if (_isOffline)
+          PageNotice(icon: Icons.cloud_off, text: strings.offline)
+        else if (isOutdated)
+          PageNotice(icon: Icons.sync_problem, text: strings.outdated),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl, vertical: SureSpacing.lg),
+          child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
               onPressed: _isChecking || _isOffline || _isBusy ? null : _checkForNew,
@@ -369,23 +370,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
               label: Text(_isChecking ? strings.checking : strings.checkForNew),
             ),
           ),
-          const SizedBox(height: SureSpacing.lg),
-          if (insights.isEmpty) const _NoInsights(),
-          for (final insight in insights)
-            _InsightCard(
-              key: ValueKey(insight.id),
-              insight: insight,
-              link: insightLink(
-                insight,
-                accounts: accounts,
-                strings: strings,
-                today: DateTime.now(),
-              ),
-              onAcknowledge: _changesEnabled ? () => _acknowledge(insight) : null,
-              isAcknowledging: _acknowledgingId == insight.id,
+        ),
+        if (insights.isEmpty)
+          PageMessage(
+            icon: Icons.lightbulb_outline,
+            title: strings.noInsights,
+            text: strings.noInsightsDescription,
+          ),
+        for (final insight in insights)
+          _InsightCard(
+            key: ValueKey(insight.id),
+            insight: insight,
+            link: insightLink(
+              insight,
+              accounts: accounts,
+              strings: strings,
+              today: DateTime.now(),
             ),
-        ],
-      ),
+            onAcknowledge: _changesEnabled ? () => _acknowledge(insight) : null,
+            isAcknowledging: _acknowledgingId == insight.id,
+          ),
+      ],
     );
   }
 
@@ -395,21 +400,25 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final accounts = context.watch<AccountsProvider?>()?.accounts ?? const <Account>[];
     return ScaffoldMessenger(
       key: _messengerKey,
-      child: Scaffold(
-        appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-        body: ListenableBuilder(
-          listenable: _feed,
-          builder: (_, __) {
-            // A pull has its own spinner
-            final isReloading = _isLoading && _feed.insights != null && !_feed.isUpToDate;
-            return Column(
-              children: [
-                if (_isBusy || isReloading) const LinearProgressIndicator(),
-                Expanded(child: _body(strings, accounts)),
-              ],
-            );
-          },
-        ),
+      child: ListenableBuilder(
+        listenable: _feed,
+        builder: (_, __) {
+          final isShown = _isOpen && _unavailable == null;
+          final insights = isShown ? _feed.insights : null;
+          // A pull has its own spinner
+          final isReloading = _isLoading && _feed.insights != null && !_feed.isUpToDate;
+          return CollapsingPage(
+            title: strings.title,
+            belowHeader: _isBusy || isReloading ? const LinearProgressIndicator() : null,
+            onRefresh: insights == null ? null : _reload,
+            slivers: [
+              if (insights == null)
+                PageFill(child: _buildMissing(strings))
+              else
+                _buildList(strings, insights, accounts),
+            ],
+          );
+        },
       ),
     );
   }
@@ -444,11 +453,13 @@ class _InsightCard extends StatelessWidget {
     final target = link;
 
     return SureCard(
-      margin: const EdgeInsets.only(bottom: SureSpacing.lg),
+      margin: const EdgeInsets.fromLTRB(SureSpacing.xl, 0, SureSpacing.xl, SureSpacing.lg),
+      // The buttons bring room of their own
+      padding: const EdgeInsets.all(SureSpacing.xl).copyWith(bottom: SureSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(insight.icon, size: 20, color: palette.textSecondary),
+          RowIcon(insight.icon),
           const SizedBox(width: SureSpacing.lg),
           Expanded(
             child: Column(
@@ -458,7 +469,7 @@ class _InsightCard extends StatelessWidget {
                 const SizedBox(height: SureSpacing.xs),
                 Text(
                   maskInsightText(insight.title, hidden: hidden),
-                  style: textTheme.titleSmall,
+                  style: textTheme.titleMedium,
                 ),
                 const SizedBox(height: SureSpacing.xs),
                 Text(
@@ -491,43 +502,6 @@ class _InsightCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _NoInsights extends StatelessWidget {
-  const _NoInsights();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = InsightStrings.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(SureSpacing.huge),
-      child: Column(
-        children: [
-          Text(strings.noInsights, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: SureSpacing.xs),
-          Text(
-            strings.noInsightsDescription,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: SureColors.of(context).palette.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  final String text;
-
-  const _Hint({required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: SureSpacing.lg),
-      child: Text(text, style: TextStyle(color: SureColors.of(context).palette.textSecondary)),
     );
   }
 }

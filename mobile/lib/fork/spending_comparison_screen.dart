@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../l10n/app_localizations.dart';
+import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
+import '../providers/categories_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
@@ -17,14 +18,15 @@ import 'api/fork_api_client.dart';
 import 'app_look.dart';
 import 'bank_sync_scope.dart';
 import 'category_avatar.dart';
+import 'category_cache.dart';
+import 'collapsing_page.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'spending_comparison.dart';
 import 'spending_comparison_period.dart';
 import 'strings/server_texts.dart';
 import 'strings/spending_comparison_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'transaction_filter.dart';
 import 'transactions_tab_screen.dart';
 
@@ -39,6 +41,9 @@ Future<void> _pushTransactions(BuildContext context, TransactionFilter filter) =
 const _rowInset = SureSpacing.md;
 
 const _cardPadding = EdgeInsets.symmetric(horizontal: SureSpacing.xl - _rowInset, vertical: SureSpacing.xl);
+
+/// The server names no icons in its answer.
+typedef _IconNames = Map<String, String?>;
 
 enum _Failure { offline, unauthorized, unsupported, other }
 
@@ -71,11 +76,18 @@ class _SpendingComparisonScreenState extends State<SpendingComparisonScreen> {
   SpendingComparison? _comparison;
   _Failure? _failure;
   int _latestRequest = 0;
+  final _categoryCache = CategoryCache.instance;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    if (_categoryCache.categories.isEmpty) _loadIcons();
+  }
+
+  Future<void> _loadIcons() async {
+    await _categoryCache.load();
+    if (mounted) setState(() {});
   }
 
   void _show(ComparisonPeriod period) {
@@ -142,71 +154,66 @@ class _SpendingComparisonScreenState extends State<SpendingComparisonScreen> {
         _Failure.other => strings.loadFailed,
       };
 
-  List<Widget> _content(SpendingComparisonStrings strings) {
-    final comparison = _comparison;
+  Widget _buildMissing(SpendingComparisonStrings strings) {
     final failure = _failure;
-    if (comparison == null) {
-      return [
-        const SizedBox(height: SureSpacing.huge),
-        if (failure == null)
-          const Center(child: CircularProgressIndicator())
+    if (failure == null) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: failure == _Failure.offline,
+      message: _failureText(failure, strings),
+      onRetry: _load,
+    );
+  }
+
+  Widget _buildComparison(SpendingComparisonStrings strings, SpendingComparison comparison) {
+    final fetched = context.watch<CategoriesProvider?>()?.categories ?? const <models.Category>[];
+    final categories = fetched.isEmpty ? _categoryCache.categories : fetched;
+    final iconNames = {for (final category in categories) category.id: category.icon};
+
+    return PageList(
+      padding: const EdgeInsets.all(SureSpacing.xl).copyWith(top: SureSpacing.xs),
+      children: [
+        _Summary(comparison: comparison),
+        const SizedBox(height: SureSpacing.xl),
+        if (comparison.spent.isEmpty)
+          PageMessage(icon: Icons.compare_arrows, title: strings.noSpending)
         else ...[
-          Text(_failureText(failure, strings), textAlign: TextAlign.center),
+          _Changes(comparison: comparison, iconNames: iconNames, onOpen: _openTransactions),
           const SizedBox(height: SureSpacing.xl),
-          Center(
-            child: OutlinedButton(
-              onPressed: _load,
-              child: Text(AppLocalizations.of(context).commonTryAgain),
-            ),
+          _Spent(
+            key: ValueKey(_period),
+            comparison: comparison,
+            iconNames: iconNames,
+            onOpen: _openTransactions,
           ),
         ],
-      ];
-    }
-
-    return [
-      if (failure != null) ...[
-        Text(
-          strings.outdated,
-          style: TextStyle(color: SureColors.of(context).palette.textSecondary),
-        ),
-        const SizedBox(height: SureSpacing.lg),
       ],
-      _Summary(comparison: comparison),
-      const SizedBox(height: SureSpacing.xl),
-      if (comparison.spent.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: SureSpacing.xxxl),
-          child: Text(strings.noSpending, textAlign: TextAlign.center),
-        )
-      else ...[
-        _Changes(comparison: comparison, onOpen: _openTransactions),
-        const SizedBox(height: SureSpacing.xl),
-        _Spent(
-          key: ValueKey(_period),
-          comparison: comparison,
-          onOpen: _openTransactions,
-        ),
-      ],
-    ];
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = SpendingComparisonStrings.of(context);
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
+    final comparison = _comparison;
+    final isOutdated = comparison != null && _failure != null;
+    return CollapsingPage(
+      title: strings.title,
+      onRefresh: _load,
+      slivers: [
+        PageList(
           children: [
             _PeriodPicker(period: _period, today: widget.clock(), onChanged: _show),
-            const SizedBox(height: SureSpacing.lg),
-            ..._content(strings),
+            if (isOutdated)
+              Padding(
+                padding: const EdgeInsets.only(bottom: SureSpacing.lg),
+                child: PageNotice(icon: Icons.sync_problem, text: strings.outdated),
+              ),
           ],
         ),
-      ),
+        if (comparison == null)
+          PageFill(child: _buildMissing(strings))
+        else
+          _buildComparison(strings, comparison),
+      ],
     );
   }
 }
@@ -251,6 +258,7 @@ class _PeriodPicker extends StatelessWidget {
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsetsDirectional.only(start: SureSpacing.xl, end: SureSpacing.md),
           child: Row(
             children: [
               for (final span in ComparisonSpan.values)
@@ -265,8 +273,10 @@ class _PeriodPicker extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: SureSpacing.xs),
         Row(
           children: [
+            const SizedBox(width: SureSpacing.xs),
             IconButton(
               tooltip: strings.previousPeriod,
               icon: const Icon(Icons.chevron_left),
@@ -284,6 +294,7 @@ class _PeriodPicker extends StatelessWidget {
               icon: const Icon(Icons.chevron_right),
               onPressed: next == null ? null : () => onChanged(next),
             ),
+            const SizedBox(width: SureSpacing.xs),
           ],
         ),
       ],
@@ -363,9 +374,7 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(_rowInset, 0, _rowInset, SureSpacing.md),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: SureColors.of(context).palette.textSecondary,
-            ),
+        style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }
@@ -373,9 +382,10 @@ class _SectionTitle extends StatelessWidget {
 
 class _Changes extends StatelessWidget {
   final SpendingComparison comparison;
+  final _IconNames iconNames;
   final ValueChanged<SpendingCategory> onOpen;
 
-  const _Changes({required this.comparison, required this.onOpen});
+  const _Changes({required this.comparison, required this.iconNames, required this.onOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -410,16 +420,20 @@ class _Changes extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: _rowInset, vertical: SureSpacing.sm),
                 child: Row(
                   children: [
+                    _CategoryTile(category, iconNames: iconNames),
+                    const SizedBox(width: SureSpacing.lg),
                     Expanded(
-                      flex: 3,
-                      child: Text(serverCategoryName(context, category.name), maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                    const SizedBox(width: SureSpacing.md),
-                    Expanded(flex: 3, child: _ChangeBar(share: change / largest)),
-                    const SizedBox(width: SureSpacing.md),
-                    Text(
-                      amounts.signed(change),
-                      style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: SureSpacing.xs,
+                        children: [
+                          _NameAndAmount(
+                            name: serverCategoryName(context, category.name),
+                            amount: amounts.signed(change),
+                          ),
+                          _ChangeBar(share: change / largest),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -431,9 +445,50 @@ class _Changes extends StatelessWidget {
   }
 }
 
+/// The amount goes below a name that leaves it no room.
+class _NameAndAmount extends StatelessWidget {
+  final String name;
+  final String amount;
+
+  const _NameAndAmount({required this.name, required this.amount});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: SureSpacing.md,
+      children: [
+        Text(name, style: textTheme.bodyLarge),
+        Text(amount, style: SureMoney.tabular(textTheme.titleSmall)),
+      ],
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  static const _size = 36.0;
+  static const _nestedSize = 28.0;
+
+  final SpendingCategory category;
+  final _IconNames iconNames;
+  final bool isNested;
+
+  const _CategoryTile(this.category, {required this.iconNames, this.isNested = false});
+
+  @override
+  Widget build(BuildContext context) => CategoryIconTile(
+        iconName: iconNames[category.filterId],
+        color: parseHexColor(category.color),
+        size: isNested ? _nestedSize : _size,
+      );
+}
+
 /// Grows from the middle, to the left for less and to the right for more.
 class _ChangeBar extends StatelessWidget {
-  static const _height = 12.0;
+  static const _height = 8.0;
+  static const _corner = Radius.circular(_height / 2);
 
   /// From -1 to 1, of the largest change.
   final double share;
@@ -444,13 +499,21 @@ class _ChangeBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = SureColors.of(context).palette;
 
-    Widget half({required bool isShown, required AlignmentGeometry from, required Color color}) {
+    Widget half({
+      required bool isShown,
+      required AlignmentGeometry from,
+      required BorderRadiusGeometry corners,
+      required Color color,
+    }) {
       return Expanded(
         child: isShown
             ? FractionallySizedBox(
                 alignment: from,
                 widthFactor: share.abs(),
-                child: ColoredBox(color: color, child: const SizedBox(height: _height)),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: color, borderRadius: corners),
+                  child: const SizedBox(height: _height),
+                ),
               )
             : const SizedBox(height: _height),
       );
@@ -461,12 +524,14 @@ class _ChangeBar extends StatelessWidget {
         half(
           isShown: share < 0,
           from: AlignmentDirectional.centerEnd,
+          corners: const BorderRadiusDirectional.horizontal(start: _corner),
           color: palette.success,
         ),
         Container(width: 1, height: _height, color: palette.borderPrimary),
         half(
           isShown: share > 0,
           from: AlignmentDirectional.centerStart,
+          corners: const BorderRadiusDirectional.horizontal(end: _corner),
           color: palette.destructive,
         ),
       ],
@@ -477,9 +542,15 @@ class _ChangeBar extends StatelessWidget {
 /// The web's treemap as a list, which fits a phone.
 class _Spent extends StatefulWidget {
   final SpendingComparison comparison;
+  final _IconNames iconNames;
   final ValueChanged<SpendingCategory> onOpen;
 
-  const _Spent({super.key, required this.comparison, required this.onOpen});
+  const _Spent({
+    super.key,
+    required this.comparison,
+    required this.iconNames,
+    required this.onOpen,
+  });
 
   @override
   State<_Spent> createState() => _SpentState();
@@ -517,6 +588,7 @@ class _SpentState extends State<_Spent> {
       return [
         _SpentRow(
           category: category,
+          tile: _CategoryTile(category, iconNames: widget.iconNames),
           name: serverCategoryName(context, category.name),
           amounts: amounts,
           onOpen: widget.onOpen,
@@ -534,6 +606,7 @@ class _SpentState extends State<_Spent> {
               padding: const EdgeInsetsDirectional.only(start: SureSpacing.xxxl),
               child: _SpentRow(
                 category: subcategory,
+                tile: _CategoryTile(subcategory, iconNames: widget.iconNames, isNested: true),
                 name: subcategory.isDirect
                     ? strings.withoutSubcategory(serverCategoryName(context, subcategory.name))
                     : serverCategoryName(context, subcategory.name),
@@ -559,9 +632,8 @@ class _SpentState extends State<_Spent> {
 }
 
 class _SpentRow extends StatelessWidget {
-  static const _dotSize = 10.0;
-
   final SpendingCategory category;
+  final Widget tile;
   final String name;
   final _Amounts amounts;
   final ValueChanged<SpendingCategory> onOpen;
@@ -569,6 +641,7 @@ class _SpentRow extends StatelessWidget {
 
   const _SpentRow({
     required this.category,
+    required this.tile,
     required this.name,
     required this.amounts,
     required this.onOpen,
@@ -609,23 +682,14 @@ class _SpentRow extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
               padding: const EdgeInsets.symmetric(horizontal: _rowInset, vertical: SureSpacing.md),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: _dotSize,
-                    height: _dotSize,
-                    margin: const EdgeInsets.only(top: 5),
-                    decoration: BoxDecoration(
-                      color: parseHexColor(category.color) ?? palette.textSubdued,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
+                  tile,
                   const SizedBox(width: SureSpacing.lg),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(name),
+                        _NameAndAmount(name: name, amount: amounts.exact(category.total)),
                         if (normal != null)
                           Text(
                             strings.normal(amounts.exact(normal)),
@@ -638,11 +702,6 @@ class _SpentRow extends StatelessWidget {
                           ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: SureSpacing.md),
-                  Text(
-                    amounts.exact(category.total),
-                    style: SureMoney.tabular(textTheme.titleSmall),
                   ),
                 ],
               ),
