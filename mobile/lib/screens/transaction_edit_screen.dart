@@ -7,6 +7,7 @@ import '../fork/category_avatar.dart';
 import '../fork/category_picker_sheet.dart';
 import '../fork/category_source.dart';
 import '../fork/fold_away.dart';
+import '../fork/form_page.dart';
 import '../fork/managed_merchant.dart';
 import '../fork/snack_bars.dart';
 import '../fork/strings/pending_duplicate_strings.dart';
@@ -145,8 +146,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     final l = AppLocalizations.of(context);
     final id = widget.transaction.id;
     if (_isSaving || id == null) return;
-    if (!_formKey.currentState!.validate()) {
-      // fork: the marked field can be scrolled away
+    // fork: scrolls to the first problem
+    if (!validateInView(_formKey)) {
       final reason = TransactionEditStrings.of(context).checkFields;
       ScaffoldMessenger.of(context).showError(reason);
       return;

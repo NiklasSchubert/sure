@@ -362,7 +362,7 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(harness.requests, isEmpty);
-      expect(find.text('Name is required'), findsOneWidget);
+      expect(find.text('Name is required').hitTestable(), findsOneWidget);
     });
 
     testWidgets('leaving asks when only a category was changed',

@@ -74,6 +74,43 @@ void main() {
     );
   });
 
+  testWidgets('the first problem comes into view on a page that brings its own scrolling',
+      (tester) async {
+    usePhone(tester);
+    final form = GlobalKey<FormState>();
+    Widget field(String name) => TextFormField(
+          decoration: InputDecoration(labelText: name),
+          validator: (_) => name == 'Second' ? 'Missing' : null,
+        );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Form(
+            key: form,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  field('First'),
+                  field('Second'),
+                  const SizedBox(height: 2000),
+                  field('Third'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Third'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Second')).bottom, lessThan(0));
+
+    expect(validateInView(form), isFalse);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Second')).top, greaterThanOrEqualTo(0));
+    expect(tester.getRect(find.text('Missing')).bottom, lessThanOrEqualTo(phoneSize.height));
+  });
+
   testWidgets('valid fields stay where they are', (tester) async {
     usePhone(tester);
     await pump(tester, fields: [TextFormField(), const SizedBox(height: 2000)]);

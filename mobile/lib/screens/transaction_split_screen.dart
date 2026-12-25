@@ -6,6 +6,7 @@ import '../fork/amount_input.dart';
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
+import '../fork/form_page.dart';
 import '../fork/snack_bars.dart';
 import '../fork/split_category_field.dart';
 import '../fork/strings/upstream_texts.dart';
@@ -247,7 +248,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
 
   Future<void> _save() async {
     final l = AppLocalizations.of(context);
-    if (!_formKey.currentState!.validate() ||
+    if (!validateInView(_formKey) || // fork: scrolls to the first problem
         _remaining != BigInt.zero ||
         _isSaving) {
       return;

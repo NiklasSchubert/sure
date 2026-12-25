@@ -184,6 +184,7 @@ void main() {
       expect(patches(), isEmpty);
       expect(page, findsOneWidget);
       expectErrorMessage(tester, _strings.checkFields);
+      expect(nameField.hitTestable(), findsOneWidget);
     });
   });
 

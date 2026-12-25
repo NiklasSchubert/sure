@@ -95,15 +95,6 @@ class _FormBodyState extends State<FormBody> {
     _reveal(_fieldAround(focused));
   }
 
-  static void _reveal(BuildContext field) {
-    for (final edge in [
-      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-    ]) {
-      Scrollable.ensureVisible(field, alignmentPolicy: edge);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final textScaler = MediaQuery.textScalerOf(context);
@@ -223,9 +214,22 @@ void scrollToFirstError(Map<GlobalKey, String?> errors) {
   if (field != null) scrollToProblem(field);
 }
 
-/// Brings [field], which is in a [FormBody], into view together with the problem
-/// it is about to show. Opens the [FormExtras] around it.
+/// Brings [field] into view together with the problem it is about to show. Opens the
+/// [FormExtras] around it. In a [FormBody] it stays in view when the keyboard opens.
 void scrollToProblem(BuildContext field) {
   field.findAncestorStateOfType<_FormExtrasState>()?._expansion.expand();
-  field.findAncestorStateOfType<_FormBodyState>()?._showProblem(field);
+  final body = field.findAncestorStateOfType<_FormBodyState>();
+  if (body != null) return body._showProblem(field);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (field.mounted) _reveal(field);
+  });
+}
+
+void _reveal(BuildContext field) {
+  for (final edge in [
+    ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+  ]) {
+    Scrollable.ensureVisible(field, alignmentPolicy: edge);
+  }
 }
