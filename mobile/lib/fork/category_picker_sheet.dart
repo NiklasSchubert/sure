@@ -31,16 +31,20 @@ class CategoryChoice {
 /// give [title] and [uncategorizedLabel] where the choice means something else.
 /// Turn [marksUncategorized] off while nothing was chosen yet. With a [source]
 /// the sheet also shows what arrives there while it is open.
+/// Without [asksForSubcategory] a parent is picked at once, for a caller that
+/// goes on with [showSubcategoryPicker]. [titleAction] sits beside the title.
 Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
   String? selectedCategoryId,
   bool offersUncategorized = true,
   bool offersNew = true,
+  bool asksForSubcategory = true,
   String? title,
   String? uncategorizedLabel,
   bool marksUncategorized = true,
   CategorySource? source,
+  WidgetBuilder? titleAction,
 }) {
   return _showTileSheet(
     context,
@@ -49,10 +53,31 @@ Future<CategoryChoice?> showCategoryPicker(
       selectedCategoryId: selectedCategoryId,
       offersUncategorized: offersUncategorized,
       offersNew: offersNew,
+      asksForSubcategory: asksForSubcategory,
       title: title,
       uncategorizedLabel: uncategorizedLabel,
       marksUncategorized: marksUncategorized,
       source: source,
+      titleAction: titleAction,
+    ),
+  );
+}
+
+/// Asks for [parent] itself or one of its subcategories.
+Future<CategoryChoice?> showSubcategoryPicker(
+  BuildContext context, {
+  required models.Category parent,
+  required List<models.Category> categories,
+  String? selectedCategoryId,
+  WidgetBuilder? titleAction,
+}) {
+  return _showTileSheet(
+    context,
+    _SubcategorySheet(
+      parent: parent,
+      subcategories: subcategoriesOf(categories, parent),
+      selectedCategoryId: selectedCategoryId,
+      titleAction: titleAction,
     ),
   );
 }
@@ -74,20 +99,24 @@ class _CategoryPickerSheet extends StatefulWidget {
   final String? selectedCategoryId;
   final bool offersUncategorized;
   final bool offersNew;
+  final bool asksForSubcategory;
   final String? title;
   final String? uncategorizedLabel;
   final bool marksUncategorized;
   final CategorySource? source;
+  final WidgetBuilder? titleAction;
 
   const _CategoryPickerSheet({
     required this.categories,
     required this.selectedCategoryId,
     required this.offersUncategorized,
     required this.offersNew,
+    required this.asksForSubcategory,
     required this.title,
     required this.uncategorizedLabel,
     required this.marksUncategorized,
     required this.source,
+    required this.titleAction,
   });
 
   @override
@@ -124,13 +153,11 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
   }
 
   Future<void> _pickBelow(models.Category parent) async {
-    final choice = await _showTileSheet(
+    final choice = await showSubcategoryPicker(
       context,
-      _SubcategorySheet(
-        parent: parent,
-        subcategories: subcategoriesOf(_categories, parent),
-        selectedCategoryId: widget.selectedCategoryId,
-      ),
+      parent: parent,
+      categories: _categories,
+      selectedCategoryId: widget.selectedCategoryId,
     );
     if (choice != null && mounted) _pick(choice.category);
   }
@@ -212,11 +239,12 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
   Widget _topLevelTile(models.Category category, String? selectedId) {
     final subcategories = subcategoriesOf(_categories, category);
     final hasSelectedBelow = subcategories.any((c) => c.id == selectedId);
+    final asksNext = widget.asksForSubcategory && subcategories.isNotEmpty;
     return CategoryTile(
       category: category,
       selected: category.id == selectedId || hasSelectedBelow,
       onTap: () =>
-          subcategories.isEmpty ? _pick(category) : _pickBelow(category),
+          asksNext ? _pickBelow(category) : _pick(category),
     );
   }
 
@@ -230,6 +258,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
 
     return _TileSheet(
       title: widget.title ?? strings.chooseCategory,
+      titleAction: widget.titleAction,
       header: [
         TextField(
           decoration: InputDecoration(
@@ -270,17 +299,20 @@ class _SubcategorySheet extends StatelessWidget {
   final models.Category parent;
   final List<models.Category> subcategories;
   final String? selectedCategoryId;
+  final WidgetBuilder? titleAction;
 
   const _SubcategorySheet({
     required this.parent,
     required this.subcategories,
     required this.selectedCategoryId,
+    required this.titleAction,
   });
 
   @override
   Widget build(BuildContext context) {
     return _TileSheet(
       title: parent.name,
+      titleAction: titleAction,
       tiles: [
         for (final category in [parent, ...subcategories])
           CategoryTile(
@@ -304,10 +336,16 @@ class _TileSheet extends StatelessWidget {
   static const _largeTextScale = 1.3;
 
   final String title;
+  final WidgetBuilder? titleAction;
   final List<Widget> header;
   final List<Widget> tiles;
 
-  const _TileSheet({required this.title, this.header = const [], required this.tiles});
+  const _TileSheet({
+    required this.title,
+    required this.titleAction,
+    this.header = const [],
+    required this.tiles,
+  });
 
   static int _columnsFor(double width, TextScaler textScaler) {
     final textScale = textScaler.scale(_minTileWidth) / _minTileWidth;
@@ -330,7 +368,12 @@ class _TileSheet extends StatelessWidget {
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverList.list(children: [SheetTitle(title), ...header]),
+                sliver: SliverList.list(
+                  children: [
+                    SheetTitle(title, action: titleAction?.call(context)),
+                    ...header,
+                  ],
+                ),
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(_horizontalPadding, 0, _horizontalPadding, 16)

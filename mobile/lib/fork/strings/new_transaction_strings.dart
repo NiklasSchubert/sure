@@ -12,6 +12,17 @@ class NewTransactionStrings extends FeatureStrings {
   String get chooseCategory => text(en: 'Choose category', de: 'Kategorie wählen');
   String get noCategoryYet => text(en: 'No category yet', de: 'Noch keine Kategorie');
   String get enterAmount => text(en: 'Enter amount', de: 'Betrag eingeben');
+  String get next => text(en: 'Next', de: 'Weiter');
+  String get form => text(en: 'Form', de: 'Formular');
+  String get openForm => text(en: 'Open the full form', de: 'Ganzes Formular öffnen');
+  String get guide => text(
+        en: 'Enter transactions step by step',
+        de: 'Transaktionen Schritt für Schritt erfassen',
+      );
+  String get guideHint => text(
+        en: 'Asks for name, category and amount one after the other. Turn it off to start with the form.',
+        de: 'Fragt nacheinander nach Name, Kategorie und Betrag. Schalte es aus, um gleich im Formular zu beginnen.',
+      );
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
 

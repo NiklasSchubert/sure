@@ -5,6 +5,7 @@ import 'package:sure_mobile/fork/category_picker_sheet.dart';
 import 'package:sure_mobile/fork/new_transaction_sheet.dart';
 import 'package:sure_mobile/fork/system_bar_inset.dart';
 import 'package:sure_mobile/models/category.dart' as models;
+import 'package:sure_mobile/services/preferences_service.dart';
 
 import 'support/app_fonts.dart';
 import 'support/phone_harness.dart';
@@ -14,7 +15,10 @@ void main() {
   const keyboardHeight = 300.0;
 
   setUpAll(loadAppFonts);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'guides_new_transactions': false});
+    PreferencesService.resetForTest();
+  });
 
   Future<void> scrollToEnd(WidgetTester tester, Finder scrollable) async {
     // Lists only know their full length once their last entry was built

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/account.dart';
+import '../services/preferences_service.dart';
 import 'bank_sync_scope.dart';
 import 'form_sheet.dart';
 import 'new_transaction_form.dart';
@@ -12,11 +13,15 @@ enum _Outcome { wantsTransfer }
 /// Completes with true when a transaction was created. A transfer brings the
 /// lists and balances up to date itself.
 Future<bool> showNewTransactionSheet(BuildContext context, Account account) async {
+  final isGuided = await PreferencesService.instance.getGuidesNewTransactions();
+  if (!context.mounted) return false;
+
   final outcome = await showFormSheet<Object>(
     context,
     hasSurface: false,
     builder: (context) => NewTransactionForm(
       account: account,
+      isGuided: isGuided,
       onTransfer: () => Navigator.of(context).maybePop(_Outcome.wantsTransfer),
     ),
   );

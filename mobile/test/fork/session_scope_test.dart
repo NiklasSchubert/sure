@@ -158,6 +158,9 @@ void main() {
   });
 
   testWidgets('"Clear local data" in the settings empties the fork caches', (tester) async {
+    tester.view.physicalSize = const Size(800, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     PackageInfo.setMockInitialValues(
       appName: 'Sure',
       packageName: 'am.sure.mobile',

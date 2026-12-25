@@ -87,7 +87,12 @@ Set<String> _longLivedVariables(String source) {
 }
 
 /// They belong to the phone and outlast every session.
-const _deviceSettings = {'theme_mode': 'dark', 'accent': 'red', 'uses_system_colors': false};
+const _deviceSettings = {
+  'theme_mode': 'dark',
+  'accent': 'red',
+  'uses_system_colors': false,
+  'guides_new_transactions': false,
+};
 
 /// They work for a session rather than keep something of it.
 const _keptServices = {

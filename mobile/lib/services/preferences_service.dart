@@ -8,6 +8,7 @@ class PreferencesService {
   static const _themeModeKey = 'theme_mode';
   static const _accentKey = 'accent';
   static const _usesSystemColorsKey = 'uses_system_colors';
+  static const _guidesNewTransactionsKey = 'guides_new_transactions';
   static const _moneyHiddenKey = 'privacy_money_hidden';
 
   static PreferencesService? _instance;
@@ -104,5 +105,16 @@ class PreferencesService {
   Future<void> setUsesSystemColors(bool value) async {
     final prefs = await _preferences;
     await prefs.setBool(_usesSystemColorsKey, value);
+  }
+
+  /// Whether a new transaction is entered step by step. Default true.
+  Future<bool> getGuidesNewTransactions() async {
+    final prefs = await _preferences;
+    return prefs.getBool(_guidesNewTransactionsKey) ?? true;
+  }
+
+  Future<void> setGuidesNewTransactions(bool value) async {
+    final prefs = await _preferences;
+    await prefs.setBool(_guidesNewTransactionsKey, value);
   }
 }

@@ -20,6 +20,7 @@ import 'category_picker_sheet.dart';
 import 'category_source.dart';
 import 'decimal_text.dart';
 import 'draft_fields.dart';
+import 'guided_create_steps.dart';
 import 'recurring_form_fields.dart';
 import 'saving_sheet.dart';
 import 'strings/new_transaction_strings.dart';
@@ -41,7 +42,15 @@ class NewTransactionForm extends StatefulWidget {
   /// Leaves for a transfer instead. Null where none is offered.
   final VoidCallback? onTransfer;
 
-  const NewTransactionForm({super.key, required this.account, this.onTransfer});
+  /// Whether to ask for one thing after the other first, on top of the form.
+  final bool isGuided;
+
+  const NewTransactionForm({
+    super.key,
+    required this.account,
+    this.onTransfer,
+    this.isGuided = false,
+  });
 
   @override
   State<NewTransactionForm> createState() => _NewTransactionFormState();
@@ -64,6 +73,7 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
     unawaited(
       _categorySource.load(accessToken: context.read<AuthProvider>().getValidAccessToken),
     );
+    if (widget.isGuided) WidgetsBinding.instance.addPostFrameCallback((_) => _guide());
   }
 
   @override
@@ -71,6 +81,24 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
     _categorySource.dispose();
     _draft.dispose();
     super.dispose();
+  }
+
+  /// Goes through the steps until one is dismissed, which leaves the user on the
+  /// form with everything entered so far.
+  Future<void> _guide() async {
+    final outcome = await showTitleStep(
+      context,
+      _draft,
+      offersTransfer: widget.onTransfer != null,
+    );
+    if (outcome == TitleStepOutcome.transfer) widget.onTransfer?.call();
+    if (outcome != TitleStepOutcome.next || !mounted) return;
+
+    final isCategoryChosen = await askForCategory(context, _draft, _categorySource);
+    if (!isCategoryChosen || !mounted) return;
+
+    await showAmountStep(context, _draft, save: _save);
+    if (_isSaved) _close();
   }
 
   void _close() {

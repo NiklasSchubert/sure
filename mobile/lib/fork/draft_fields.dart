@@ -56,14 +56,23 @@ class DraftTypeTabs extends StatelessWidget {
 class DraftTitleField extends StatelessWidget {
   final TransactionDraft draft;
 
-  const DraftTitleField({super.key, required this.draft});
+  /// For a step of its own, which this ends. The keyboard then stays until the
+  /// step closes.
+  final VoidCallback? onNext;
+
+  const DraftTitleField({super.key, required this.draft, this.onNext});
 
   @override
   Widget build(BuildContext context) {
+    final goOn = onNext;
+    final isOwnStep = goOn != null;
     return TextField(
       controller: draft.title,
       textCapitalization: TextCapitalization.sentences,
-      textInputAction: TextInputAction.done,
+      autofocus: isOwnStep,
+      textInputAction: isOwnStep ? TextInputAction.next : TextInputAction.done,
+      onEditingComplete: isOwnStep ? () {} : null,
+      onSubmitted: isOwnStep ? (_) => goOn() : null,
       decoration: InputDecoration(
         labelText: AppLocalizations.of(context).transactionFormNameLabel,
         prefixIcon: const Icon(Icons.label),

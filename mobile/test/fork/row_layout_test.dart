@@ -6,6 +6,7 @@ import 'package:sure_mobile/fork/form_sheet.dart';
 import 'package:sure_mobile/fork/new_transaction_sheet.dart';
 import 'package:sure_mobile/fork/transaction_list.dart';
 import 'package:sure_mobile/models/offline_transaction.dart';
+import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/widgets/currency_filter.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
@@ -17,7 +18,10 @@ void main() {
   const pageMargin = 16.0;
 
   setUpAll(loadAppFonts);
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({'guides_new_transactions': false});
+    PreferencesService.resetForTest();
+  });
 
   void useTextScale(WidgetTester tester, double scale) {
     tester.platformDispatcher.textScaleFactorTestValue = scale;

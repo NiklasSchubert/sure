@@ -5,6 +5,7 @@ import 'package:upgrader/upgrader.dart';
 import '../fork/accent_settings.dart';
 import '../fork/busy.dart';
 import '../fork/collapsing_page.dart';
+import '../fork/guided_create_setting.dart';
 import '../fork/open_link.dart';
 import '../fork/session_scope.dart';
 import '../fork/strings/connection_strings.dart';
@@ -758,6 +759,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           const AccentSettings(),
+          const GuidedCreateSetting(),
 
           const Divider(),
 
