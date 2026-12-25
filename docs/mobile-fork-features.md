@@ -42,7 +42,7 @@ Add one `_MoreEntry` to the list in `more_entries.dart`. When two features add o
 
 ## Pages
 
-Give a page that scrolls the large header with `CollapsingPage` (`collapsing_page.dart`). It brings the back button, the sync status and pull to refresh, and keeps the content clear of the system bar and of a floating button.
+Give a page that scrolls the large header with `CollapsingPage` (`collapsing_page.dart`). It brings the back button, the sync status and pull to refresh.
 
 ```dart
 CollapsingPage(
@@ -54,24 +54,24 @@ CollapsingPage(
 ```
 
 - `PageList` takes the children of a `ListView`, `PageFill` centers a loading, empty or error view. Use `SliverList.builder` for a long list.
-- Form fields go into a `Column` in a `SliverToBoxAdapter`, with the `Form` around the page. `PageList` drops fields that are scrolled far away, and `validate()` then skips them. `bottomBar` keeps the save button above the keyboard.
+- `bottomBar` keeps a button in view below the content. A floating button is a `PageActionButton`, which shows only its icon when large text leaves no room for the label.
 - To load more on scroll, put a `NotificationListener<ScrollNotification>` around the page.
 - Pass `null` to `belowHeader` and `onRefresh` instead of building another page, so the scroll position stays.
-- Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
+- Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`: the page keeps that room itself.
 - Pages that swap their bar while selecting keep a normal `AppBar`. On a page with a list it has the color `secondaryContainer`, like the large header once it is collapsed.
-- The page of a form is a `FormPage` (`form_page.dart`) with a normal `AppBar`, as a large header would take the room above the keyboard. It keeps all fields mounted and Save in view. Check the fields with `validateInView`, which scrolls to the first problem.
-- What a sheet shows is a `SheetBody` (`sheet_body.dart`): large title, content, and an optional footer that stays in view, clear of the keyboard and the system bar. Rows to pick from go into `SheetRows`.
+- The page of a form is a `FormPage` (`form_page.dart`) with a normal `AppBar`, as a large header would take the room above the keyboard. It keeps Save in view and all fields mounted; a `PageList` would drop those scrolled far away, and `validate()` would skip them. Check the fields with `validateInView`, which scrolls to the first problem.
+- What a sheet shows is a `SheetBody` (`sheet_body.dart`): large title, content, and an optional footer that stays in view, clear of the keyboard and the system bar.
 
 The content comes from `list_page_parts.dart`, so that all lists look alike:
 
-- `RowSection` puts rows such as `ListTile`s on one rounded surface, with an optional title. It is a sliver, and `RowSection.builder` is for a long list. `RowGroup` is the same as a box, `ExpandableRows` opens on a tap.
+- `RowSection` puts rows such as `ListTile`s on one rounded surface that cuts their ink to its corners, with an optional title. It is a sliver, and `RowSection.builder` is for a long list. `SheetRows` is the same in a `SheetBody`, `RowGroup` as a box, and `ExpandableRows` opens on a tap.
 - `PageMessage` stands in for content that is empty, `PageMessage.failed` for what could not be loaded, and `PageNotice` tells that the content is outdated or read-only, with `onRetry` to load it again.
 - `AmountPlacement` goes around a row with an amount. It moves the amount below the name when large text leaves no room beside it.
 - `RowIcon`, `TotalsCard`, `SectionTitle` and `ListSearchField` are the small parts around them.
 
 ## Motion
 
-- The theme gives every page its transition on Android (`page_transition.dart`): it fades in while sliding up, and out faster. Push a `MaterialPageRoute` or `BankSyncScope.route` and never a route with a transition of its own.
+- The theme gives every page its transition on Android (`page_transition.dart`): it fades in while sliding up, and out faster. Never push a route with a transition of its own.
 - Something that grows into a page with `OpenContainer` needs the solid color of the page behind it as `closedColor`. With transparency the list shows through while it closes.
 - Without animations (`MediaQuery.disableAnimationsOf`) use `Duration.zero`, and an ordinary route instead of an `OpenContainer`, which loses its closed child then.
 
@@ -79,9 +79,9 @@ The content comes from `list_page_parts.dart`, so that all lists look alike:
 
 Every tap shows ink in the shape one sees, on a target of at least 48 px. Each action has one obvious target, and nothing looks tappable that is not.
 
-- Rows go into a `SureListGroup` or `SureCard`, which cut the ink to their corners. A `ListTile` or `InkWell` in a colored `Container` paints its ink behind that color: use a `Material` or `Ink` for the fill, and give the `InkWell` the `borderRadius` of the fill.
+- Rows go into one of the row groups above or a `SureCard`. A `ListTile` or `InkWell` in a colored `Container` paints its ink behind that color: use a `Material` or `Ink` for the fill, and give the `InkWell` the `borderRadius` of the fill.
 - Above something opaque, like a category tile, use `InkAbove` (`ink_above.dart`). Its `margin` makes the target of a small child large enough. Name the tap for screen readers with a `MergeSemantics` or a label around it.
-- A box that opens a picker is a `RecurringTapField`, with the picture of the choice as `leading`, one with a short list a `RecurringSelect`. A stock `DropdownButtonFormField` shows no ink.
+- A box that opens a picker is a `RecurringTapField`, for a category a `CategoryField`, and one with a short list a `RecurringSelect`. A stock `DropdownButtonFormField` shows no ink.
 - Test it with `expectInk` (`test/support/ink.dart`), which presses and compares the drawn pixels.
 
 ## API service
@@ -115,6 +115,7 @@ Nothing of a user may stay for the next one, so all of it belongs to the `Sessio
 
 ## Take care of
 
+- **Messages:** tell what went wrong with `showError` on the `ScaffoldMessengerState` (`snack_bars.dart`), everything else with a plain `SnackBar` without a color of its own. A message covers the save bar of a `FormPage`, so a form shows its errors in that bar.
 - **Offline:** show the cached list with a hint and disable actions. See `recurring_screen.dart`.
 - **Hide amounts:** pass every amount through `MoneyMasker.mask` with `PrivacyProvider.hidden`, also in totals and dialogs.
 - **Amounts and dates:** format with `deviceLocale` (`device_locale.dart`), which follows the phone's region, unlike the texts.

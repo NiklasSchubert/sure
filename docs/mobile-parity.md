@@ -67,7 +67,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | List by month | yes | native | | fork | no | maybe |
 | Search and filters | yes | native, on the device | | fork | no | maybe |
-| Create income or expense | yes | native, merchant and tags by the fork | P27 | upstream, fork | no | maybe |
+| Create income or expense | yes | native, as a form or step by step | P27 | upstream, fork | no | maybe |
 | Edit name, notes, category, merchant, tags | yes | native | | upstream | – | |
 | Edit date, amount and type | yes | native | P27 | fork | no | maybe |
 | Edit date, amount and type | yes | open | | | – | |
@@ -177,7 +177,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 
 | Feature | API | App | Package | Source | Reviewed by user | Upstream candidate |
 |---|---|---|---|---|---|---|
-| Theme | no, the app keeps its own | native | | upstream | – | |
+| Theme | no, the app keeps its own | native, with a choice of accent color | | upstream, fork | no | maybe |
 | Hide amounts | no, the app keeps its own | native | | upstream | – | |
 | Switch AI on | yes | native | | upstream | – | |
 | Language, currencies, time zone, date format, month start | partly, read only | open, the month start is used | | | – | |
