@@ -11,8 +11,8 @@ import '../providers/privacy_provider.dart';
 import '../utils/amount_parser.dart';
 import 'amount_input.dart';
 import 'api/fork_api_client.dart';
-import 'category_avatar.dart';
 import 'category_cache.dart';
+import 'category_field.dart';
 import 'category_picker_sheet.dart';
 import 'collapsing_page.dart';
 import 'form_page.dart';
@@ -700,15 +700,12 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     final fetched = context.watch<CategoriesProvider>().categories;
     final categories = fetched.isNotEmpty ? fetched : CategoryCache.instance.categories;
     final selected = categories.where((category) => category.id == _categoryId).firstOrNull;
-    final unknownName = _categoryId == null ? strings.noCategory : '…';
 
-    return RecurringTapField(
+    return CategoryField(
       label: strings.category,
-      text: selected?.displayName ?? unknownName,
-      leading: selected == null
-          ? null
-          : CategoryAvatar(category: selected, size: categoryFieldAvatarSize),
-      icon: Icons.arrow_drop_down,
+      category: selected,
+      noneLabel: strings.uncategorized,
+      unknownName: _categoryId == null ? null : '…',
       onTap: () => _pickCategory(categories),
     );
   }

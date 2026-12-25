@@ -193,8 +193,8 @@ void main() {
     await select(tester, 'How often', 'Custom interval');
     await tester.enterText(field('Repeats every'), '3');
     await select(tester, 'Unit', 'weeks');
-    expect(find.byType(CategoryAvatar), findsNothing);
-    await tester.tap(find.text('No category'));
+    expect(tester.widget<CategoryAvatar>(find.byType(CategoryAvatar)).category, isNull);
+    await tester.tap(find.text('Uncategorized'));
     await tester.pumpAndSettle();
     await tapControl(tester, find.text('Housing'));
     await tester.pumpAndSettle();

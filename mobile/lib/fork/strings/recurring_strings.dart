@@ -113,7 +113,6 @@ class RecurringStrings extends FeatureStrings {
         _ => text(en: 'Bill', de: 'Rechnung'),
       };
   String get category => text(en: 'Category', de: 'Kategorie');
-  String get noCategory => text(en: 'No category', de: 'Keine Kategorie');
   String get installmentCount => text(en: 'Number of payments', de: 'Anzahl der Zahlungen');
   String get installmentCountHint => text(
         en: 'The plan ends after this many payments and shows its progress until then.',

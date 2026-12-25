@@ -191,7 +191,16 @@ void main() {
 
     final name = lookOf(tester, label: 'Name', text: 'Supermarket');
     expect(lookOf(tester, label: 'Amount', text: '1'), name);
-    expect(lookOf(tester, label: 'Category', text: 'Food'), name);
+
+    // The tile of the category moves the texts aside
+    final category = lookOf(tester, label: 'Category', text: 'Food');
+    expect(category.labelLeft, greaterThan(name.labelLeft));
+    expect(category.textLeft, category.labelLeft);
+    expect(category.height, name.height);
+    expect(category.labelTop, name.labelTop);
+    expect(category.labelColor, name.labelColor);
+    expect(category.textSize, name.textSize);
+    expect(category.textWeight, name.textWeight);
   });
 
   testWidgets('a picker without a choice says so like any other field', (tester) async {

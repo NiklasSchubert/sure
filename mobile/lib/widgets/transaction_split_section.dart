@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/snack_bars.dart';
+import '../fork/strings/category_strings.dart';
 import '../fork/transaction_meta_store.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsaved_edits_guard.dart';
@@ -345,13 +346,13 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
   }
 
   String _categoryLabel(TransactionSplitChild child) {
-    final l = AppLocalizations.of(context);
+    final uncategorized = CategoryStrings.of(context).uncategorized;
     final id = child.categoryId;
-    if (id == null) return child.categoryName ?? l.splitUncategorized;
+    if (id == null) return child.categoryName ?? uncategorized;
     for (final category in context.watch<CategoriesProvider>().categories) {
       if (category.id == id) return category.displayName;
     }
-    return child.categoryName ?? l.splitUncategorized;
+    return child.categoryName ?? uncategorized;
   }
 
   @override

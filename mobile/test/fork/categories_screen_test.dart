@@ -285,7 +285,7 @@ void main() {
     await tester.tap(find.text('Travel'));
     await tester.pumpAndSettle();
     expect(parentNamed('None'), findsOneWidget);
-    expect(parentTileInField, findsNothing);
+    expect(tester.widget<CategoryAvatar>(parentTileInField).category, isNull);
 
     await openParents(tester);
     expect(find.text('Choose parent category'), findsOneWidget);
@@ -298,7 +298,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(parentNamed('Food'), findsOneWidget);
-    expect(parentTileInField, findsOneWidget);
+    expect(tester.widget<CategoryAvatar>(parentTileInField).category?.id, 'food');
     expect(find.byTooltip('#e99537'), findsNothing);
     expect(
       tester.widget<CategoryAvatar>(find.byType(CategoryAvatar).first).category?.color,

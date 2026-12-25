@@ -14,14 +14,12 @@ import 'budget_money.dart';
 import 'budget_move_rules.dart';
 import 'budget_move_service.dart';
 import 'busy.dart';
-import 'category_avatar.dart';
+import 'category_field.dart';
 import 'category_picker_sheet.dart';
 import 'form_sheet.dart';
 import 'minor_units.dart';
-import 'recurring_form_fields.dart';
 import 'sheet_body.dart';
 import 'strings/budget_strings.dart';
-import 'strings/category_strings.dart';
 import 'snack_bars.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -221,7 +219,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
     return SheetBody(
       title: strings.moveMoney,
       children: [
-        _CategoryField(
+        _BudgetCategoryField(
           key: const ValueKey('budget-move-source'),
           label: strings.moveFrom,
           pickerTitle: strings.moveSourceTitle,
@@ -233,7 +231,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
           onSelected: _isMoving ? null : _selectSource,
         ),
         const SizedBox(height: 16),
-        _CategoryField(
+        _BudgetCategoryField(
           key: const ValueKey('budget-move-target'),
           label: strings.moveTo,
           pickerTitle: strings.moveTargetTitle,
@@ -302,7 +300,7 @@ models.Category _categoryOf(BudgetCategory line, List<BudgetCategory> lines) {
   );
 }
 
-class _CategoryField extends StatelessWidget {
+class _BudgetCategoryField extends StatelessWidget {
   final String label;
   final String pickerTitle;
 
@@ -318,7 +316,7 @@ class _CategoryField extends StatelessWidget {
   /// Null while the choice cannot be changed.
   final ValueChanged<BudgetCategory>? onSelected;
 
-  const _CategoryField({
+  const _BudgetCategoryField({
     super.key,
     required this.label,
     required this.pickerTitle,
@@ -353,13 +351,9 @@ class _CategoryField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RecurringTapField(
+        CategoryField(
           label: label,
-          text: category?.displayName ?? CategoryStrings.of(context).chooseCategory,
-          leading: category == null
-              ? null
-              : CategoryAvatar(category: category, size: categoryFieldAvatarSize),
-          icon: Icons.arrow_drop_down,
+          category: category,
           onTap: onSelected == null ? null : () => _choose(context, onSelected),
           error: error,
         ),

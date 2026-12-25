@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/category_avatar.dart';
+import 'package:sure_mobile/fork/category_field.dart';
 import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/fork/ink_above.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
@@ -93,17 +94,12 @@ void main() {
       testWidgets('ink fills a picker field around the picture of its choice', (tester) async {
         await pump(
           tester,
-          RecurringTapField(
-            label: 'Category',
-            text: 'None',
-            leading: const CategoryAvatar(category: null, size: categoryFieldAvatarSize),
-            onTap: () {},
-          ),
+          CategoryField(label: 'Category', category: null, noneLabel: 'None', onTap: () {}),
           theme: theme,
         );
         final box = tester.getRect(find.byType(InputDecorator));
         final tile = tester.getRect(find.byType(CategoryIconTile));
-        expect(tile.size, const Size.square(categoryFieldAvatarSize));
+        expect(tile.size, const Size.square(36));
         expect(tile.center.dy, box.center.dy);
 
         await expectInk(tester, position: box.center, shape: box);

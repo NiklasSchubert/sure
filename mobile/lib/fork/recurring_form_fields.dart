@@ -18,9 +18,6 @@ const recurringCurrencies = [
   'THB', 'IDR', 'PHP', 'VND', 'BRL', 'MXN', 'ARS', 'CLP', 'COP', 'PEN',
 ];
 
-/// Of the category in the `leading` of a [RecurringTapField].
-const categoryFieldAvatarSize = 36.0;
-
 class RecurringSelect<T> extends StatelessWidget {
   final String label;
   final T selected;

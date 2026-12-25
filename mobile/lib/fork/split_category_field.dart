@@ -4,11 +4,10 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import '../providers/categories_provider.dart';
-import '../theme/sure_spacing.dart';
-import 'category_avatar.dart';
+import 'category_field.dart';
 import 'category_picker_sheet.dart';
 import 'category_source.dart';
-import 'recurring_form_fields.dart';
+import 'strings/category_strings.dart';
 
 /// The category of one part of a split, which opens the category sheet.
 class SplitCategoryField extends StatefulWidget {
@@ -24,8 +23,6 @@ class SplitCategoryField extends StatefulWidget {
 }
 
 class _SplitCategoryFieldState extends State<SplitCategoryField> {
-  static const _tileSize = 32.0;
-
   // Has a category created in the sheet before the provider does
   List<models.Category> _seen = const [];
 
@@ -46,24 +43,14 @@ class _SplitCategoryFieldState extends State<SplitCategoryField> {
     final selected = knownCategories(context.watch<CategoriesProvider>(), seen: _seen)
         .where((category) => category.id == widget.categoryId)
         .firstOrNull;
-    final unnamed =
-        widget.categoryId == null ? l.splitUncategorized : l.transactionEditCurrentCategory;
+    final hasUnknown = widget.categoryId != null && selected == null;
 
-    return RecurringTapField(
+    return CategoryField(
       label: l.splitEditorCategoryLabel,
-      text: selected?.displayName ?? unnamed,
+      category: selected,
+      noneLabel: CategoryStrings.of(context).uncategorized,
+      unknownName: hasUnknown ? l.transactionEditCurrentCategory : null,
       onTap: widget.onPicked == null ? null : _pick,
-      trailing: Padding(
-        padding: const EdgeInsetsDirectional.only(end: SureSpacing.lg),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: SureSpacing.sm,
-          children: [
-            CategoryAvatar(category: selected, size: _tileSize),
-            const Icon(Icons.arrow_drop_down),
-          ],
-        ),
-      ),
     );
   }
 }

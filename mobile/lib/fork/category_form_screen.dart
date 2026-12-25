@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/category.dart' as models;
 import 'api/fork_api_client.dart';
 import 'category_avatar.dart';
+import 'category_field.dart';
 import 'color_choice_button.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
@@ -180,13 +181,10 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
           if (_hasSubcategories)
             Text(strings.cannotHaveParent, style: textTheme.bodySmall)
           else
-            RecurringTapField(
+            CategoryField(
               label: strings.parent,
-              text: parent?.name ?? strings.noParent,
-              leading: parent == null
-                  ? null
-                  : CategoryAvatar(category: parent, size: categoryFieldAvatarSize),
-              icon: Icons.arrow_drop_down,
+              category: parent,
+              noneLabel: strings.noParent,
               onTap: _pickParent,
             ),
           const SizedBox(height: 16),

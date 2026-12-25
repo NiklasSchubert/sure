@@ -708,7 +708,7 @@ void main() {
       expect(find.text('Split entries'), findsOneWidget);
       expect(find.text('Groceries'), findsOneWidget);
       expect(find.text('Food'), findsOneWidget);
-      expect(find.text('(uncategorized)'), findsOneWidget);
+      expect(find.text('Uncategorized'), findsOneWidget);
       expect(find.text(r'$60.00'), findsOneWidget);
       expect(find.text(r'$40.00'), findsOneWidget);
       expect(find.text('Edit split'), findsOneWidget);

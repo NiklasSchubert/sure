@@ -80,7 +80,7 @@ void main() {
     await tapControl(tester, find.text('Uncategorized'));
     await tester.pumpAndSettle();
     expect(picked, ['home', null]);
-    expect(inField(find.text('(uncategorized)')), findsOneWidget);
+    expect(inField(find.text('Uncategorized')), findsOneWidget);
     expect(shownTile(tester), isNull);
   });
 

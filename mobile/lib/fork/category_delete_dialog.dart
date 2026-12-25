@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import 'busy.dart';
-import 'category_avatar.dart';
+import 'category_field.dart';
 import 'category_picker_sheet.dart';
-import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
 
 /// Asks whether to delete [category] and which of [categories] takes over its
@@ -78,11 +77,10 @@ class _CategoryDeleteDialogState extends State<_CategoryDeleteDialog> {
             Text(strings.deletedWithCategory),
             if (widget.category.subcategoriesCount > 0) Text(strings.subcategoriesMoveUp),
             const SizedBox(height: 16),
-            RecurringTapField(
+            CategoryField(
               label: strings.replacement,
-              text: replacement?.displayName ?? strings.uncategorized,
-              leading: CategoryAvatar(category: replacement, size: categoryFieldAvatarSize),
-              icon: Icons.arrow_drop_down,
+              category: replacement,
+              noneLabel: strings.uncategorized,
               onTap: _pickReplacement,
             ),
           ],

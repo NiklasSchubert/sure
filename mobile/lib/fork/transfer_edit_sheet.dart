@@ -5,11 +5,10 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import '../providers/categories_provider.dart';
-import 'category_avatar.dart';
 import 'category_cache.dart';
+import 'category_field.dart';
 import 'category_picker_sheet.dart';
 import 'form_sheet.dart';
-import 'recurring_form_fields.dart';
 import 'saving_sheet.dart';
 import 'sheet_body.dart';
 import 'strings/transfer_strings.dart';
@@ -109,15 +108,11 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
   Widget _categoryField(TransferStrings strings) {
     final categories = _knownCategories(context.watch<CategoriesProvider>());
     final category = categories.where((category) => category.id == _categoryId).firstOrNull;
-    // "Uncategorized" has a tile of its own, a category not loaded yet has none
-    final hasTile = category != null || _categoryId == null;
-    return RecurringTapField(
+    return CategoryField(
       label: strings.category,
-      text: _categoryName ?? strings.uncategorized,
-      leading: hasTile
-          ? CategoryAvatar(category: category, size: categoryFieldAvatarSize)
-          : null,
-      icon: Icons.arrow_drop_down,
+      category: category,
+      noneLabel: strings.uncategorized,
+      unknownName: _categoryId == null ? null : _categoryName,
       onTap: _pickCategory,
     );
   }
