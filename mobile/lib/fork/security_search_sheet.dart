@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'account_trade.dart';
-import 'system_bar_inset.dart';
 import 'api/fork_api_client.dart';
+import 'sheet_body.dart';
 import 'strings/trade_strings.dart';
 
 /// The security of a new trade.
@@ -89,62 +89,76 @@ class _SecuritySearchSheetState extends State<_SecuritySearchSheet> {
     if (isOpen) Navigator.of(context).pop(choice);
   }
 
-  List<Widget> _results(TradeStrings strings, SecuritySearchResult found) => [
-        if (!found.hasProvider)
-          Text(strings.noProvider)
-        else if (found.securities.isEmpty)
-          Text(strings.nothingFound),
-        for (final security in found.securities)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(security.name ?? security.ticker),
-            subtitle: Text([security.ticker, ...security.details].join(' · ')),
-            onTap: () => _choose(SecurityChoice.found(security)),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.edit_outlined),
-          title: Text(strings.useTicker(_searchedQuery)),
-          onTap: () => _choose(SecurityChoice.manual(_searchedQuery)),
-        ),
-      ];
+  /// The last row takes the ticker as it was typed.
+  Widget _row(TradeStrings strings, SecuritySearchResult found, int index) {
+    if (index == found.securities.length) {
+      return ListTile(
+        leading: const Icon(Icons.edit_outlined),
+        title: Text(strings.useTicker(_searchedQuery)),
+        onTap: () => _choose(SecurityChoice.manual(_searchedQuery)),
+      );
+    }
+    final security = found.securities[index];
+    return ListTile(
+      title: Text(security.name ?? security.ticker),
+      subtitle: Text([security.ticker, ...security.details].join(' · ')),
+      onTap: () => _choose(SecurityChoice.found(security)),
+    );
+  }
+
+  static String? _noResultsReason(TradeStrings strings, SecuritySearchResult found) {
+    if (!found.hasProvider) return strings.noProvider;
+    return found.securities.isEmpty ? strings.nothingFound : null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final strings = TradeStrings.of(context);
-    final media = MediaQuery.of(context);
     final found = _found;
     final error = _error;
+    final noResultsReason = found == null ? null : _noResultsReason(strings, found);
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: media.size.height * 0.85),
-      child: ListView(
-        shrinkWrap: true,
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + media.viewInsets.bottom).aboveSystemBar(context),
-        children: [
-          TextField(
-            controller: _queryController,
-            autofocus: true,
-            autocorrect: false,
-            maxLength: _maxQueryLength,
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              labelText: strings.searchSecurity,
-              counterText: '',
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.search),
-                tooltip: strings.search,
-                onPressed: _isSearching ? null : _search,
-              ),
-            ),
-            onSubmitted: (_) => _search(),
+    return SheetBody(
+      title: strings.chooseSecurity,
+      slivers: [
+        if (found != null)
+          SheetRows(
+            count: found.securities.length + 1,
+            rowBuilder: (_, index) => _row(strings, found, index),
           ),
-          const SizedBox(height: 16),
-          if (_isSearching) const Center(child: CircularProgressIndicator()),
-          if (error != null) Text(strings.failure(error)),
-          if (found != null) ..._results(strings, found),
-        ],
-      ),
+      ],
+      children: [
+        TextField(
+          controller: _queryController,
+          autofocus: true,
+          autocorrect: false,
+          maxLength: _maxQueryLength,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            labelText: strings.searchSecurity,
+            counterText: '',
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.search),
+              tooltip: strings.search,
+              onPressed: _isSearching ? null : _search,
+            ),
+          ),
+          onSubmitted: (_) => _search(),
+        ),
+        if (_isSearching)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        for (final message in [
+          if (error != null) strings.failure(error),
+          if (noResultsReason != null) noResultsReason,
+        ])
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(message),
+          ),
+      ],
     );
   }
 }

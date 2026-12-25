@@ -90,6 +90,31 @@ OfflineTransaction _transaction(
 }
 
 void main() {
+  testWidgets('a new tag can be made without scrolling past many others', (tester) async {
+    var asked = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showTagPicker(
+              context,
+              tagNamesById: {for (var i = 0; i < 200; i++) '$i': 'Tag number $i'},
+              selectedIds: const {},
+              onNewTag: (_) => asked++,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tag number 99').hitTestable(), findsNothing);
+
+    await tester.tap(find.text('New tag'));
+    expect(asked, 1);
+  });
+
   late _RecordingTransactionsProvider transactions;
   late bool? changed;
 

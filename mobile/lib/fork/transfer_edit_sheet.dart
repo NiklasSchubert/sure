@@ -2,13 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/app_localizations.dart';
 import '../providers/categories_provider.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'form_sheet.dart';
 import 'recurring_form_fields.dart';
+import 'saving_sheet.dart';
+import 'sheet_body.dart';
 import 'strings/transfer_strings.dart';
-import 'system_bar_inset.dart';
 import 'transfer_service.dart';
 import 'transfer_tags_field.dart';
 import 'unsaved_edits_guard.dart';
@@ -129,64 +131,61 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
   @override
   Widget build(BuildContext context) {
     final strings = TransferStrings.of(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final details = widget.details;
 
     return UnsavedEditsGuard(
       entries: [_notes],
       hasUnsavedEdits: () => _changes().isNotEmpty,
       staysOpen: _isSaving,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(bottom: keyboardInset).aboveSystemBar(context),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AbsorbPointer(
-                absorbing: _isSaving,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 16,
-                  children: [
-                    Text(strings.editTransfer, style: Theme.of(context).textTheme.titleMedium),
-                    if (details.canUpdate && details.takesCategory)
-                      RecurringTapField(
-                        label: strings.category,
-                        text: _categoryName ?? strings.uncategorized,
-                        icon: Icons.arrow_drop_down,
-                        onTap: _pickCategory,
-                      ),
-                    if (details.canUpdate && details.isContributionSwitchable)
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(strings.investmentContribution),
-                        subtitle: Text(strings.investmentContributionHint),
-                        value: _isContribution,
-                        onChanged: (enabled) => setState(() => _isContribution = enabled),
-                      ),
-                    if (details.canUpdateTags)
-                      TransferTagsField(
-                        selectedIds: _tagIds,
-                        namesById: details.tagNamesById,
-                        onPicked: (ids) => setState(() => _tagIds = ids),
-                      ),
-                    if (details.canUpdate)
-                      TextField(
-                        controller: _notes,
-                        textCapitalization: TextCapitalization.sentences,
-                        minLines: 2,
-                        maxLines: 6,
-                        decoration: InputDecoration(labelText: strings.notes),
-                      ),
-                  ],
-                ),
-              ),
+      child: SheetBody(
+        title: strings.editTransfer,
+        children: [
+          AbsorbPointer(
+            absorbing: _isSaving,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                if (details.canUpdate && details.takesCategory)
+                  RecurringTapField(
+                    label: strings.category,
+                    text: _categoryName ?? strings.uncategorized,
+                    icon: Icons.arrow_drop_down,
+                    onTap: _pickCategory,
+                  ),
+                if (details.canUpdate && details.isContributionSwitchable)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(strings.investmentContribution),
+                    subtitle: Text(strings.investmentContributionHint),
+                    value: _isContribution,
+                    onChanged: (enabled) => setState(() => _isContribution = enabled),
+                  ),
+                if (details.canUpdateTags)
+                  TransferTagsField(
+                    selectedIds: _tagIds,
+                    namesById: details.tagNamesById,
+                    onPicked: (ids) => setState(() => _tagIds = ids),
+                  ),
+                if (details.canUpdate)
+                  TextField(
+                    controller: _notes,
+                    textCapitalization: TextCapitalization.sentences,
+                    minLines: 2,
+                    maxLines: 6,
+                    decoration: InputDecoration(labelText: strings.notes),
+                  ),
+              ],
             ),
-            RecurringSaveBar(error: _error, isSaving: _isSaving, onSave: _save),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          SheetSaveButton(
+            label: AppLocalizations.of(context).commonSave,
+            isSaving: _isSaving,
+            failure: _error,
+            onSave: _save,
+          ),
+        ],
       ),
     );
   }

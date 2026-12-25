@@ -2,30 +2,36 @@ import 'package:flutter/material.dart';
 
 import 'managed_merchant.dart';
 import 'merchant_logo.dart';
+import 'sheet_body.dart';
 import 'strings/merchant_strings.dart';
 
-/// Completes with null when dismissed. [merchants] is read again when
+/// Completes with null when dismissed. Give a [title] where the choice means
+/// something else. [merchants] is read again when
 /// [updates] fires.
 Future<ManagedMerchant?> showMerchantPicker(
   BuildContext context, {
   required List<ManagedMerchant> Function() merchants,
   Listenable? updates,
+  String? title,
 }) {
   return showModalBottomSheet<ManagedMerchant>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    useSafeArea: true,
     builder: (_) => ListenableBuilder(
       listenable: updates ?? const AlwaysStoppedAnimation(0),
-      builder: (_, __) => _MerchantPickerSheet(merchants: sortedByName(merchants())),
+      builder: (_, __) =>
+          _MerchantPickerSheet(merchants: sortedByName(merchants()), title: title),
     ),
   );
 }
 
 class _MerchantPickerSheet extends StatefulWidget {
   final List<ManagedMerchant> merchants;
+  final String? title;
 
-  const _MerchantPickerSheet({required this.merchants});
+  const _MerchantPickerSheet({required this.merchants, required this.title});
 
   @override
   State<_MerchantPickerSheet> createState() => _MerchantPickerSheetState();
@@ -39,44 +45,36 @@ class _MerchantPickerSheetState extends State<_MerchantPickerSheet> {
     final strings = MerchantStrings.of(context);
     final needle = _query.trim().toLowerCase();
     final visible = widget.merchants.where((m) => m.name.toLowerCase().contains(needle)).toList();
-    final media = MediaQuery.of(context);
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: media.size.height * 0.75),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: strings.search,
-                ),
-                onChanged: (query) => setState(() => _query = query),
-              ),
-            ),
-            if (visible.isEmpty)
-              Padding(padding: const EdgeInsets.all(16), child: Text(strings.empty)),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: visible.length,
-                itemBuilder: (context, index) {
-                  final merchant = visible[index];
-                  return ListTile(
-                    leading: MerchantAvatar(merchant: merchant),
-                    title: Text(merchant.name),
-                    onTap: () => Navigator.of(context).pop(merchant),
-                  );
-                },
-              ),
-            ),
-          ],
+    return SheetBody(
+      title: widget.title ?? strings.chooseMerchant,
+      slivers: [
+        SheetRows(
+          count: visible.length,
+          rowBuilder: (context, index) {
+            final merchant = visible[index];
+            return ListTile(
+              leading: MerchantAvatar(merchant: merchant),
+              title: Text(merchant.name),
+              onTap: () => Navigator.of(context).pop(merchant),
+            );
+          },
         ),
-      ),
+      ],
+      children: [
+        TextField(
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: strings.search,
+          ),
+          onChanged: (query) => setState(() => _query = query),
+        ),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Text(strings.empty, textAlign: TextAlign.center),
+          ),
+      ],
     );
   }
 }

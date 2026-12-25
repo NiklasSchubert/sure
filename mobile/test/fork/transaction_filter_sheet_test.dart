@@ -5,6 +5,10 @@ import 'package:sure_mobile/fork/transaction_filter_sheet.dart';
 import 'package:sure_mobile/fork/transactions_app_bar.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart';
+import 'package:sure_mobile/theme/sure_theme.dart';
+
+import 'support/app_fonts.dart';
+import 'support/phone_harness.dart';
 
 void main() {
   final options = FilterOptions(
@@ -17,10 +21,15 @@ void main() {
     WidgetTester tester, {
     TransactionFilter current = TransactionFilter.none,
     FilterOptions? sheetOptions,
+    Locale? locale,
   }) async {
     late Future<TransactionFilter?> result;
     await tester.pumpWidget(
       MaterialApp(
+        theme: SureTheme.light,
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () {
@@ -100,6 +109,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Food'));
       await tester.pump();
+      await tester.ensureVisible(find.text('Groceries'));
+      await tester.pump();
       await tester.tap(find.text('Groceries'));
       await tester.pump();
       await tester.tap(find.text('Apply'));
@@ -130,6 +141,27 @@ void main() {
     final filter = await result;
     expect(filter?.isEmpty, isTrue);
   });
+
+  for (final (textScale, isStacked) in [(1.0, false), (2.0, true)]) {
+    testWidgets('no button text breaks inside a word at $textScale x', (tester) async {
+      await loadAppFonts();
+      usePhone(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openSheet(tester, locale: const Locale('de'));
+
+      final reset = tester.getRect(find.widgetWithText(OutlinedButton, 'Zurücksetzen'));
+      final apply = tester.getRect(find.widgetWithText(FilledButton, 'Anwenden'));
+      expect(reset.height, apply.height);
+      if (isStacked) {
+        expect(apply.top, greaterThan(reset.bottom));
+      } else {
+        expect(apply.top, reset.top);
+        expect(apply.width, reset.width);
+        expect(apply.right, phoneSize.width - 16);
+      }
+    });
+  }
 
   testWidgets('a chip per active group clears only its group', (tester) async {
     var filter = const TransactionFilter(

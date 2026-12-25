@@ -20,7 +20,11 @@ Future<ManagedMerchant?> chooseMergeTarget(
     return null;
   }
 
-  final target = await showMerchantPicker(context, merchants: () => targets);
+  final target = await showMerchantPicker(
+    context,
+    merchants: () => targets,
+    title: MerchantStrings.of(context).chooseRemaining,
+  );
   if (target == null || !context.mounted) return null;
 
   final confirmed = await _confirmMerge(context, sources, target);

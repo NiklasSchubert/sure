@@ -60,6 +60,7 @@ CollapsingPage(
 - Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
 - Pages that swap their bar while selecting keep a normal `AppBar`.
 - The page of a form is a `FormPage` (`form_page.dart`) with a normal `AppBar`, as a large header would take the room above the keyboard. It keeps all fields mounted and Save in view. Check the fields with `validateInView`, which scrolls to the first problem.
+- What a sheet shows is a `SheetBody` (`sheet_body.dart`): large title, content, and an optional footer that stays in view, clear of the keyboard and the system bar. Rows to pick from go into `SheetRows`.
 
 ## Motion
 

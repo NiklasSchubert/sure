@@ -4,6 +4,7 @@ class TransactionFilterStrings extends FeatureStrings {
   const TransactionFilterStrings(super.locale);
   TransactionFilterStrings.of(super.context) : super.of();
 
+  String get title => 'Filter';
   String get reset => text(en: 'Reset', de: 'Zurücksetzen');
   String removeFilter(String filter) =>
       text(en: 'Remove filter: $filter', de: 'Filter entfernen: $filter');

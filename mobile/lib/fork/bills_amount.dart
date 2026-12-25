@@ -7,6 +7,7 @@ import 'device_locale.dart';
 import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'saving_sheet.dart';
+import 'sheet_body.dart';
 import 'strings/bills_strings.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -39,6 +40,7 @@ Future<void> showBillAmountSheet(
 }) {
   return showFormSheet<void>(
     context,
+    useSafeArea: true,
     builder: (_) => _BillAmountSheet(
       currency: currency,
       centsPerUnit: centsPerUnit,
@@ -101,43 +103,33 @@ class _BillAmountSheetState extends State<_BillAmountSheet> with SavingSheet {
 
   Widget _buildForm(BuildContext context) {
     final strings = BillsStrings.of(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(strings.changeAmount, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              enabled: !isSaving,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: '${strings.amount} (${widget.currency})',
-                helperText: strings.changeAmountHint,
-                errorText: _showError ? strings.amountNotValid : null,
-              ),
-              onChanged: (_) {
-                if (_showError) setState(() => _showError = false);
-              },
-              onSubmitted: (_) => _save(),
-            ),
-            const SizedBox(height: 16),
-            SheetSaveButton(
-              label: AppLocalizations.of(context).commonSave,
-              isSaving: isSaving,
-              failure: failure,
-              onSave: _save,
-            ),
-          ],
+    return SheetBody(
+      title: strings.changeAmount,
+      children: [
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          enabled: !isSaving,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: '${strings.amount} (${widget.currency})',
+            helperText: strings.changeAmountHint,
+            errorText: _showError ? strings.amountNotValid : null,
+          ),
+          onChanged: (_) {
+            if (_showError) setState(() => _showError = false);
+          },
+          onSubmitted: (_) => _save(),
         ),
-      ),
+        const SizedBox(height: 16),
+        SheetSaveButton(
+          label: AppLocalizations.of(context).commonSave,
+          isSaving: isSaving,
+          failure: failure,
+          onSave: _save,
+        ),
+      ],
     );
   }
 }

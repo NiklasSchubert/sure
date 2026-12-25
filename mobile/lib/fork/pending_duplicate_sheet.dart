@@ -10,7 +10,7 @@ import 'api/fork_api_client.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 import 'pending_duplicate_service.dart';
-import 'system_bar_inset.dart';
+import 'sheet_body.dart';
 import 'strings/pending_duplicate_strings.dart';
 
 String pendingDuplicateFailure(
@@ -35,9 +35,15 @@ String _formatDate(String isoDate) {
 /// A transaction's name, date and amount.
 class MergeSideTile extends StatelessWidget {
   final MergeSide side;
+  final EdgeInsets padding;
   final VoidCallback? onTap;
 
-  const MergeSideTile({super.key, required this.side, this.onTap});
+  const MergeSideTile({
+    super.key,
+    required this.side,
+    this.padding = EdgeInsets.zero,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +51,7 @@ class MergeSideTile extends StatelessWidget {
     final amount = formatMinorUnits(-side.amountCents, side.currency);
 
     return ListTile(
-      contentPadding: EdgeInsets.zero,
+      contentPadding: padding,
       title: Text(side.name),
       subtitle: Text(_formatDate(side.date)),
       trailing: Text(
@@ -235,35 +241,45 @@ class _BookingSheetState extends State<_BookingSheet> {
     final canMerge = latest != null && latest.canMerge;
     final isEmpty = _loadedPages > 0 && _candidates.isEmpty;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.75),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16).aboveSystemBar(context),
-        children: [
-          Text(strings.chooseBooking, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          if (isEmpty) Text(strings.noBookings),
-          if (_candidates.isNotEmpty && !canMerge) Text(strings.readOnly),
-          for (final booked in _candidates)
-            MergeSideTile(
+    return SheetBody(
+      title: strings.chooseBooking,
+      slivers: [
+        SheetRows(
+          count: _candidates.length,
+          rowBuilder: (_, index) {
+            final booked = _candidates[index];
+            return MergeSideTile(
               side: booked,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               onTap: canMerge ? () => navigator.pop(BookingPicked(booked, latest)) : null,
-            ),
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          if (error != null) ...[
-            Text(pendingDuplicateFailure(error, strings, fallback: strings.loadFailed)),
-            if (!PendingDuplicateService.isUnsupported(error))
-              TextButton(onPressed: _loadMore, child: Text(strings.tryAgain)),
-          ],
-          if (!_isLoading && error == null && _hasMore)
-            TextButton(onPressed: _loadMore, child: Text(strings.loadMore)),
-        ],
-      ),
+            );
+          },
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList.list(
+            children: [
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(pendingDuplicateFailure(error, strings, fallback: strings.loadFailed)),
+                if (!PendingDuplicateService.isUnsupported(error))
+                  TextButton(onPressed: _loadMore, child: Text(strings.tryAgain)),
+              ],
+              if (!_isLoading && error == null && _hasMore)
+                TextButton(onPressed: _loadMore, child: Text(strings.loadMore)),
+            ],
+          ),
+        ),
+      ],
+      children: [
+        if (isEmpty) Text(strings.noBookings),
+        if (_candidates.isNotEmpty && !canMerge) Text(strings.readOnly),
+      ],
     );
   }
 }

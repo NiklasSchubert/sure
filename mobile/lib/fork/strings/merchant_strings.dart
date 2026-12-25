@@ -11,6 +11,7 @@ class MerchantStrings extends FeatureStrings {
         de: 'Händler anlegen, bearbeiten und zusammenführen',
       );
 
+  String get chooseMerchant => text(en: 'Choose merchant', de: 'Händler wählen');
   String get search => text(en: 'Search merchants', de: 'Händler suchen');
   String get ownMerchants => text(en: 'Your merchants', de: 'Eigene Händler');
   String get providerMerchants => text(en: 'Provider merchants', de: 'Anbieter-Händler');
@@ -71,6 +72,7 @@ class MerchantStrings extends FeatureStrings {
       );
   String selectedCount(int count) => text(en: '$count selected', de: '$count ausgewählt');
   String get chooseTarget => text(en: 'Choose target', de: 'Ziel wählen');
+  String get chooseRemaining => text(en: 'Which merchant stays?', de: 'Welcher Händler bleibt?');
   String get noTarget => text(
         en: 'Leave at least one merchant unselected as the target',
         de: 'Lass mindestens einen Händler als Ziel übrig',

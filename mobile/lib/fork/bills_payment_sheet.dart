@@ -7,6 +7,7 @@ import 'device_locale.dart';
 import 'form_sheet.dart';
 import 'recurring_form_fields.dart';
 import 'saving_sheet.dart';
+import 'sheet_body.dart';
 import 'strings/bills_strings.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -25,6 +26,7 @@ Future<void> showManualPaymentSheet(
 }) {
   return showFormSheet<void>(
     context,
+    useSafeArea: true,
     builder: (_) =>
         _ManualPaymentSheet(bill: bill, now: now, hideAmounts: hideAmounts, save: save),
   );
@@ -102,50 +104,40 @@ class _ManualPaymentSheetState extends State<_ManualPaymentSheet> with SavingShe
 
   Widget _buildForm(BuildContext context) {
     final strings = BillsStrings.of(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(strings.recordPayment, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              enabled: !isSaving,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(
-                labelText: '${strings.amount} (${widget.bill.currency})',
-                helperText: strings.recordPaymentHint,
-                errorText: _showError ? strings.amountNotAboveZero : null,
-              ),
-              onChanged: (_) {
-                if (_showError) setState(() => _showError = false);
-              },
-              onSubmitted: (_) => _save(),
-            ),
-            const SizedBox(height: 16),
-            RecurringTapField(
-              label: strings.date,
-              text: DateFormat.yMMMEd(deviceLocale).format(_paidOn),
-              icon: Icons.calendar_today,
-              onTap: isSaving ? null : _pickDate,
-            ),
-            const SizedBox(height: 16),
-            SheetSaveButton(
-              label: strings.recordPayment,
-              isSaving: isSaving,
-              failure: failure,
-              onSave: _save,
-            ),
-          ],
+    return SheetBody(
+      title: strings.recordPayment,
+      children: [
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          enabled: !isSaving,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: '${strings.amount} (${widget.bill.currency})',
+            helperText: strings.recordPaymentHint,
+            errorText: _showError ? strings.amountNotAboveZero : null,
+          ),
+          onChanged: (_) {
+            if (_showError) setState(() => _showError = false);
+          },
+          onSubmitted: (_) => _save(),
         ),
-      ),
+        const SizedBox(height: 16),
+        RecurringTapField(
+          label: strings.date,
+          text: DateFormat.yMMMEd(deviceLocale).format(_paidOn),
+          icon: Icons.calendar_today,
+          onTap: isSaving ? null : _pickDate,
+        ),
+        const SizedBox(height: 16),
+        SheetSaveButton(
+          label: strings.recordPayment,
+          isSaving: isSaving,
+          failure: failure,
+          onSave: _save,
+        ),
+      ],
     );
   }
 }

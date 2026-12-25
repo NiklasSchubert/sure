@@ -7,6 +7,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sure_chip.dart';
 import 'category_filter_tiles.dart';
 import 'device_locale.dart';
+import 'sheet_body.dart';
 import 'strings/transaction_filter_strings.dart';
 import 'transaction_filter.dart';
 
@@ -104,6 +105,7 @@ Future<TransactionFilter?> showTransactionFilterSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    useSafeArea: true,
     builder: (context) => _TransactionFilterSheet(current: current, options: options),
   );
 }
@@ -201,139 +203,112 @@ class _TransactionFilterSheetState extends State<_TransactionFilterSheet> {
   Widget build(BuildContext context) {
     final strings = TransactionFilterStrings.of(context);
     final options = widget.options;
-    final maxHeight = MediaQuery.of(context).size.height * 0.85;
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     final tags = options.tagNamesById.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: keyboardInset),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return SheetBody(
+      title: strings.title,
+      footer: SheetButtons(
+        children: [
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(TransactionFilter.none),
+            child: Text(strings.reset),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_draft()),
+            child: Text(strings.apply),
+          ),
+        ],
+      ),
+      children: [
+        _Section(
+          title: strings.date,
           children: [
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  _Section(
-                    title: strings.date,
-                    children: [
-                      for (final preset in DatePreset.values)
-                        SureChip(
-                          label: _presetChipLabel(preset),
-                          selected: _date?.preset == preset,
-                          onSelected: (_) => _selectPreset(preset),
-                        ),
-                    ],
-                  ),
-                  _Section(
-                    title: strings.type,
-                    children: [
-                      for (final type in TransactionType.values)
-                        SureChip(
-                          label: typeLabel(type, strings),
-                          leading: _TrendDot(trend: _trendOf(type)),
-                          selected: _types.contains(type),
-                          onSelected: (_) => setState(() => _types = _toggled(_types, type)),
-                        ),
-                    ],
-                  ),
-                  if (options.accountNamesById.isNotEmpty)
-                    _Section(
-                      title: strings.accounts,
-                      children: [
-                        for (final MapEntry(key: id, value: name) in options.accountNamesById.entries)
-                          SureChip(
-                            label: name,
-                            selected: _accountIds.contains(id),
-                            onSelected: (_) => setState(() => _accountIds = _toggled(_accountIds, id)),
-                          ),
-                      ],
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(strings.categories, style: Theme.of(context).textTheme.titleSmall),
-                        const SizedBox(height: 8),
-                        CategoryFilterTiles(
-                          categories: options.categories,
-                          selectedIds: _categoryIds,
-                          includeSubcategories: _includeSubcategories,
-                          onSelectionChanged: (ids) => setState(() => _categoryIds = ids),
-                          onIncludeSubcategoriesChanged: (include) =>
-                              setState(() => _includeSubcategories = include),
-                        ),
-                      ],
-                    ),
-                  ),
-                  _Section(
-                    title: strings.amount,
-                    children: [
-                      if (options.amountCeiling > 0) _amountSlider(options.amountCeiling),
-                      _AmountField(
-                        controller: _minController,
-                        label: strings.minAmount,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                      _AmountField(
-                        controller: _maxController,
-                        label: strings.maxAmount,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ],
-                  ),
-                  _Section(
-                    title: strings.tags,
-                    children: [
-                      if (tags.isEmpty) Text(strings.noTagsYet),
-                      for (final MapEntry(key: id, value: name) in tags)
-                        SureChip(
-                          label: name,
-                          selected: _tagIds.contains(id),
-                          onSelected: (_) => setState(() => _tagIds = _toggled(_tagIds, id)),
-                        ),
-                    ],
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(strings.pendingOnly),
-                    value: _pendingOnly,
-                    onChanged: (value) => setState(() => _pendingOnly = value),
-                  ),
-                ],
+            for (final preset in DatePreset.values)
+              SureChip(
+                label: _presetChipLabel(preset),
+                selected: _date?.preset == preset,
+                onSelected: (_) => _selectPreset(preset),
               ),
-            ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(context).pop(TransactionFilter.none),
-                        child: Text(strings.reset),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.of(context).pop(_draft()),
-                        child: Text(strings.apply),
-                      ),
-                    ),
-                  ],
+          ],
+        ),
+        _Section(
+          title: strings.type,
+          children: [
+            for (final type in TransactionType.values)
+              SureChip(
+                label: typeLabel(type, strings),
+                leading: _TrendDot(trend: _trendOf(type)),
+                selected: _types.contains(type),
+                onSelected: (_) => setState(() => _types = _toggled(_types, type)),
+              ),
+          ],
+        ),
+        if (options.accountNamesById.isNotEmpty)
+          _Section(
+            title: strings.accounts,
+            children: [
+              for (final MapEntry(key: id, value: name) in options.accountNamesById.entries)
+                SureChip(
+                  label: name,
+                  selected: _accountIds.contains(id),
+                  onSelected: (_) => setState(() => _accountIds = _toggled(_accountIds, id)),
                 ),
+            ],
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(strings.categories, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 8),
+              CategoryFilterTiles(
+                categories: options.categories,
+                selectedIds: _categoryIds,
+                includeSubcategories: _includeSubcategories,
+                onSelectionChanged: (ids) => setState(() => _categoryIds = ids),
+                onIncludeSubcategoriesChanged: (include) =>
+                    setState(() => _includeSubcategories = include),
               ),
+            ],
+          ),
+        ),
+        _Section(
+          title: strings.amount,
+          children: [
+            if (options.amountCeiling > 0) _amountSlider(options.amountCeiling),
+            _AmountField(
+              controller: _minController,
+              label: strings.minAmount,
+              onChanged: (_) => setState(() {}),
+            ),
+            _AmountField(
+              controller: _maxController,
+              label: strings.maxAmount,
+              onChanged: (_) => setState(() {}),
             ),
           ],
         ),
-      ),
+        _Section(
+          title: strings.tags,
+          children: [
+            if (tags.isEmpty) Text(strings.noTagsYet),
+            for (final MapEntry(key: id, value: name) in tags)
+              SureChip(
+                label: name,
+                selected: _tagIds.contains(id),
+                onSelected: (_) => setState(() => _tagIds = _toggled(_tagIds, id)),
+              ),
+          ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(strings.pendingOnly),
+          value: _pendingOnly,
+          onChanged: (value) => setState(() => _pendingOnly = value),
+        ),
+      ],
     );
   }
 

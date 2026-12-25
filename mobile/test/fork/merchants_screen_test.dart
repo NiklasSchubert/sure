@@ -374,6 +374,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final sheet = find.byType(BottomSheet);
+    expect(find.descendant(of: sheet, matching: find.text('Which merchant stays?')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text('Bakery')), findsNothing);
     await tester.tap(find.descendant(of: sheet, matching: find.text('Zoo')));
     await tester.pumpAndSettle();

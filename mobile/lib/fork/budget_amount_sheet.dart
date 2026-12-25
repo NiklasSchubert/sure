@@ -5,6 +5,7 @@ import 'budget_money.dart';
 import 'form_sheet.dart';
 import 'minor_units.dart';
 import 'saving_sheet.dart';
+import 'sheet_body.dart';
 import 'strings/budget_strings.dart';
 import 'unsaved_edits_guard.dart';
 
@@ -38,6 +39,7 @@ Future<void> showBudgetAmountSheet(
 }) {
   return showFormSheet<void>(
     context,
+    useSafeArea: true,
     builder: (context) => _BudgetAmountSheet(
       title: title,
       currency: currency,
@@ -141,50 +143,39 @@ class _BudgetAmountSheetState extends State<_BudgetAmountSheet> with SavingSheet
   }
 
   Widget _buildForm(BuildContext context) {
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + keyboardInset),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 16),
-            for (final (index, field) in widget.fields.indexed) ...[
-              TextField(
-                controller: _controllers[index],
-                autofocus: index == 0,
-                enabled: !isSaving,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: field.label,
-                  errorText: _showErrors ? _errorText(_controllers[index].text) : null,
-                ),
-                onSubmitted: (_) => _save(),
-              ),
-              const SizedBox(height: 16),
-            ],
-            if (widget.setting case final setting?) ...[
-              AbsorbPointer(absorbing: isSaving, child: setting),
-              const SizedBox(height: 16),
-            ],
-            SheetSaveButton(
-              label: AppLocalizations.of(context).commonSave,
-              isSaving: isSaving,
-              failure: failure,
-              onSave: _save,
+    return SheetBody(
+      title: widget.title,
+      children: [
+        for (final (index, field) in widget.fields.indexed) ...[
+          TextField(
+            controller: _controllers[index],
+            autofocus: index == 0,
+            enabled: !isSaving,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: field.label,
+              errorText: _showErrors ? _errorText(_controllers[index].text) : null,
             ),
-            if (widget.action case final action?)
-              TextButton(
-                onPressed: isSaving ? null : () => _leaveThrough(action),
-                child: Text(action.label),
-              ),
-          ],
+            onSubmitted: (_) => _save(),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (widget.setting case final setting?) ...[
+          AbsorbPointer(absorbing: isSaving, child: setting),
+          const SizedBox(height: 16),
+        ],
+        SheetSaveButton(
+          label: AppLocalizations.of(context).commonSave,
+          isSaving: isSaving,
+          failure: failure,
+          onSave: _save,
         ),
-      ),
+        if (widget.action case final action?)
+          TextButton(
+            onPressed: isSaving ? null : () => _leaveThrough(action),
+            child: Text(action.label),
+          ),
+      ],
     );
   }
 }

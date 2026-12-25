@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/transaction_tag.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
+import 'sheet_body.dart';
 import 'strings/bulk_edit_strings.dart';
 import 'strings/tag_strings.dart';
 import 'tag_cache.dart';
@@ -24,6 +25,7 @@ Future<Set<String>?> showTagPicker(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    useSafeArea: true,
     builder: (context) => _TagPickerSheet(
       tagNamesById: tagNamesById,
       initialIds: selectedIds,
@@ -149,53 +151,41 @@ class _TagPickerSheetState extends State<_TagPickerSheet> {
     final strings = BulkEditStrings.of(context);
     final byName = _tagNamesById.entries.toList()
       ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
-    final maxHeight = MediaQuery.of(context).size.height * 0.75;
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: byName.isEmpty
-                    ? _emptyState(context)
-                    : Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final MapEntry(key: id, value: name) in byName)
-                            FilterChip(
-                              label: Text(name),
-                              selected: _selectedIds.contains(id),
-                              onSelected: (selected) => _toggle(id, selected),
-                            ),
-                        ],
-                      ),
-              ),
-            ),
-            Container(
-              alignment: AlignmentDirectional.centerStart,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: TextButton.icon(
-                onPressed: () => widget.onNewTag(_addCreated),
-                icon: const Icon(Icons.add),
-                label: Text(TagStrings.of(context).newTag),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(_selectedIds),
-                child: Text(strings.apply),
-              ),
-            ),
-          ],
-        ),
+    return SheetBody(
+      title: TagStrings.of(context).title,
+      footer: SheetButtons(
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => widget.onNewTag(_addCreated),
+            icon: const Icon(Icons.add),
+            label: Text(TagStrings.of(context).newTag),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_selectedIds),
+            child: Text(strings.apply),
+          ),
+        ],
       ),
+      children: [
+        if (byName.isEmpty)
+          _emptyState(context)
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final MapEntry(key: id, value: name) in byName)
+                FilterChip(
+                  label: Text(name),
+                  // Without a fill it shows the color of the page, not of the sheet
+                  backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
+                  selected: _selectedIds.contains(id),
+                  onSelected: (selected) => _toggle(id, selected),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }

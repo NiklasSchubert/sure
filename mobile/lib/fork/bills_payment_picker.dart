@@ -16,6 +16,7 @@ import 'bills_payment.dart';
 import 'bills_service.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
+import 'sheet_body.dart';
 import 'strings/bills_strings.dart';
 
 typedef CandidatesLoader = Future<BillCandidates> Function(String query);
@@ -111,85 +112,93 @@ class _PaymentPickerState extends State<_PaymentPicker> {
     return isUnsupported ? strings.actionUnsupported : strings.candidatesFailed;
   }
 
-  Widget _results(BillsStrings strings) {
+  List<Widget> _results(BillsStrings strings) {
     final error = _error;
     if (error != null) {
-      return Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          children: [
-            Text(_errorText(error, strings), textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: _load,
-              child: Text(AppLocalizations.of(context).commonTryAgain),
-            ),
-          ],
+      return [
+        _Message(
+          _errorText(error, strings),
+          action: OutlinedButton(
+            onPressed: _load,
+            child: Text(AppLocalizations.of(context).commonTryAgain),
+          ),
         ),
-      );
+      ];
     }
 
     final candidates = _candidates;
-    if (candidates == null) return const Center(child: CircularProgressIndicator());
+    if (candidates == null) {
+      return const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
 
     final (:ranked, :others) = candidates;
     if (ranked.isEmpty && others.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          _query.isEmpty ? strings.noCandidates : strings.noSearchResults(_query),
-          textAlign: TextAlign.center,
-        ),
-      );
+      return [_Message(_query.isEmpty ? strings.noCandidates : strings.noSearchResults(_query))];
     }
 
-    Widget row(BillTransaction transaction) => _CandidateRow(
-          transaction: transaction,
-          bill: widget.bill,
-          onTap: () => _pick(transaction),
-        );
-
-    return ListView(
-      children: [
-        if (ranked.isNotEmpty) _Heading(strings.likelyPayments),
-        ...ranked.map(row),
-        if (ranked.isNotEmpty && others.isNotEmpty) _Heading(strings.nearbyTransactions),
-        ...others.map(row),
-      ],
-    );
+    return [
+      if (ranked.isNotEmpty) ...[_Heading(strings.likelyPayments), _rows(ranked)],
+      if (ranked.isNotEmpty && others.isNotEmpty) _Heading(strings.nearbyTransactions),
+      if (others.isNotEmpty) _rows(others),
+    ];
   }
+
+  Widget _rows(List<BillTransaction> transactions) => SheetRows(
+        count: transactions.length,
+        rowBuilder: (_, index) {
+          final transaction = transactions[index];
+          return _CandidateRow(
+            transaction: transaction,
+            bill: widget.bill,
+            onTap: () => _pick(transaction),
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
     final strings = BillsStrings.of(context);
-    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboardInset),
-      child: FractionallySizedBox(
-        heightFactor: 0.9,
+    return SheetBody(
+      title: strings.whichPaid(widget.bill.name),
+      fillsHeight: true,
+      slivers: _results(strings),
+      children: [
+        TextField(
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: strings.searchTransactions,
+          ),
+          textInputAction: TextInputAction.search,
+          onChanged: _onTyped,
+        ),
+      ],
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  final String text;
+  final Widget? action;
+
+  const _Message(this.text, {this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final action = this.action;
+    return SliverPadding(
+      padding: const EdgeInsets.all(32),
+      sliver: SliverToBoxAdapter(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                strings.whichPaid(widget.bill.name),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: strings.searchTransactions,
-                ),
-                textInputAction: TextInputAction.search,
-                onChanged: _onTyped,
-              ),
-            ),
-            Expanded(child: _results(strings)),
+            Text(text, textAlign: TextAlign.center),
+            if (action != null) action,
           ],
         ),
       ),
@@ -204,10 +213,12 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = SureColors.of(context).palette.textSubdued;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
+    final color = SureColors.of(context).palette.textSecondary;
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      sliver: SliverToBoxAdapter(
+        child: Text(text, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color)),
+      ),
     );
   }
 }

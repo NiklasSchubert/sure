@@ -12,6 +12,7 @@ import 'package:sure_mobile/fork/bills_screen.dart';
 import 'package:sure_mobile/fork/bills_service.dart';
 import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
+import 'package:sure_mobile/fork/sheet_body.dart';
 import 'package:sure_mobile/fork/strings/bills_strings.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
@@ -242,8 +243,10 @@ void main() {
       await tester.pump();
       // Neither the text nor the answer of the older search is shown meanwhile
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      final height = tester.getSize(find.byType(SheetBody)).height;
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(SheetBody)).height, height);
       expect(server.queries, ['', 'pow', 'power']);
       expect(find.text('Newest'), findsOneWidget);
 

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'category_avatar.dart';
 import 'category_colors.dart';
 import 'ink_above.dart';
+import 'sheet_body.dart';
 import 'strings/category_management_strings.dart';
-import 'system_bar_inset.dart';
 
 /// The icons the web offers for categories, all bundled with the app.
 const categoryIcons = [
@@ -38,6 +38,7 @@ Future<String?> showCategoryIconPicker(BuildContext context, {String? selected})
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    useSafeArea: true,
     builder: (context) => _CategoryIconSheet(selected: selected),
   );
 }
@@ -51,38 +52,29 @@ class _CategoryIconSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.height * 0.6;
-
-    return SizedBox(
-      height: height,
-      child: Column(
-        children: [
-          Text(
-            CategoryManagementStrings.of(context).chooseIcon,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(16).aboveSystemBar(context),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: _tileExtent,
-              ),
-              itemCount: categoryIcons.length,
-              itemBuilder: (context, index) {
-                final name = categoryIcons[index];
-                return Center(
-                  child: _IconChoice(
-                    name: name,
-                    isSelected: name == selected,
-                    onTap: () => Navigator.of(context).pop(name),
-                  ),
-                );
-              },
+    return SheetBody(
+      title: CategoryManagementStrings.of(context).chooseIcon,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverGrid.builder(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: _tileExtent,
             ),
+            itemCount: categoryIcons.length,
+            itemBuilder: (context, index) {
+              final name = categoryIcons[index];
+              return Center(
+                child: _IconChoice(
+                  name: name,
+                  isSelected: name == selected,
+                  onTap: () => Navigator.of(context).pop(name),
+                ),
+              );
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

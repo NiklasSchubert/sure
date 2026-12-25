@@ -12,6 +12,7 @@ import 'bills_occurrence.dart';
 import 'bills_payment.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
+import 'sheet_body.dart';
 import 'strings/bills_strings.dart';
 
 enum BillAction { pay, markPaid, skip, snooze, changeAmount, reopen, linkTransaction, recordPayment }
@@ -144,87 +145,80 @@ class _BillSheet extends StatelessWidget {
     VoidCallback? choose(BillAction action) =>
         changesEnabled ? () => close(BillActionChoice(action)) : null;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(bill.name, style: textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              billDueLabel(bill, strings, now),
-              style: isOverdue ? TextStyle(color: palette.destructive) : secondary,
-            ),
-            const SizedBox(height: 16),
-            Text(_headline(strings, amount), style: SureMoney.tabular(textTheme.headlineSmall)),
-            Text(
-              strings.paidOf(amount(bill.paidCents), amount(bill.expectedCents)),
-              style: SureMoney.tabular(secondary),
-            ),
-            const SizedBox(height: 16),
-            if (bill.isSnoozed)
-              _Detail(label: strings.dueDate, text: DateFormat.yMMMEd(deviceLocale).format(bill.dueOn)),
-            if (accountName != null) _Detail(label: strings.account, text: accountName),
-            if (merchantName != null && merchantName != bill.name)
-              _Detail(label: strings.merchant, text: merchantName),
-            if (bill.state == BillState.paused) Text(strings.paused, style: secondary),
-            if (bill.autopay) Text(strings.autopay, style: secondary),
-            if (!bill.canChange) Text(strings.readOnly, style: secondary),
-            if (payments != null && payments.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(strings.payments, style: textTheme.labelMedium?.merge(secondary)),
-              for (final payment in payments)
-                _PaymentRow(
-                  name: billPaymentName(payment, strings),
-                  details: billPaymentDetails(payment, strings, bill: bill, mask: mask),
-                  amount: amount(payment.cents),
-                  payment: payment,
-                  canChange: payment.isSuggested ? bill.canReviewMatches : bill.canChange,
-                  onChosen: changesEnabled
-                      ? (action) => close(PaymentActionChoice(action, payment))
-                      : null,
-                ),
-            ],
-            const SizedBox(height: 16),
-            if (bill.paymentUrl != null && !bill.isClosed)
-              OutlinedButton.icon(
-                onPressed: () => close(BillActionChoice(BillAction.pay)),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: Text(strings.pay),
-              ),
-            if (bill.canChange && bill.isClosed)
-              OutlinedButton(onPressed: choose(BillAction.reopen), child: Text(strings.reopen)),
-            if (bill.canChange && !bill.isClosed) ...[
-              FilledButton(onPressed: choose(BillAction.markPaid), child: Text(strings.markPaid)),
-              const SizedBox(height: 4),
-              Text(strings.markPaidHint, style: textTheme.bodySmall?.merge(secondary)),
-              const SizedBox(height: 8),
-              if (payments != null)
-                OutlinedButton.icon(
-                  onPressed: choose(BillAction.linkTransaction),
-                  icon: const Icon(Icons.link, size: 18),
-                  label: Text(strings.linkTransaction),
-                ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  if (payments != null)
-                    TextButton(
-                      onPressed: choose(BillAction.recordPayment),
-                      child: Text(strings.recordPayment),
-                    ),
-                  TextButton(onPressed: choose(BillAction.snooze), child: Text(strings.snooze)),
-                  TextButton(onPressed: choose(BillAction.changeAmount), child: Text(strings.changeAmount)),
-                  TextButton(onPressed: choose(BillAction.skip), child: Text(strings.skip)),
-                ],
-              ),
-            ],
-          ],
+    return SheetBody(
+      title: bill.name,
+      children: [
+        Text(
+          billDueLabel(bill, strings, now),
+          style: isOverdue ? TextStyle(color: palette.destructive) : secondary,
         ),
-      ),
+        const SizedBox(height: 16),
+        Text(_headline(strings, amount), style: SureMoney.tabular(textTheme.headlineSmall)),
+        Text(
+          strings.paidOf(amount(bill.paidCents), amount(bill.expectedCents)),
+          style: SureMoney.tabular(secondary),
+        ),
+        const SizedBox(height: 16),
+        if (bill.isSnoozed)
+          _Detail(label: strings.dueDate, text: DateFormat.yMMMEd(deviceLocale).format(bill.dueOn)),
+        if (accountName != null) _Detail(label: strings.account, text: accountName),
+        if (merchantName != null && merchantName != bill.name)
+          _Detail(label: strings.merchant, text: merchantName),
+        if (bill.state == BillState.paused) Text(strings.paused, style: secondary),
+        if (bill.autopay) Text(strings.autopay, style: secondary),
+        if (!bill.canChange) Text(strings.readOnly, style: secondary),
+        if (payments != null && payments.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(strings.payments, style: textTheme.labelMedium?.merge(secondary)),
+          for (final payment in payments)
+            _PaymentRow(
+              name: billPaymentName(payment, strings),
+              details: billPaymentDetails(payment, strings, bill: bill, mask: mask),
+              amount: amount(payment.cents),
+              payment: payment,
+              canChange: payment.isSuggested ? bill.canReviewMatches : bill.canChange,
+              onChosen: changesEnabled
+                  ? (action) => close(PaymentActionChoice(action, payment))
+                  : null,
+            ),
+        ],
+        const SizedBox(height: 16),
+        if (bill.paymentUrl != null && !bill.isClosed) ...[
+          OutlinedButton.icon(
+            onPressed: () => close(BillActionChoice(BillAction.pay)),
+            icon: const Icon(Icons.open_in_new, size: 18),
+            label: Text(strings.pay),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (bill.canChange && bill.isClosed)
+          OutlinedButton(onPressed: choose(BillAction.reopen), child: Text(strings.reopen)),
+        if (bill.canChange && !bill.isClosed) ...[
+          FilledButton(onPressed: choose(BillAction.markPaid), child: Text(strings.markPaid)),
+          const SizedBox(height: 4),
+          Text(strings.markPaidHint, style: textTheme.bodySmall?.merge(secondary)),
+          const SizedBox(height: 8),
+          if (payments != null)
+            OutlinedButton.icon(
+              onPressed: choose(BillAction.linkTransaction),
+              icon: const Icon(Icons.link, size: 18),
+              label: Text(strings.linkTransaction),
+            ),
+          Wrap(
+            spacing: 8,
+            children: [
+              if (payments != null)
+                TextButton(
+                  onPressed: choose(BillAction.recordPayment),
+                  child: Text(strings.recordPayment),
+                ),
+              TextButton(onPressed: choose(BillAction.snooze), child: Text(strings.snooze)),
+              TextButton(onPressed: choose(BillAction.changeAmount), child: Text(strings.changeAmount)),
+              TextButton(onPressed: choose(BillAction.skip), child: Text(strings.skip)),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

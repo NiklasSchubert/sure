@@ -9,7 +9,7 @@ import '../theme/sure_colors.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
 import 'device_locale.dart';
-import 'system_bar_inset.dart';
+import 'sheet_body.dart';
 import 'strings/import_export_strings.dart';
 
 typedef OpenLink = Future<bool> Function(Uri uri);
@@ -172,27 +172,26 @@ Future<AccountChoice?> chooseAccount(
     useSafeArea: true,
     builder: (sheetContext) {
       final strings = ImportExportStrings.of(sheetContext);
-      return ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: 24).aboveSystemBar(sheetContext),
-        children: [
+      final rows = [
+        if (none != null)
           ListTile(
-            title: Text(strings.chooseAccount, style: Theme.of(sheetContext).textTheme.titleMedium),
-            subtitle: hint == null ? null : Text(hint),
+            title: Text(none.title),
+            subtitle: Text(none.subtitle),
+            onTap: () => Navigator.pop(sheetContext, (accountId: null)),
           ),
-          if (none != null)
-            ListTile(
-              title: Text(none.title),
-              subtitle: Text(none.subtitle),
-              onTap: () => Navigator.pop(sheetContext, (accountId: null)),
-            ),
-          if (sorted.isEmpty) ListTile(title: Text(strings.noAccounts)),
-          for (final account in sorted)
-            ListTile(
-              title: Text(account.name),
-              subtitle: Text(account.institutionName ?? account.currency),
-              onTap: () => Navigator.pop(sheetContext, (accountId: account.id)),
-            ),
+        for (final account in sorted)
+          ListTile(
+            title: Text(account.name),
+            subtitle: Text(account.institutionName ?? account.currency),
+            onTap: () => Navigator.pop(sheetContext, (accountId: account.id)),
+          ),
+      ];
+      return SheetBody(
+        title: strings.chooseAccount,
+        slivers: [SheetRows(count: rows.length, rowBuilder: (_, index) => rows[index])],
+        children: [
+          if (hint != null) Text(hint),
+          if (sorted.isEmpty) Text(strings.noAccounts),
         ],
       );
     },
