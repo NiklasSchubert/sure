@@ -11,11 +11,12 @@ import '../providers/privacy_provider.dart';
 import '../utils/amount_parser.dart';
 import 'amount_input.dart';
 import 'api/fork_api_client.dart';
-import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
+import 'collapsing_page.dart';
 import 'form_page.dart';
+import 'list_page_parts.dart';
 import 'recurring_changes.dart';
 import 'recurring_form_fields.dart';
 import 'recurring_schedule.dart';
@@ -457,7 +458,13 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     final loadError = _loadError;
-    if (loadError != null) return LoadFailedView(message: loadError, onRetry: _load);
+    if (loadError != null) {
+      return CustomScrollView(
+        slivers: [
+          PageFill(child: PageMessage.failed(message: loadError, onRetry: _load)),
+        ],
+      );
+    }
 
     return FormBody(
       saveBar: RecurringSaveBar(error: _saveError, isSaving: _isSaving, onSave: _save),

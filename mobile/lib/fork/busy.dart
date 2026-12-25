@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/sure_spacing.dart';
 import 'strings/upstream_texts.dart';
-import 'system_bar_inset.dart';
 
 /// Stands in for the icon of the control whose action is running.
 class BusySpinner extends StatelessWidget {
@@ -123,31 +122,6 @@ class RetryButton extends StatelessWidget {
       builder: (context, retry) => OutlinedButton(
         onPressed: retry,
         child: BusyLabel(AppLocalizations.of(context).commonTryAgain, isBusy: retry == null),
-      ),
-    );
-  }
-}
-
-/// Takes the place of what could not be loaded.
-class LoadFailedView extends StatelessWidget {
-  final String message;
-  final Future<void> Function() onRetry;
-
-  const LoadFailedView({super.key, required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SureSpacing.huge).aboveSystemBar(context),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(message, textAlign: TextAlign.center),
-            const SizedBox(height: SureSpacing.xl),
-            RetryButton(onRetry: onRetry),
-          ],
-        ),
       ),
     );
   }

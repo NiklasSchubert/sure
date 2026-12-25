@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/downloaded_accounts.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/transaction.dart';
@@ -93,7 +94,7 @@ void main() {
 
     accounts.answer.complete('Failed to fetch accounts');
     await tester.pumpAndSettle();
-    expect(find.byType(LoadFailedView), findsOneWidget);
+    expect(find.byType(PageMessage), findsOneWidget);
     expect(find.text('Konten konnten nicht geladen werden'), findsOneWidget);
 
     accounts.answer = Completer();
@@ -102,7 +103,7 @@ void main() {
     expect(find.byType(BusySpinner), findsOneWidget);
     accounts.answer.complete(null);
     await tester.pumpAndSettle();
-    expect(find.byType(LoadFailedView), findsNothing);
+    expect(find.byType(PageMessage), findsNothing);
     expect(find.text('15'), findsOneWidget);
   });
 

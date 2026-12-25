@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../fork/app_look.dart';
-import '../fork/busy.dart';
 import '../fork/collapsing_page.dart';
 import '../fork/device_locale.dart';
 import '../fork/downloaded_accounts.dart';
 import '../fork/ink_above.dart';
+import '../fork/list_page_parts.dart';
 import '../fork/minor_units.dart';
 import '../fork/not_downloaded_view.dart';
 import '../fork/recurring_form_fields.dart';
@@ -547,7 +547,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final loadError = _loadError;
     if (loadError != null) {
       return PageFill(
-        child: LoadFailedView(
+        child: PageMessage.failed(
           message: translated(context, loadError),
           onRetry: _loadInitialData,
         ),

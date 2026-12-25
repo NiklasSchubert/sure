@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/busy.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -26,7 +27,7 @@ void main() {
     var retries = 0;
     await pump(
       tester,
-      LoadFailedView(
+      PageMessage.failed(
         message: 'broken',
         onRetry: () {
           retries++;

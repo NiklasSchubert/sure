@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'automatic_import.dart';
 import 'busy.dart';
@@ -12,6 +13,7 @@ import 'collapsing_page.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'import_preview_view.dart';
+import 'list_page_parts.dart';
 import 'open_link.dart';
 import 'strings/automatic_import_strings.dart';
 
@@ -184,7 +186,8 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     if (error == null) return const CircularProgressIndicator();
     // One made from a statement or by another program, which the web shows
     if (error.errorCode == 'record_not_found') return _buildWebHint(strings);
-    return LoadFailedView(
+    return PageMessage.failed(
+      isOffline: error.isNetworkError,
       message: strings.failure(error, fallback: strings.loadFailed),
       onRetry: _load,
     );
@@ -195,8 +198,8 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       ImportStatus.pending || ImportStatus.failed => _buildWebHint(strings, error: import.error),
       ImportStatus.importing => _buildRunning(strings),
       ImportStatus.complete => _buildComplete(strings, import),
-      ImportStatus.reverting => _Notice(icon: Icons.undo, title: strings.reverting),
-      ImportStatus.revertFailed => _Notice(
+      ImportStatus.reverting => PageMessage(icon: Icons.undo, title: strings.reverting),
+      ImportStatus.revertFailed => PageMessage(
           icon: Icons.error_outline,
           title: strings.revertFailed,
           action: _webButton(strings),
@@ -209,7 +212,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
         child: Text(strings.openWeb),
       );
 
-  Widget _buildWebHint(AutomaticImportStrings strings, {String? error}) => _Notice(
+  Widget _buildWebHint(AutomaticImportStrings strings, {String? error}) => PageMessage(
         icon: Icons.open_in_browser,
         title: strings.needsWeb,
         text: error,
@@ -218,7 +221,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
 
   Widget _buildRunning(AutomaticImportStrings strings) {
     if (widget.follower.isOverdue(widget.id)) {
-      return _Notice(
+      return PageMessage(
         icon: Icons.hourglass_empty,
         title: strings.takesLong,
         action: widget.follower.isFollowing(widget.id)
@@ -226,7 +229,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
             : RetryButton(onRetry: _loadAgain),
       );
     }
-    return _Notice(title: strings.running, text: strings.runningHint);
+    return _Running(title: strings.running, text: strings.runningHint);
   }
 
   Widget _buildComplete(AutomaticImportStrings strings, AutomaticImport import) {
@@ -236,10 +239,10 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
         added == total ? strings.transactions(total) : strings.importedOf(added, total);
 
     if (widget.follower.isRefreshing(import)) {
-      return _Notice(title: strings.updatingData, text: summary);
+      return _Running(title: strings.updatingData, text: summary);
     }
     final hasOutdatedBalances = widget.follower.hasOutdatedBalances(import);
-    return _Notice(
+    return PageMessage(
       icon: Icons.check_circle_outline,
       title: strings.completed,
       text: hasOutdatedBalances ? '$summary\n\n${strings.balancesOverdue}' : summary,
@@ -302,36 +305,28 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
   }
 }
 
-class _Notice extends StatelessWidget {
-  /// Something is still running when missing.
-  final IconData? icon;
+class _Running extends StatelessWidget {
   final String title;
-  final String? text;
-  final Widget? action;
+  final String text;
 
-  const _Notice({this.icon, required this.title, this.text, this.action});
+  const _Running({required this.title, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    final icon = this.icon;
-    final text = this.text;
-    final action = this.action;
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(SureSpacing.huge),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon == null) const CircularProgressIndicator() else Icon(icon, size: 48),
-          const SizedBox(height: 16),
+          const CircularProgressIndicator(),
+          const SizedBox(height: SureSpacing.xl),
           Text(
             title,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          if (text != null) ...[
-            const SizedBox(height: 8),
-            Text(text, textAlign: TextAlign.center),
-          ],
-          if (action != null) ...[const SizedBox(height: 16), action],
+          const SizedBox(height: SureSpacing.md),
+          Text(text, textAlign: TextAlign.center),
         ],
       ),
     );
