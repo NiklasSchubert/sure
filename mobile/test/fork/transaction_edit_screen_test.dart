@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -25,6 +26,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
+import '../support/calculator.dart';
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
@@ -147,7 +149,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Income'));
-      await tester.enterText(amountField, '20,5');
+      await enterAmount(tester, '20.5');
       await tester.pump();
       expect(find.text('Nov 3, 2026'), findsOneWidget);
 
@@ -167,15 +169,13 @@ void main() {
     });
   });
 
-  testWidgets('an invalid amount is not sent, even when scrolled away', (tester) async {
+  testWidgets('an empty name is not sent, even when scrolled away', (tester) async {
     await onPage(tester, size: const Size(1080, 500), () async {
-      await tester.enterText(amountField, '1.555');
+      await tester.enterText(nameField, '');
       await tester.pump();
-      expect(find.text(_strings.amountTooPrecise(2)), findsOneWidget);
-
       await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -5000));
       await tester.pumpAndSettle();
-      expect(amountField.hitTestable(), findsNothing);
+      expect(nameField.hitTestable(), findsNothing);
       await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
@@ -184,6 +184,25 @@ void main() {
       expect(find.text(_strings.checkFields), findsOneWidget);
     });
   });
+
+  for (final (stored, shown) in [
+    ('12.3456', '€12.3456'),
+    ('999999999999999.9999', '€999,999,999,999,999.9999'),
+  ]) {
+    testWidgets('a stored $stored shows, and confirming it untouched changes nothing',
+        (tester) async {
+      final transaction = cachedTransaction(amountDecimal: stored);
+      await onPage(tester, transaction: transaction, () async {
+        expect(inSection(find.text(shown)), findsOneWidget);
+        await tester.tap(amountButton);
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: calculator, matching: find.text(shown)), findsOneWidget);
+        await confirmCalculator(tester);
+        expect(inSection(find.text(shown)), findsOneWidget);
+        expect(saveButton, findsNothing);
+      });
+    });
+  }
 
   group('while it is being deleted', () {
     late _DeletingTransactionsProvider deleting;
@@ -231,7 +250,7 @@ void main() {
     final answer = Completer<http.Response>();
     respond = (_) => answer.future;
     await onPage(tester, () async {
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       await tester.pump();
       await tester.tap(saveButton);
       await tester.tap(saveButton);
@@ -250,7 +269,7 @@ void main() {
     final answer = Completer<http.Response>();
     respond = (_) => answer.future;
     await onPage(tester, () async {
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       await tester.pump();
       await tester.tap(saveButton);
       await tester.pump();
@@ -272,10 +291,13 @@ void main() {
       await tester.pump();
       await expectNoQuestionBeforeLeaving(tester, page);
 
-      for (final (field, entry) in [(nameField, 'Butcher'), (amountField, '20')]) {
+      for (final edit in [
+        () => tester.enterText(nameField, 'Butcher'),
+        () => enterAmount(tester, '20'),
+      ]) {
         await tester.tap(find.text('List'));
         await tester.pumpAndSettle();
-        await tester.enterText(field, entry);
+        await edit();
         await tester.pump();
         await expectQuestionBeforeLeaving(tester, page);
       }
@@ -286,13 +308,13 @@ void main() {
   testWidgets('a refused edit stays on the page', (tester) async {
     respond = (_) => jsonResponse({'error': 'forbidden', 'message': 'No'}, 403);
     await onPage(tester, () async {
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       await tester.pump();
       await tester.tap(saveButton);
       await tester.pumpAndSettle();
 
       expect(find.textContaining('shared with you'), findsOneWidget);
-      expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
+      expect(inSection(find.text('€20.00')), findsOneWidget);
       await expectQuestionBeforeLeaving(tester, page);
     });
   });
@@ -302,7 +324,7 @@ void main() {
     recordMeta({...manualOrigin, 'pending': true});
     await onPage(tester, () async {
       await toggleMore(tester);
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       await tester.tap(find.text('Find the booking'));
       await tester.pump();
 
@@ -313,7 +335,7 @@ void main() {
   testWidgets('an edited amount blocks matching a transfer and splitting', (tester) async {
     await onPage(tester, () async {
       await toggleMore(tester);
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       for (final action in ['Match transfer', 'Split transaction']) {
         final button = find.widgetWithText(SureButton, action);
         await tester.ensureVisible(button);
@@ -346,7 +368,7 @@ void main() {
 
   testWidgets('a match found by a sync while editing is explained on the page', (tester) async {
     await onPage(tester, () async {
-      await tester.enterText(amountField, '20');
+      await enterAmount(tester, '20');
       recordMeta({
         ...manualOrigin,
         'transfer': {'id': 't1', 'status': 'pending'},
@@ -370,7 +392,7 @@ void main() {
     recordMeta(bankOrigin);
     await onPage(tester, () async {
       await expectLockReason(tester, _strings.fromBank);
-      expect(amountField, findsNothing);
+      expect(amountButton, findsNothing);
       expect(find.text('Income'), findsNothing);
       expect(inSection(find.text('-€12.50')), findsOneWidget);
 
@@ -393,7 +415,7 @@ void main() {
     });
     await onPage(tester, () async {
       await expectLockReason(tester, _strings.partOfTransfer);
-      expect(amountField, findsNothing);
+      expect(amountButton, findsNothing);
 
       await tester.tap(find.text('Nov 15, 2026'));
       await tester.pumpAndSettle();
@@ -406,31 +428,33 @@ void main() {
     respond = (_) => jsonResponse({'error': 'boom'}, 500);
     await onPage(tester, () async {
       expect(find.text(_strings.originUnknown), findsOneWidget);
-      expect(amountField, findsNothing);
+      expect(amountButton, findsNothing);
 
       respond = (_) => jsonResponse(transactionJson());
       await tester.tap(find.text(_strings.tryAgain));
       await tester.pumpAndSettle();
       expect(find.text(_strings.originUnknown), findsNothing);
-      expect(amountField, findsOneWidget);
+      expect(amountButton, findsOneWidget);
     });
   });
 
   testWidgets('a hidden amount shows only while it is edited', (tester) async {
-    bool isObscured() => tester
-        .widget<EditableText>(find.descendant(of: amountField, matching: find.byType(EditableText)))
-        .obscureText;
-
     await onPage(tester, hideAmounts: true, () async {
-      expect(isObscured(), isTrue);
+      expect(inSection(find.text('€••••')), findsOneWidget);
+      expect(find.textContaining('12.50'), findsNothing);
 
-      await tester.tap(amountField);
-      await tester.pump();
-      expect(isObscured(), isFalse);
+      await tester.tap(amountButton);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: calculator, matching: find.text('€12.50')), findsOneWidget);
+
+      await typeOnCalculator(tester, '20');
+      await confirmCalculator(tester);
+      expect(inSection(find.text('€••••')), findsOneWidget);
+      expect(find.textContaining('20'), findsOneWidget, reason: 'Only the year of the date');
     });
   });
 
-  testWidgets('a tap on the category name edits the amount and keeps what was typed',
+  testWidgets('the calculator opens beside the icon and changes nothing when dismissed',
       (tester) async {
     await onPage(tester, () async {
       final categoryName = find.descendant(
@@ -439,21 +463,43 @@ void main() {
       );
       await tester.tap(categoryName);
       await tester.pumpAndSettle();
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(tester.testTextInput.isVisible, isTrue);
-      tester.testTextInput.enterText('20');
-
-      await tester.tap(find.text('Income'));
+      await typeOnCalculator(tester, '20');
+      await tapBesideSheet(tester);
       await tester.pumpAndSettle();
-      expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
-
-      tester.testTextInput.hide();
-      expect(tester.testTextInput.isVisible, isFalse);
-      await tester.tap(categoryName);
-      await tester.pumpAndSettle();
-      expect(tester.testTextInput.isVisible, isTrue);
-      expect(tester.widget<TextFormField>(amountField).controller?.text, '20');
+      expect(calculator, findsNothing);
+      expect(inSection(find.text('€12.50')), findsOneWidget);
+      expect(saveButton, findsNothing);
     });
+  });
+
+  testWidgets('going on from the amount and undoing that leaves nothing to save', (tester) async {
+    await onPage(tester, () async {
+      await enterAmount(tester, '+7.50');
+      expect(inSection(find.text('€20.00')), findsOneWidget);
+      expect(saveButton, findsOneWidget);
+
+      await enterAmount(tester, '−7.5');
+      expect(inSection(find.text('€12.50')), findsOneWidget);
+      expect(saveButton, findsNothing);
+    });
+  });
+
+  testWidgets('a screen reader and a keyboard change the amount on one button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await onPage(tester, () async {
+      final button = find.semantics.byLabel(RegExp('^Change amount\n€12.50'));
+      expect(
+        button.evaluate().single,
+        containsSemantics(isButton: true, hasTapAction: true),
+      );
+
+      Focus.of(tester.element(inSection(find.text('€12.50')))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(calculator, findsOneWidget);
+    });
+    semantics.dispose();
   });
 
   testWidgets('a hidden amount that is locked is masked', (tester) async {

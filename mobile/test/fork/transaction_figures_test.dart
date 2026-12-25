@@ -44,7 +44,7 @@ void main() {
       final figures = figuresOf()
         ..date = '2026-10-01'
         ..nature = 'income';
-      figures.amountInput.text = '99';
+      figures.amount = '99';
 
       expect(figures.lock, lock);
       expect(figures.lock.locksDate, date);
@@ -120,84 +120,49 @@ void main() {
   });
 
   group('the amount', () {
-    test('starts as the exact stored one in the format of the phone', () {
-      binding.platformDispatcher.localeTestValue = const Locale('de', 'DE');
-
-      expect(figuresOf(amountDecimal: '-1234.5').amountInput.text, '1234,50');
-      expect(figuresOf(amountDecimal: '12.3456').amountInput.text, '12,3456');
-      expect(figuresOf(amountDecimal: '1000.0', currency: 'JPY').amountInput.text, '1000');
+    test('starts as the exact stored one, without a sign', () {
+      for (final (stored, amount) in [
+        ('-1234.5', '1234.5'),
+        ('12.3456', '12.3456'),
+        ('1000.0', '1000'),
+        ('999999999999999.9999', '999999999999999.9999'),
+      ]) {
+        final figures = figuresOf(amountDecimal: stored);
+        expect(figures.amount, amount);
+        expect(figures.hasChanges, isFalse);
+      }
     });
 
     test('is read without an exact one', () {
       // Created here and not synced since
-      expect(figuresOf(amount: '1.234', amountDecimal: null).amountInput.text, '1.234');
+      expect(figuresOf(amount: '1.234', amountDecimal: null).amount, '1.234');
       // From a server that sends no exact amount
-      expect(figuresOf(amount: r'$1,234.50', amountDecimal: null).amountInput.text, '1234.50');
+      expect(figuresOf(amount: r'$1,234.50', amountDecimal: null).amount, '1234.5');
     });
 
-    test('takes a comma as the decimal separator', () {
-      for (final locale in [const Locale('de', 'DE'), const Locale('en', 'US')]) {
-        binding.platformDispatcher.localeTestValue = locale;
-        final figures = figuresOf();
-        figures.amountInput.text = '13,75';
+    test('is missing when the stored one cannot be read, until one is entered', () {
+      final figures = figuresOf(amount: '?', amountDecimal: null);
+      expect(figures.amount, isNull);
+      expect(figures.hasChanges, isFalse);
 
-        expect(
-          figures.changes(),
-          {'amount': '13.75', 'nature': 'expense'},
-        );
-      }
+      figures.amount = '20';
+      expect(figures.changes(), {'amount': '20', 'nature': 'expense'});
     });
 
     test('is sent digit by digit, never through a floating point number', () {
-      final figures = figuresOf();
-      figures.amountInput.text = '123456789012345.67';
-
-      expect(figures.changes()['amount'], '123456789012345.67');
-    });
-
-    for (final (currency, fitting, tooPrecise) in [
-      ('EUR', '1.25', '1.255'),
-      ('HUF', '1250', '1250.5'),
-      ('JPY', '1250', '1250.5'),
-      ('KWD', '1.255', '1.2555'),
-    ]) {
-      test('allows the decimals of $currency: $fitting, not $tooPrecise', () {
-        final figures = figuresOf(currency: currency);
-
-        figures.amountInput.text = fitting;
-        expect(figures.amountProblem, isNull);
-
-        figures.amountInput.text = tooPrecise;
-        expect(figures.amountProblem, AmountProblem.tooPrecise);
-      });
-    }
-
-    test('refuses what is no amount of 0 or more', () {
-      final figures = figuresOf();
-      for (final (text, problem) in [
-        (' ', AmountProblem.missing),
-        ('abc', AmountProblem.invalid),
-        ('-5', AmountProblem.invalid),
-        ('1234567890123456', AmountProblem.invalid),
-        ('0', null),
-      ]) {
-        figures.amountInput.text = text;
-        expect(figures.amountProblem, problem, reason: '"$text"');
-        expect(figures.hasChanges, isTrue, reason: '"$text"');
-      }
+      final figures = figuresOf()..amount = '123456789012345.67';
+      expect(figures.changes(), {'amount': '123456789012345.67', 'nature': 'expense'});
     });
 
     test('an old one with more decimals than usual can stay', () {
       final figures = figuresOf(amountDecimal: '12.3456')..date = '2026-11-16';
-
-      expect(figures.amountProblem, isNull);
       expect(figures.changes(), {'date': '2026-11-16'});
     });
 
-    test('written differently is no change', () {
-      final figures = figuresOf();
-      figures.amountInput.text = '12.500';
-
+    test('entered again as it was is no change', () {
+      final figures = figuresOf()..amount = '20';
+      expect(figures.hasChanges, isTrue);
+      figures.amount = '12.5';
       expect(figures.hasChanges, isFalse);
     });
   });
@@ -210,7 +175,7 @@ void main() {
 
   test('a new amount of income stays income', () {
     final figures = figuresOf(amountDecimal: '-12.5', nature: 'income');
-    figures.amountInput.text = '20';
+    figures.amount = '20';
 
     expect(figures.changes(), {'amount': '20', 'nature': 'income'});
   });

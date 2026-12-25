@@ -23,6 +23,7 @@ const _maxShownDecimals = 8;
 
 /// Amounts are decimal(19,4) on the server.
 const _maxStoredDecimals = 4;
+const maxStoredWholeDigits = 15;
 
 int minorUnitsOf(String currency) => _perUnitByCurrency[currency] ?? _defaultPerUnit;
 

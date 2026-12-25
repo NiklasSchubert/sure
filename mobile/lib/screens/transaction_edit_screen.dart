@@ -80,7 +80,6 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     _notesController,
     _labels,
     _figures,
-    _figures.amountInput,
   ];
 
   @override

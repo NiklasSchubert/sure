@@ -123,7 +123,7 @@ void main() {
     figures
       ..date = '2026-10-31'
       ..nature = 'income';
-    figures.amountInput.text = '20,10';
+    figures.amount = '20.1';
     final saver = await pumpSaver(
       tester,
       (_) => jsonResponse(
@@ -199,7 +199,7 @@ void main() {
   });
 
   testWidgets('an edit made while the server is off is not looked for', (tester) async {
-    figures.amountInput.text = '20';
+    figures.amount = '20';
     final saver = await pumpSaver(tester, (_) => throw refused);
 
     expect(await save(tester, saver, edits()), isFalse);
@@ -215,7 +215,7 @@ void main() {
       ('an unreadable answer', () => http.Response('<html>', 200)),
     ]) {
       testWidgets('counts as saved when the server has the edit: $description', (tester) async {
-        figures.amountInput.text = '20';
+        figures.amount = '20';
         final saver = await pumpSaver(
           tester,
           (request) => request.method == 'PATCH'
@@ -231,7 +231,7 @@ void main() {
     }
 
     testWidgets('shows what the server has when the edit is missing there', (tester) async {
-      figures.amountInput.text = '20';
+      figures.amount = '20';
       final saver = await pumpSaver(
         tester,
         (request) => request.method == 'PATCH'
@@ -245,7 +245,7 @@ void main() {
     });
 
     testWidgets('stays open when the server cannot be asked either', (tester) async {
-      figures.amountInput.text = '20';
+      figures.amount = '20';
       final saver = await pumpSaver(tester, (_) => throw http.ClientException('reset'));
 
       expect(await save(tester, saver, edits()), isFalse);
@@ -261,7 +261,7 @@ void main() {
         (tester) async {
       figures
         ..date = '2026-10-31'
-        ..amountInput.text = '20';
+        ..amount = '20';
       recordMeta(pendingMatch);
       final saver = await pumpSaver(
         tester,
@@ -271,7 +271,7 @@ void main() {
       expect(await save(tester, saver, edits()), isFalse);
       expect(requests, isEmpty);
       expect(find.textContaining(_strings.maybePartOfTransfer), findsOneWidget);
-      expect(figures.amountInput.text, figures.initialAmountInput);
+      expect(figures.amount, '12.5');
       expect(figures.date, '2026-10-31');
 
       expect(await save(tester, saver, edits()), isTrue);
@@ -279,7 +279,7 @@ void main() {
     });
 
     testWidgets('with the answer to a lost save is no success', (tester) async {
-      figures.amountInput.text = '20';
+      figures.amount = '20';
       final saver = await pumpSaver(
         tester,
         (request) => request.method == 'PATCH'
@@ -293,7 +293,7 @@ void main() {
     });
 
     testWidgets('with the answer does not hide that the save went through', (tester) async {
-      figures.amountInput.text = '20';
+      figures.amount = '20';
       final saver = await pumpSaver(
         tester,
         (request) => request.method == 'PATCH'
@@ -307,7 +307,7 @@ void main() {
 
   testWidgets('a rule that changes another field does not make a lost save look failed',
       (tester) async {
-    figures.amountInput.text = '20';
+    figures.amount = '20';
     final saver = await pumpSaver(
       tester,
       (request) => request.method == 'PATCH'
@@ -320,11 +320,11 @@ void main() {
   });
 
   testWidgets('going back to the old values after an unconfirmed save is sent', (tester) async {
-    figures.amountInput.text = '20';
+    figures.amount = '20';
     final saver = await pumpSaver(tester, (_) => throw http.ClientException('reset'));
     expect(await save(tester, saver, edits(name: 'Baker')), isFalse);
 
-    figures.amountInput.text = figures.initialAmountInput;
+    figures.amount = '12.5';
     await save(tester, saver, edits());
 
     final second = requests.lastWhere((request) => request.method == 'PATCH');
@@ -337,11 +337,11 @@ void main() {
   });
 
   testWidgets('going back to the old values after a refusal sends nothing', (tester) async {
-    figures.amountInput.text = '20';
+    figures.amount = '20';
     final saver = await pumpSaver(tester, (_) => jsonResponse({'error': 'forbidden'}, 403));
     expect(await save(tester, saver, edits()), isFalse);
 
-    figures.amountInput.text = figures.initialAmountInput;
+    figures.amount = '12.5';
     expect(await save(tester, saver, edits()), isTrue);
     expect(requests, hasLength(1));
   });
@@ -363,7 +363,7 @@ void main() {
     (401, 'unauthorized', 'Session expired', false),
   ]) {
     testWidgets('a refusal with $status is explained', (tester) async {
-      figures.amountInput.text = '20';
+      figures.amount = '20';
       final saver = await pumpSaver(
         tester,
         (_) => jsonResponse({'error': code, 'message': 'The server says why'}, status),

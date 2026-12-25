@@ -7,7 +7,7 @@ class TransactionEditStrings extends FeatureStrings {
   TransactionEditStrings.of(super.context) : super.of();
 
   String get date => text(en: 'Date', de: 'Datum');
-  String get amount => text(en: 'Amount', de: 'Betrag');
+  String get changeAmount => text(en: 'Change amount', de: 'Betrag ändern');
   String get type => text(en: 'Type', de: 'Typ');
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
@@ -62,24 +62,6 @@ class TransactionEditStrings extends FeatureStrings {
         en: 'Could not check whether date, amount and type can be changed.',
         de: 'Es ließ sich nicht prüfen, ob Datum, Betrag und Typ änderbar sind.',
       );
-
-  String get amountMissing => text(en: 'Enter an amount', de: 'Gib einen Betrag ein');
-  String get amountInvalid => text(
-        en: 'Enter an amount of 0 or more',
-        de: 'Gib einen Betrag ab 0 ein',
-      );
-  String amountTooPrecise(int decimals) {
-    if (decimals == 0) {
-      return text(
-        en: 'This currency has no decimal places',
-        de: 'Diese Währung hat keine Nachkommastellen',
-      );
-    }
-    return text(
-      en: 'At most $decimals decimal ${decimals == 1 ? 'place' : 'places'}',
-      de: 'Höchstens $decimals ${decimals == 1 ? 'Nachkommastelle' : 'Nachkommastellen'}',
-    );
-  }
 
   String get saved => text(en: 'Transaction updated', de: 'Transaktion aktualisiert');
   String get checkFields => text(en: 'Check the marked fields', de: 'Prüf die markierten Felder');

@@ -146,6 +146,7 @@ void main() {
       'Name', 'Tags', 'Budget', 'Insights', //
       'April', 'August', 'September', 'November',
       'Indigo', 'Orange', 'Pink',
+      'plus', 'minus',
     };
     final pair = RegExp('en:\\s*($_dartString),\\s*de:\\s*($_dartString)');
 

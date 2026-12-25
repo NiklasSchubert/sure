@@ -6,16 +6,15 @@ import '../models/category.dart' as models;
 import '../models/transaction.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
-import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
-import '../widgets/money_text.dart';
+import 'amount_calculator.dart';
 import 'api/fork_api_client.dart';
+import 'calculator_input.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
-import 'minor_units.dart';
 import 'recurring_form_fields.dart';
 import 'strings/transaction_edit_strings.dart';
-import 'transaction_amount_field.dart';
+import 'transaction_amount_text.dart';
 import 'transaction_color_block.dart';
 import 'transaction_edit_service.dart';
 import 'transaction_figures.dart';
@@ -73,7 +72,6 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
   static final _lastDate = DateTime(2100);
 
   late final TransactionEditService _service = widget.service ?? TransactionEditService();
-  final _amountFocus = FocusNode();
   bool _isChecking = false;
 
   TransactionFigures get _figures => widget.figures;
@@ -81,20 +79,11 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
   @override
   void initState() {
     super.initState();
-    _amountFocus.addListener(_onFocusChanged);
     if (_figures.lock == FigureLock.unknownOrigin) {
       _isChecking = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkOrigin());
     }
   }
-
-  @override
-  void dispose() {
-    _amountFocus.dispose();
-    super.dispose();
-  }
-
-  void _onFocusChanged() => setState(() {});
 
   Future<void> _checkOrigin() async {
     final id = _figures.transaction.id;
@@ -117,9 +106,13 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     if (isAnswered) widget.onOriginChecked?.call();
   }
 
-  void _editAmount() {
-    // Unlike a request for the focus, it also brings a closed keyboard back
-    _amountFocus.context?.findAncestorStateOfType<EditableTextState>()?.requestKeyboard();
+  Future<void> _editAmount() async {
+    final amount = await showAmountCalculator(
+      context,
+      initialInput: CalculatorInput.startingWithStored(_figures.amount),
+      currency: _figures.transaction.currency,
+    );
+    if (amount != null && mounted) _figures.amount = amount;
   }
 
   Future<void> _pickDate() async {
@@ -134,14 +127,6 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     );
     if (picked != null && mounted) _figures.date = toApiDate(picked);
   }
-
-  String? _validateAmount(TransactionEditStrings strings) => switch (_figures.amountProblem) {
-        null => null,
-        AmountProblem.missing => strings.amountMissing,
-        AmountProblem.invalid => strings.amountInvalid,
-        AmountProblem.tooPrecise =>
-          strings.amountTooPrecise(storedDecimalsOf(_figures.transaction.currency)),
-      };
 
   Future<void> _explainLock(String reason) {
     return showDialog<void>(
@@ -181,7 +166,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
             onPickCategory: widget.onPickCategory,
             onEditAmount: isAmountLocked || widget.isSaving ? null : _editAmount,
             tabs: isAmountLocked ? null : _typeTabs(),
-            amount: isAmountLocked ? _lockedAmount(strings) : _amountField(strings),
+            amount: isAmountLocked ? _lockedAmount(strings) : _editableAmount(),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -260,24 +245,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     final transaction = _figures.transaction;
     final type = transaction.isIncome ? strings.income : strings.expense;
     final shown = MoneyMasker.mask(_signedAmountOf(transaction), hidden: hidden);
-    final style = SureMoney.tabular(Theme.of(context).textTheme.headlineLarge);
-    // Built here, so that the colour is the one the block sets for its text
-    return Builder(
-      builder: (context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: SureSpacing.lg),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            shown,
-            semanticsLabel: '$type, $shown',
-            style: style.copyWith(
-              color: DefaultTextStyle.of(context).style.color,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
-    );
+    return TransactionAmountText(shown, semanticsLabel: '$type, $shown');
   }
 
   Widget _typeTabs() {
@@ -290,23 +258,28 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
     );
   }
 
-  Widget _amountField(TransactionEditStrings strings) {
-    final hidesAmount = context.watch<PrivacyProvider>().hidden && !_amountFocus.hasFocus;
-    return TransactionAmountField(
-      controller: _figures.amountInput,
-      focusNode: _amountFocus,
-      currency: _figures.transaction.currency,
-      validator: (_) => _validateAmount(strings),
-      isEnabled: !widget.isSaving,
-      isObscured: hidesAmount,
-    );
+  Widget _editableAmount() {
+    final hidden = context.watch<PrivacyProvider>().hidden;
+    return TransactionAmountText(MoneyMasker.mask(_enteredAmountText(), hidden: hidden));
+  }
+
+  String _enteredAmountText() {
+    final amount = _figures.amount;
+    final transaction = _figures.transaction;
+    return amount == null
+        ? _unsignedAmountOf(transaction)
+        : formatDecimalMoney(amount, transaction.currency);
   }
 }
 
 String _signedAmountOf(Transaction transaction) {
+  final unsigned = _unsignedAmountOf(transaction);
+  return transaction.isIncome ? unsigned : '-$unsigned';
+}
+
+String _unsignedAmountOf(Transaction transaction) {
   final exact = exactAmountOf(transaction);
-  final unsigned = exact == null
+  return exact == null
       ? shownAmountOf(transaction).replaceFirst('-', '')
       : formatDecimalMoney(exact, transaction.currency);
-  return transaction.isIncome ? unsigned : '-$unsigned';
 }

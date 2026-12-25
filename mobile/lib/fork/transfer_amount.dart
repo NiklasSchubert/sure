@@ -7,9 +7,6 @@ import 'amount_input.dart';
 import 'device_locale.dart';
 import 'minor_units.dart';
 
-/// The server stores 15 digits before the decimal point.
-const _maxWholeDigits = 15;
-
 /// [text] as the exact decimal the API expects. Null when it is not a number,
 /// is negative, or has more decimals than [currency] can hold.
 String? canonicalTransferAmount(String text, String currency) {
@@ -23,7 +20,7 @@ String? canonicalTransferAmount(String text, String currency) {
 
   final [whole, ...fraction] = canonical.split('.');
   final isTooPrecise = fraction.join().length > storedDecimalsOf(currency);
-  return whole.length > _maxWholeDigits || isTooPrecise ? null : canonical;
+  return whole.length > maxStoredWholeDigits || isTooPrecise ? null : canonical;
 }
 
 bool isZeroAmount(String canonical) => !canonical.contains(RegExp('[1-9]'));

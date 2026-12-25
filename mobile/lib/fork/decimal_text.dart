@@ -17,7 +17,6 @@ String? parseDecimalInput(String text) {
   final isNegative = compact.startsWith('-');
   final digits = isNegative ? compact.substring(1) : compact;
 
-  final decimalSeparator = _usesComma ? ',' : '.';
   final otherSeparator = _usesComma ? '.' : ',';
   final other = RegExp.escape(otherSeparator);
   final decimal = RegExp.escape(decimalSeparator);
@@ -62,22 +61,35 @@ String formatDecimal(String decimal, {int minDecimals = 0}) {
   final grouped = NumberFormat.decimalPattern(deviceLocale).format(int.parse(whole));
   final shownFraction = fraction.padRight(minDecimals, '0');
   if (shownFraction.isEmpty) return '$sign$grouped';
-  return '$sign$grouped${_usesComma ? ',' : '.'}$shownFraction';
+  return '$sign$grouped$decimalSeparator$shownFraction';
 }
 
 /// With the currency symbol where the phone's region puts it, and at least the
 /// decimals the currency has, or [minDecimals].
 String formatDecimalMoney(String decimal, String currency, {int? minDecimals}) {
-  const placeholder = 8;
-  final frame = moneyFormat(currency, decimals: 0).format(placeholder);
-  final shownPlaceholder = NumberFormat.decimalPattern(deviceLocale).format(placeholder);
   final amount = formatDecimal(
     absoluteDecimal(decimal),
     minDecimals: minDecimals ?? storedDecimalsOf(currency),
   );
   final sign = isNegativeDecimal(decimal) ? '-' : '';
-  return '$sign${frame.replaceFirst(shownPlaceholder, amount)}';
+  return '$sign${withCurrency(amount, currency)}';
 }
+
+/// [number] as it is, with the currency symbol beside it.
+String withCurrency(String number, String currency) {
+  const placeholder = 8;
+  final frame = moneyFormat(currency, decimals: 0).format(placeholder);
+  final shownPlaceholder = NumberFormat.decimalPattern(deviceLocale).format(placeholder);
+  return frame.replaceFirst(shownPlaceholder, number);
+}
+
+/// A plain decimal while it is typed, which may still end in its point.
+String formatTypedDecimal(String typed) {
+  final [whole, ...fraction] = typed.split('.');
+  return [formatDecimal(whole), ...fraction].join(decimalSeparator);
+}
+
+String get decimalSeparator => _usesComma ? ',' : '.';
 
 /// The plain decimal of an amount as the server writes it in English, or null
 /// when there is none. The separators in [text] depend on the currency, so only

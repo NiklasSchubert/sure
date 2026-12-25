@@ -5,10 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../models/category.dart' as models;
 import '../services/connectivity_service.dart';
-import 'app_look.dart';
 import 'category_creation.dart';
 import 'category_hierarchy.dart';
 import 'category_tile.dart';
+import 'sheet_title.dart';
 import 'strings/category_strings.dart';
 import 'system_bar_inset.dart';
 
@@ -280,7 +280,7 @@ class _TileSheet extends StatelessWidget {
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverList.list(children: [_SheetTitle(title), ...header]),
+                sliver: SliverList.list(children: [SheetTitle(title), ...header]),
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(_horizontalPadding, 0, _horizontalPadding, 16)
@@ -296,23 +296,6 @@ class _TileSheet extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _SheetTitle extends StatelessWidget {
-  final String title;
-
-  const _SheetTitle(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Semantics(
-        header: true,
-        child: Text(title, style: AppTitles.ofSheet(context, title)),
       ),
     );
   }

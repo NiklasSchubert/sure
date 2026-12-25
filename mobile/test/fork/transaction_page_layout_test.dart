@@ -160,7 +160,7 @@ void main() {
           for (final field in [labelField('Merchant'), labelField('Tags'), notesField]) {
             expect(field.hitTestable(), findsOneWidget);
           }
-          expect(amountField, findsNothing);
+          expect(amountButton, findsNothing);
           expect(saveButton, findsNothing);
           expect(find.text('Mark as recurring'), findsNothing);
           expect(find.text('Split · Match transfer · Recurring'), findsOneWidget);
@@ -235,7 +235,7 @@ void main() {
 
   testWidgets('one entered by hand has amount, type and date to edit', (tester) async {
     await onPage(tester, meta: {...manualOrigin, 'kind': 'standard'}, () async {
-      expect(amountField.hitTestable(), findsOneWidget);
+      expect(amountButton.hitTestable(), findsOneWidget);
       expect(find.byTooltip('Why is this locked?'), findsNothing);
       await tester.tap(find.text('Income'));
       await save(tester);
@@ -332,7 +332,7 @@ void main() {
       split: _split(),
       () async {
         expect(find.text('Rolls'), findsOneWidget);
-        expect(amountField, findsNothing);
+        expect(amountButton, findsNothing);
         expect(tester.widget<TextFormField>(nameField).enabled, isTrue);
       },
     );

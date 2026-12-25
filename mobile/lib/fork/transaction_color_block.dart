@@ -30,8 +30,7 @@ class TransactionColorBlock extends StatelessWidget {
   /// Null while the category cannot be changed.
   final VoidCallback? onPickCategory;
 
-  /// Null while the amount cannot be edited. A field in [amount] still handles
-  /// the taps on itself.
+  /// Null while the amount cannot be edited.
   final VoidCallback? onEditAmount;
 
   /// Across the full width at the top, as `TransactionTypeTabs`.
@@ -135,14 +134,28 @@ class TransactionColorBlock extends StatelessWidget {
   }
 
   Widget _amountAndName(BuildContext context, TransactionBlockColors colors) {
-    return InkWell(
-      onTap: onEditAmount,
-      // The amount itself is what a screen reader and a keyboard edit
-      excludeFromSemantics: true,
-      canRequestFocus: false,
-      borderRadius: AppRadii.controlBorder,
-      splashColor: colors.splash,
-      highlightColor: colors.highlight,
+    final amountAndName = _amountAboveName(context, colors);
+    if (onEditAmount == null) return amountAndName;
+
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: TransactionEditStrings.of(context).changeAmount,
+        child: InkWell(
+          onTap: onEditAmount,
+          borderRadius: AppRadii.controlBorder,
+          splashColor: colors.splash,
+          highlightColor: colors.highlight,
+          focusColor: colors.splash,
+          child: amountAndName,
+        ),
+      ),
+    );
+  }
+
+  Widget _amountAboveName(BuildContext context, TransactionBlockColors colors) {
+    return SizedBox(
+      width: double.infinity,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: SureSpacing.md),
         child: Column(
@@ -189,6 +202,7 @@ class _RippleLayer extends StatelessWidget {
           borderRadius: borderRadius,
           splashColor: colors.splash,
           highlightColor: colors.highlight,
+          focusColor: colors.splash,
         ),
       ),
     );

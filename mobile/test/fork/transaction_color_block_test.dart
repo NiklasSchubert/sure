@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/category_avatar.dart';
-import 'package:sure_mobile/fork/transaction_amount_field.dart';
+import 'package:sure_mobile/fork/transaction_amount_text.dart';
 import 'package:sure_mobile/fork/transaction_color_block.dart';
 import 'package:sure_mobile/fork/transaction_type_tabs.dart';
 import 'package:sure_mobile/models/category.dart' as models;
@@ -271,9 +271,12 @@ void main() {
         button.evaluate().single,
         containsSemantics(value: 'Groceries', isButton: true, hasTapAction: true),
       );
-      expect(find.semantics.byAction(SemanticsAction.tap), findsOne);
       tester.semantics.tap(button);
       expect(openedCount, 1);
+      final changeAmount = find.semantics.byLabel(RegExp('^Change amount\n-€12.50'));
+      expect(changeAmount, onEditAmount == null ? findsNothing : findsOne);
+      final buttonCount = onEditAmount == null ? 1 : 2;
+      expect(find.semantics.byAction(SemanticsAction.tap), findsExactly(buttonCount));
       expect(find.semantics.byLabel(RegExp('Groceries')), findsOne);
       semantics.dispose();
     });
@@ -387,10 +390,7 @@ void main() {
     });
   });
 
-  testWidgets('takes an amount to type without a saved transaction, also in large text',
-      (tester) async {
-    final amount = TextEditingController();
-    addTearDown(amount.dispose);
+  testWidgets('shows a long amount and name in large text', (tester) async {
     await pumpBlock(
       tester,
       name: 'A category with a very long name > And its subcategory',
@@ -399,41 +399,18 @@ void main() {
       onEditAmount: () {},
       isIncome: false,
       onIncomeChanged: (_) {},
-      amount: TransactionAmountField(controller: amount, currency: 'EUR'),
+      amount: const TransactionAmountText('€1,234,567.89'),
     );
-    await tester.enterText(find.byType(TextFormField), '12.50');
     await tester.pumpAndSettle();
 
-    expect(amount.text, '12.50');
     expect(tester.takeException(), isNull);
+    final amount = tester.getRect(find.text('€1,234,567.89'));
+    final icon = tester.getRect(find.byType(CategoryIconTile));
+    expect(amount.left, greaterThanOrEqualTo(icon.right));
+    expect(amount.right, lessThanOrEqualTo(320));
     for (final type in ['Expense', 'Income']) {
       final label = tester.renderObject<RenderParagraph>(find.text(type));
       expect(label.didExceedMaxLines, isFalse);
     }
   });
-
-  for (final (typed, textScale) in [
-    ('1234.56', 1.0),
-    ('1234.56', 2.0),
-    ('1234567.89', 2.0),
-  ]) {
-    testWidgets('shows all of $typed at $textScale times the text size', (tester) async {
-      final amount = TextEditingController(text: '1');
-      addTearDown(amount.dispose);
-      await pumpBlock(
-        tester,
-        textScale: textScale,
-        onEditAmount: () {},
-        amount: TransactionAmountField(controller: amount, currency: 'EUR'),
-      );
-      await tester.enterText(find.byType(TextFormField), typed);
-      await tester.pumpAndSettle();
-
-      final text = tester.renderObject<RenderEditable>(
-        find.byElementPredicate((element) => element.renderObject is RenderEditable).last,
-      );
-      expect(text.maxScrollExtent, 0);
-      expect(text.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(text.size.width));
-    });
-  }
 }
