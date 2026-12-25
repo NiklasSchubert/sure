@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import 'api/fork_api_client.dart';
-import 'busy.dart';
 import 'category_avatar.dart';
 import 'color_choice_button.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
 import 'category_picker_sheet.dart';
+import 'form_page.dart';
 import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -113,7 +110,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSaving || _formKey.currentState?.validate() != true) return;
+    if (_isSaving || !validateInView(_formKey)) return;
 
     final strings = CategoryManagementStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -158,81 +155,61 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   }
 
   Widget _buildForm(BuildContext context) {
-    final l = AppLocalizations.of(context);
     final strings = CategoryManagementStrings.of(context);
     final textTheme = Theme.of(context).textTheme;
-    final error = _error;
     final preview = models.Category(id: '', name: '', color: _shownColor, icon: _icon);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(
-          title: widget.category == null ? strings.newCategory : strings.editCategory,
-        ),
-      ),
-      // Nothing may open on top of the form while it saves
-      body: AbsorbPointer(
-        absorbing: _isSaving,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16).aboveSystemBar(context),
-            children: [
-              Center(child: CategoryAvatar(category: preview, size: 72)),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(labelText: strings.name),
-                textCapitalization: TextCapitalization.sentences,
-                validator: (name) => (name ?? '').trim().isEmpty ? strings.nameMissing : null,
-              ),
-              const SizedBox(height: 16),
-              if (_hasSubcategories)
-                Text(strings.cannotHaveParent, style: textTheme.bodySmall)
-              else
-                RecurringTapField(
-                  label: strings.parent,
-                  text: _parent?.name ?? strings.noParent,
-                  icon: Icons.arrow_drop_down,
-                  onTap: _pickParent,
-                ),
-              const SizedBox(height: 16),
-              RecurringTapField(
-                label: strings.icon,
-                text: _icon == null ? strings.iconFromName : strings.chooseIcon,
-                icon: Icons.arrow_drop_down,
-                onTap: _pickIcon,
-              ),
-              const SizedBox(height: 16),
-              Text(strings.color, style: textTheme.titleSmall),
-              const SizedBox(height: 8),
-              if (_parentId != null)
-                Text(strings.colorFromParent, style: textTheme.bodySmall)
-              else
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (final color in _colors)
-                      ColorChoiceButton(
-                        hex: color,
-                        selected: color.toLowerCase() == _color.toLowerCase(),
-                        onTap: () => setState(() => _color = color),
-                      ),
-                  ],
-                ),
-              if (error != null) ...[
-                const SizedBox(height: 16),
-                Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _isSaving ? null : _save,
-                child: BusyLabel(l.commonSave, isBusy: _isSaving),
-              ),
-            ],
+    return Form(
+      key: _formKey,
+      child: FormPage(
+        title: widget.category == null ? strings.newCategory : strings.editCategory,
+        isLocked: _isSaving,
+        saveBar: RecurringSaveBar(error: _error, isSaving: _isSaving, onSave: _save),
+        children: [
+          Center(child: CategoryAvatar(category: preview, size: 72)),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _nameController,
+            decoration: InputDecoration(labelText: strings.name),
+            textCapitalization: TextCapitalization.sentences,
+            validator: (name) => (name ?? '').trim().isEmpty ? strings.nameMissing : null,
           ),
-        ),
+          const SizedBox(height: 16),
+          if (_hasSubcategories)
+            Text(strings.cannotHaveParent, style: textTheme.bodySmall)
+          else
+            RecurringTapField(
+              label: strings.parent,
+              text: _parent?.name ?? strings.noParent,
+              icon: Icons.arrow_drop_down,
+              onTap: _pickParent,
+            ),
+          const SizedBox(height: 16),
+          RecurringTapField(
+            label: strings.icon,
+            text: _icon == null ? strings.iconFromName : strings.chooseIcon,
+            icon: Icons.arrow_drop_down,
+            onTap: _pickIcon,
+          ),
+          const SizedBox(height: 16),
+          Text(strings.color, style: textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (_parentId != null)
+            Text(strings.colorFromParent, style: textTheme.bodySmall)
+          else
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                for (final color in _colors)
+                  ColorChoiceButton(
+                    hex: color,
+                    selected: color.toLowerCase() == _color.toLowerCase(),
+                    onTap: () => setState(() => _color = color),
+                  ),
+              ],
+            ),
+        ],
       ),
     );
   }

@@ -58,7 +58,8 @@ CollapsingPage(
 - To load more on scroll, put a `NotificationListener<ScrollNotification>` around the page.
 - Pass `null` to `belowHeader` and `onRefresh` instead of building another page, so the scroll position stays.
 - Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
-- Forms in a sheet and pages that swap their bar while selecting keep a normal `AppBar`.
+- Pages that swap their bar while selecting keep a normal `AppBar`.
+- The page of a form is a `FormPage` (`form_page.dart`) with a normal `AppBar`, as a large header would take the room above the keyboard. It keeps all fields mounted and Save in view. Check the fields with `validateInView`, which scrolls to the first problem.
 
 ## Motion
 

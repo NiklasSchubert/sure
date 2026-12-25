@@ -87,34 +87,37 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
   }
 }
 
-/// The buttons below the form of an entry. [onDelete] is null for a new one.
-class EntryButtons extends StatelessWidget {
+/// Below the fields of an entry's form.
+class EntrySaveBar extends StatelessWidget {
   final AccountEntryForm form;
   final VoidCallback onSave;
-  final VoidCallback? onDelete;
 
-  const EntryButtons({super.key, required this.form, required this.onSave, required this.onDelete});
+  const EntrySaveBar({super.key, required this.form, required this.onSave});
 
   @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final onDelete = this.onDelete;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FilledButton(
-          onPressed: form.isBusy ? null : onSave,
-          child: BusyLabel(l.commonSave, isBusy: form.shows(EntryAction.save)),
+  Widget build(BuildContext context) => RecurringSaveBar(
+        error: form.formError,
+        isSaving: form.shows(EntryAction.save),
+        onSave: form.isBusy ? null : onSave,
+      );
+}
+
+/// After the fields of an existing entry.
+class EntryDeleteButton extends StatelessWidget {
+  final AccountEntryForm form;
+  final VoidCallback onDelete;
+
+  const EntryDeleteButton({super.key, required this.form, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: form.isBusy ? null : onDelete,
+        style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+        child: BusyLabel(
+          AppLocalizations.of(context).commonDelete,
+          isBusy: form.shows(EntryAction.delete),
         ),
-        if (onDelete != null)
-          TextButton(
-            onPressed: form.isBusy ? null : onDelete,
-            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-            child: BusyLabel(l.commonDelete, isBusy: form.shows(EntryAction.delete)),
-          ),
-      ],
-    );
-  }
+      );
 }
 
 /// Why [text] cannot be saved in a column with [decimals] after and [digits]

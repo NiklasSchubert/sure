@@ -15,6 +15,7 @@ import 'account_recalculation.dart';
 import 'amount_input.dart';
 import 'minor_units.dart';
 import 'api/fork_api_client.dart';
+import 'form_page.dart';
 import 'recurring_form_fields.dart';
 import 'session.dart';
 import 'strings/transfer_strings.dart';
@@ -83,6 +84,12 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
   final _sourceFee = TextEditingController();
   final _destinationFee = TextEditingController();
   final _notes = TextEditingController();
+  final _fromKey = GlobalKey();
+  final _toKey = GlobalKey();
+  final _amountKey = GlobalKey();
+  final _receivedKey = GlobalKey();
+  final _sourceFeeKey = GlobalKey();
+  final _destinationFeeKey = GlobalKey();
 
   late String? _fromId = widget.fromAccountId;
   String? _toId;
@@ -257,15 +264,17 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
     return field.text.trim().isEmpty || isZero ? null : _amountError(field, account, strings);
   }
 
-  bool _isValid(TransferStrings strings) =>
-      _from != null &&
-      _to != null &&
-      [
-        _amountError(_amount, _from, strings),
-        _receivedError(strings),
-        _feeError(_sourceFee, _from, strings),
-        _feeError(_destinationFee, _to, strings),
-      ].every((error) => error == null);
+  String? _accountError(Account? account, TransferStrings strings) =>
+      account == null ? strings.accountMissing : null;
+
+  Map<GlobalKey, String?> _errors(TransferStrings strings) => {
+        _fromKey: _accountError(_from, strings),
+        _toKey: _accountError(_to, strings),
+        _amountKey: _amountError(_amount, _from, strings),
+        _receivedKey: _receivedError(strings),
+        _sourceFeeKey: _feeError(_sourceFee, _from, strings),
+        _destinationFeeKey: _feeError(_destinationFee, _to, strings),
+      };
 
   Map<String, Object?> _fields() {
     final from = _from;
@@ -297,11 +306,13 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
     if (_isSaving || _isRestoring) return;
     final strings = TransferStrings.of(context);
     final unanswered = _unanswered;
-    if (unanswered == null && !_isValid(strings)) {
+    final errors = _errors(strings);
+    if (unanswered == null && errors.values.any((error) => error != null)) {
       setState(() {
         _showsFieldErrors = true;
         _saveError = strings.checkFields;
       });
+      scrollToFirstError(errors);
       return;
     }
     if (context.read<ConnectivityService>().isOffline) {
@@ -465,66 +476,66 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
     final isLocked = _isSaving || _unanswered != null;
     final to = _to;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: ExcludeFocus(
-              excluding: isLocked,
-              child: AbsorbPointer(
-                absorbing: isLocked,
-                child: Opacity(
-                  opacity: isLocked ? 0.6 : 1,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 16,
-                    children: [
-                      _accountInputs(accounts, strings),
-                      if (to != null) RecurringHint(_kindHint(to, strings)),
-                      TransferAmountField(
-                        controller: _amount,
-                        label: strings.amount,
-                        currency: _from?.currency,
-                        error: _showsFieldErrors ? _amountError(_amount, _from, strings) : null,
-                      ),
-                      if (_hasTwoCurrencies)
-                        TransferAmountField(
-                          controller: _received,
-                          label: strings.receivedAmount,
-                          currency: to?.currency,
-                          hint: _rateHint(strings),
-                          error: _showsFieldErrors ? _receivedError(strings) : null,
-                        ),
-                      RecurringDateField(label: strings.date, date: _date, onPicked: _setDate),
-                      TextField(
-                        controller: _notes,
-                        textCapitalization: TextCapitalization.sentences,
-                        minLines: 1,
-                        maxLines: 5,
-                        decoration: InputDecoration(labelText: strings.notes),
-                      ),
-                      TransferTagsField(
-                        selectedIds: _tagIds,
-                        onPicked: (ids) => setState(() => _tagIds = ids),
-                      ),
-                      _feeInputs(strings),
-                    ],
-                  ),
+    return FormBody(
+      saveBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_unanswered != null && !_isSaving)
+            TextButton(onPressed: _startOver, child: Text(strings.discardUnfinished)),
+          RecurringSaveBar(
+            error: _saveError ?? _standingNotice(strings, isOffline: isOffline),
+            isSaving: _isSaving,
+            onSave: _save,
+          ),
+        ],
+      ),
+      child: ExcludeFocus(
+        excluding: isLocked,
+        child: AbsorbPointer(
+          absorbing: isLocked,
+          child: Opacity(
+            opacity: isLocked ? 0.6 : 1,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                _accountInputs(accounts, strings),
+                if (to != null) RecurringHint(_kindHint(to, strings)),
+                TransferAmountField(
+                  key: _amountKey,
+                  controller: _amount,
+                  label: strings.amount,
+                  currency: _from?.currency,
+                  error: _showsFieldErrors ? _amountError(_amount, _from, strings) : null,
                 ),
-              ),
+                if (_hasTwoCurrencies)
+                  TransferAmountField(
+                    key: _receivedKey,
+                    controller: _received,
+                    label: strings.receivedAmount,
+                    currency: to?.currency,
+                    hint: _rateHint(strings),
+                    error: _showsFieldErrors ? _receivedError(strings) : null,
+                  ),
+                RecurringDateField(label: strings.date, date: _date, onPicked: _setDate),
+                TextField(
+                  controller: _notes,
+                  textCapitalization: TextCapitalization.sentences,
+                  minLines: 1,
+                  maxLines: 5,
+                  decoration: InputDecoration(labelText: strings.notes),
+                ),
+                TransferTagsField(
+                  selectedIds: _tagIds,
+                  onPicked: (ids) => setState(() => _tagIds = ids),
+                ),
+                _feeInputs(strings),
+              ],
             ),
           ),
         ),
-        if (_unanswered != null && !_isSaving)
-          TextButton(onPressed: _startOver, child: Text(strings.discardUnfinished)),
-        RecurringSaveBar(
-          error: _saveError ?? _standingNotice(strings, isOffline: isOffline),
-          isSaving: _isSaving,
-          onSave: _save,
-        ),
-      ],
+      ),
     );
   }
 
@@ -534,9 +545,14 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
   }
 
   Widget _accountInputs(List<Account> accounts, TransferStrings strings) {
-    Widget select(String label, String? selectedId, ValueChanged<String?> onSelected) {
-      final isMissing = _showsFieldErrors && _accountWith(selectedId) == null;
+    Widget select(
+      GlobalKey key,
+      String label,
+      String? selectedId,
+      ValueChanged<String?> onSelected,
+    ) {
       return RecurringSelect<String?>(
+        key: key,
         label: label,
         selected: _accountWith(selectedId)?.id,
         options: {
@@ -544,7 +560,7 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
           for (final account in accounts) account.id: account.name,
         },
         onSelected: onSelected,
-        error: isMissing ? strings.accountMissing : null,
+        error: _showsFieldErrors ? _accountError(_accountWith(selectedId), strings) : null,
       );
     }
 
@@ -557,11 +573,13 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
             children: [
               // Picking the other side's account means the other direction
               select(
+                _fromKey,
                 strings.from,
                 _fromId,
                 (id) => _setAccounts(fromId: id, toId: id == _toId ? _fromId : _toId),
               ),
               select(
+                _toKey,
                 strings.to,
                 _toId,
                 (id) => _setAccounts(fromId: id == _fromId ? _toId : _fromId, toId: id),
@@ -613,14 +631,11 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
   }
 
   Widget _feeInputs(TransferStrings strings) {
-    return ExpansionTile(
-      title: Text(strings.bankCharges),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.symmetric(vertical: 8),
-      shape: const Border(),
-      maintainState: true,
+    return FormExtras(
+      title: strings.bankCharges,
       children: [
         TransferAmountField(
+          key: _sourceFeeKey,
           controller: _sourceFee,
           label: strings.outgoingFee,
           currency: _from?.currency,
@@ -629,6 +644,7 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
         ),
         const SizedBox(height: 16),
         TransferAmountField(
+          key: _destinationFeeKey,
           controller: _destinationFee,
           label: strings.incomingFee,
           currency: _to?.currency,

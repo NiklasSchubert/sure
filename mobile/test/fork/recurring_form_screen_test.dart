@@ -166,6 +166,21 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('a missing name comes into view, even from the end of the form', (tester) async {
+    await openForm(tester, server());
+    tester.view.physicalSize = const Size(900, 1500);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('More options'));
+    await tester.pumpAndSettle();
+    final appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
+    expect(tester.getRect(field('Name')).bottom, lessThan(appBarBottom));
+
+    await save(tester);
+    expect(find.text('Check the marked fields'), findsOneWidget);
+    expect(tester.getRect(field('Name')).top, greaterThanOrEqualTo(appBarBottom));
+    expect(sent, isEmpty);
+  });
+
   testWidgets('creates a bill with the entered amount as an exact decimal', (tester) async {
     await openForm(tester, server(), phone: const Locale('de', 'DE'));
 

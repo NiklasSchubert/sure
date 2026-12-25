@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import 'app_look.dart';
+import 'busy.dart';
 import 'device_locale.dart';
 import 'strings/recurring_strings.dart';
 
@@ -282,7 +283,7 @@ class RecurringHint extends StatelessWidget {
 class RecurringSaveBar extends StatelessWidget {
   final String? error;
   final bool isSaving;
-  final VoidCallback onSave;
+  final VoidCallback? onSave;
 
   const RecurringSaveBar({
     super.key,
@@ -311,12 +312,7 @@ class RecurringSaveBar extends StatelessWidget {
             ),
           FilledButton(
             onPressed: isSaving ? null : onSave,
-            child: isSaving
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(AppLocalizations.of(context).commonSave),
+            child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: isSaving),
           ),
         ],
       ),

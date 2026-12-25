@@ -12,10 +12,9 @@ import 'account_recalculation.dart';
 import 'account_valuation.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'form_page.dart';
 import 'minor_units.dart';
 import 'strings/valuation_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// Updates an account's balance, or edits an earlier update, [valuation].
@@ -101,7 +100,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
   }
 
   Future<void> _save() async {
-    if (isBusy || _formKey.currentState?.validate() != true) return;
+    if (isBusy || !validateInView(_formKey)) return;
     final amount = parseDecimalInput(_amountController.text);
     if (amount == null) return;
 
@@ -219,73 +218,59 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
     final theme = Theme.of(context);
     final valuation = widget.valuation;
     final isNew = valuation == null;
-    final error = formError;
     final currentBalance = widget.currentBalance;
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(title: isNew ? strings.updateBalance : strings.editUpdate),
-      ),
-      // Nothing may open on top of the form while it saves
-      body: AbsorbPointer(
-        absorbing: isBusy,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16).aboveSystemBar(context),
-            children: [
-              if (isNew) ...[
-                if (currentBalance != null)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(strings.currentBalance),
-                    trailing: Text(
-                      MoneyMasker.mask(
-                        formatDecimalMoney(currentBalance, widget.currency),
-                        hidden: hideAmounts,
-                      ),
-                      style: SureMoney.tabular(theme.textTheme.titleMedium),
-                    ),
+    return Form(
+      key: _formKey,
+      child: FormPage(
+        title: isNew ? strings.updateBalance : strings.editUpdate,
+        isLocked: isBusy,
+        saveBar: EntrySaveBar(form: this, onSave: _save),
+        children: [
+          if (isNew) ...[
+            if (currentBalance != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.currentBalance),
+                trailing: Text(
+                  MoneyMasker.mask(
+                    formatDecimalMoney(currentBalance, widget.currency),
+                    hidden: hideAmounts,
                   ),
-                RecalculationNotice(
-                  accountId: widget.accountId,
-                  recalculations: widget.recalculations,
-                  strings: strings,
+                  style: SureMoney.tabular(theme.textTheme.titleMedium),
                 ),
-              ],
-              DecimalField(
-                controller: _amountController,
-                label: isNew ? strings.newBalance : strings.balanceOnDate,
-                suffix: widget.currency,
-                mayBeNegative: true,
-                validator: (text) => _amountProblem(text, strings),
               ),
-              EntryDateField(
-                label: strings.date,
-                date: _date,
-                lastDate: DateUtils.dateOnly(DateTime.now()),
-                onPicked: (date) => setState(() => _date = date),
-              ),
-              TextFormField(
-                controller: _notesController,
-                minLines: 2,
-                maxLines: 5,
-                decoration: InputDecoration(labelText: strings.notes),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 16),
-                Text(error, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              const SizedBox(height: 24),
-              EntryButtons(
-                form: this,
-                onSave: _save,
-                onDelete: valuation == null ? null : () => _delete(valuation),
-              ),
-            ],
+            RecalculationNotice(
+              accountId: widget.accountId,
+              recalculations: widget.recalculations,
+              strings: strings,
+            ),
+          ],
+          DecimalField(
+            controller: _amountController,
+            label: isNew ? strings.newBalance : strings.balanceOnDate,
+            suffix: widget.currency,
+            mayBeNegative: true,
+            validator: (text) => _amountProblem(text, strings),
           ),
-        ),
+          EntryDateField(
+            label: strings.date,
+            date: _date,
+            lastDate: DateUtils.dateOnly(DateTime.now()),
+            onPicked: (date) => setState(() => _date = date),
+          ),
+          TextFormField(
+            controller: _notesController,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(labelText: strings.notes),
+          ),
+          if (valuation != null) ...[
+            const SizedBox(height: 16),
+            EntryDeleteButton(form: this, onDelete: () => _delete(valuation)),
+          ],
+        ],
       ),
     );
   }

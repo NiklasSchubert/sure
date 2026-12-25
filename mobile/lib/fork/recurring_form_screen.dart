@@ -14,6 +14,7 @@ import 'api/fork_api_client.dart';
 import 'busy.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
+import 'form_page.dart';
 import 'recurring_changes.dart';
 import 'recurring_form_fields.dart';
 import 'recurring_schedule.dart';
@@ -78,6 +79,10 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
   final _bankReference = TextEditingController();
   final _notes = TextEditingController();
   final _amountFocus = FocusNode();
+  final _nameKey = GlobalKey();
+  final _amountKey = GlobalKey();
+  final _intervalKey = GlobalKey();
+  final _installmentsKey = GlobalKey();
 
   late bool _isIncome = widget.isIncome;
   late DateTime _firstDueOn = DateUtils.dateOnly(widget.clock());
@@ -310,21 +315,23 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
   String? _nameError(RecurringStrings strings) =>
       _name.text.trim().isEmpty ? strings.nameMissing : null;
 
-  bool _isValid(RecurringStrings strings) => [
-        _nameError(strings),
-        _amountError(strings),
-        _intervalError(strings),
-        _installmentsError(strings),
-      ].every((error) => error == null);
+  Map<GlobalKey, String?> _errors(RecurringStrings strings) => {
+        _nameKey: _nameError(strings),
+        _amountKey: _amountError(strings),
+        _intervalKey: _intervalError(strings),
+        _installmentsKey: _installmentsError(strings),
+      };
 
   Future<void> _save() async {
     if (_isSaving) return;
     final strings = RecurringStrings.of(context);
-    if (!_isValid(strings)) {
+    final errors = _errors(strings);
+    if (errors.values.any((error) => error != null)) {
       setState(() {
         _showsFieldErrors = true;
         _saveError = strings.checkFields;
       });
+      scrollToFirstError(errors);
       return;
     }
 
@@ -451,30 +458,22 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     final loadError = _loadError;
     if (loadError != null) return LoadFailedView(message: loadError, onRetry: _load);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: AbsorbPointer(
-              absorbing: _isSaving,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  ..._essentials(strings),
-                  ..._scheduleInputs(strings),
-                  if (_hasKind) ..._kindInputs(strings),
-                  if (_takesCategory) _categoryInput(strings),
-                  _moreOptions(strings),
-                ],
-              ),
-            ),
-          ),
+    return FormBody(
+      saveBar: RecurringSaveBar(error: _saveError, isSaving: _isSaving, onSave: _save),
+      child: AbsorbPointer(
+        absorbing: _isSaving,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            ..._essentials(strings),
+            ..._scheduleInputs(strings),
+            if (_hasKind) ..._kindInputs(strings),
+            if (_takesCategory) _categoryInput(strings),
+            _moreOptions(strings),
+          ],
         ),
-        RecurringSaveBar(error: _saveError, isSaving: _isSaving, onSave: _save),
-      ],
+      ),
     );
   }
 
@@ -488,6 +487,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
 
     return [
       TextField(
+        key: _nameKey,
         controller: _name,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
@@ -496,6 +496,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
         ),
       ),
       TextField(
+        key: _amountKey,
         controller: _amount,
         focusNode: _amountFocus,
         obscureText: hidesAmount,
@@ -577,6 +578,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
       children: [
         Expanded(
           child: TextField(
+            key: _intervalKey,
             controller: _interval,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
@@ -652,6 +654,7 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
       ),
       if (_billType == 'installment')
         TextField(
+          key: _installmentsKey,
           controller: _installments,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
@@ -700,11 +703,8 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
   }
 
   Widget _moreOptions(RecurringStrings strings) {
-    return ExpansionTile(
-      title: Text(strings.moreOptions),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.symmetric(vertical: 8),
-      shape: const Border(),
+    return FormExtras(
+      title: strings.moreOptions,
       children: [
         if (!_isIncome) ...[
           TextField(

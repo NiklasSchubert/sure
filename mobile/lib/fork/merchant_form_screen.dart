@@ -2,16 +2,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../l10n/app_localizations.dart';
 import 'api/fork_api_client.dart';
-import 'busy.dart';
 import 'color_choice_button.dart';
+import 'form_page.dart';
 import 'managed_merchant.dart';
 import 'merchant_edit_service.dart';
 import 'merchant_logo.dart';
+import 'recurring_form_fields.dart';
 import 'strings/merchant_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -67,7 +65,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSaving || _formKey.currentState?.validate() != true) return;
+    if (_isSaving || !validateInView(_formKey)) return;
 
     final strings = MerchantStrings.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -129,72 +127,53 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
     final strings = MerchantStrings.of(context);
     final theme = Theme.of(context);
     final merchant = widget.merchant;
-    final error = _error;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(
-          title: merchant == null ? strings.newMerchant : strings.editMerchant,
-        ),
-      ),
-      // Nothing may open on top of the form while it saves
-      body: AbsorbPointer(
-        absorbing: _isSaving,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16).aboveSystemBar(context),
+    return Form(
+      key: _formKey,
+      child: FormPage(
+        title: merchant == null ? strings.newMerchant : strings.editMerchant,
+        isLocked: _isSaving,
+        saveBar: RecurringSaveBar(error: _error, isSaving: _isSaving, onSave: _save),
+        children: [
+          Center(child: _buildAvatar()),
+          const SizedBox(height: 16),
+          if (merchant != null && merchant.isFromProvider) ...[
+            Text(strings.providerHint, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 16),
+          ],
+          TextFormField(
+            controller: _nameController,
+            decoration: InputDecoration(labelText: strings.name),
+            textCapitalization: TextCapitalization.words,
+            validator: (name) => (name ?? '').trim().isEmpty ? strings.nameMissing : null,
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _websiteController,
+            decoration: InputDecoration(
+              labelText: strings.website,
+              helperText: strings.websiteHint,
+              helperMaxLines: 3,
+            ),
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+          ),
+          const SizedBox(height: 16),
+          Text(strings.color, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
             children: [
-              Center(child: _buildAvatar()),
-              const SizedBox(height: 16),
-              if (merchant != null && merchant.isFromProvider) ...[
-                Text(strings.providerHint, style: theme.textTheme.bodySmall),
-                const SizedBox(height: 16),
-              ],
-              TextFormField(
-                controller: _nameController,
-                decoration: InputDecoration(labelText: strings.name),
-                textCapitalization: TextCapitalization.words,
-                validator: (name) => (name ?? '').trim().isEmpty ? strings.nameMissing : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _websiteController,
-                decoration: InputDecoration(
-                  labelText: strings.website,
-                  helperText: strings.websiteHint,
-                  helperMaxLines: 3,
+              for (final color in _colors)
+                ColorChoiceButton(
+                  hex: color,
+                  selected: color.toLowerCase() == _color?.toLowerCase(),
+                  onTap: () => setState(() => _color = color),
                 ),
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-              ),
-              const SizedBox(height: 16),
-              Text(strings.color, style: theme.textTheme.titleSmall),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  for (final color in _colors)
-                    ColorChoiceButton(
-                      hex: color,
-                      selected: color.toLowerCase() == _color?.toLowerCase(),
-                      onTap: () => setState(() => _color = color),
-                    ),
-                ],
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 16),
-                Text(error, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _isSaving ? null : _save,
-                child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: _isSaving),
-              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

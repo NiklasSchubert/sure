@@ -208,6 +208,28 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  testWidgets('a wrong fee comes into view, although its section is closed', (tester) async {
+    await openForm(tester);
+    await select(tester, 'To', 'savings');
+    await tester.enterText(field('Amount'), '10');
+    await tester.tap(find.text('Bank charges'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Incoming fee'), 'x');
+    await tester.tap(find.text('Bank charges'));
+    tester.view.physicalSize = const Size(900, 1500);
+    await tester.pumpAndSettle();
+    expect(field('Incoming fee'), findsNothing);
+
+    await save(tester);
+    final problem = find.text('Enter an amount above zero, with at most 2 decimals');
+    expect(problem.hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(problem).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('Check the marked fields')).top),
+    );
+    expect(sent, isEmpty);
+  });
+
   testWidgets('never has the same account on both sides', (tester) async {
     await openForm(tester);
     await select(tester, 'To', 'savings');

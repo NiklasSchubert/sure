@@ -13,12 +13,11 @@ import 'account_valuation.dart';
 import 'api/fork_api_client.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'form_page.dart';
 import 'minor_units.dart';
 import 'recurring_form_fields.dart';
 import 'security_search_sheet.dart';
 import 'strings/trade_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'unsaved_edits_guard.dart';
 
 /// What the web's header calls [trade]: its label, or else its side.
@@ -71,6 +70,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
   static const _yearsAhead = 5;
 
   final _formKey = GlobalKey<FormState>();
+  final _securityKey = GlobalKey();
   late final _quantityController = _controllerFor((trade) => absoluteDecimal(trade.quantity));
   late final _priceController = _controllerFor((trade) => trade.price);
   late final _feeController = _controllerFor((trade) => trade.fee);
@@ -133,6 +133,11 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
     });
   }
 
+  void _scrollToSecurity() {
+    final security = _securityKey.currentContext;
+    if (security != null) scrollToProblem(security);
+  }
+
   bool _lacksSecurity() => switch (_type) {
         TradeType.buy || TradeType.sell => _security == null,
         TradeType.dividend => _heldSecurity == null,
@@ -192,8 +197,9 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
     final trade = widget.trade;
     final isSecurityMissing = trade == null && _lacksSecurity();
     setState(() => _isSecurityMissing = isSecurityMissing);
-    final isValid = _formKey.currentState?.validate() ?? false;
-    if (!isValid || isSecurityMissing) return;
+    final hasValidFields = validateInView(_formKey);
+    if (isSecurityMissing) _scrollToSecurity();
+    if (!hasValidFields || isSecurityMissing) return;
 
     final strings = TradeStrings.of(context);
     if (trade == null) {
@@ -452,83 +458,67 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
 
   Widget _buildForm(BuildContext context) {
     final strings = TradeStrings.of(context);
-    final theme = Theme.of(context);
     final trade = widget.trade;
-    final error = formError;
     final canChangeFigures = trade == null || !trade.isLinked;
     final today = DateUtils.dateOnly(DateTime.now());
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(title: trade == null ? strings.newTrade : strings.editTrade),
-      ),
-      // Nothing may open on top of the form while it saves
-      body: AbsorbPointer(
-        absorbing: isBusy,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16).aboveSystemBar(context),
-            children: [
-              if (trade == null)
-                // One child, so a problem shown here does not shift the fields below
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: _newTradeFields(strings),
-                )
-              else
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(trade.security?.label ?? tradeActivity(trade, strings)),
-                  subtitle: trade.security == null ? null : Text(tradeActivity(trade, strings)),
-                ),
-              if (!canChangeFigures) ...[RecurringHint(strings.linkedHint), const SizedBox(height: 16)],
-              if (_hasShares)
-                ..._shareFields(strings, enabled: canChangeFigures)
-              else
-                _amountField(strings, enabled: canChangeFigures),
-              if (trade == null)
-                _select(
-                  strings.currency,
-                  _currency,
-                  _currencyOptions(context),
-                  (currency) => setState(() => _currency = currency),
-                ),
-              EntryDateField(
-                label: strings.date,
-                date: _date,
-                lastDate: DateTime(today.year + _yearsAhead, today.month, today.day),
-                enabled: canChangeFigures,
-                onPicked: (date) => setState(() => _date = date),
-              ),
-              if (trade != null) ...[
-                TextFormField(
-                  controller: _notesController,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: InputDecoration(labelText: strings.notes),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(strings.exclude),
-                  subtitle: Text(strings.excludeHint),
-                  value: _isExcluded,
-                  onChanged: (isExcluded) => setState(() => _isExcluded = isExcluded),
-                ),
-              ],
-              if (error != null) ...[
-                const SizedBox(height: 16),
-                Text(error, style: TextStyle(color: theme.colorScheme.error)),
-              ],
-              const SizedBox(height: 24),
-              EntryButtons(
-                form: this,
-                onSave: _save,
-                onDelete: trade == null ? null : () => _delete(trade),
-              ),
-            ],
+    return Form(
+      key: _formKey,
+      child: FormPage(
+        title: trade == null ? strings.newTrade : strings.editTrade,
+        isLocked: isBusy,
+        saveBar: EntrySaveBar(form: this, onSave: _save),
+        children: [
+          if (trade == null)
+            // One child, so a problem shown here does not shift the fields below
+            Column(
+              key: _securityKey,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _newTradeFields(strings),
+            )
+          else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(trade.security?.label ?? tradeActivity(trade, strings)),
+              subtitle: trade.security == null ? null : Text(tradeActivity(trade, strings)),
+            ),
+          if (!canChangeFigures) ...[RecurringHint(strings.linkedHint), const SizedBox(height: 16)],
+          if (_hasShares)
+            ..._shareFields(strings, enabled: canChangeFigures)
+          else
+            _amountField(strings, enabled: canChangeFigures),
+          if (trade == null)
+            _select(
+              strings.currency,
+              _currency,
+              _currencyOptions(context),
+              (currency) => setState(() => _currency = currency),
+            ),
+          EntryDateField(
+            label: strings.date,
+            date: _date,
+            lastDate: DateTime(today.year + _yearsAhead, today.month, today.day),
+            enabled: canChangeFigures,
+            onPicked: (date) => setState(() => _date = date),
           ),
-        ),
+          if (trade != null) ...[
+            TextFormField(
+              controller: _notesController,
+              minLines: 2,
+              maxLines: 5,
+              decoration: InputDecoration(labelText: strings.notes),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.exclude),
+              subtitle: Text(strings.excludeHint),
+              value: _isExcluded,
+              onChanged: (isExcluded) => setState(() => _isExcluded = isExcluded),
+            ),
+            const SizedBox(height: 16),
+            EntryDeleteButton(form: this, onDelete: () => _delete(trade)),
+          ],
+        ],
       ),
     );
   }

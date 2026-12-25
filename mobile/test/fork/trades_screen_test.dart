@@ -167,6 +167,24 @@ void main() {
     expect(find.byType(TradeFormScreen), findsNothing);
   });
 
+  testWidgets('a missing security comes into view, even from the end of the form', (tester) async {
+    await openNew(tester);
+    await enter(tester, 'Quantity', '1');
+    await enter(tester, 'Price per share', '2');
+    tester.view.physicalSize = const Size(1080, 900);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Date'));
+    await tester.pumpAndSettle();
+    final appBarBottom = tester.getRect(find.byType(AppBar)).bottom;
+    final problem = find.text('Choose a security').last;
+    expect(tester.getRect(problem).top, lessThan(appBarBottom));
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(problem).top, greaterThan(appBarBottom));
+    expect(server.sent('POST'), isEmpty);
+  });
+
   testWidgets('takes a ticker nobody found', (tester) async {
     found = {'provider_available': false, 'securities': <Object>[]};
     await openNew(tester, 'Sell');
