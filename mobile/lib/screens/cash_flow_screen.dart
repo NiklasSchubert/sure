@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/app_look.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/minor_units.dart';
 import '../fork/strings/server_texts.dart';
-import '../fork/system_bar_inset.dart';
 import '../l10n/app_localizations.dart';
 import '../models/cash_flow.dart';
 import '../providers/auth_provider.dart';
@@ -247,19 +248,17 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
     final l = AppLocalizations.of(context);
     final report = _visibleReport(_period);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l.cashFlowTitle)),
-      body: RefreshIndicator(
-        onRefresh: () => _load(force: true),
-        child: ListView(
-          // Keep pull-to-refresh available even when content is short.
-          physics: const AlwaysScrollableScrollPhysics(),
+    return CollapsingPage(
+      title: l.cashFlowTitle,
+      onRefresh: () => _load(force: true),
+      slivers: [
+        PageList(
           padding: const EdgeInsets.fromLTRB(
             SureSpacing.xl,
             SureSpacing.md,
             SureSpacing.xl,
             SureSpacing.huge,
-          ).aboveSystemBar(context),
+          ),
           children: [
             _PeriodSelector(selected: _period, onSelected: _selectPeriod),
             const SizedBox(height: SureSpacing.xl),
@@ -302,7 +301,7 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
             ],
           ],
         ),
-      ),
+      ],
     );
   }
 
@@ -451,7 +450,7 @@ class _SummaryCard extends StatelessWidget {
                   ),
                   decoration: BoxDecoration(
                     color: palette.surfaceInset,
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: AppRadii.controlBorder,
                   ),
                   child: Text(
                     l.cashFlowOutdated,

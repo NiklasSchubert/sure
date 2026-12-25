@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -138,6 +139,70 @@ void main() {
     expect(find.text('Stale B'), findsNothing);
     expect(find.text('Old A'), findsNothing);
   });
+
+  testWidgets('loads the next page near the end and keeps the place',
+      (tester) async {
+    final pages = <String>[];
+    final service = TransactionsService(
+      client: MockClient((request) async {
+        final page = request.url.queryParameters['page']!;
+        pages.add(page);
+        final names = [for (var i = 0; i < 30; i++) 'Row $page.$i'];
+        return http.Response(
+          _page(names, page: int.parse(page), pages: 2),
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(harness(service));
+    await tester.pumpAndSettle();
+    expect(pages, ['1']);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(pages, ['1']);
+
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));
+    await tester.pump();
+    final offset = position.pixels;
+    await tester.pumpAndSettle();
+    expect(pages, ['1', '2']);
+    expect(find.text('Row 2.0'), findsOneWidget);
+    expect(position.pixels, offset);
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    testWidgets('a pull to refresh loads one page on ${platform.name}',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      final pages = <String>[];
+      final service = TransactionsService(
+        client: MockClient((request) async {
+          final page = request.url.queryParameters['page']!;
+          pages.add(page);
+          return http.Response(
+            _page(['Row $page'], page: int.parse(page), pages: 9),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(harness(service));
+      await tester.pumpAndSettle();
+      expect(pages, ['1']);
+
+      await tester.fling(find.text('Row 1'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      expect(pages, ['1', '1']);
+
+      // A page too short to scroll still leads to the next one
+      await tester.drag(find.text('Row 1'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(pages.take(3), ['1', '1', '2']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
 
   testWidgets('shows the error state when the access token loader throws',
       (tester) async {

@@ -54,6 +54,40 @@ void main() {
     expect(find.textContaining('No transactions'), findsNothing);
   });
 
+  testWidgets('the period stays in view while the rows scroll and grow',
+      (tester) async {
+    final pages = <String>[];
+    final service = TransactionsService(
+      client: MockClient((request) async {
+        final page = request.url.queryParameters['page']!;
+        pages.add(page);
+        final rows = [
+          for (var i = 0; i < 20; i++)
+            '{"id":"$page.$i","account":{"id":"a1"},"name":"Row $page.$i",'
+                '"date":"2026-10-03","amount":"\$1.00","currency":"USD",'
+                '"classification":"expense"}',
+        ].join(',');
+        return http.Response(
+          '{"transactions":[$rows],"pagination":{"total_pages":2}}',
+          200,
+        );
+      }),
+    );
+    await tester.pumpWidget(harness(service));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Load more'), 300);
+    await tester.ensureVisible(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(find.text('October 2026').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Load more'));
+    await tester.pumpAndSettle();
+    expect(pages, ['1', '2']);
+    await tester.scrollUntilVisible(find.text('Row 2.19'), 300);
+    expect(find.text('Load more'), findsNothing);
+    expect(find.text('October 2026').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('retrying a failed refresh reloads page one', (tester) async {
     final pages = <String>[];
     var failNext = false;

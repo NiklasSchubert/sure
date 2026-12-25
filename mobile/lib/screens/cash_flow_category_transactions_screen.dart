@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../fork/system_bar_inset.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/transaction_figures.dart';
 import '../fork/strings/server_texts.dart';
 import '../l10n/app_localizations.dart';
@@ -104,7 +104,6 @@ class _CashFlowCategoryTransactionsScreenState
       widget.service ?? TransactionsService();
   late final CategoriesService _categoriesService =
       widget.categoriesService ?? CategoriesService();
-  final ScrollController _scroll = ScrollController();
   final List<Transaction> _transactions = [];
 
   /// The category plus all of its subcategories, once the lookup succeeded.
@@ -128,16 +127,7 @@ class _CashFlowCategoryTransactionsScreenState
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() {
-      if (_scroll.position.extentAfter < 400) _loadMore();
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
   }
 
   Future<String?> _accessToken() {
@@ -279,13 +269,12 @@ class _CashFlowCategoryTransactionsScreenState
     final locale = Localizations.localeOf(context).toString();
     final dates = DateFormat.yMMMd(locale);
 
-    Widget body;
+    Widget content;
     if (_transactions.isEmpty && _loading) {
-      body = const Center(child: CircularProgressIndicator());
+      content = const PageFill(child: CircularProgressIndicator());
     } else if (_transactions.isEmpty) {
-      body = ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(SureSpacing.xxxl).aboveSystemBar(context),
+      content = PageList(
+        padding: const EdgeInsets.all(SureSpacing.xxxl),
         children: [
           const SizedBox(height: SureSpacing.huge),
           SureIcon(
@@ -314,15 +303,13 @@ class _CashFlowCategoryTransactionsScreenState
         ],
       );
     } else {
-      body = ListView(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
+      content = PageList(
         padding: const EdgeInsets.fromLTRB(
           SureSpacing.xl,
           SureSpacing.md,
           SureSpacing.xl,
           SureSpacing.huge,
-        ).aboveSystemBar(context),
+        ),
         children: [
           SureListGroup(
             header:
@@ -359,10 +346,30 @@ class _CashFlowCategoryTransactionsScreenState
       );
     }
 
-    return Scaffold(
-      appBar: AppBar(title: Text(serverCategoryName(context, widget.category.name))),
-      body: RefreshIndicator(onRefresh: _refresh, child: body),
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        final isNearEnd = notification.metrics.extentAfter < 400;
+        if (isNearEnd && _movesTowardsEnd(notification)) _loadMore();
+        return false;
+      },
+      child: CollapsingPage(
+        title: serverCategoryName(context, widget.category.name),
+        onRefresh: _refresh,
+        slivers: [content],
+      ),
     );
+  }
+
+  /// Not while pulling to refresh, nor while an iPhone's list bounces back.
+  static bool _movesTowardsEnd(ScrollNotification notification) {
+    final metrics = notification.metrics;
+    return switch (notification) {
+      ScrollUpdateNotification(:final scrollDelta?) =>
+        scrollDelta > 0 && metrics.pixels > metrics.minScrollExtent,
+      // A short page, which does not scroll any further
+      OverscrollNotification(:final overscroll) => overscroll > 0,
+      _ => false,
+    };
   }
 
   String _subtitle(Transaction transaction, DateFormat dates) {

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../fork/system_bar_inset.dart';
+import '../fork/app_look.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/transaction_figures.dart';
 import '../l10n/app_localizations.dart';
 import '../models/account.dart';
@@ -134,11 +135,11 @@ class _BudgetCategoryTransactionsScreenState
     final palette = SureColors.of(context).palette;
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
 
-    Widget body;
+    Widget content;
     if (_loading && _transactions.isEmpty) {
-      body = const Center(child: CircularProgressIndicator());
+      content = const PageFill(child: CircularProgressIndicator());
     } else if (_failed && _transactions.isEmpty) {
-      body = _centered(
+      content = _centered(
         context,
         Icons.error_outline,
         l.budgetCategoryTransactionsLoadFailed,
@@ -150,17 +151,20 @@ class _BudgetCategoryTransactionsScreenState
         ),
       );
     } else if (_transactions.isEmpty) {
-      body = _centered(
+      content = _centered(
         context,
         Icons.receipt_long_outlined,
         l.budgetCategoryTransactionsEmpty(widget.periodLabel),
       );
     } else {
-      body = ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
+      content = SliverList.separated(
         itemCount: _transactions.length + (_hasMore || _failed ? 1 : 0),
-        separatorBuilder: (_, __) =>
-            Divider(height: 1, color: palette.borderSecondary),
+        separatorBuilder: (_, __) => Divider(
+          height: 1,
+          indent: SureSpacing.xl,
+          endIndent: SureSpacing.xl,
+          color: palette.borderSubdued,
+        ),
         itemBuilder: (context, index) {
           if (index >= _transactions.length) {
             return Padding(
@@ -186,28 +190,41 @@ class _BudgetCategoryTransactionsScreenState
           );
         },
       );
+      content = SliverPadding(
+        padding: const EdgeInsets.fromLTRB(
+          SureSpacing.xl,
+          0,
+          SureSpacing.xl,
+          SureSpacing.xl,
+        ),
+        sliver: DecoratedSliver(
+          decoration: BoxDecoration(
+            color: palette.container,
+            borderRadius: AppRadii.cardBorder,
+          ),
+          sliver: content,
+        ),
+      );
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(widget.title),
-            Text(
-              widget.periodLabel,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: palette.textSecondary),
-            ),
-          ],
+    return CollapsingPage(
+      title: widget.title,
+      belowHeader: Container(
+        alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsets.symmetric(
+          horizontal: SureSpacing.xl,
+          vertical: SureSpacing.md,
+        ),
+        child: Text(
+          widget.periodLabel,
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: palette.textSecondary),
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: () => _loadPage(reset: true),
-        child: body,
-      ),
+      onRefresh: () => _loadPage(reset: true),
+      slivers: [content],
     );
   }
 
@@ -218,11 +235,9 @@ class _BudgetCategoryTransactionsScreenState
     Widget? action,
   }) {
     final palette = SureColors.of(context).palette;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(SureSpacing.xxxl).aboveSystemBar(context),
+    return PageList(
+      padding: const EdgeInsets.all(SureSpacing.xxxl),
       children: [
-        const SizedBox(height: SureSpacing.huge * 2),
         Icon(icon, size: 56, color: palette.textSubdued),
         const SizedBox(height: SureSpacing.xl),
         Text(
