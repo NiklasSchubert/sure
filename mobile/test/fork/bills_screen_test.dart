@@ -117,7 +117,11 @@ void main() {
     await tester.tap(find.text('Skipped (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Gym'), findsOneWidget);
-    expect(find.text('Paused (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Paused (1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
   });
 
   testWidgets('marks a bill paid and undoes it with its payment', (tester) async {
@@ -201,7 +205,7 @@ void main() {
     expect(find.text(strings.outcomeUnknown), findsOneWidget);
 
     // Another failure in between must not take it away
-    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.text(strings.loadFailed), findsOneWidget);
 
@@ -246,7 +250,7 @@ void main() {
     await pumpScreen(tester, client);
     expect(await cachedState(), 'due');
 
-    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
     expect(listRequests, 2);

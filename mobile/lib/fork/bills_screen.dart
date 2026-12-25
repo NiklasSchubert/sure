@@ -7,7 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
-import '../theme/sure_tokens.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
@@ -22,12 +22,11 @@ import 'bills_payment_sheet.dart';
 import 'bills_review.dart';
 import 'bills_service.dart';
 import 'bills_suggestion.dart';
-import 'busy.dart';
+import 'collapsing_page.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'open_link.dart';
 import 'strings/bills_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 enum _Reload { failed, withoutSuggestions, complete }
 
@@ -653,10 +652,10 @@ class _BillsScreenState extends State<BillsScreen> {
     );
   }
 
-  Widget _body(BillsStrings strings) {
+  Widget _buildMissing(BillsStrings strings) {
     final unavailable = _unavailable;
     if (unavailable != null) {
-      return LoadFailedView(
+      return PageMessage.failed(
         message: switch (unavailable) {
           BillsUnavailable.previewFeaturesOff => strings.previewFeaturesOff,
           BillsUnavailable.recurringOff => strings.recurringOff,
@@ -666,16 +665,17 @@ class _BillsScreenState extends State<BillsScreen> {
       );
     }
 
-    final rawBills = _rawBills;
-    if (rawBills == null) {
-      if (_isLoading) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(
-        message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
-        onRetry: _refresh,
-      );
-    }
+    if (_isLoading) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: _isOffline,
+      message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
+      onRetry: _refresh,
+    );
+  }
 
+  List<Widget> _buildList(BillsStrings strings, List<Map<String, dynamic>> rawBills) {
     final now = widget.clock();
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
     final bills = rawBills.map(BillOccurrence.tryParse).whereType<BillOccurrence>().toList();
     final overview = BillsOverview.from(bills, now);
     List<Widget> rows(List<BillOccurrence> section) => [
@@ -686,9 +686,9 @@ class _BillsScreenState extends State<BillsScreen> {
     final matches = suggestedMatches(bills);
     final possibleBills = _suggestions.where((suggestion) => !suggestion.isIncome).toList();
     final possibleIncome = _suggestions.where((suggestion) => suggestion.isIncome).toList();
-    List<Widget> suggestionCards(List<BillSuggestion> suggestions) => [
+    List<Widget> suggestionRows(List<BillSuggestion> suggestions) => [
           for (final suggestion in suggestions)
-            BillSuggestionCard(
+            BillSuggestionRow(
               key: ValueKey(suggestion.id),
               suggestion: suggestion,
               changesEnabled: _changesEnabled,
@@ -700,199 +700,101 @@ class _BillsScreenState extends State<BillsScreen> {
 
     final isOutdated = !_isUpToDate && !_isLoading && !_isBusy;
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
+    return [
+      PageList(
         children: [
           if (_isOffline)
-            _ListHint(icon: Icons.cloud_off, text: strings.offline)
+            PageNotice(icon: Icons.cloud_off, text: strings.offline)
           else if (isOutdated)
-            _ListHint(icon: Icons.sync_problem, text: strings.outdated),
-          if (overview.isEmpty && _suggestions.isEmpty) const _NoBills(),
-          if (!overview.isEmpty) _LeftHeader(leftByCurrency: overview.leftThisMonthByCurrency),
-          _Section(
-            title: strings.needsReview,
-            rows: [
-              for (final match in matches)
-                PaymentMatchCard(
-                  key: ValueKey(match.payment.id),
-                  match: match,
-                  changesEnabled: _changesEnabled,
-                  deciding: _deciding,
-                  onConfirm: () => _confirmMatch(match.payment),
-                  onReject: () => _rejectMatch(match.payment),
-                ),
-            ],
-          ),
-          if (possibleBills.isNotEmpty)
-            ExpansionTile(
-              title: Text(strings.possibleBills(possibleBills.length)),
-              initiallyExpanded: overview.isEmpty,
-              children: suggestionCards(possibleBills),
+            PageNotice(icon: Icons.sync_problem, text: strings.outdated),
+          if (overview.isEmpty && _suggestions.isEmpty)
+            PageMessage(
+              icon: Icons.receipt_long,
+              title: strings.noBills,
+              text: strings.noBillsDescription,
             ),
-          if (possibleIncome.isNotEmpty)
-            ExpansionTile(
-              title: Text(strings.possibleIncome(possibleIncome.length)),
-              initiallyExpanded: overview.isEmpty,
-              children: suggestionCards(possibleIncome),
-            ),
-          _Section(title: strings.overdue, rows: rows(overview.overdue)),
-          _Section(title: strings.thisMonth, rows: rows(overview.thisMonth)),
-          _Section(title: strings.later, rows: rows(overview.later)),
-          _Section(title: strings.paidThisMonth, rows: rows(overview.paidThisMonth)),
-          if (overview.skippedThisMonth.isNotEmpty)
-            ExpansionTile(
-              title: Text(strings.skippedBills(overview.skippedThisMonth.length)),
-              children: rows(overview.skippedThisMonth),
-            ),
-          if (overview.paused.isNotEmpty)
-            ExpansionTile(
-              title: Text(strings.pausedBills(overview.paused.length)),
-              children: rows(overview.paused),
+          if (!overview.isEmpty)
+            TotalsCard(
+              label: strings.leftThisMonth,
+              totals: [
+                for (final MapEntry(key: currency, value: left)
+                    in overview.leftThisMonthByCurrency.entries)
+                  MoneyMasker.mask(
+                    formatMinorUnits(left.cents, currency, perUnit: left.centsPerUnit),
+                    hidden: hideAmounts,
+                  ),
+              ],
+              emptyText: strings.nothingLeft,
             ),
         ],
       ),
-    );
+      RowSection(
+        title: strings.needsReview,
+        rows: [
+          for (final match in matches)
+            PaymentMatchRow(
+              key: ValueKey(match.payment.id),
+              match: match,
+              changesEnabled: _changesEnabled,
+              deciding: _deciding,
+              onConfirm: () => _confirmMatch(match.payment),
+              onReject: () => _rejectMatch(match.payment),
+            ),
+        ],
+      ),
+      PageList(
+        children: [
+          if (possibleBills.isNotEmpty)
+            ExpandableRows(
+              title: strings.possibleBills(possibleBills.length),
+              initiallyExpanded: overview.isEmpty,
+              rows: suggestionRows(possibleBills),
+            ),
+          if (possibleIncome.isNotEmpty)
+            ExpandableRows(
+              title: strings.possibleIncome(possibleIncome.length),
+              initiallyExpanded: overview.isEmpty,
+              rows: suggestionRows(possibleIncome),
+            ),
+        ],
+      ),
+      RowSection(title: strings.overdue, rows: rows(overview.overdue)),
+      RowSection(title: strings.thisMonth, rows: rows(overview.thisMonth)),
+      RowSection(title: strings.later, rows: rows(overview.later)),
+      RowSection(title: strings.paidThisMonth, rows: rows(overview.paidThisMonth)),
+      PageList(
+        padding: const EdgeInsets.only(bottom: SureSpacing.huge),
+        children: [
+          if (overview.skippedThisMonth.isNotEmpty)
+            ExpandableRows(
+              title: strings.skippedBills(overview.skippedThisMonth.length),
+              rows: rows(overview.skippedThisMonth),
+            ),
+          if (overview.paused.isNotEmpty)
+            ExpandableRows(
+              title: strings.pausedBills(overview.paused.length),
+              rows: rows(overview.paused),
+            ),
+        ],
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = BillsStrings.of(context);
     final isReloading = _isLoading && _rawBills != null;
+    final shownBills = _unavailable == null ? _rawBills : null;
     return ScaffoldMessenger(
       key: _messengerKey,
-      child: Scaffold(
-        appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-        body: Column(
-          children: [
-            if (_isBusy || isReloading) const LinearProgressIndicator(),
-            Expanded(child: _body(strings)),
-          ],
-        ),
+      child: CollapsingPage(
+        title: strings.title,
+        belowHeader: _isBusy || isReloading ? const LinearProgressIndicator() : null,
+        onRefresh: shownBills == null ? null : _refresh,
+        slivers: shownBills == null
+            ? [PageFill(child: _buildMissing(strings))]
+            : _buildList(strings, shownBills),
       ),
-    );
-  }
-}
-
-class _NoBills extends StatelessWidget {
-  const _NoBills();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = BillsStrings.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        children: [
-          Text(strings.noBills, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            strings.noBillsDescription,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: SureColors.of(context).palette.textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ListHint extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _ListHint({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = SureColors.of(context).palette;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surfaceInset,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: palette.textSecondary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: TextStyle(color: palette.textSecondary)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LeftHeader extends StatelessWidget {
-  final Map<String, BillTotal> leftByCurrency;
-
-  const _LeftHeader({required this.leftByCurrency});
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = BillsStrings.of(context);
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final palette = SureColors.of(context).palette;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            strings.leftThisMonth,
-            style: textTheme.labelMedium?.copyWith(color: palette.textSecondary),
-          ),
-          const SizedBox(height: 4),
-          if (leftByCurrency.isEmpty) Text(strings.nothingLeft, style: textTheme.titleLarge),
-          for (final MapEntry(key: currency, value: left) in leftByCurrency.entries)
-            Text(
-              MoneyMasker.mask(
-                formatMinorUnits(left.cents, currency, perUnit: left.centsPerUnit),
-                hidden: hideAmounts,
-              ),
-              style: SureMoney.tabular(textTheme.titleLarge),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final List<Widget> rows;
-
-  const _Section({required this.title, required this.rows});
-
-  @override
-  Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox.shrink();
-
-    final palette = SureColors.of(context).palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: palette.textSubdued),
-          ),
-        ),
-        ...rows,
-      ],
     );
   }
 }
@@ -926,31 +828,33 @@ class _BillRow extends StatelessWidget {
       if (bill.isPartiallyPaid) strings.paidOf(amount(bill.paidCents), amount(bill.expectedCents)),
     ].join(' · ');
 
-    return ListTile(
-      onTap: onTap,
-      title: Text(bill.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Row(
-        children: [
-          Flexible(
-            child: Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: isOverdue ? palette.destructive : palette.textSecondary),
+    return AmountPlacement(
+      name: Text(bill.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      amount: amount(_shownCents),
+      amountStyle: SureMoney.tabular(Theme.of(context).textTheme.titleMedium),
+      builder: (_, title, amount) => ListTile(
+        onTap: onTap,
+        title: title,
+        subtitle: Row(
+          children: [
+            Flexible(
+              child: Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: isOverdue ? palette.destructive : palette.textSecondary),
+              ),
             ),
-          ),
-          if (bill.autopay) ...[
-            const SizedBox(width: 6),
-            Tooltip(
-              message: strings.autopay,
-              child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
-            ),
+            if (bill.autopay) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: strings.autopay,
+                child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
+              ),
+            ],
           ],
-        ],
-      ),
-      trailing: Text(
-        amount(_shownCents),
-        style: SureMoney.tabular(Theme.of(context).textTheme.titleMedium),
+        ),
+        trailing: amount,
       ),
     );
   }

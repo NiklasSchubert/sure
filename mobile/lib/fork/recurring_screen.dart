@@ -6,21 +6,21 @@ import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
-import '../theme/sure_tokens.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
 import 'busy.dart';
+import 'collapsing_page.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'recurring_cache.dart';
 import 'recurring_form_screen.dart';
 import 'recurring_series.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 class RecurringScreen extends StatefulWidget {
   final RecurringService? service;
@@ -274,171 +274,74 @@ class _RecurringScreenState extends State<RecurringScreen> {
           onDelete: () => _delete(s),
         );
 
-    return Scaffold(
-      appBar: AppBar(
-        title: SyncStatusTitle(title: strings.title),
-        actions: [
-          PopupMenuButton<bool>(
-            icon: const Icon(Icons.add),
-            tooltip: strings.add,
-            enabled: actionsEnabled,
-            onSelected: (isIncome) => _create(isIncome: isIncome),
-            itemBuilder: (_) => [
-              PopupMenuItem(value: false, child: Text(strings.newBill)),
-              PopupMenuItem(value: true, child: Text(strings.newIncome)),
-            ],
-          ),
-        ],
-      ),
-      body: hasList ? _list(strings, overview, row, hasActive: hasActive) : _unloaded(strings),
+    return CollapsingPage(
+      title: strings.title,
+      actions: [
+        PopupMenuButton<bool>(
+          icon: const Icon(Icons.add),
+          tooltip: strings.add,
+          enabled: actionsEnabled,
+          onSelected: (isIncome) => _create(isIncome: isIncome),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: false, child: Text(strings.newBill)),
+            PopupMenuItem(value: true, child: Text(strings.newIncome)),
+          ],
+        ),
+      ],
+      belowHeader: hasList && (_isBusy || _isLoading) ? const LinearProgressIndicator() : null,
+      onRefresh: hasList ? _refresh : null,
+      slivers: hasList
+          ? _buildList(strings, overview, row, hasActive: hasActive)
+          : [PageFill(child: _buildMissing(strings))],
     );
   }
 
-  Widget _unloaded(RecurringStrings strings) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
-    return LoadFailedView(
+  Widget _buildMissing(RecurringStrings strings) {
+    if (_isLoading) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: _isOffline,
       message: _isOffline ? strings.offlineWithoutList : strings.loadFailed,
       onRetry: _refresh,
     );
   }
 
-  Widget _list(
+  List<Widget> _buildList(
     RecurringStrings strings,
     RecurringOverview overview,
     Widget Function(RecurringSeries series) row, {
     required bool hasActive,
   }) {
-    return Column(
-      children: [
-        if (_isBusy || _isLoading) const LinearProgressIndicator(),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.only(bottom: 32).aboveSystemBar(context),
-              children: [
-                if (_isOffline) const _OfflineHint(),
-                _DueHeader(centsByCurrency: overview.dueNext30DaysCentsByCurrency),
-                if (!hasActive)
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Center(child: Text(strings.noRecurring)),
-                  ),
-                _Section(title: strings.overdue, rows: overview.overdue.map(row)),
-                _Section(title: strings.nextSevenDays, rows: overview.nextSevenDays.map(row)),
-                _Section(title: strings.later, rows: overview.later.map(row)),
-                if (overview.dormant.isNotEmpty)
-                  ExpansionTile(
-                    title: Text(strings.pausedSeries(overview.dormant.length)),
-                    children: overview.dormant.map(row).toList(),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _OfflineHint extends StatelessWidget {
-  const _OfflineHint();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = SureColors.of(context).palette;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surfaceInset,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_off, size: 18, color: palette.textSecondary),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              RecurringStrings.of(context).offline,
-              style: TextStyle(color: palette.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DueHeader extends StatelessWidget {
-  final Map<String, int> centsByCurrency;
-
-  const _DueHeader({required this.centsByCurrency});
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = RecurringStrings.of(context);
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    final palette = SureColors.of(context).palette;
-    final textTheme = Theme.of(context).textTheme;
-
-    final totals = [
-      for (final MapEntry(key: currency, value: cents) in centsByCurrency.entries)
-        MoneyMasker.mask(formatMinorUnits(cents, currency), hidden: hideAmounts),
-    ];
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return [
+      PageList(
         children: [
-          Text(
-            strings.dueNext30Days,
-            style: textTheme.labelMedium?.copyWith(color: palette.textSecondary),
+          if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+          TotalsCard(
+            label: strings.dueNext30Days,
+            totals: [
+              for (final MapEntry(key: currency, value: cents)
+                  in overview.dueNext30DaysCentsByCurrency.entries)
+                MoneyMasker.mask(formatMinorUnits(cents, currency), hidden: hideAmounts),
+            ],
+            emptyText: strings.nothingDue,
           ),
-          const SizedBox(height: 4),
-          if (totals.isEmpty)
-            Text(strings.nothingDue, style: textTheme.titleLarge)
-          else
-            for (final total in totals)
-              Text(total, style: SureMoney.tabular(textTheme.titleLarge)),
+          if (!hasActive) PageMessage(icon: Icons.event_repeat, title: strings.noRecurring),
         ],
       ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final Iterable<Widget> rows;
-
-  const _Section({required this.title, required this.rows});
-
-  @override
-  Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox.shrink();
-
-    final palette = SureColors.of(context).palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: palette.textSubdued),
-          ),
-        ),
-        ...rows,
-      ],
-    );
+      RowSection(title: strings.overdue, rows: overview.overdue.map(row).toList()),
+      RowSection(title: strings.nextSevenDays, rows: overview.nextSevenDays.map(row).toList()),
+      RowSection(title: strings.later, rows: overview.later.map(row).toList()),
+      PageList(
+        padding: const EdgeInsets.only(bottom: SureSpacing.huge),
+        children: [
+          if (overview.dormant.isNotEmpty)
+            ExpandableRows(
+              title: strings.pausedSeries(overview.dormant.length),
+              rows: overview.dormant.map(row).toList(),
+            ),
+        ],
+      ),
+    ];
   }
 }
 
@@ -482,70 +385,72 @@ class _SeriesRow extends StatelessWidget {
         : formatMinorUnits(-cents, series.currency);
     final trend = series.isIncome ? MoneyTrend.inflow : MoneyTrend.outflow;
 
-    return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      title: Text(series.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-      onTap: actionsEnabled ? onEdit : null,
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: subtitleStyle,
+    return AmountPlacement(
+      name: Text(series.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      amount: MoneyMasker.mask(amountText, hidden: hideAmounts),
+      amountStyle: SureMoney.style(context, trend: trend, base: textTheme.titleMedium),
+      controlsWidth: kMinInteractiveDimension,
+      builder: (_, title, amount) => ListTile(
+        contentPadding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
+        title: title,
+        onTap: actionsEnabled ? onEdit : null,
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subtitleStyle,
+                  ),
                 ),
+                if (series.autopay) ...[
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: strings.autopay,
+                    child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
+                  ),
+                ],
+              ],
+            ),
+            if (schedule != null)
+              Text(
+                strings.scheduleText(schedule),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: subtitleStyle,
               ),
-              if (series.autopay) ...[
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: strings.autopay,
-                  child: Icon(Icons.autorenew, size: 14, color: palette.textSecondary),
+          ],
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (amount != null) amount,
+            PopupMenuButton<_RowAction>(
+              enabled: actionsEnabled,
+              icon: isChanging ? const BusySpinner() : null,
+              onSelected: (action) => switch (action) {
+                _RowAction.edit => onEdit(),
+                _RowAction.pauseOrResume => onPauseOrResume(),
+                _RowAction.delete => onDelete(),
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(value: _RowAction.edit, child: Text(strings.edit)),
+                PopupMenuItem(
+                  value: _RowAction.pauseOrResume,
+                  child: Text(series.isActive ? strings.pause : strings.resume),
+                ),
+                PopupMenuItem(
+                  value: _RowAction.delete,
+                  child: Text(AppLocalizations.of(context).commonDelete),
                 ),
               ],
-            ],
-          ),
-          if (schedule != null)
-            Text(
-              strings.scheduleText(schedule),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: subtitleStyle,
             ),
-        ],
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MoneyText(
-            MoneyMasker.mask(amountText, hidden: hideAmounts),
-            trend: trend,
-            style: textTheme.titleMedium,
-          ),
-          PopupMenuButton<_RowAction>(
-            enabled: actionsEnabled,
-            icon: isChanging ? const BusySpinner() : null,
-            onSelected: (action) => switch (action) {
-              _RowAction.edit => onEdit(),
-              _RowAction.pauseOrResume => onPauseOrResume(),
-              _RowAction.delete => onDelete(),
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(value: _RowAction.edit, child: Text(strings.edit)),
-              PopupMenuItem(
-                value: _RowAction.pauseOrResume,
-                child: Text(series.isActive ? strings.pause : strings.resume),
-              ),
-              PopupMenuItem(
-                value: _RowAction.delete,
-                child: Text(AppLocalizations.of(context).commonDelete),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

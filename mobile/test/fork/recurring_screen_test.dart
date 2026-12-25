@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/busy.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/fork/recurring_cache.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
@@ -256,7 +257,7 @@ void main() {
         (_) async => http.Response('{}', 500);
     await pumpScreen(tester, MockClient((request) => answer(request)));
     expect(find.text('Nothing due'), findsNothing);
-    expect(find.widgetWithText(LoadFailedView, 'Could not load recurring transactions'), findsOneWidget);
+    expect(find.widgetWithText(PageMessage, 'Could not load recurring transactions'), findsOneWidget);
 
     answer = (_) async => throw http.ClientException('offline');
     await tester.tap(find.text('Try Again'));

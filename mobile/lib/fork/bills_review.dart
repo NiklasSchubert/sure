@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
-import '../theme/sure_tokens.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import 'bills_occurrence.dart';
 import 'bills_occurrence_sheet.dart';
@@ -19,7 +19,7 @@ import 'strings/recurring_strings.dart';
 typedef BillDecision = ({String id, bool confirms});
 
 /// Asks about a transaction the server takes for the payment of a bill.
-class PaymentMatchCard extends StatelessWidget {
+class PaymentMatchRow extends StatelessWidget {
   final SuggestedMatch match;
   final bool changesEnabled;
 
@@ -28,7 +28,7 @@ class PaymentMatchCard extends StatelessWidget {
   final VoidCallback onConfirm;
   final VoidCallback onReject;
 
-  const PaymentMatchCard({
+  const PaymentMatchRow({
     super.key,
     required this.match,
     required this.changesEnabled,
@@ -48,7 +48,7 @@ class PaymentMatchCard extends StatelessWidget {
         mask(formatMinorUnits(payment.cents, bill.currency, perUnit: bill.centsPerUnit));
     final details = billPaymentDetails(payment, strings, bill: bill, mask: mask);
 
-    return _ReviewCard(
+    return _ReviewRow(
       title: strings.isPaymentFor(bill.name),
       subtitle: billPaymentName(payment, strings),
       details: '$amount · $details',
@@ -63,7 +63,7 @@ class PaymentMatchCard extends StatelessWidget {
 }
 
 /// Asks about a bill or an income detected in the transactions.
-class BillSuggestionCard extends StatelessWidget {
+class BillSuggestionRow extends StatelessWidget {
   final BillSuggestion suggestion;
   final bool changesEnabled;
 
@@ -72,7 +72,7 @@ class BillSuggestionCard extends StatelessWidget {
   final VoidCallback onConfirm;
   final VoidCallback onDismiss;
 
-  const BillSuggestionCard({
+  const BillSuggestionRow({
     super.key,
     required this.suggestion,
     required this.changesEnabled,
@@ -94,7 +94,7 @@ class BillSuggestionCard extends StatelessWidget {
       perUnit: suggestion.centsPerUnit,
     );
 
-    return _ReviewCard(
+    return _ReviewRow(
       title: suggestion.name,
       subtitle: suggestion.accountName,
       details: [
@@ -114,7 +114,7 @@ class BillSuggestionCard extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
+class _ReviewRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String details;
@@ -125,7 +125,7 @@ class _ReviewCard extends StatelessWidget {
   final bool isConfirming;
   final bool isRejecting;
 
-  const _ReviewCard({
+  const _ReviewRow({
     required this.title,
     required this.subtitle,
     required this.details,
@@ -142,17 +142,17 @@ class _ReviewCard extends StatelessWidget {
     final palette = SureColors.of(context).palette;
     final subtitle = this.subtitle;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      decoration: BoxDecoration(
-        color: palette.surfaceInset,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SureSpacing.xl,
+        SureSpacing.lg,
+        SureSpacing.md,
+        SureSpacing.xs,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
           if (subtitle != null) Text(subtitle),
           Text(details, style: TextStyle(color: palette.textSecondary)),
           Wrap(
