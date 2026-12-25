@@ -125,10 +125,10 @@ class _TradesScreenState extends State<TradesScreen> {
         return AccountEntriesPage<AccountTrade>(
           title: strings.title,
           floatingActionButton: canAdd
-              ? FloatingActionButton.extended(
+              ? PageActionButton(
                   onPressed: () => _open(overview),
-                  icon: const Icon(Icons.add),
-                  label: Text(strings.newTrade),
+                  icon: Icons.add,
+                  label: strings.newTrade,
                 )
               : null,
           paged: _paged,

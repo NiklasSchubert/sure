@@ -142,10 +142,10 @@ class _ValuationsScreenState extends State<ValuationsScreen> {
         return AccountEntriesPage<AccountValuation>(
           title: strings.title,
           floatingActionButton: canAdd
-              ? FloatingActionButton.extended(
+              ? PageActionButton(
                   onPressed: () => _open(overview, isBalanceCurrent: isBalanceCurrent),
-                  icon: const Icon(Icons.edit),
-                  label: Text(strings.updateBalance),
+                  icon: Icons.edit,
+                  label: strings.updateBalance,
                 )
               : null,
           paged: _paged,

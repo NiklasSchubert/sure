@@ -12,6 +12,8 @@ import 'package:sure_mobile/fork/bills_service.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
 import 'package:sure_mobile/fork/import_preview_view.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
+import 'package:sure_mobile/fork/quick_categorize_group_view.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
 import 'package:sure_mobile/fork/quick_categorize_service.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
@@ -254,6 +256,40 @@ void main() {
     await pump(tester, rows['a transaction to categorize']!.$1());
 
     expectReadable(tester, find.textContaining('Checking'));
+  });
+
+  group('quick categorizing in large text', () {
+    Future<Rect> pumpBar(WidgetTester tester, {required double textScale}) async {
+      await pump(tester, rows['a transaction to categorize']!.$1(), textScale: textScale);
+      return tester.getRect(find.byType(CategorizeActions));
+    }
+
+    testWidgets('keeps its bar low and its button readable', (tester) async {
+      final normal = await pumpBar(tester, textScale: 1);
+      expect(find.widgetWithText(TextButton, 'Skip'), findsOneWidget);
+
+      final large = await pumpBar(tester, textScale: 2);
+      expectReadable(tester, find.text('Choose category'));
+      expect(find.byTooltip('Skip'), findsOneWidget);
+      expect(large.height, lessThan(normal.height * 2));
+    });
+  });
+
+  testWidgets('a floating button without room for its text is named by its tooltip', (tester) async {
+    Widget page() => Scaffold(
+          floatingActionButton: PageActionButton(
+            icon: Icons.edit,
+            label: 'Update the balance',
+            onPressed: () {},
+          ),
+        );
+    await pump(tester, page(), textScale: 1);
+    expect(find.text('Update the balance'), findsOneWidget);
+
+    await pump(tester, page());
+    expect(find.text('Update the balance'), findsNothing);
+    expect(find.byTooltip('Update the balance'), findsOneWidget);
+    expect(tester.getSize(find.byType(FloatingActionButton)), const Size.square(56));
   });
 
   testWidgets('the titles of import and export are not cut off', (tester) async {

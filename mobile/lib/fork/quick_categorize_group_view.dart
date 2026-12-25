@@ -17,6 +17,7 @@ import 'minor_units.dart';
 import 'quick_categorize_service.dart';
 import 'system_bar_inset.dart';
 import 'strings/quick_categorize_strings.dart';
+import 'text_width.dart';
 
 /// One group with its rule option and a checkbox for each transaction.
 class CategorizeGroupView extends StatelessWidget {
@@ -268,55 +269,89 @@ class CategorizeActions extends StatelessWidget {
     required this.onSkip,
   });
 
+  /// Whether the names of both actions fit side by side.
+  static bool _hasRoomForNames(
+    BuildContext context,
+    QuickCategorizeStrings strings, {
+    required double width,
+  }) {
+    const aroundNames = SureSpacing.lg * 2 + SureSpacing.md + SureSpacing.xl * 2;
+    final style = Theme.of(context).textTheme.labelLarge;
+    final names = widthOnOneLine(context, strings.skip, style) +
+        widthOnOneLine(context, strings.chooseCategory, style);
+    return names + aroundNames <= width;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final strings = QuickCategorizeStrings.of(context);
-    final assign = onAssign;
-
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(SureSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (recentCategories.isNotEmpty) ...[
-                Text(strings.recentCategories, style: Theme.of(context).textTheme.labelMedium),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final category in recentCategories)
-                        Padding(
-                          padding: const EdgeInsets.only(right: SureSpacing.md),
-                          child: ActionChip(
-                            avatar: CategoryAvatar(category: category, size: 24),
-                            label: Text(category.displayName),
-                            onPressed: assign == null ? null : () => assign(category),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-              Row(
-                children: [
-                  TextButton(onPressed: onSkip, child: Text(strings.skip)),
-                  const SizedBox(width: SureSpacing.md),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: onChooseCategory,
-                      child: Text(strings.chooseCategory),
-                    ),
-                  ),
-                ],
+          child: LayoutBuilder(
+            builder: (context, constraints) => _actions(
+              context,
+              hasRoomForNames: _hasRoomForNames(
+                context,
+                QuickCategorizeStrings.of(context),
+                width: constraints.maxWidth,
               ),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Without room for names the bar stays low, or it would leave the group too little.
+  Widget _actions(BuildContext context, {required bool hasRoomForNames}) {
+    final strings = QuickCategorizeStrings.of(context);
+    final assign = onAssign;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (recentCategories.isNotEmpty) ...[
+          if (hasRoomForNames)
+            Text(strings.recentCategories, style: Theme.of(context).textTheme.labelMedium),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final category in recentCategories)
+                  Padding(
+                    padding: const EdgeInsets.only(right: SureSpacing.md),
+                    child: ActionChip(
+                      avatar: CategoryAvatar(category: category, size: 24),
+                      label: Text(category.displayName),
+                      onPressed: assign == null ? null : () => assign(category),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        Row(
+          children: [
+            if (hasRoomForNames)
+              TextButton(onPressed: onSkip, child: Text(strings.skip))
+            else
+              IconButton(
+                onPressed: onSkip,
+                tooltip: strings.skip,
+                icon: const Icon(Icons.skip_next),
+              ),
+            const SizedBox(width: SureSpacing.md),
+            Expanded(
+              child: FilledButton(
+                onPressed: onChooseCategory,
+                child: Text(strings.chooseCategory),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

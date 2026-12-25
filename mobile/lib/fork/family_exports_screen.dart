@@ -246,10 +246,10 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
       },
       onRefresh: exports == null ? null : _refresh,
       floatingActionButton: canChange
-          ? FloatingActionButton.extended(
+          ? PageActionButton(
               onPressed: _create,
-              icon: const Icon(Icons.add),
-              label: Text(strings.newExport),
+              icon: Icons.add,
+              label: strings.newExport,
             )
           : null,
       slivers: exports == null

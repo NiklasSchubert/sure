@@ -290,10 +290,10 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       },
       onRefresh: statements == null ? null : _refresh,
       floatingActionButton: canChange
-          ? FloatingActionButton.extended(
+          ? PageActionButton(
               onPressed: _pickAndUpload,
-              icon: const Icon(Icons.upload_file),
-              label: Text(strings.upload),
+              icon: Icons.upload_file,
+              label: strings.upload,
             )
           : null,
       slivers: statements == null

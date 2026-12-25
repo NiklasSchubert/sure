@@ -9,6 +9,7 @@ import '../widgets/sure_list_group.dart';
 import 'app_look.dart';
 import 'busy.dart';
 import 'category_avatar.dart';
+import 'text_width.dart';
 
 /// Of a card between the edges of the page, which brings the gap above itself.
 const pageCardMargin = EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0);
@@ -262,24 +263,13 @@ class AmountPlacement extends StatelessWidget {
     required this.builder,
   });
 
-  double _amountWidth(BuildContext context) {
-    final painter = TextPainter(
-      text: TextSpan(text: amount, style: amountStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = painter.width;
-    painter.dispose();
-    return width;
-  }
-
   @override
   Widget build(BuildContext context) {
     final amountText = Text(amount, style: amountStyle);
     return LayoutBuilder(
       builder: (context, constraints) {
         final textRoom = constraints.maxWidth - _edgesAndGap - controlsWidth;
-        final nameRoom = textRoom - _amountWidth(context);
+        final nameRoom = textRoom - widthOnOneLine(context, amount, amountStyle);
         final leastNameRoom = MediaQuery.textScalerOf(context).scale(_leastNameWidth);
         if (nameRoom >= leastNameRoom) return builder(context, name, amountText);
 
@@ -470,6 +460,39 @@ class TotalsCard extends StatelessWidget {
           for (final total in totals) Text(total, style: SureMoney.tabular(textTheme.titleLarge)),
         ],
       ),
+    );
+  }
+}
+
+/// The floating button of a page that names what it does, or only shows its icon when
+/// large text would make it wider than the screen.
+class PageActionButton extends StatelessWidget {
+  /// Beside the text: the icon with its gap, the padding and the margin of the page.
+  static const _spaceAroundText = 24.0 + 8 + 16 + 20 + SureSpacing.xl * 2;
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const PageActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final labelWidth = widthOnOneLine(context, label, Theme.of(context).textTheme.labelLarge);
+    final room = MediaQuery.sizeOf(context).width - MediaQuery.paddingOf(context).horizontal;
+    final hasRoomForLabel = labelWidth + _spaceAroundText <= room;
+    if (!hasRoomForLabel) {
+      return FloatingActionButton(onPressed: onPressed, tooltip: label, child: Icon(icon));
+    }
+    return FloatingActionButton.extended(
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: Text(label),
     );
   }
 }
