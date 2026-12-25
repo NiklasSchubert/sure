@@ -5,6 +5,7 @@ import '../models/category.dart' as models;
 import 'api/fork_api_client.dart';
 import 'busy.dart';
 import 'category_avatar.dart';
+import 'color_choice_button.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
 import 'category_picker_sheet.dart';
@@ -213,7 +214,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
                   runSpacing: 4,
                   children: [
                     for (final color in _colors)
-                      _ColorSwatch(
+                      ColorChoiceButton(
                         hex: color,
                         selected: color.toLowerCase() == _color.toLowerCase(),
                         onTap: () => setState(() => _color = color),
@@ -233,28 +234,6 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ColorSwatch extends StatelessWidget {
-  final String hex;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ColorSwatch({required this.hex, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: hex,
-      isSelected: selected,
-      icon: CircleAvatar(
-        radius: 16,
-        backgroundColor: parseHexColor(hex),
-        child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
-      ),
-      onPressed: onTap,
     );
   }
 }

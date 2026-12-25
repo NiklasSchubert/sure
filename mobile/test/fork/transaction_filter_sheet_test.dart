@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/transaction_filter.dart';
 import 'package:sure_mobile/fork/transaction_filter_sheet.dart';
 import 'package:sure_mobile/fork/transactions_app_bar.dart';
+import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart';
 
 void main() {
@@ -161,6 +162,34 @@ void main() {
     expect(find.text('Income'), findsOneWidget);
     expect(filter.activeGroups, [FilterGroup.type]);
   });
+
+  for (final (locale, name) in [
+    (const Locale('en'), 'Remove filter: Checking'),
+    (const Locale('de'), 'Filter entfernen: Checking'),
+  ]) {
+    testWidgets('a chip clears its filter and says so in ${locale.languageCode}', (tester) async {
+      final cleared = <FilterGroup>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ActiveFilterBar(
+              filter: const TransactionFilter(accountIds: {'checking'}),
+              options: options,
+              onClear: cleared.add,
+            ),
+          ),
+        ),
+      );
+      final chip = find.bySemanticsLabel(name);
+      expect(tester.getSemantics(chip), containsSemantics(label: name, hasTapAction: true));
+
+      await tester.tap(find.text('Checking'));
+      expect(cleared, [FilterGroup.accounts]);
+    });
+  }
 
   testWidgets('the app bar shows the filter chips instead of the month tabs', (tester) async {
     Widget appBar({required bool showMonthTabs}) => MaterialApp(

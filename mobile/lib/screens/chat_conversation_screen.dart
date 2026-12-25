@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
+import '../fork/app_look.dart';
 import '../fork/busy.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/chat.dart';
@@ -283,24 +284,29 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
         title: Consumer<ChatProvider>(
           builder: (context, chatProvider, _) {
             final title = chatProvider.currentChat?.title ?? AppLocalizations.of(context).chatConversationNewTitle;
-            return GestureDetector(
+            return InkWell(
               onTap: _chatId != null ? _editTitle : null,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      overflow: TextOverflow.ellipsis,
+              borderRadius: AppRadii.controlBorder,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  if (_chatId != null) ...[
-                    const SizedBox(width: 4),
-                    _isSavingTitle
-                        ? const BusySpinner(size: 18)
-                        : const Icon(Icons.edit, size: 18),
+                    if (_chatId != null) ...[
+                      const SizedBox(width: 4),
+                      _isSavingTitle
+                          ? const BusySpinner(size: 18)
+                          : const Icon(Icons.edit, size: 18),
+                      const SizedBox(width: 8),
+                    ],
                   ],
-                ],
+                ),
               ),
             );
           },

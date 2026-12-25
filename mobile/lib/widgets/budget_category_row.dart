@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../fork/app_look.dart';
 import '../fork/category_avatar.dart';
 import '../fork/decimal_text.dart';
 import '../l10n/app_localizations.dart';
@@ -14,6 +15,9 @@ import 'money_text.dart';
 /// One budget category line: name, spent-of-budget progress bar and what is
 /// left (or how far over). Subcategories render indented under their parent.
 class BudgetCategoryRow extends StatelessWidget {
+  /// Room for the ink of the amount beside the text, which all lines keep.
+  static const _lineInset = EdgeInsetsDirectional.only(start: SureSpacing.md);
+
   const BudgetCategoryRow({
     super.key,
     required this.budgetCategory,
@@ -75,6 +79,12 @@ class BudgetCategoryRow extends StatelessWidget {
             : _money(bc.actualSpending))
         : l.budgetsOfAmount(_money(bc.displayBudgetedSpending));
 
+    final hasRollover = bc.hasDerivedAmounts &&
+        !bc.inheritsParentBudget &&
+        (bc.rolledOverAmountCents ?? 0) > 0;
+    // The amount then brings enough room of its own, as it can be tapped
+    final isAmountLast = onAmountTap != null && !hasRollover;
+
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -82,7 +92,7 @@ class BudgetCategoryRow extends StatelessWidget {
           indented ? SureSpacing.xl + SureSpacing.huge : SureSpacing.xl,
           SureSpacing.lg,
           SureSpacing.xl,
-          SureSpacing.lg,
+          isAmountLast ? 0 : SureSpacing.lg,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -92,61 +102,73 @@ class BudgetCategoryRow extends StatelessWidget {
               color: categoryColor,
               size: indented ? 28 : 36,
             ),
-            const SizedBox(width: SureSpacing.lg),
+            const SizedBox(width: SureSpacing.lg - SureSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          bc.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyLarge?.copyWith(
-                            fontWeight: SureTokens.weightMedium,
-                            color: palette.textPrimary,
+                  Padding(
+                    padding: _lineInset,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            bc.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: textTheme.bodyLarge?.copyWith(
+                              fontWeight: SureTokens.weightMedium,
+                              color: palette.textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                      if (over)
-                        _Badge(
-                          label: l.budgetsOverBudget,
-                          color: palette.destructive,
-                        )
-                      else if (near)
-                        _Badge(
-                          label: l.budgetsNearLimit,
-                          color: palette.warning,
-                        ),
-                    ],
+                        if (over)
+                          _Badge(
+                            label: l.budgetsOverBudget,
+                            color: palette.destructive,
+                          )
+                        else if (near)
+                          _Badge(
+                            label: l.budgetsNearLimit,
+                            color: palette.warning,
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: SureSpacing.sm),
-                  BudgetProgressBar(
-                    fraction: bc.spentFraction,
-                    color: color,
-                    overBudget: over,
-                    nearLimit: near,
-                    hidden: hideAmounts,
+                  Padding(
+                    padding: _lineInset,
+                    child: BudgetProgressBar(
+                      fraction: bc.spentFraction,
+                      color: color,
+                      overBudget: over,
+                      nearLimit: near,
+                      hidden: hideAmounts,
+                    ),
                   ),
-                  const SizedBox(height: SureSpacing.sm),
+                  if (onAmountTap == null) const SizedBox(height: SureSpacing.sm),
                   Row(
                     children: [
                       Expanded(
                         child: InkWell(
                           onTap: onAmountTap,
-                          child: Text(
-                            spentLine,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: SureMoney.tabular(
-                              textTheme.bodySmall?.copyWith(
-                                color: palette.textSecondary,
-                                decoration: onAmountTap == null
-                                    ? null
-                                    : TextDecoration.underline,
-                                decorationStyle: TextDecorationStyle.dotted,
+                          borderRadius: AppRadii.controlBorder,
+                          child: Container(
+                            alignment: AlignmentDirectional.centerStart,
+                            height: onAmountTap == null ? null : kMinInteractiveDimension,
+                            padding: _lineInset,
+                            child: Text(
+                              spentLine,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: SureMoney.tabular(
+                                textTheme.bodySmall?.copyWith(
+                                  color: palette.textSecondary,
+                                  decoration: onAmountTap == null
+                                      ? null
+                                      : TextDecoration.underline,
+                                  decorationStyle: TextDecorationStyle.dotted,
+                                ),
                               ),
                             ),
                           ),
@@ -172,15 +194,16 @@ class BudgetCategoryRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (bc.hasDerivedAmounts &&
-                      !bc.inheritsParentBudget &&
-                      (bc.rolledOverAmountCents ?? 0) > 0) ...[
+                  if (hasRollover) ...[
                     const SizedBox(height: SureSpacing.xs),
-                    Text(
-                      l.budgetsRolledOver(_money(bc.rolledOverAmount)),
-                      style: SureMoney.tabular(
-                        textTheme.bodySmall?.copyWith(
-                          color: palette.textSubdued,
+                    Padding(
+                      padding: _lineInset,
+                      child: Text(
+                        l.budgetsRolledOver(_money(bc.rolledOverAmount)),
+                        style: SureMoney.tabular(
+                          textTheme.bodySmall?.copyWith(
+                            color: palette.textSubdued,
+                          ),
                         ),
                       ),
                     ),

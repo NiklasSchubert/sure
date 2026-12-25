@@ -40,15 +40,15 @@ class SureCard extends StatelessWidget {
     final palette = SureColors.of(context).palette;
     const radius = AppRadii.cardBorder;
 
-    Widget content = Padding(padding: padding, child: child);
-    if (onTap != null) {
-      // Material(transparency) gives InkWell a surface to paint on without
-      // covering the card's background.
-      content = Material(
-        type: MaterialType.transparency,
-        child: InkWell(onTap: onTap, borderRadius: radius, child: content),
-      );
-    }
+    final padded = Padding(padding: padding, child: child);
+    // Material(transparency) gives an InkWell, also one within the child, a
+    // surface to paint on without covering the card's background.
+    final content = Material(
+      type: MaterialType.transparency,
+      child: onTap == null
+          ? padded
+          : InkWell(onTap: onTap, borderRadius: radius, child: padded),
+    );
 
     return Container(
       margin: margin,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/minor_units.dart';
 import '../fork/strings/unreachable_strings.dart';
@@ -491,7 +492,9 @@ class _CollapsibleTypeHeader extends StatelessWidget {
 
     return InkWell(
       onTap: onToggle,
-      child: Padding(
+      borderRadius: AppRadii.cardBorder,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         padding: const EdgeInsets.fromLTRB(
             SureSpacing.xl, SureSpacing.xl, SureSpacing.xl, SureSpacing.md),
         child: Row(

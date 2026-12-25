@@ -14,6 +14,7 @@ import '../widgets/money_text.dart';
 import '../widgets/sure_card.dart';
 import '../widgets/sure_chip.dart';
 import 'api/fork_api_client.dart';
+import 'app_look.dart';
 import 'bank_sync_scope.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
@@ -33,6 +34,11 @@ Future<void> _pushTransactions(BuildContext context, TransactionFilter filter) =
       context,
       BankSyncScope.route(context, (_) => TransactionsTabScreen(initialFilter: filter)),
     );
+
+/// Room between the edge of a row's ink and its text.
+const _rowInset = SureSpacing.md;
+
+const _cardPadding = EdgeInsets.symmetric(horizontal: SureSpacing.xl - _rowInset, vertical: SureSpacing.xl);
 
 enum _Failure { offline, unauthorized, unsupported, other }
 
@@ -354,7 +360,7 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: SureSpacing.md),
+      padding: const EdgeInsets.fromLTRB(_rowInset, 0, _rowInset, SureSpacing.md),
       child: Text(
         text,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -385,16 +391,23 @@ class _Changes extends StatelessWidget {
     final largest = changes.fold(0.0, (most, row) => max(most, row.change.abs()));
 
     return SureCard(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionTitle(strings.whatChanged),
-          if (changes.isEmpty) Text(comparison.isComparable ? strings.noChanges : strings.noHistory),
+          if (changes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _rowInset),
+              child: Text(comparison.isComparable ? strings.noChanges : strings.noHistory),
+            ),
           for (final (:category, :change) in changes)
             InkWell(
               onTap: category.filterId == null ? null : () => onOpen(category),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: SureSpacing.sm),
+              borderRadius: AppRadii.controlBorder,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+                padding: const EdgeInsets.symmetric(horizontal: _rowInset, vertical: SureSpacing.sm),
                 child: Row(
                   children: [
                     Expanded(
@@ -533,6 +546,7 @@ class _SpentState extends State<_Spent> {
     }
 
     return SureCard(
+      padding: _cardPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -589,8 +603,11 @@ class _SpentRow extends StatelessWidget {
         Expanded(
           child: InkWell(
             onTap: category.filterId == null ? null : () => onOpen(category),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: SureSpacing.md),
+            borderRadius: AppRadii.controlBorder,
+            child: Container(
+              alignment: Alignment.center,
+              constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+              padding: const EdgeInsets.symmetric(horizontal: _rowInset, vertical: SureSpacing.md),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

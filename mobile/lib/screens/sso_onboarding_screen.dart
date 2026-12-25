@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../fork/ink_above.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../providers/auth_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -358,9 +359,11 @@ class _TabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return GestureDetector(
+    final tab = InkAbove(
       onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
       child: Container(
+        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
           color: isSelected ? colorScheme.primary : Colors.transparent,
@@ -375,6 +378,9 @@ class _TabButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return MergeSemantics(
+      child: Semantics(button: true, selected: isSelected, child: tab),
     );
   }
 }

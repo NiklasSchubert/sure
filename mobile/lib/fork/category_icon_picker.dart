@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'category_avatar.dart';
 import 'category_colors.dart';
+import 'ink_above.dart';
 import 'strings/category_management_strings.dart';
 import 'system_bar_inset.dart';
 
@@ -124,23 +125,14 @@ class _IconChoice extends StatelessWidget {
               borderRadius: borderRadius,
               border: isSelected ? ring : null,
             ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
+            child: InkAbove(
+              onTap: onTap,
+              borderRadius: borderRadius,
+              inkColor: ink,
+              child: Center(
                 // The neutral tile has the same grey as parts of some icons
-                CategoryIconTile(iconName: name, color: accent, size: _tileSize),
-                // Above the tile, which would hide the ink
-                Positioned.fill(
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(
-                      borderRadius: borderRadius,
-                      overlayColor: WidgetStatePropertyAll(ink),
-                      onTap: onTap,
-                    ),
-                  ),
-                ),
-              ],
+                child: CategoryIconTile(iconName: name, color: accent, size: _tileSize),
+              ),
             ),
           ),
         ),

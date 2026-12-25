@@ -423,7 +423,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     InkWell(
                       onTap: () => _openSettings(),
                       borderRadius: BorderRadius.circular(8),
-                      child: Container(
+                      child: Ink(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color: colorScheme.surfaceContainerHighest

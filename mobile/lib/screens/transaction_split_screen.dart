@@ -530,7 +530,6 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
                   key: Key('split-remove-row-$index'),
                   icon: const Icon(Icons.close, size: 18),
                   tooltip: l.splitEditorRemoveRow,
-                  visualDensity: VisualDensity.compact,
                   onPressed: _isSaving ? null : () => _removeRow(row),
                 ),
             ],

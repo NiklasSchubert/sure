@@ -16,6 +16,7 @@ import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/ink.dart';
 import '../support/insight_fixtures.dart';
 
 Map<String, dynamic> _category(
@@ -142,6 +143,21 @@ void main() {
     await tester.pumpAndSettle();
     return requested;
   }
+
+  testWidgets('the rows of the cards show ink and are at least 48 px high', (tester) async {
+    await pumpScreen(tester, (_) async => _json(_comparison([food, gifts, rent, travel])));
+    final rows = find.ancestor(
+      of: find.text('Gifts'),
+      matching: find.byWidgetPredicate((widget) => widget is InkWell && widget.onTap != null),
+    );
+    expect(rows, findsNWidgets(2));
+
+    for (final row in rows.evaluate()) {
+      final shape = tester.getRect(find.byWidget(row.widget));
+      expect(shape.height, greaterThanOrEqualTo(48));
+      await expectInk(tester, position: shape.center, shape: shape);
+    }
+  });
 
   testWidgets('compares the month so far in the words of the web', (tester) async {
     final requested = await pumpScreen(

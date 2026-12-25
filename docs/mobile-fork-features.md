@@ -60,6 +60,15 @@ CollapsingPage(
 - Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
 - Forms in a sheet and pages that swap their bar while selecting keep a normal `AppBar`.
 
+## Taps
+
+Every tap shows ink in the shape one sees, on a target of at least 48 px. Each action has one obvious target, and nothing looks tappable that is not.
+
+- Rows go into a `SureListGroup` or `SureCard`, which cut the ink to their corners. A `ListTile` or `InkWell` in a colored `Container` paints its ink behind that color: use a `Material` or `Ink` for the fill, and give the `InkWell` the `borderRadius` of the fill.
+- Above something opaque, like a category tile, use `InkAbove` (`ink_above.dart`). Its `margin` makes the target of a small child large enough. Name the tap for screen readers with a `MergeSemantics` or a label around it.
+- A box that opens a picker is a `RecurringTapField`, one with a short list a `RecurringSelect`. A stock `DropdownButtonFormField` shows no ink.
+- Test it with `expectInk` (`test/support/ink.dart`), which presses and compares the drawn pixels.
+
 ## API service
 
 Build on `ForkApiClient` (`api/fork_api_client.dart`), as `recurring_service.dart` does. It adds the auth headers and the timeout, decodes JSON, and `getAllPages` follows the paging. A list as a query value repeats its key.

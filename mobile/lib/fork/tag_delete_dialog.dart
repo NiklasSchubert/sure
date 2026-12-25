@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../models/transaction_tag.dart';
 import 'busy.dart';
+import 'recurring_form_fields.dart';
 import 'strings/tag_strings.dart';
 
 /// The user's decision to delete a tag, without a [replacement] when what
@@ -69,17 +70,14 @@ class _TagDeleteDialogState extends State<_TagDeleteDialog> {
             Text(strings.deletionExplanation),
             if (widget.replacements.isNotEmpty) ...[
               const SizedBox(height: 16),
-              DropdownButtonFormField<TransactionTag?>(
-                value: _replacement,
-                isExpanded: true,
-                style: Theme.of(context).textTheme.bodyLarge,
-                decoration: InputDecoration(labelText: strings.replacement),
-                items: [
-                  DropdownMenuItem(value: null, child: Text(strings.noReplacement)),
-                  for (final tag in widget.replacements)
-                    DropdownMenuItem(value: tag, child: Text(tag.name)),
-                ],
-                onChanged: (replacement) => setState(() => _replacement = replacement),
+              RecurringSelect<TransactionTag?>(
+                label: strings.replacement,
+                selected: _replacement,
+                options: {
+                  null: strings.noReplacement,
+                  for (final tag in widget.replacements) tag: tag.name,
+                },
+                onSelected: (replacement) => setState(() => _replacement = replacement),
               ),
             ],
           ],

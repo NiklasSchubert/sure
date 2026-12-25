@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../fork/app_look.dart';
+import '../fork/ink_above.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../theme/sure_tokens.dart';
@@ -64,7 +65,7 @@ class SureSegmentedControl<T> extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Container(
-      padding: const EdgeInsets.all(_trackPadding),
+      padding: const EdgeInsets.symmetric(horizontal: _trackPadding),
       decoration: BoxDecoration(
         color: palette.surfaceInset,
         borderRadius: AppRadii.controlBorder,
@@ -120,7 +121,7 @@ class _SegmentState<T> extends State<_Segment<T>> {
       selected: selected,
       // FocusableActionDetector makes each segment keyboard/switch focusable and
       // Enter/Space-activatable (parity with the Material SegmentedButton it
-      // replaces), mirroring SureButton — without the Material ripple.
+      // replaces), mirroring SureButton.
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (value) => setState(() => _focused = value),
@@ -132,12 +133,18 @@ class _SegmentState<T> extends State<_Segment<T>> {
             },
           ),
         },
-        child: GestureDetector(
+        child: InkAbove(
           onTap: widget.onTap,
-          behavior: HitTestBehavior.opaque,
+          canRequestFocus: false,
+          inkColor: fg.withValues(alpha: InkAbove.inkOpacity),
+          margin: const EdgeInsets.symmetric(vertical: _trackPadding),
+          borderRadius: _segmentBorder,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             curve: Curves.easeOut,
+            constraints: const BoxConstraints(
+              minHeight: kMinInteractiveDimension - 2 * _trackPadding,
+            ),
             padding: const EdgeInsets.symmetric(
               vertical: SureSpacing.md,
               horizontal: SureSpacing.md,

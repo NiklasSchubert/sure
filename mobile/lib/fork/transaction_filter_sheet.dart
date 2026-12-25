@@ -440,17 +440,22 @@ class ActiveFilterBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = TransactionFilterStrings.of(context);
     return SizedBox(
       height: _height,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         children: [
           for (final group in filter.activeGroups)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: InputChip(
-                label: Text(options.groupLabel(context, filter, group)),
+                label: Text(
+                  options.groupLabel(context, filter, group),
+                  semanticsLabel: strings.removeFilter(options.groupLabel(context, filter, group)),
+                ),
+                onPressed: () => onClear(group),
                 onDeleted: () => onClear(group),
               ),
             ),

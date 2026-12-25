@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/sure_colors.dart';
+import '../theme/sure_spacing.dart';
+import 'app_look.dart';
 import 'device_locale.dart';
 import 'strings/recurring_strings.dart';
 
@@ -33,23 +35,55 @@ class RecurringSelect<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InputDecorator(
-      decoration: InputDecoration(labelText: label, errorText: error),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          value: selected,
-          isExpanded: true,
-          isDense: true,
-          style: Theme.of(context).textTheme.bodyLarge,
-          items: [
-            for (final MapEntry(key: option, value: name) in options.entries)
-              DropdownMenuItem<T>(
-                value: option,
-                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+    final field = InputDecorator(
+      decoration: _fieldDecoration(
+        context,
+        label: label,
+        hasError: error != null,
+        suffixIcon: const Icon(Icons.arrow_drop_down),
+      ),
+      child: Text(
+        options[selected] ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+    );
+    final button = DropdownButton<T>(
+      value: selected,
+      isExpanded: true,
+      itemHeight: null,
+      borderRadius: AppRadii.controlBorder,
+      style: Theme.of(context).textTheme.bodyLarge,
+      icon: const SizedBox.shrink(),
+      // The field shows the choice
+      selectedItemBuilder: (_) => [for (final _ in options.keys) const SizedBox.shrink()],
+      items: [
+        for (final MapEntry(key: option, value: name) in options.entries)
+          DropdownMenuItem<T>(
+            value: option,
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      // T itself may be nullable, so null can be a choice here
+      onChanged: (option) => onSelected(option as T),
+    );
+
+    return _FieldSurface(
+      error: error,
+      child: MergeSemantics(
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            field,
+            // All of the field can be tapped, and the menu is as wide
+            Positioned.fill(
+              child: ButtonTheme(
+                alignedDropdown: true,
+                child: DropdownButtonHideUnderline(child: button),
               ),
+            ),
           ],
-          // T itself may be nullable, so null can be a choice here
-          onChanged: (option) => onSelected(option as T),
         ),
       ),
     );
@@ -80,25 +114,97 @@ class RecurringTapField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: InputDecorator(
-        decoration: InputDecoration(
-          enabled: onTap != null,
-          labelText: label,
-          errorText: error,
-          prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),
-          suffixIcon: trailing ?? (icon == null ? null : Icon(icon)),
-        ),
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyLarge,
+    return _FieldSurface(
+      error: error,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadii.controlBorder,
+        child: InputDecorator(
+          decoration: _fieldDecoration(
+            context,
+            label: label,
+            hasError: error != null,
+            isEnabled: onTap != null,
+            prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),
+            suffixIcon: trailing ?? (icon == null ? null : Icon(icon)),
+          ),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ),
       ),
     );
   }
+}
+
+/// Draws the fill of a field behind the ink of [child], where an [InputDecorator]
+/// would hide it, and [error] below, outside of the ink.
+class _FieldSurface extends StatelessWidget {
+  // As below a text field
+  static const _errorGap = 4.0;
+
+  final String? error;
+  final Widget child;
+
+  const _FieldSurface({required this.error, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fieldTheme = theme.inputDecorationTheme;
+    final errorText = error;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: fieldTheme.fillColor,
+          borderRadius: AppRadii.controlBorder,
+          child: child,
+        ),
+        if (errorText != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(SureSpacing.lg, _errorGap, SureSpacing.lg, 0),
+              child: Text(
+                errorText,
+                maxLines: fieldTheme.errorMaxLines,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.merge(fieldTheme.errorStyle),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// For a field on a [_FieldSurface], which brings the fill and the error text.
+InputDecoration _fieldDecoration(
+  BuildContext context, {
+  required String label,
+  required bool hasError,
+  bool isEnabled = true,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+}) {
+  final fieldTheme = Theme.of(context).inputDecorationTheme;
+  return InputDecoration(
+    filled: false,
+    enabled: isEnabled,
+    labelText: label,
+    floatingLabelStyle: hasError ? fieldTheme.errorStyle : null,
+    enabledBorder: hasError ? fieldTheme.errorBorder : null,
+    disabledBorder: hasError ? fieldTheme.errorBorder : null,
+    prefixIcon: prefixIcon,
+    suffixIcon: suffixIcon,
+  );
 }
 
 class RecurringDateField extends StatelessWidget {

@@ -300,10 +300,9 @@ class _FilterButton extends StatelessWidget {
       ),
       child: Material(
         color: isSelected ? color.withValues(alpha: 0.1) : Colors.transparent,
-        child: GestureDetector(
+        child: InkWell(
           onTap: onTap,
           onLongPress: sortedEntries.isNotEmpty ? onLongPress : null,
-          behavior: HitTestBehavior.opaque,
           child: SizedBox(
             height: 48,
             child: sortedEntries.isEmpty

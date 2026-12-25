@@ -106,6 +106,23 @@ void main() {
     expect(find.text('15'), findsOneWidget);
   });
 
+  testWidgets('a day is one named button to a screen reader', (tester) async {
+    await pump(tester);
+    accounts.answer.complete(null);
+    await tester.pumpAndSettle();
+    Matcher day({required bool isSelected}) => containsSemantics(
+          label: '15',
+          isButton: true,
+          isSelected: isSelected,
+          hasTapAction: true,
+        );
+
+    expect(tester.getSemantics(find.text('15')), day(isSelected: false));
+    await tester.tapAt(tester.getCenter(find.text('15')));
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(find.text('15')), day(isSelected: true));
+  });
+
   testWidgets('leaving while it loads does no harm', (tester) async {
     await pump(tester);
     await leaveScreen(tester);

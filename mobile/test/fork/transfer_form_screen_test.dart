@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
+import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/transfer_form_screen.dart';
 import 'package:sure_mobile/fork/transfer_service.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -129,7 +130,10 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextField, label);
   Finder dropdown(String label) => find.descendant(
-        of: find.ancestor(of: find.text(label), matching: find.byType(InputDecorator)),
+        of: find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((widget) => widget is RecurringSelect),
+        ),
         matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
       );
   String? selected(WidgetTester tester, String label) =>

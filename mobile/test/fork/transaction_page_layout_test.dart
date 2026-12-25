@@ -30,6 +30,7 @@ import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/screens/transaction_edit_screen.dart';
 import 'package:sure_mobile/services/transaction_splits_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
@@ -402,7 +403,7 @@ void main() {
       tester,
       meta: {...bankOrigin, 'kind': 'standard', 'transfer_hint': true},
       () async {
-        final dismiss = find.text('Not a transfer');
+        final dismiss = find.widgetWithText(SureButton, 'Not a transfer');
         expect(dismiss.hitTestable(), findsOneWidget);
         expect(tester.getTopLeft(dismiss).dy, lessThan(tester.getTopLeft(notesField).dy));
         expect(find.text('Split · Recurring'), findsOneWidget);

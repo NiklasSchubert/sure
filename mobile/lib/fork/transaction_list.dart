@@ -15,8 +15,10 @@ import '../widgets/sync_status_badge.dart';
 import 'busy.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
+import 'ink_above.dart';
 import 'merchant_logo.dart';
 import 'minor_units.dart';
+import 'strings/transaction_edit_strings.dart';
 import 'strings/transaction_reporting_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'system_bar_inset.dart';
@@ -281,6 +283,9 @@ class _DayHeader extends StatelessWidget {
 class _TransactionRow extends StatelessWidget {
   static const _avatarSwapDuration = Duration(milliseconds: 150);
 
+  /// Makes the avatar a target of 48 px. The paddings around leave room for it.
+  static const _avatarMargin = EdgeInsets.all(2);
+
   final OfflineTransaction transaction;
   final models.Category? category;
 
@@ -291,12 +296,6 @@ class _TransactionRow extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onAvatarTap;
   final VoidCallback onLongPress;
-
-  VoidCallback? _avatarTap({required bool canChangeCategory}) {
-    // Without a handler the tap would open the row instead
-    if (isBusy) return () {};
-    return canChangeCategory ? onAvatarTap : null;
-  }
 
   const _TransactionRow({
     required this.transaction,
@@ -356,9 +355,15 @@ class _TransactionRow extends StatelessWidget {
     final isChecked = selected == true;
     final Widget avatar;
     if (isBusy) {
-      avatar = const SizedBox.square(
-        dimension: CategoryAvatar.defaultSize,
-        child: Center(child: BusySpinner()),
+      avatar = GestureDetector(
+        // Without a handler the tap would open the row instead
+        onTap: () {},
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        child: const SizedBox.square(
+          dimension: CategoryAvatar.defaultSize,
+          child: Center(child: BusySpinner()),
+        ),
       );
     } else if (isChecked) {
       avatar = const _CheckedAvatar();
@@ -371,78 +376,92 @@ class _TransactionRow extends StatelessWidget {
       );
     }
 
+    final avatarTap = canChangeCategory && !isBusy ? onAvatarTap : null;
+
     final row = Opacity(
       opacity: isDimmed ? 0.5 : 1,
       child: InkWell(
         onTap: onTap,
         onLongPress: isSynced && !isSelecting ? onLongPress : null,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
           child: Row(
             children: [
-              InkResponse(
-                onTap: _avatarTap(canChangeCategory: canChangeCategory),
-                radius: 26,
-                child: AnimatedSwitcher(
-                  duration: _avatarSwapDuration,
-                  child: avatar,
+              Semantics(
+                container: avatarTap != null,
+                button: avatarTap != null,
+                label: avatarTap == null
+                    ? null
+                    : TransactionEditStrings.of(context).changeCategory,
+                child: InkAbove(
+                  onTap: avatarTap,
+                  margin: _avatarMargin,
+                  borderRadius: CategoryIconTile.borderRadiusFor(CategoryAvatar.defaultSize),
+                  child: AnimatedSwitcher(
+                    duration: _avatarSwapDuration,
+                    child: avatar,
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            transaction.name,
-                            semanticsLabel: isExcluded
-                                ? reportingStrings.excludedName(transaction.name)
-                                : null,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: SureTokens.weightMedium,
+                child: Padding(
+                  // The rest of the margin that the row gave up for the avatar
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              transaction.name,
+                              semanticsLabel: isExcluded
+                                  ? reportingStrings.excludedName(transaction.name)
+                                  : null,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: SureTokens.weightMedium,
+                              ),
                             ),
                           ),
-                        ),
-                        if (meta.isOneTime)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 4),
-                            child: Icon(
-                              Icons.emergency,
-                              size: 14,
-                              color: palette.warning,
-                              semanticLabel: reportingStrings.oneTime(isIncome: transaction.isIncome),
+                          if (meta.isOneTime)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(start: 4),
+                              child: Icon(
+                                Icons.emergency,
+                                size: 14,
+                                color: palette.warning,
+                                semanticLabel: reportingStrings.oneTime(isIncome: transaction.isIncome),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          if (meta.pending) Flexible(child: _StatusPill(strings.pending)),
+                          if (meta.transferPending)
+                            Flexible(child: _StatusPill(strings.autoMatched))
+                          else if (meta.transferHint)
+                            Flexible(child: _StatusPill(strings.transferHint)),
+                          if (meta.possibleDuplicate)
+                            Flexible(child: _StatusPill(strings.possibleDuplicate)),
+                          Flexible(
+                            child: Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: palette.textSecondary,
+                              ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        if (meta.pending) Flexible(child: _StatusPill(strings.pending)),
-                        if (meta.transferPending)
-                          Flexible(child: _StatusPill(strings.autoMatched))
-                        else if (meta.transferHint)
-                          Flexible(child: _StatusPill(strings.transferHint)),
-                        if (meta.possibleDuplicate)
-                          Flexible(child: _StatusPill(strings.possibleDuplicate)),
-                        Flexible(
-                          child: Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -494,7 +513,10 @@ class _CheckedAvatar extends StatelessWidget {
     return Container(
       width: CategoryAvatar.defaultSize,
       height: CategoryAvatar.defaultSize,
-      decoration: BoxDecoration(color: colorScheme.primary, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: colorScheme.primary,
+        borderRadius: CategoryIconTile.borderRadiusFor(CategoryAvatar.defaultSize),
+      ),
       child: Icon(Icons.check, color: colorScheme.onPrimary),
     );
   }

@@ -48,9 +48,9 @@ class SureChip extends StatelessWidget {
     const shape = StadiumBorder();
 
     final content = ConstrainedBox(
-      // Enforce a comfortable minimum tap target regardless of context
-      // (Material FilterChip parity); the chip still sizes to content otherwise.
-      constraints: const BoxConstraints(minHeight: 44),
+      // Enforce Material's minimum tap target regardless of context; the chip
+      // still sizes to content otherwise.
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: SureSpacing.lg),
         child: Row(

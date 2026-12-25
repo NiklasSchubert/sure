@@ -234,20 +234,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
               onPressed: _toggleSelectionMode,
             ),
           ] else ...[
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: BusyAction(
-                action: _handleRefresh,
-                builder: (_, refresh) => InkWell(
-                  onTap: refresh,
-                  child: SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: refresh == null
-                        ? const Center(child: BusySpinner())
-                        : const Icon(Icons.refresh),
-                  ),
-                ),
+            BusyAction(
+              action: _handleRefresh,
+              builder: (_, refresh) => IconButton(
+                tooltip: l.commonRefresh,
+                icon: refresh == null ? const BusySpinner() : const Icon(Icons.refresh),
+                onPressed: refresh,
               ),
             ),
           ],

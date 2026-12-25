@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../fork/busy.dart';
 import '../fork/device_locale.dart';
 import '../fork/downloaded_accounts.dart';
+import '../fork/ink_above.dart';
 import '../fork/minor_units.dart';
 import '../fork/not_downloaded_view.dart';
 import '../fork/strings/upstream_texts.dart';
@@ -695,10 +696,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
     }
 
-    return GestureDetector(
+    final cell = InkAbove(
       onTap: () => _onDayCellTap(date),
+      margin: const EdgeInsets.all(2),
+      borderRadius: BorderRadius.circular(8),
       child: Container(
-        margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
           color: backgroundColor ?? colorScheme.surface,
           borderRadius: BorderRadius.circular(8),
@@ -748,6 +750,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         ),
       ),
+    );
+    return MergeSemantics(
+      child: Semantics(button: true, selected: isSelected, child: cell),
     );
   }
 

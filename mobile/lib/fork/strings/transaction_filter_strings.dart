@@ -5,6 +5,8 @@ class TransactionFilterStrings extends FeatureStrings {
   TransactionFilterStrings.of(super.context) : super.of();
 
   String get reset => text(en: 'Reset', de: 'Zurücksetzen');
+  String removeFilter(String filter) =>
+      text(en: 'Remove filter: $filter', de: 'Filter entfernen: $filter');
   String get date => text(en: 'Date', de: 'Datum');
   String get accounts => text(en: 'Accounts', de: 'Konten');
   String get categories => text(en: 'Categories', de: 'Kategorien');

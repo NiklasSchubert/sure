@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -54,7 +56,8 @@ class CurrencyFilter extends StatelessWidget {
         normalizedSelected.length == availableCurrencies.length;
 
     // As tall as its chips, which grow with their text
-    final chipHeight = 24 + MediaQuery.textScalerOf(context).scale(20);
+    final chipHeight =
+        max(kMinInteractiveDimension, 24 + MediaQuery.textScalerOf(context).scale(20));
 
     return Container(
       height: chipHeight,

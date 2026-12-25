@@ -5,6 +5,7 @@ import 'package:sure_mobile/fork/sync_banner.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/screens/chat_list_screen.dart';
 import 'package:sure_mobile/screens/settings_screen.dart';
+import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/widgets/sure_logo.dart';
 
 import 'support/app_fonts.dart';
@@ -143,6 +144,20 @@ void main() {
     await openSettings(tester);
     await goBackWithSystem(tester);
     expect(tester.getRect(find.text('Categories')), place);
+  });
+
+  testWidgets('a group of accounts on Home folds on a target of 48 px', (tester) async {
+    usePhone(tester);
+    await PreferencesService.instance.setGroupByType(true);
+    await pumpTabs(tester);
+    final header =
+        find.ancestor(of: find.text('Bank Account').first, matching: find.byType(InkWell));
+
+    expect(tester.getSize(header).height, greaterThanOrEqualTo(48));
+    expect(find.text('Account checking'), findsOneWidget);
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+    expect(find.text('Account checking'), findsNothing);
   });
 
   testWidgets('Home follows the settings when they close', (tester) async {

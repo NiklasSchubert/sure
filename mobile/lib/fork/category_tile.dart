@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
+import 'app_look.dart';
 import 'category_avatar.dart';
+import 'ink_above.dart';
 import 'strings/category_management_strings.dart';
 import 'strings/category_strings.dart';
 
@@ -141,9 +143,9 @@ class _LabelledTile extends StatelessWidget {
       excludeSemantics: true,
       child: Tooltip(
         message: fullName,
-        child: InkWell(
+        child: InkAbove(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: AppRadii.cardBorder,
           child: Padding(
             padding: padding,
             child: Column(

@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
 import '../fork/app_look.dart';
+import '../fork/ink_above.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
@@ -15,10 +16,10 @@ enum SureButtonVariant { primary, secondary, destructive, outline, ghost }
 /// Button sizes, mirroring the web `DS::Buttonish::SIZES` (sm/md/lg ≈ 28/36/48).
 enum SureButtonSize { sm, md, lg }
 
-/// Sure design-system button — a custom, non-Material control mirroring the web
-/// `DS::Button`: tokenized variant colors, `font-medium` label, sizes, and a
-/// flat custom press feedback (no Material ripple). `onPressed: null` renders a
-/// disabled button.
+/// Sure design-system button — a custom control mirroring the web `DS::Button`:
+/// tokenized variant colors, `font-medium` label, sizes, and a ripple. A small one
+/// keeps room above and below that takes taps as well. `onPressed: null` renders
+/// a disabled button.
 ///
 /// Colors resolve from the active [SureColors] palette, so the button
 /// follows the accent and the brightness.
@@ -65,8 +66,8 @@ class _SureButtonState extends State<SureButton> {
   @override
   void didUpdateWidget(covariant SureButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // If the button is disabled mid-press, onTapUp/onTapCancel never fire — so
-    // clear the pressed state here to avoid it sticking on once re-enabled.
+    // If the button is disabled mid-press, the end of the press is not reported —
+    // so clear the pressed state here to avoid it sticking on once re-enabled.
     if (!_enabled) {
       _pressed = false;
     }
@@ -180,24 +181,13 @@ class _SureButtonState extends State<SureButton> {
             },
           ),
         },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // Keep all tap callbacks present (a stable gesture arena) and gate
-          // on `_enabled` inside them. Swapping them to null when the button
-          // is disabled mid-press would dispose the recognizer during the
-          // rebuild and fire onTapCancel -> setState() during build.
-          onTapDown: (_) {
-            if (_enabled) setState(() => _pressed = true);
-          },
-          onTapUp: (_) {
-            if (_pressed) setState(() => _pressed = false);
-          },
-          onTapCancel: () {
-            if (_pressed) setState(() => _pressed = false);
-          },
-          onTap: () {
-            if (_enabled) widget.onPressed?.call();
-          },
+        child: InkAbove(
+          onTap: _enabled ? widget.onPressed : null,
+          onHighlightChanged: _enabled ? (value) => setState(() => _pressed = value) : null,
+          canRequestFocus: false,
+          inkColor: style.foreground.withValues(alpha: InkAbove.inkOpacity),
+          margin: EdgeInsets.symmetric(vertical: metrics.tapMargin),
+          borderRadius: AppRadii.controlBorder,
           child: button,
         ),
       ),
@@ -280,6 +270,8 @@ class _SureButtonMetrics {
   final double height;
   final double horizontalPadding;
   final double fontSize;
+
+  double get tapMargin => (kMinInteractiveDimension - height) / 2;
 
   static _SureButtonMetrics resolve(SureButtonSize size) {
     switch (size) {

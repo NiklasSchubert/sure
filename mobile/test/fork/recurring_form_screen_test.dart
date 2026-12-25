@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/recurring_form_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -151,9 +152,9 @@ void main() {
   Finder field(String label) => find.widgetWithText(TextField, label);
 
   Future<void> select(WidgetTester tester, String label, String option) async {
-    await tester.tap(find.descendant(
-      of: find.ancestor(of: find.text(label), matching: find.byType(InputDecorator)),
-      matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
+    await tester.tap(find.ancestor(
+      of: find.text(label),
+      matching: find.byWidgetPredicate((widget) => widget is RecurringSelect),
     ));
     await tester.pumpAndSettle();
     await tester.tap(find.text(option).last);
