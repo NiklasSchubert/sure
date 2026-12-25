@@ -11,6 +11,8 @@ import 'package:sure_mobile/models/offline_transaction.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
+import '../support/taps.dart';
+
 void main() {
   OfflineTransaction transaction(String id) {
     return OfflineTransaction(
@@ -65,7 +67,7 @@ void main() {
       status: 201,
     );
 
-    await tester.tap(find.text('Mark as recurring'));
+    await tapControl(tester, find.text('Mark as recurring'));
     await tester.pumpAndSettle();
 
     expect(requests.map((r) => r.url.path), [
@@ -97,7 +99,7 @@ void main() {
       status: 409,
     );
 
-    await tester.tap(find.text('Mark as recurring'));
+    await tapControl(tester, find.text('Mark as recurring'));
     await tester.pumpAndSettle();
 
     expect(requests, hasLength(1));
@@ -108,7 +110,7 @@ void main() {
   testWidgets('a failure leaves the button enabled', (tester) async {
     await pumpSection(tester, transaction: transaction('tx-1'), status: 500);
 
-    await tester.tap(find.text('Mark as recurring'));
+    await tapControl(tester, find.text('Mark as recurring'));
     await tester.pumpAndSettle();
 
     expect(find.text('Could not mark as recurring'), findsOneWidget);

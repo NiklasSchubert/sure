@@ -22,6 +22,7 @@ import 'package:sure_mobile/models/transaction_tag.dart';
 import 'package:sure_mobile/providers/tags_provider.dart';
 
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import 'support/transfer_fixtures.dart';
 
 typedef _Respond = FutureOr<http.Response> Function();
@@ -162,7 +163,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(field('Outgoing fee'), '1,5');
     await tester.enterText(field('Incoming fee'), '0,00');
-    await tester.tap(find.text('Tags'));
+    await tapControl(tester, find.text('Tags'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Trip'));
     await tester.pump();

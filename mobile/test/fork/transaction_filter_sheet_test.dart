@@ -7,6 +7,7 @@ import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/taps.dart';
 import 'support/app_fonts.dart';
 import 'support/phone_harness.dart';
 
@@ -78,7 +79,7 @@ void main() {
       expect(find.text('Groceries'), findsNothing);
       expect(find.text('Include subcategories'), findsNothing);
 
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pump();
 
       expect(find.text('Groceries'), findsOneWidget);
@@ -88,7 +89,7 @@ void main() {
     testWidgets('a parent can exclude its subcategories', (tester) async {
       final result = await openSheet(tester, sheetOptions: withSubcategories);
 
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pump();
       await tester.ensureVisible(find.text('Include subcategories'));
       await tester.pumpAndSettle();
@@ -105,13 +106,13 @@ void main() {
     testWidgets('a subcategory is picked from the second row', (tester) async {
       final result = await openSheet(tester, sheetOptions: withSubcategories);
 
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pump();
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pump();
       await tester.ensureVisible(find.text('Groceries'));
       await tester.pump();
-      await tester.tap(find.text('Groceries'));
+      await tapControl(tester, find.text('Groceries'));
       await tester.pump();
       await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();

@@ -16,6 +16,7 @@ import 'package:sure_mobile/services/preferences_service.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/taps.dart';
 import 'support/budget_screen_harness.dart';
 
 void main() {
@@ -96,7 +97,7 @@ void main() {
     expect(find.text(noBudgetText), findsNothing);
     expect(savedWidgetKeys, isEmpty);
 
-    await tester.tap(find.text('Copy budget'));
+    await tapControl(tester, find.text('Copy budget'));
     await tester.pumpAndSettle();
 
     expect(copies().single.url.path, '/api/v1/budget_copies');
@@ -120,7 +121,7 @@ void main() {
     );
 
     expect(find.textContaining('July 2026'), findsNothing);
-    await tester.tap(find.text('Copy budget'));
+    await tapControl(tester, find.text('Copy budget'));
     await tester.pumpAndSettle();
 
     expect(jsonDecode(copies().single.body), {
@@ -158,14 +159,14 @@ void main() {
     expect(find.text('Household'), findsOneWidget);
     expect(find.text('Alex'), findsOneWidget);
 
-    await tester.tap(find.text('Copy budget').first);
+    await tapControl(tester, find.text('Copy budget').first);
     await tester.pumpAndSettle();
 
     expect(find.text(r'$2,000.00'), findsOneWidget);
     expect(find.text('Household'), findsNothing);
     expect(find.text('Alex'), findsOneWidget);
 
-    await tester.tap(find.text('Copy budget'));
+    await tapControl(tester, find.text('Copy budget'));
     await tester.pumpAndSettle();
 
     expect(copies().map((r) => (jsonDecode(r.body) as Map)['budget_copy']['owner']), ['household', 'u1']);
@@ -206,7 +207,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('Copy budget'));
+    await tapControl(tester, find.text('Copy budget'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No clear answer from the server'), findsOneWidget);
@@ -250,7 +251,7 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('Copy budget'));
+    await tapControl(tester, find.text('Copy budget'));
     await tester.pumpAndSettle();
 
     expect(find.text('This budget has already been set up'), findsOneWidget);
@@ -273,7 +274,7 @@ void main() {
     testWidgets('$name is shown and the offer stays', (tester) async {
       await pump(tester, onList: () => listOf([option()]), onCopy: onCopy);
 
-      await tester.tap(find.text('Copy budget'));
+      await tapControl(tester, find.text('Copy budget'));
       await tester.pumpAndSettle();
 
       expect(find.text(message), findsOneWidget);

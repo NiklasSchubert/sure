@@ -20,6 +20,7 @@ import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/feedback.dart';
 
+import '../support/taps.dart';
 import 'support/transfer_fixtures.dart' show FakeAccountsProvider, account;
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -147,7 +148,7 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String option) async {
-    await tester.tap(find.text('Match transfer'));
+    await tapControl(tester, find.text('Match transfer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(option));
     await tester.pumpAndSettle();
@@ -174,7 +175,7 @@ void main() {
       respond: (_) => http.Response(jsonEncode(_transactionJson()), 200),
     );
 
-    await tester.tap(find.text('Not a transfer'));
+    await tapControl(tester, find.text('Not a transfer'));
     await tester.pumpAndSettle();
 
     expect(requests.map(describe), ['DELETE /api/v1/transactions/tx-1/transfer_match']);
@@ -199,7 +200,7 @@ void main() {
             ),
     );
 
-    await tester.tap(find.text('Match transfer'));
+    await tapControl(tester, find.text('Match transfer'));
     await tester.pumpAndSettle();
     expect(find.text('Savings · 1 day apart'), findsOneWidget);
     expect(find.text(r'$250.00'), findsOneWidget);
@@ -235,7 +236,7 @@ void main() {
       hideAmounts: true,
     );
 
-    await tester.tap(find.text('Match transfer'));
+    await tapControl(tester, find.text('Match transfer'));
     await tester.pumpAndSettle();
 
     expect(find.text('From checking'), findsOneWidget);
@@ -368,7 +369,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Confirm'));
+    await tapControl(tester, find.text('Confirm'));
     await tester.pumpAndSettle();
 
     expect(requests.map(describe), [
@@ -390,7 +391,7 @@ void main() {
           : http.Response(jsonEncode(_transactionJson()), 200),
     );
 
-    await tester.tap(find.text('Reject'));
+    await tapControl(tester, find.text('Reject'));
     await tester.pumpAndSettle();
 
     expect(jsonDecode(requests.first.body), {
@@ -432,7 +433,7 @@ void main() {
     testWidgets('leaving closes nothing else', (tester) async {
       final answer = Completer<http.Response>();
       await pumpSection(tester, recorded: pending, respond: (_) => answer.future);
-      await tester.tap(find.text('Confirm'));
+      await tapControl(tester, find.text('Confirm'));
       await tester.pump();
       await leaveScreen(tester);
 
@@ -447,7 +448,7 @@ void main() {
   testWidgets('options that cannot be loaded can be asked for again', (tester) async {
     FutureOr<http.Response> Function() answer = () => throw http.ClientException('offline');
     await pumpSection(tester, recorded: _transactionJson(), respond: (_) => answer());
-    await tester.tap(find.text('Match transfer'));
+    await tapControl(tester, find.text('Match transfer'));
     await tester.pumpAndSettle();
     expect(find.text('No connection to the server'), findsOneWidget);
 

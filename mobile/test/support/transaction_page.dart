@@ -6,6 +6,7 @@ import 'package:sure_mobile/fork/transaction_amount_text.dart';
 
 import 'calculator.dart';
 
+
 /// The fields of a transaction's page.
 /// Only while the amount can be edited, as a locked one is no button.
 final amountButton = find.ancestor(
@@ -29,7 +30,7 @@ Future<void> enterAmount(WidgetTester tester, String amount) async {
 
 /// Does the first step the button of a new transaction asks for.
 Future<void> leaveUncategorized(WidgetTester tester) async {
-  await tester.tap(find.byType(CategoryIconTile).first);
+  await tester.tapAt(tester.getCenter(find.byType(CategoryIconTile).first));
   await tester.pumpAndSettle();
   await tester.tap(find.byType(CategoryTile).first);
   await tester.pumpAndSettle();

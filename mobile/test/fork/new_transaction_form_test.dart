@@ -34,6 +34,7 @@ import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/recording_transactions.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/transaction_page.dart';
 import 'support/app_fonts.dart';
 import 'support/transfer_fixtures.dart';
@@ -126,7 +127,7 @@ void main() {
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
-    await tester.tap(finder);
+    await tapControl(tester, finder);
     await tester.pumpAndSettle();
   }
 
@@ -192,7 +193,8 @@ void main() {
 
     await tap(tester, find.widgetWithText(CategoryTile, 'Uncategorized'));
     expect(inBlock('Uncategorized'), findsOneWidget);
-    await tap(tester, find.byType(CategoryIconTile).first);
+    await tester.tapAt(tester.getCenter(find.byType(CategoryIconTile).first));
+    await tester.pumpAndSettle();
     expect(isMarked(), isTrue);
   });
 

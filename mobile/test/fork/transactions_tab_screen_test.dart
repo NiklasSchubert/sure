@@ -35,6 +35,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -442,7 +443,7 @@ void main() {
       await tester.tap(find.byTooltip('Set category'));
       await tester.pumpAndSettle();
       expect(find.byType(BusySpinner), findsNothing);
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await pumpAnimations(tester);
 
       IconButton button(String tooltip) => tester.widget<IconButton>(
@@ -486,9 +487,9 @@ void main() {
     testWidgets('a row shows that its category changes', (tester) async {
       transactionsProvider.updated = Completer();
       await pumpTab(tester, categories: [food]);
-      await tester.tap(find.byType(CategoryAvatar).first);
+      await tapControl(tester, find.byType(CategoryAvatar).first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await pumpAnimations(tester);
       expect(find.byType(BusySpinner), findsOneWidget);
 

@@ -31,6 +31,7 @@ import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/refused_connection.dart';
+import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
 import 'support/transfer_fixtures.dart' show FakeAuthProvider;
 
@@ -225,7 +226,7 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).first, ' Hobby ');
     await tester.tap(find.byTooltip('#61c9ea'));
-    await tester.tap(find.text('Icon'));
+    await tapControl(tester, find.text('Icon'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('ambulance'));
     await tester.pumpAndSettle();
@@ -277,7 +278,7 @@ void main() {
     expect(offered.map((tile) => tile.category?.name), ['None', 'Food', 'Home']);
     expect(offered.map((tile) => tile.selected), [true, false, false]);
 
-    await tester.tap(parentTile('Food'));
+    await tapControl(tester, parentTile('Food'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(parentNamed('Food'), findsOneWidget);
@@ -311,7 +312,7 @@ void main() {
     await tester.tap(find.text('Travel'));
     await tester.pumpAndSettle();
     await openParents(tester);
-    await tester.tap(parentTile('Food'));
+    await tapControl(tester, parentTile('Food'));
     await tester.pumpAndSettle();
 
     await expectQuestionBeforeLeaving(tester, find.byType(CategoryFormScreen));
@@ -326,7 +327,7 @@ void main() {
     expect(find.byTooltip('#e99537'), findsNothing);
 
     await openParents(tester);
-    await tester.tap(parentTile('None'));
+    await tapControl(tester, parentTile('None'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('#e99537'), findsOneWidget);
 
@@ -440,7 +441,7 @@ void main() {
     final sheet = find.byType(BottomSheet);
     final offered = tester.widgetList<CategoryTile>(find.byType(CategoryTile));
     expect(offered.map((tile) => tile.category?.name), isNot(contains('Food')));
-    await tester.tap(find.descendant(of: sheet, matching: find.text('Travel')));
+    await tapControl(tester, find.descendant(of: sheet, matching: find.text('Travel')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
@@ -469,7 +470,7 @@ void main() {
     final sheet = find.byType(BottomSheet);
     expect(find.descendant(of: sheet, matching: find.text('Uncategorized')), findsNothing);
     expect(find.descendant(of: sheet, matching: find.text('Groceries')), findsNothing);
-    await tester.tap(find.descendant(of: sheet, matching: find.text('Travel')));
+    await tapControl(tester, find.descendant(of: sheet, matching: find.text('Travel')));
     await tester.pumpAndSettle();
 
     expect(dialogText('Merge into "Travel"?'), findsOneWidget);
@@ -771,7 +772,7 @@ void main() {
     testWidgets('stays when the reload afterwards fails', (tester) async {
       await withServer(() async {
         await createWhileDeleting(tester);
-        await tester.tap(
+        await tapControl(tester, 
           find.descendant(of: find.byType(BottomSheet), matching: find.text('Hobby')),
         );
         await tester.pumpAndSettle();

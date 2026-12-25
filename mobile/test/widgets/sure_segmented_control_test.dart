@@ -5,6 +5,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_segmented_control.dart';
 
 import '../support/sure_palette.dart';
+import '../support/taps.dart';
 
 void main() {
   Future<void> pump(
@@ -98,7 +99,7 @@ void main() {
   testWidgets('tapping a segment reports its value', (tester) async {
     String? picked;
     await pump(tester, control('expense', (v) => picked = v));
-    await tester.tap(find.text('Income'));
+    await tapControl(tester, find.text('Income'));
     expect(picked, 'income');
   });
 

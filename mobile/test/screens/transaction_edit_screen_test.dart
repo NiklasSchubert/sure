@@ -20,6 +20,7 @@ import 'package:sure_mobile/services/transaction_splits_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/feedback.dart';
+import '../support/taps.dart';
 import '../support/transaction_page.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -198,13 +199,13 @@ void main() {
     final warning = find.textContaining('You have unsaved changes');
 
     await tester.enterText(notesField, 'Dinner');
-    await tester.tap(find.text('Find the booking'));
+    await tapControl(tester, find.text('Find the booking'));
     await tester.pump();
     expect(warning, findsOneWidget);
     expect(find.text('Which transaction is the booking?'), findsNothing);
 
     await tester.enterText(notesField, '');
-    await tester.tap(find.text('Find the booking'));
+    await tapControl(tester, find.text('Find the booking'));
     await tester.pump();
     expect(find.text('Which transaction is the booking?'), findsOneWidget);
     await tester.pumpAndSettle();

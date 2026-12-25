@@ -31,6 +31,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -220,7 +221,7 @@ void main() {
       );
       transactions.failingIds = {'b'};
 
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pumpAndSettle();
 
       expect(transactions.updates, [
@@ -249,7 +250,7 @@ void main() {
       transactions.answer = answer.future;
       expect(working, isEmpty);
 
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pumpAndSettle();
       expect(working, [true]);
 
@@ -268,7 +269,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Uncategorized'));
+      await tapControl(tester, find.text('Uncategorized'));
       await tester.pumpAndSettle();
 
       expect(transactions.updates, [

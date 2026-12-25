@@ -19,6 +19,7 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/refused_connection.dart';
+import '../support/taps.dart';
 
 class _FakeAccountsProvider extends AccountsProvider {
   @override
@@ -195,7 +196,7 @@ void main() {
     expect(find.byType(CategoryAvatar), findsNothing);
     await tester.tap(find.text('No category'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Housing'));
+    await tapControl(tester, find.text('Housing'));
     await tester.pumpAndSettle();
     final tile = tester.widget<CategoryAvatar>(find.byType(CategoryAvatar));
     expect(tile.category?.name, 'Housing');

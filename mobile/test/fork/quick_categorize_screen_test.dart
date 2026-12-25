@@ -21,6 +21,7 @@ import 'package:sure_mobile/widgets/sure_card.dart';
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
 import '../support/refused_connection.dart';
+import '../support/taps.dart';
 
 class _RecordingPublisher implements QuickCategorizePublisher {
   final List<(Set<String>, String?)> published = [];
@@ -238,7 +239,7 @@ void main() {
   }
 
   Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.tap(find.text(text));
+    await tapControl(tester, find.text(text));
     await tester.pumpAndSettle();
   }
 

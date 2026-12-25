@@ -19,6 +19,7 @@ import 'package:sure_mobile/services/connectivity_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/fake_sqflite.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 import 'support/transfer_fixtures.dart' show FakeAuthProvider, FakeConnectivity;
 
@@ -226,7 +227,7 @@ void main() {
         isReachable = true;
         requests.clear();
         final revision = categoryRevision.value;
-        await tester.tap(find.text('Try Again'));
+        await tapControl(tester, find.text('Try Again'));
         await tester.pump(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
 

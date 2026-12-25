@@ -32,6 +32,7 @@ import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 import '../support/transaction_page.dart';
 import '../support/unsaved_edits.dart';
@@ -325,7 +326,7 @@ void main() {
     await onPage(tester, () async {
       await toggleMore(tester);
       await enterAmount(tester, '20');
-      await tester.tap(find.text('Find the booking'));
+      await tapControl(tester, find.text('Find the booking'));
       await tester.pump();
 
       expect(find.textContaining('You have unsaved changes'), findsOneWidget);

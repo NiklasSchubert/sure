@@ -19,6 +19,7 @@ import 'package:sure_mobile/widgets/sure_button.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/signed_in_auth.dart';
+import '../support/taps.dart';
 
 const _networkError = 'Netzwerkfehler. Prüf deine Internetverbindung und versuch es noch einmal.';
 
@@ -57,7 +58,7 @@ void main() {
 
     testWidgets('with SSO shows the progress on the button of the provider', (tester) async {
       await pump(tester, const LoginScreen());
-      await tester.tap(find.text('Authentik'));
+      await tapControl(tester, find.text('Authentik'));
       await tester.pump();
       expect(button(tester, 'Authentik').loading, isTrue);
       expect(button(tester, 'Other').loading, isFalse);
@@ -76,7 +77,7 @@ void main() {
 
     testWidgets('with a password is sent once', (tester) async {
       await pump(tester, const LoginScreen());
-      await tester.tap(find.text('Anmelden'));
+      await tapControl(tester, find.text('Anmelden'));
       await tester.pump();
       expect(button(tester, 'Anmelden').loading, isTrue);
 
@@ -92,7 +93,7 @@ void main() {
 
     testWidgets('with a refused API key keeps it for another try', (tester) async {
       await pump(tester, const LoginScreen());
-      await tester.tap(find.text('Mit API-Schlüssel anmelden'));
+      await tapControl(tester, find.text('Mit API-Schlüssel anmelden'));
       await tester.pumpAndSettle();
       final field = find.descendant(
         of: find.byType(ApiKeyLoginDialog),

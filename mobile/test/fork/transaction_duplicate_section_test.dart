@@ -18,6 +18,8 @@ import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
+import '../support/taps.dart';
+
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   int tokenRequests = 0;
 
@@ -195,7 +197,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, String label) async {
-    await tester.tap(find.text(label));
+    await tapControl(tester, find.text(label));
     await tester.pumpAndSettle();
   }
 
@@ -642,7 +644,7 @@ void main() {
           return _answer(suggestion: _booked('booked'));
         },
       );
-      await tester.tap(find.text('Not the same'));
+      await tapControl(tester, find.text('Not the same'));
       await tester.pump();
       bool isLoading(String label) =>
           tester.widget<SureButton>(find.widgetWithText(SureButton, label)).loading;

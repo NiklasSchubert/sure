@@ -17,6 +17,7 @@ import 'package:sure_mobile/widgets/budget_category_row.dart';
 import 'package:sure_mobile/widgets/budget_progress_bar.dart';
 
 import '../support/budget_fixtures.dart';
+import '../support/taps.dart';
 
 void main() {
   setUp(() {
@@ -103,7 +104,7 @@ void main() {
       (tester) async {
     await pumpScreen(tester, buildProvider());
 
-    await tester.tap(find.text('Over budget (1)'));
+    await tapControl(tester, find.text('Over budget (1)'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BudgetCategoryRow), findsOneWidget);
@@ -223,7 +224,7 @@ void main() {
     expect(expired, findsOneWidget);
 
     token = 'token';
-    await tester.tap(find.text('Try Again'));
+    await tapControl(tester, find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(expired, findsNothing);
   });

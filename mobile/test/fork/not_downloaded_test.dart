@@ -26,6 +26,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 import 'support/transfer_fixtures.dart' show FakeAccountsProvider, FakeAuthProvider, account;
 
@@ -133,7 +134,7 @@ void main() {
         expect(find.text(_failed), findsOneWidget);
         expect(find.text(_empty), findsNothing);
 
-        await tester.tap(find.text('Try Again'));
+        await tapControl(tester, find.text('Try Again'));
         await tester.pump();
         expect(find.text(_loading), findsOneWidget);
 
@@ -172,7 +173,7 @@ void main() {
       expect(find.text('–'), findsOneWidget);
       expect(find.textContaining('0.00'), findsNothing);
 
-      await tester.tap(find.text('Try Again'));
+      await tapControl(tester, find.text('Try Again'));
       await tester.pump();
       await receive(tester, page([]));
       expect(find.text(_failed), findsNothing);

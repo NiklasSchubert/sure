@@ -6,6 +6,7 @@ import 'package:sure_mobile/fork/transaction_filter.dart';
 import 'package:sure_mobile/models/category.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/taps.dart';
 import 'support/app_fonts.dart';
 
 void main() {
@@ -54,16 +55,16 @@ void main() {
     expect(find.text('Bakery'), findsNothing);
     expect(find.text('Include subcategories'), findsNothing);
 
-    await tester.tap(find.text('Food'));
+    await tapControl(tester, find.text('Food'));
     await tester.pump();
     expect(selectedIds, {'food'});
     expect(find.text('Include subcategories'), findsOneWidget);
 
-    await tester.tap(find.text('Bakery'));
+    await tapControl(tester, find.text('Bakery'));
     await tester.pump();
     expect(selectedIds, {'food', 'bakery'});
 
-    await tester.tap(find.text('Food'));
+    await tapControl(tester, find.text('Food'));
     await tester.pump();
     expect(selectedIds, {'bakery'});
     expect(find.text('Include subcategories'), findsNothing);
@@ -71,14 +72,14 @@ void main() {
 
   testWidgets('transactions without a category can be selected', (tester) async {
     await pumpTiles(tester, [food]);
-    await tester.tap(find.text('Uncategorized'));
+    await tapControl(tester, find.text('Uncategorized'));
 
     expect(selectedIds, {TransactionFilter.uncategorizedId});
   });
 
   testWidgets('a subcategory stays available without its parent', (tester) async {
     await pumpTiles(tester, [food, hotel]);
-    await tester.tap(find.text('Hotel'));
+    await tapControl(tester, find.text('Hotel'));
 
     expect(selectedIds, {'hotel'});
   });
@@ -93,7 +94,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Name 9'));
+    await tapControl(tester, find.text('Name 9'));
     expect(selectedIds, {'9'});
   });
 
@@ -104,7 +105,7 @@ void main() {
         [food, Category(id: 'pizza', name: '🍕 Ägypten')],
         textScale: textScale,
       );
-      await tester.tap(find.text('Food'));
+      await tapControl(tester, find.text('Food'));
       await tester.pump();
 
       expect(tester.takeException(), isNull);

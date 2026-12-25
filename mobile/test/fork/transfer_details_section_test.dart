@@ -22,6 +22,7 @@ import 'package:sure_mobile/providers/tags_provider.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
 import 'support/transfer_fixtures.dart';
 
@@ -132,7 +133,7 @@ void main() {
   }
 
   Future<void> remove(WidgetTester tester) async {
-    await tester.tap(find.text('Remove transfer'));
+    await tapControl(tester, find.text('Remove transfer'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Remove transfer'));
     await tester.pumpAndSettle();
@@ -155,7 +156,7 @@ void main() {
 
   testWidgets('hides amounts, also in the question', (tester) async {
     await openPage(tester, answering(transferDetailsJson()), hidesAmounts: true);
-    await tester.tap(find.text('Remove transfer'));
+    await tapControl(tester, find.text('Remove transfer'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('100'), findsNothing);
@@ -190,7 +191,7 @@ void main() {
     expect(find.text('No connection to the server'), findsOneWidget);
 
     isOnline = true;
-    await tester.tap(find.text('Try Again'));
+    await tapControl(tester, find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(find.text('From: Checking'), findsOneWidget);
   });
@@ -216,7 +217,7 @@ void main() {
         tester,
         answering(transferDetailsJson(hasFee: true, notes: 'Rainy day'), onWrite: (_) => _removal),
       );
-      await tester.tap(find.text('Remove transfer'));
+      await tapControl(tester, find.text('Remove transfer'));
       await tester.pumpAndSettle();
 
       final dialog = find.byType(AlertDialog);
@@ -258,7 +259,7 @@ void main() {
       hasUnsavedEdits = true;
       await openPage(tester, answering(transferDetailsJson()));
       for (final action in ['Remove transfer', 'Edit']) {
-        await tester.tap(find.text(action));
+        await tapControl(tester, find.text(action));
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.text('Edit transfer'), findsNothing);
@@ -269,7 +270,7 @@ void main() {
     testWidgets('is published when the user left meanwhile', (tester) async {
       final answer = Completer<http.Response>();
       await openPage(tester, answering(transferDetailsJson(), onWrite: (_) => answer.future));
-      await tester.tap(find.text('Remove transfer'));
+      await tapControl(tester, find.text('Remove transfer'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Remove transfer'));
       await tester.pump(const Duration(seconds: 1));
@@ -326,7 +327,7 @@ void main() {
     testWidgets('is refused offline without asking', (tester) async {
       await openPage(tester, answering(transferDetailsJson()));
       connectivity.isOnline = false;
-      await tester.tap(find.text('Remove transfer'));
+      await tapControl(tester, find.text('Remove transfer'));
       await tester.pumpAndSettle();
 
       expect(find.text('No connection to the server'), findsOneWidget);
@@ -336,14 +337,14 @@ void main() {
 
   group('editing', () {
     Future<void> openSheet(WidgetTester tester) async {
-      await tester.tap(find.text('Edit'));
+      await tapControl(tester, find.text('Edit'));
       await tester.pumpAndSettle();
     }
 
     Future<void> pickHousing(WidgetTester tester) async {
       await tester.tap(find.text('Uncategorized').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Housing'));
+      await tapControl(tester, find.text('Housing'));
       await tester.pumpAndSettle();
     }
 
@@ -436,7 +437,7 @@ void main() {
         transactionId: 'transfer-in',
       );
       await openSheet(tester);
-      await tester.tap(find.text('Tags'));
+      await tapControl(tester, find.text('Tags'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Trip'));
       await tester.pump();

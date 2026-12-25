@@ -23,6 +23,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
 
 Map<String, dynamic> _tag(String id, String name, {String color = '#e99537'}) =>
@@ -139,7 +140,7 @@ void main() {
   }
 
   Future<void> chooseReplacement(WidgetTester tester, String name) async {
-    await tester.tap(find.text('No other tag'));
+    await tapControl(tester, find.text('No other tag'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(name).last);
     await tester.pumpAndSettle();

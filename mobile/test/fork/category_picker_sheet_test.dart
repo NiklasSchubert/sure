@@ -20,6 +20,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
+import '../support/taps.dart';
 import 'support/app_fonts.dart';
 import 'support/phone_harness.dart';
 import 'support/transfer_fixtures.dart';
@@ -333,7 +334,7 @@ void main() {
         tester.getSize(find.text('Food')).height,
       );
       expect(tester.takeException(), isNull);
-      await tester.longPress(find.text(longName));
+      await tester.longPress(controlAround(find.text(longName)));
       await tester.pumpAndSettle();
       expect(find.text(longName), findsNWidgets(2));
     });

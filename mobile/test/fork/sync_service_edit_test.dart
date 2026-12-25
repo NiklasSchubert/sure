@@ -20,6 +20,7 @@ import 'package:sure_mobile/services/offline_storage_service.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 
 import '../support/fake_sqflite.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 
 void main() {
@@ -250,7 +251,7 @@ void main() {
     );
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Food'));
+    await tapControl(tester, find.text('Food'));
     await tester.pumpAndSettle();
     expect(cachedCategories(), ['food', 'food']);
 

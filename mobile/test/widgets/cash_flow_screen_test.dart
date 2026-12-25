@@ -21,6 +21,7 @@ import 'package:sure_mobile/widgets/sure_segmented_control.dart';
 
 import '../support/cash_flow_fixture.dart';
 import '../support/fake_categories_service.dart';
+import '../support/taps.dart';
 
 void main() {
   setUp(() {
@@ -136,7 +137,7 @@ void main() {
     await tester.pumpWidget(harness(cashFlowService: service()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.descendant(
+    await tapControl(tester, find.descendant(
       of: find.byType(SureSegmentedControl<CashFlowSide>),
       matching: find.text('Income'),
     ));
@@ -242,7 +243,7 @@ void main() {
     expect(calls, 1);
     expect(find.text("Couldn't load cash flow"), findsOneWidget);
 
-    await tester.tap(find.text('Try Again'));
+    await tapControl(tester, find.text('Try Again'));
     await tester.pumpAndSettle();
 
     expect(calls, 2);

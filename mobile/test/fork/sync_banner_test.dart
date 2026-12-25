@@ -18,6 +18,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
 import '../support/fake_sqflite.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 import 'support/transfer_fixtures.dart' show FakeAccountsProvider, account;
 
@@ -229,7 +230,7 @@ void main() {
       expect(find.text('Sync failed'), findsOneWidget);
       expect(find.text('Synced'), findsNothing);
 
-      await tester.tap(find.text('Try Again'));
+      await tapControl(tester, find.text('Try Again'));
       await tester.pump();
       expect(syncs, hasLength(2));
       expect(find.text('Syncing…'), findsOneWidget);
@@ -360,7 +361,7 @@ void main() {
       await outlast(tester, SyncBannerController.quietTime);
       expect(find.text('2 changes not sent yet'), findsOneWidget);
 
-      await tester.tap(find.text('Sync'));
+      await tapControl(tester, find.text('Sync'));
       await tester.pump();
       expect(syncs, hasLength(1));
       cache.hold([]);

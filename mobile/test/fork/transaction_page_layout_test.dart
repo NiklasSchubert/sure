@@ -38,6 +38,7 @@ import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
 import '../support/transaction_page.dart';
 import 'support/app_fonts.dart';
@@ -174,7 +175,7 @@ void main() {
       await onPage(tester, meta: meta, () async {
         await tester.tapAt(tester.getCenter(inBlock(find.text('Food'))));
         await tester.pumpAndSettle();
-        await tester.tap(
+        await tapControl(tester, 
           find.descendant(of: find.byType(BottomSheet), matching: find.text('Rent')),
         );
         await tester.pumpAndSettle();
@@ -188,7 +189,7 @@ void main() {
 
     testWidgets('gets a subcategory just created in the sheet from the chips', (tester) async {
       await onPage(tester, meta: meta, () async {
-        await tester.tap(inBlock(find.text('Food')));
+        await tester.tapAt(tester.getCenter(inBlock(find.text('Food'))));
         await tester.pumpAndSettle();
         await createCategoryInSheet(
           tester,

@@ -11,6 +11,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/ink.dart';
+import '../support/taps.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -69,14 +70,14 @@ void main() {
     expect(shownTile(tester), food);
 
     await openSheet(tester);
-    await tester.tap(find.text('Home'));
+    await tapControl(tester, find.text('Home'));
     await tester.pumpAndSettle();
     expect(picked, ['home']);
     expect(inField(find.text('Home')), findsOneWidget);
     expect(shownTile(tester), home);
 
     await openSheet(tester);
-    await tester.tap(find.text('Uncategorized'));
+    await tapControl(tester, find.text('Uncategorized'));
     await tester.pumpAndSettle();
     expect(picked, ['home', null]);
     expect(inField(find.text('(uncategorized)')), findsOneWidget);
@@ -98,7 +99,7 @@ void main() {
   testWidgets('keeps the picked name while the categories load again', (tester) async {
     await pump(tester, categoryId: 'food');
     await openSheet(tester);
-    await tester.tap(find.text('Home'));
+    await tapControl(tester, find.text('Home'));
     await tester.pumpAndSettle();
 
     provider

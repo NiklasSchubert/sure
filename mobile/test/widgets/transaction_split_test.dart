@@ -26,6 +26,7 @@ import 'package:sure_mobile/widgets/sure_button.dart';
 import 'package:sure_mobile/widgets/transaction_split_section.dart';
 
 import '../support/feedback.dart';
+import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
@@ -306,7 +307,7 @@ void main() {
       Future<void> pick(int row, String category) async {
         await tester.tap(find.byKey(Key('split-category-$row')));
         await tester.pumpAndSettle();
-        await tester.tap(
+        await tapControl(tester, 
           find.descendant(
             of: find.byType(BottomSheet),
             matching: find.text(category),
@@ -374,7 +375,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('split-category-1')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Home'));
+      await tapControl(tester, find.text('Home'));
       await tester.pumpAndSettle();
 
       await expectQuestionBeforeLeaving(

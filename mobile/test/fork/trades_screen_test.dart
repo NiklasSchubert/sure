@@ -9,6 +9,7 @@ import 'package:sure_mobile/fork/trade_form_screen.dart';
 import 'package:sure_mobile/fork/trades_screen.dart';
 
 import '../support/feedback.dart';
+import '../support/taps.dart';
 import 'support/account_entries_harness.dart';
 import '../support/unsaved_edits.dart';
 
@@ -92,7 +93,7 @@ void main() {
 
   Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);
-    await tester.tap(finder);
+    await tapControl(tester, finder);
     await tester.pumpAndSettle();
   }
 

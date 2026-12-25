@@ -9,6 +9,8 @@ import 'package:sure_mobile/screens/budget_category_transactions_screen.dart';
 import 'package:sure_mobile/services/transactions_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/taps.dart';
+
 String _page(String name, {required int page, required int pages}) =>
     '{"transactions":[{"id":"$name","account":{"id":"a1"},"name":"$name",'
     '"date":"2026-10-03","amount":"\$1.00","currency":"USD",'
@@ -80,7 +82,7 @@ void main() {
     await tester.ensureVisible(find.text('Load more'));
     await tester.pumpAndSettle();
     expect(find.text('October 2026').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Load more'));
+    await tapControl(tester, find.text('Load more'));
     await tester.pumpAndSettle();
     expect(pages, ['1', '2']);
     await tester.scrollUntilVisible(find.text('Row 2.19'), 300);
@@ -112,7 +114,7 @@ void main() {
     expect(pages, ['1', '1']);
     expect(find.text('Try Again'), findsOneWidget);
 
-    await tester.tap(find.text('Try Again'));
+    await tapControl(tester, find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(pages, ['1', '1', '1']);
     expect(find.text('Row 1'), findsOneWidget);

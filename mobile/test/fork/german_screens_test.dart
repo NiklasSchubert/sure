@@ -68,6 +68,7 @@ import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart' show cachedTransaction, manualOrigin, recordMeta;
 import '../support/transaction_page.dart';
 import 'support/app_fonts.dart';
@@ -520,7 +521,10 @@ void main() {
     await pump(tester, const TransferFormScreen(fromAccountId: 'depository'));
 
     expect(find.text('Neue Überweisung'), findsOneWidget);
+    await tester.ensureVisible(find.text('Bankgebühren'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Bankgebühren'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Speichern'));
     await tester.pumpAndSettle();
     expect(find.text('Prüfe die markierten Felder'), findsOneWidget);
@@ -553,7 +557,7 @@ void main() {
 
     expect(find.text('Nicht kategorisiert'), findsOneWidget);
     expect(find.text('Überweisung entfernen'), findsOneWidget);
-    await tester.tap(find.text('Überweisung entfernen'));
+    await tapControl(tester, find.text('Überweisung entfernen'));
     await tester.pumpAndSettle();
     expect(find.text('Überweisung entfernen?'), findsOneWidget);
   });
