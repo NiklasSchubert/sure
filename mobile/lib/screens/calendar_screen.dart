@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import '../fork/app_look.dart';
 import '../fork/busy.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/device_locale.dart';
 import '../fork/downloaded_accounts.dart';
 import '../fork/ink_above.dart';
 import '../fork/minor_units.dart';
 import '../fork/not_downloaded_view.dart';
+import '../fork/recurring_form_fields.dart';
 import '../fork/strings/upstream_texts.dart';
-import '../fork/system_bar_inset.dart';
 import '../fork/transaction_figures.dart';
 import '../models/account.dart';
 import '../models/transaction.dart';
@@ -18,6 +20,7 @@ import '../providers/transactions_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../services/log_service.dart';
+import '../theme/sure_colors.dart';
 import '../utils/amount_parser.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/money_masker.dart';
@@ -318,13 +321,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     final isExpense = isNegative;
     final iconData = isExpense ? Icons.remove_circle : Icons.add_circle;
-    final iconColor = isExpense ? Colors.red : Colors.green;
-    final amountColor = isExpense ? Colors.red.shade700 : Colors.green.shade700;
+    final palette = SureColors.of(context).palette;
+    final amountColor = isExpense ? palette.destructive : palette.success;
 
     return ListTile(
       leading: Icon(
         iconData,
-        color: iconColor,
+        color: amountColor,
         size: 28,
       ),
       title: Text(
@@ -374,28 +377,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final palette = SureColors.of(context).palette;
     final accountsProvider = context.watch<AccountsProvider>();
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    // A sync replaces the accounts, so they are told apart by their id
+    final accountsById = {
+      for (final account in _getFilteredAccounts(accountsProvider.accounts))
+        account.id: account,
+    };
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.calendarTitle),
-      ),
-      body: Column(
-        children: [
+    return CollapsingPage(
+      title: l.calendarTitle,
+      slivers: [
+        PageList(children: [
           // Account type selector
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              border: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant,
-                  width: 1,
-                ),
-              ),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -447,33 +445,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
           // Account selector
           Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colorScheme.surface,
-              border: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant,
-                  width: 1,
-                ),
-              ),
-            ),
-            child: DropdownButtonFormField<Account>(
-              isExpanded: true,
-              value: _selectedAccount,
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: InputDecoration(
-                labelText: l.calendarSelectAccount,
-              ),
-              items: _getFilteredAccounts(accountsProvider.accounts)
-                  .map((account) {
-                return DropdownMenuItem(
-                  value: account,
-                  child: Text('${account.name} (${account.currency})'),
-                );
-              }).toList(),
-              onChanged: (Account? newAccount) {
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: RecurringSelect<String?>(
+              label: l.calendarSelectAccount,
+              selected: accountsById[_selectedAccount?.id]?.id,
+              options: {
+                for (final account in accountsById.values)
+                  account.id: '${account.name} (${account.currency})',
+              },
+              onSelected: (accountId) {
                 setState(() {
-                  _selectedAccount = newAccount;
+                  _selectedAccount = accountsById[accountId];
                   _dailyChanges = {};
                   _transactions = [];
                   _selectedDate = null; // Clear selection when changing account
@@ -486,30 +468,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
           // Month selector
           Container(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              border: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant,
-                  width: 1,
-                ),
-              ),
-            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
+                  tooltip: MaterialLocalizations.of(context).previousMonthTooltip,
                   onPressed: _previousMonth,
                 ),
-                Text(
-                  DateFormat.yMMM(
-                    Localizations.localeOf(context).toString(),
-                  ).format(_currentMonth),
-                  style: Theme.of(context).textTheme.titleLarge,
+                Flexible(
+                  child: Text(
+                    DateFormat.yMMM(
+                      Localizations.localeOf(context).toString(),
+                    ).format(_currentMonth),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.chevron_right),
+                  tooltip: MaterialLocalizations.of(context).nextMonthTooltip,
                   onPressed: _nextMonth,
                 ),
               ],
@@ -518,26 +496,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
           // Monthly total
           Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              border: Border(
-                bottom: BorderSide(
-                  color: colorScheme.outlineVariant,
-                  width: 1,
-                ),
-              ),
+              color: palette.container,
+              borderRadius: AppRadii.cardBorder,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                Expanded(
-                  child: Text(
-                    l.calendarMonthlyChange,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                Text(
+                  l.calendarMonthlyChange,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(width: 12),
                 Text(
                   _isNotDownloaded
                       ? '–'
@@ -548,8 +521,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   style: SureMoney.tabular(
                     Theme.of(context).textTheme.titleLarge?.copyWith(
                           color: _getTotalForMonth() >= 0
-                              ? Colors.green
-                              : Colors.red,
+                              ? palette.success
+                              : palette.destructive,
                           fontWeight: FontWeight.bold,
                         ),
                   ),
@@ -558,33 +531,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
 
-          // Calendar
-          Expanded(
-            child: _buildContent(colorScheme, hideAmounts),
-          ),
-        ],
-      ),
+        ]),
+
+        // Calendar
+        _buildContent(colorScheme, hideAmounts),
+      ],
     );
   }
 
   Widget _buildContent(ColorScheme colorScheme, bool hideAmounts) {
-    if (_isLoading) return const Center(child: CircularProgressIndicator());
+    if (_isLoading) {
+      return const PageFill(child: CircularProgressIndicator());
+    }
 
     final loadError = _loadError;
     if (loadError != null) {
-      return LoadFailedView(
-        message: translated(context, loadError),
-        onRetry: _loadInitialData,
+      return PageFill(
+        child: LoadFailedView(
+          message: translated(context, loadError),
+          onRetry: _loadInitialData,
+        ),
       );
     }
     if (_isNotDownloaded) {
-      return SingleChildScrollView(
-        padding: EdgeInsets.zero.aboveSystemBar(context),
-        child: Center(
-          child: NotDownloadedView(
-            isOpening: false,
-            onLoad: _loadTransactionsForAccount,
-          ),
+      return PageFill(
+        child: NotDownloadedView(
+          isOpening: false,
+          onLoad: _loadTransactionsForAccount,
         ),
       );
     }
@@ -610,9 +583,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           .substring(0, 1),
     );
 
-    return SingleChildScrollView(
+    return SliverToBoxAdapter(
       child: Padding(
-        padding: const EdgeInsets.all(8).aboveSystemBar(context),
+        padding: const EdgeInsets.all(8),
         child: Column(
           children: [
             // Weekday headers
@@ -677,6 +650,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildDayCell(DateTime date, int day, double change, bool hasChange,
       ColorScheme colorScheme, bool hideAmounts) {
+    final palette = SureColors.of(context).palette;
     Color? backgroundColor;
     Color? textColor;
 
@@ -688,28 +662,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     if (hasChange) {
       if (change > 0) {
-        backgroundColor = Colors.green.withValues(alpha: 0.2);
-        textColor = Colors.green.shade700;
+        backgroundColor = palette.success.withValues(alpha: 0.2);
+        textColor = palette.success;
       } else if (change < 0) {
-        backgroundColor = Colors.red.withValues(alpha: 0.2);
-        textColor = Colors.red.shade700;
+        backgroundColor = palette.destructive.withValues(alpha: 0.15);
+        textColor = palette.destructive;
       }
     }
 
     final cell = InkAbove(
       onTap: () => _onDayCellTap(date),
       margin: const EdgeInsets.all(2),
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: AppRadii.controlBorder,
       child: Container(
         decoration: BoxDecoration(
-          color: backgroundColor ?? colorScheme.surface,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isSelected
-                ? Theme.of(context).primaryColor
-                : colorScheme.outlineVariant,
-            width: isSelected ? 3 : 1,
-          ),
+          color: backgroundColor ?? palette.container,
+          borderRadius: AppRadii.controlBorder,
+          border: isSelected
+              ? Border.all(color: colorScheme.primary, width: 3)
+              : null,
         ),
         child: Padding(
           padding: const EdgeInsets.all(4),
