@@ -7,7 +7,6 @@ import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../theme/sure_colors.dart';
 import 'api/fork_api_client.dart';
-import 'busy.dart';
 import 'device_locale.dart';
 import 'sheet_body.dart';
 import 'strings/import_export_strings.dart';
@@ -95,29 +94,6 @@ class TransferBar extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// Shown above a list that could not be loaded again.
-class OutdatedNotice extends StatelessWidget {
-  final String message;
-  final Future<void> Function() onRetry;
-
-  const OutdatedNotice({super.key, required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.cloud_off),
-      title: Text(message),
-      trailing: BusyAction(
-        action: onRetry,
-        builder: (context, retry) => TextButton(
-          onPressed: retry,
-          child: BusyLabel(AppLocalizations.of(context).commonTryAgain, isBusy: retry == null),
-        ),
-      ),
     );
   }
 }

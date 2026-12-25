@@ -296,7 +296,7 @@ void main() {
   testWidgets('a list that could not be loaded again offers to', (tester) async {
     await pump(tester);
     refuse = (_) => throw http.ClientException('offline');
-    await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+    await tester.fling(find.byType(CustomScrollView), const Offset(0, 400), 1000);
     await tester.pumpAndSettle();
     expect(find.textContaining('Nothing here works offline'), findsOneWidget);
 

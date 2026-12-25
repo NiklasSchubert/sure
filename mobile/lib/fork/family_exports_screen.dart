@@ -5,15 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
-import 'busy.dart';
+import 'collapsing_page.dart';
 import 'device_locale.dart';
 import 'family_export.dart';
 import 'import_export_widgets.dart';
+import 'list_page_parts.dart';
 import 'phone_files.dart';
 import 'strings/family_export_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 enum _Delivery { save, share }
 
@@ -236,17 +236,15 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     final download = _download;
     final canChange = !_isBusy && _exports != null && _loadError == null;
 
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: Column(
-        children: [
-          if (download != null)
-            TransferBar(transfer: download, label: strings.downloading)
-          else if (_isBusy)
-            const LinearProgressIndicator(),
-          Expanded(child: _buildBody(strings, canChange)),
-        ],
-      ),
+    final exports = _exports;
+    return CollapsingPage(
+      title: strings.title,
+      belowHeader: switch (download) {
+        final download? => TransferBar(transfer: download, label: strings.downloading),
+        null when _isBusy => const LinearProgressIndicator(),
+        null => null,
+      },
+      onRefresh: exports == null ? null : _refresh,
       floatingActionButton: canChange
           ? FloatingActionButton.extended(
               onPressed: _create,
@@ -254,40 +252,41 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
               label: Text(strings.newExport),
             )
           : null,
+      slivers: exports == null
+          ? [PageFill(child: _buildMissing(strings))]
+          : _buildList(strings, exports, canChange),
     );
   }
 
-  Widget _buildBody(FamilyExportStrings strings, bool canChange) {
-    final exports = _exports;
+  Widget _buildMissing(FamilyExportStrings strings) {
     final error = _loadError;
-    if (exports == null) {
-      if (error == null) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(
-        message: strings.failure(error, fallback: strings.loadFailed),
-        onRetry: _refresh,
-      );
-    }
+    if (error == null) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: error.isNetworkError,
+      message: strings.failure(error, fallback: strings.loadFailed),
+      onRetry: _refresh,
+    );
+  }
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
+  List<Widget> _buildList(FamilyExportStrings strings, List<FamilyExport> exports, bool canChange) {
+    final error = _loadError;
+    return [
+      PageList(
         children: [
           if (error != null)
-            OutdatedNotice(
-              message: strings.failure(error, fallback: strings.loadFailed),
+            PageNotice(
+              icon: Icons.cloud_off,
+              text: strings.failure(error, fallback: strings.loadFailed),
               onRetry: _refresh,
             ),
-          if (exports.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: Text(strings.empty)),
-            ),
-          for (final export in exports) _buildRow(strings, export, canChange),
+          if (exports.isEmpty) PageMessage(icon: Icons.folder_zip_outlined, title: strings.empty),
         ],
       ),
-    );
+      RowSection.builder(
+        rowCount: exports.length,
+        rowBuilder: (_, index) => _buildRow(strings, exports[index], canChange),
+      ),
+    ];
   }
 
   Widget _buildRow(FamilyExportStrings strings, FamilyExport export, bool canChange) {
@@ -308,8 +307,8 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     };
 
     return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      leading: Icon(switch (export) {
+      contentPadding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
+      leading: RowIcon(switch (export) {
         FamilyExport(isInProgress: true) => Icons.hourglass_empty,
         FamilyExport(hasFailed: true) => Icons.error_outline,
         _ => Icons.folder_zip_outlined,

@@ -8,17 +8,19 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'account_statement.dart';
 import 'api/fork_api_client.dart';
-import 'busy.dart';
+import 'app_look.dart';
+import 'collapsing_page.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'import_export_widgets.dart';
+import 'list_page_parts.dart';
 import 'phone_files.dart';
 import 'strings/account_statement_strings.dart';
-import 'sync_status.dart';
 import 'system_bar_inset.dart';
 
 enum _Action { linkSuggestion, linkOther, reject, unlink, delete }
@@ -277,17 +279,16 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
     final upload = _upload;
     final canChange = !_isBusy && _statements != null && _loadError == null;
 
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: Column(
-        children: [
-          if (upload != null)
-            TransferBar(transfer: upload, label: strings.uploading, doneLabel: strings.processing)
-          else if (_isBusy)
-            const LinearProgressIndicator(),
-          Expanded(child: _buildBody(strings, canChange)),
-        ],
-      ),
+    final statements = _statements;
+    return CollapsingPage(
+      title: strings.title,
+      belowHeader: switch (upload) {
+        final upload? =>
+          TransferBar(transfer: upload, label: strings.uploading, doneLabel: strings.processing),
+        null when _isBusy => const LinearProgressIndicator(),
+        null => null,
+      },
+      onRefresh: statements == null ? null : _refresh,
       floatingActionButton: canChange
           ? FloatingActionButton.extended(
               onPressed: _pickAndUpload,
@@ -295,82 +296,71 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
               label: Text(strings.upload),
             )
           : null,
+      slivers: statements == null
+          ? [PageFill(child: _buildMissing(strings))]
+          : _buildList(strings, statements, canChange),
     );
   }
 
-  Widget _buildBody(AccountStatementStrings strings, bool canChange) {
-    final statements = _statements;
+  Widget _buildMissing(AccountStatementStrings strings) {
     final error = _loadError;
-    if (statements == null) {
-      if (error == null) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(
-        message: strings.failure(error, fallback: strings.loadFailed),
-        onRetry: _refresh,
-      );
-    }
+    if (error == null) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: error.isNetworkError,
+      message: strings.failure(error, fallback: strings.loadFailed),
+      onRetry: _refresh,
+    );
+  }
 
+  List<Widget> _buildList(
+    AccountStatementStrings strings,
+    List<AccountStatement> statements,
+    bool canChange,
+  ) {
+    final error = _loadError;
     final unassigned = statements.where((statement) => statement.account == null).toList();
     final linked = statements.where((statement) => statement.account != null).toList();
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverList.list(
-            children: [
-              if (error != null)
-                OutdatedNotice(
-                  message: strings.failure(error, fallback: strings.loadFailed),
-                  onRetry: _refresh,
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: Text(strings.archiveHint),
-              ),
-              if (statements.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Center(child: Text(strings.empty)),
-                ),
-            ],
+    return [
+      PageList(
+        children: [
+          if (error != null)
+            PageNotice(
+              icon: Icons.cloud_off,
+              text: strings.failure(error, fallback: strings.loadFailed),
+              onRetry: _refresh,
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
+            child: Text(strings.archiveHint),
           ),
-          ..._buildGroup(strings.unassignedTitle, unassigned, strings, canChange),
-          ..._buildGroup(strings.linkedTitle, linked, strings, canChange),
-          SliverPadding(
-            padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
-          ),
+          if (statements.isEmpty)
+            PageMessage(icon: Icons.description_outlined, title: strings.empty),
         ],
       ),
-    );
+      _buildGroup(strings.unassignedTitle, unassigned, strings, canChange),
+      _buildGroup(strings.linkedTitle, linked, strings, canChange),
+    ];
   }
 
-  List<Widget> _buildGroup(
+  Widget _buildGroup(
     String title,
     List<AccountStatement> statements,
     AccountStatementStrings strings,
     bool canChange,
   ) {
-    if (statements.isEmpty) return const [];
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(title, style: Theme.of(context).textTheme.labelMedium),
-        ),
-      ),
-      SliverList.builder(
-        itemCount: statements.length,
-        itemBuilder: (_, index) {
-          final statement = statements[index];
-          return ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(statement.filename),
-            subtitle: Text('${_assignment(statement, strings)}\n${_periodText(statement, strings)}'),
-            onTap: canChange ? () => _open(statement) : null,
-          );
-        },
-      ),
-    ];
+    return RowSection.builder(
+      title: title,
+      rowCount: statements.length,
+      rowBuilder: (_, index) {
+        final statement = statements[index];
+        return ListTile(
+          leading: const RowIcon(Icons.description_outlined),
+          title: Text(statement.filename),
+          subtitle: Text('${_assignment(statement, strings)}\n${_periodText(statement, strings)}'),
+          onTap: canChange ? () => _open(statement) : null,
+        );
+      },
+    );
   }
 
   static String _assignment(AccountStatement statement, AccountStatementStrings strings) {
@@ -396,10 +386,13 @@ class _StatementSheet extends StatelessWidget {
 
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: 24).aboveSystemBar(context),
+      padding: const EdgeInsets.only(bottom: SureSpacing.xxxl).aboveSystemBar(context),
       children: [
         ListTile(
-          title: Text(statement.filename, style: Theme.of(context).textTheme.titleMedium),
+          title: Text(
+            statement.filename,
+            style: AppTitles.ofSheet(context, statement.filename),
+          ),
           subtitle: Text(
             '${formatFileSize(statement.byteSize)} · ${_periodText(statement, strings)}',
           ),
@@ -440,13 +433,11 @@ class _StatementSheet extends StatelessWidget {
     final currency = statement.currency;
     if (amount == null || currency == null) return const SizedBox.shrink();
     final isHidden = context.watch<PrivacyProvider>().hidden;
-    return ListTile(
-      dense: true,
-      title: Text(label),
-      trailing: Text(
-        MoneyMasker.mask(formatDecimalMoney(amount, currency), hidden: isHidden),
-        style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
-      ),
+    return AmountPlacement(
+      name: Text(label),
+      amount: MoneyMasker.mask(formatDecimalMoney(amount, currency), hidden: isHidden),
+      amountStyle: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
+      builder: (_, title, amount) => ListTile(dense: true, title: title, trailing: amount),
     );
   }
 

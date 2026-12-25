@@ -6,19 +6,19 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/accounts_provider.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'automatic_import.dart';
 import 'automatic_import_screen.dart';
 import 'bank_sync_scope.dart';
-import 'busy.dart';
+import 'collapsing_page.dart';
 import 'device_locale.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
+import 'list_page_parts.dart';
 import 'phone_files.dart';
 import 'open_link.dart';
 import 'strings/automatic_import_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 String importStatusText(ImportStatus status, AutomaticImportStrings strings) => switch (status) {
       ImportStatus.pending => strings.waiting,
@@ -229,70 +229,72 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
     final strings = AutomaticImportStrings.of(context);
     final upload = _upload;
 
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: Column(
-        children: [
-          if (upload != null)
-            TransferBar(transfer: upload, label: strings.uploading, doneLabel: strings.processing)
-          else if (_isBusy)
-            const LinearProgressIndicator(),
-          Expanded(child: _buildBody(strings)),
-        ],
-      ),
+    final imports = _imports;
+    return CollapsingPage(
+      title: strings.title,
+      belowHeader: switch (upload) {
+        final upload? =>
+          TransferBar(transfer: upload, label: strings.uploading, doneLabel: strings.processing),
+        null when _isBusy => const LinearProgressIndicator(),
+        null => null,
+      },
+      onRefresh: imports == null ? null : _refresh,
+      slivers: imports == null
+          ? [PageFill(child: _buildMissing(strings))]
+          : _buildList(strings, imports),
     );
   }
 
-  Widget _buildBody(AutomaticImportStrings strings) {
-    final imports = _imports;
+  Widget _buildMissing(AutomaticImportStrings strings) {
     final error = _loadError;
-    if (imports == null) {
-      if (error == null) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(
-        message: strings.failure(error, fallback: strings.loadFailed),
-        onRetry: _refresh,
-      );
-    }
+    if (error == null) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: error.isNetworkError,
+      message: strings.failure(error, fallback: strings.loadFailed),
+      onRetry: _refresh,
+    );
+  }
 
-    final textTheme = Theme.of(context).textTheme;
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 16).aboveSystemBar(context),
+  List<Widget> _buildList(AutomaticImportStrings strings, List<ImportSummary> imports) {
+    final error = _loadError;
+    return [
+      PageList(
         children: [
           if (error != null)
-            OutdatedNotice(
-              message: strings.failure(error, fallback: strings.loadFailed),
+            PageNotice(
+              icon: Icons.cloud_off,
+              text: strings.failure(error, fallback: strings.loadFailed),
               onRetry: _refresh,
             ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
             child: Text(strings.explanation),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.xl, SureSpacing.xl, 0),
             child: FilledButton.icon(
               onPressed: _isBusy || error != null ? null : _pickAndUpload,
               icon: const Icon(Icons.upload_file),
               label: Text(strings.chooseFile),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(strings.earlierImports, style: textTheme.labelMedium),
-          ),
-          if (imports.isEmpty) ListTile(title: Text(strings.empty)),
-          for (final import in imports) _buildRow(strings, import),
+          if (imports.isEmpty) PageMessage(icon: Icons.upload_file, title: strings.empty),
         ],
       ),
-    );
+      RowSection.builder(
+        title: strings.earlierImports,
+        rowCount: imports.length,
+        rowBuilder: (_, index) => _buildRow(strings, imports[index]),
+      ),
+      const SliverToBoxAdapter(child: SizedBox(height: SureSpacing.huge)),
+    ];
   }
 
   Widget _buildRow(AutomaticImportStrings strings, ImportSummary listed) {
     final isFollowed = _follower.isFollowing(listed.id);
     final import = (isFollowed ? _follower.latestOf(listed.id) : null) ?? listed;
     return ListTile(
+      leading: const RowIcon(Icons.upload_file),
       title: Text(DateFormat.yMMMd(deviceLocale).add_Hm().format(import.createdAt)),
       subtitle: Text(
         '${importStatusText(import.status, strings)} · ${strings.transactions(import.transactionsCount)}',
