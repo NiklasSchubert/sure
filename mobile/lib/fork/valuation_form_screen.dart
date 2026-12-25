@@ -54,8 +54,6 @@ class ValuationFormScreen extends StatefulWidget {
 }
 
 class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountEntryForm {
-  static const _maxWholeDigits = 15;
-
   final _formKey = GlobalKey<FormState>();
   late final _amountController = TextEditingController(text: _initialAmount());
   late final _notesController = TextEditingController(text: widget.valuation?.notes);
@@ -94,7 +92,7 @@ class _ValuationFormScreenState extends State<ValuationFormScreen> with AccountE
       text ?? '',
       strings,
       decimals: storedDecimalsOf(widget.currency),
-      digits: _maxWholeDigits,
+      digits: maxStoredWholeDigits,
       mayBeNegative: true,
     );
   }

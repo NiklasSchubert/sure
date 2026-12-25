@@ -66,7 +66,6 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
   static const _priceDecimals = 10;
   static const _priceDigits = 9;
   static const _feeDecimals = 4;
-  static const _amountDigits = 15;
   static const _yearsAhead = 5;
 
   final _formKey = GlobalKey<FormState>();
@@ -419,7 +418,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
         validator: (text) {
           final fee = (text ?? '').trim();
           if (fee.isEmpty) return null;
-          return decimalProblem(fee, strings, decimals: _feeDecimals, digits: _amountDigits);
+          return decimalProblem(fee, strings, decimals: _feeDecimals, digits: maxStoredWholeDigits);
         },
       ),
     ];
@@ -441,7 +440,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with AccountEntryForm
               text ?? '',
               strings,
               decimals: storedDecimalsOf(currency),
-              digits: _amountDigits,
+              digits: maxStoredWholeDigits,
               mayBeZero: trade != null,
             ),
     );
