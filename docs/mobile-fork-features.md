@@ -58,9 +58,16 @@ CollapsingPage(
 - To load more on scroll, put a `NotificationListener<ScrollNotification>` around the page.
 - Pass `null` to `belowHeader` and `onRefresh` instead of building another page, so the scroll position stays.
 - Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
-- Pages that swap their bar while selecting keep a normal `AppBar`.
+- Pages that swap their bar while selecting keep a normal `AppBar`. On a page with a list it has the color `secondaryContainer`, like the large header once it is collapsed.
 - The page of a form is a `FormPage` (`form_page.dart`) with a normal `AppBar`, as a large header would take the room above the keyboard. It keeps all fields mounted and Save in view. Check the fields with `validateInView`, which scrolls to the first problem.
 - What a sheet shows is a `SheetBody` (`sheet_body.dart`): large title, content, and an optional footer that stays in view, clear of the keyboard and the system bar. Rows to pick from go into `SheetRows`.
+
+The content comes from `list_page_parts.dart`, so that all lists look alike:
+
+- `RowSection` puts rows such as `ListTile`s on one rounded surface, with an optional title. It is a sliver, and `RowSection.builder` is for a long list. `RowGroup` is the same as a box, `ExpandableRows` opens on a tap.
+- `PageMessage` stands in for content that is empty, `PageMessage.failed` for what could not be loaded, and `PageNotice` tells that the content is outdated or read-only, with `onRetry` to load it again.
+- `AmountPlacement` goes around a row with an amount. It moves the amount below the name when large text leaves no room beside it.
+- `RowIcon`, `TotalsCard`, `SectionTitle` and `ListSearchField` are the small parts around them.
 
 ## Motion
 

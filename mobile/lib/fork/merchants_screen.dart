@@ -5,9 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
-import 'busy.dart';
+import 'collapsing_page.dart';
+import 'list_page_parts.dart';
 import 'managed_merchant.dart';
 import 'merchant_cache.dart';
 import 'merchant_change_publisher.dart';
@@ -265,6 +267,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
     final isReloading = _isLoading && _merchants.isNotEmpty;
     final selectedIds = _selectedIds;
     final isSelecting = selectedIds != null;
+    final barColor = Theme.of(context).colorScheme.secondaryContainer;
 
     return PopScope(
       canPop: !isSelecting,
@@ -274,6 +277,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       child: Scaffold(
         appBar: isSelecting
             ? AppBar(
+                backgroundColor: barColor,
                 leading: IconButton(
                   tooltip: AppLocalizations.of(context).commonCancel,
                   icon: const Icon(Icons.close),
@@ -286,6 +290,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                 ),
               )
             : AppBar(
+                backgroundColor: barColor,
                 title: SyncStatusTitle(title: strings.title),
                 actions: [
                   IconButton(
@@ -316,7 +321,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         bottomNavigationBar: isSelecting
             ? SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(SureSpacing.xl),
                   child: FilledButton(
                     onPressed: canChange && selectedIds.isNotEmpty ? _mergeSelected : null,
                     child: Text(strings.chooseTarget),
@@ -333,7 +338,17 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_hasLoadFailed && _merchants.isEmpty) {
-      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
+      return CustomScrollView(
+        slivers: [
+          PageFill(
+            child: PageMessage.failed(
+              isOffline: _isOffline,
+              message: strings.loadFailed,
+              onRetry: _refresh,
+            ),
+          ),
+        ],
+      );
     }
 
     final needle = _query.trim().toLowerCase();
@@ -344,33 +359,25 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverList.list(
-            children: [
-              if (_isOffline)
-                ListTile(leading: const Icon(Icons.cloud_off), title: Text(strings.offline)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: TextField(
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search),
-                    hintText: strings.search,
-                  ),
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+                ListSearchField(
+                  hint: strings.search,
                   onChanged: (query) => setState(() => _query = query),
                 ),
-              ),
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Center(child: Text(strings.empty)),
-                ),
-            ],
+                if (visible.isEmpty)
+                  PageMessage(icon: Icons.storefront_outlined, title: strings.empty),
+              ],
+            ),
           ),
-          ..._buildGroup(
+          _buildGroup(
             strings.ownMerchants,
             visible.where((m) => !m.isFromProvider).toList(),
             canChange,
           ),
-          ..._buildGroup(
+          _buildGroup(
             strings.providerMerchants,
             visible.where((m) => m.isFromProvider).toList(),
             canChange,
@@ -379,36 +386,28 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
           SliverPadding(
             padding: _selectedIds == null
                 ? const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context)
-                : const EdgeInsets.only(bottom: 24),
+                : const EdgeInsets.only(bottom: SureSpacing.xxxl),
           ),
         ],
       ),
     );
   }
 
-  List<Widget> _buildGroup(String title, List<ManagedMerchant> merchants, bool canChange) {
-    if (merchants.isEmpty) return const [];
-    return [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Text(title, style: Theme.of(context).textTheme.labelMedium),
-        ),
-      ),
-      SliverList.builder(
-        itemCount: merchants.length,
-        itemBuilder: (_, index) {
-          final merchant = merchants[index];
-          return _MerchantRow(
-            merchant: merchant,
-            isSelected: _selectedIds?.contains(merchant.id),
-            onSelect: () => _toggleSelected(merchant),
-            onEdit: canChange ? () => _openForm(merchant) : null,
-            onDelete: canChange ? () => _delete(merchant) : null,
-          );
-        },
-      ),
-    ];
+  Widget _buildGroup(String title, List<ManagedMerchant> merchants, bool canChange) {
+    return RowSection.builder(
+      title: title,
+      rowCount: merchants.length,
+      rowBuilder: (_, index) {
+        final merchant = merchants[index];
+        return _MerchantRow(
+          merchant: merchant,
+          isSelected: _selectedIds?.contains(merchant.id),
+          onSelect: () => _toggleSelected(merchant),
+          onEdit: canChange ? () => _openForm(merchant) : null,
+          onDelete: canChange ? () => _delete(merchant) : null,
+        );
+      },
+    );
   }
 }
 
@@ -438,7 +437,7 @@ class _MerchantRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const padding = EdgeInsets.only(left: 16, right: 4);
+    const padding = EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs);
     final selected = isSelected;
     final avatar = MerchantAvatar(merchant: merchant);
     final title = Text(merchant.name);

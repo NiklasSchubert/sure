@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
-import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_change_publisher.dart';
@@ -17,6 +17,8 @@ import 'category_edit_service.dart';
 import 'category_form_screen.dart';
 import 'category_hierarchy.dart';
 import 'category_merge.dart';
+import 'collapsing_page.dart';
+import 'list_page_parts.dart';
 import 'strings/category_management_strings.dart';
 import 'strings/category_strings.dart';
 import 'sync_status.dart';
@@ -326,6 +328,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     final isReloading = _isLoading && _categories.isNotEmpty;
     final selectedIds = _selectedIds;
     final isSelecting = selectedIds != null;
+    final barColor = Theme.of(context).colorScheme.secondaryContainer;
 
     return PopScope(
       canPop: !isSelecting,
@@ -335,6 +338,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       child: Scaffold(
         appBar: isSelecting
             ? AppBar(
+                backgroundColor: barColor,
                 leading: IconButton(
                   tooltip: AppLocalizations.of(context).commonCancel,
                   icon: const Icon(Icons.close),
@@ -347,6 +351,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                 ),
               )
             : AppBar(
+                backgroundColor: barColor,
                 title: SyncStatusTitle(title: strings.title),
                 actions: [
                   IconButton(
@@ -377,7 +382,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         bottomNavigationBar: isSelecting
             ? SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(SureSpacing.xl),
                   child: FilledButton(
                     onPressed: canChange && selectedIds.isNotEmpty ? _mergeSelected : null,
                     child: Text(strings.chooseTarget),
@@ -394,7 +399,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_hasLoadFailed && _categories.isEmpty) {
-      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
+      return CustomScrollView(
+        slivers: [
+          PageFill(
+            child: PageMessage.failed(
+              isOffline: _isOffline,
+              message: strings.loadFailed,
+              onRetry: _refresh,
+            ),
+          ),
+        ],
+      );
     }
 
     final needle = _query.trim().toLowerCase();
@@ -404,39 +419,42 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
     return RefreshIndicator(
       onRefresh: _refresh,
-      child: ListView(
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        // Keeps the last row clear of the add button
-        padding: _selectedIds == null
-            ? const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context)
-            : const EdgeInsets.only(bottom: 24),
-        children: [
-          if (_isOffline)
-            ListTile(leading: const Icon(Icons.cloud_off), title: Text(strings.offline)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: CategoryStrings.of(context).searchCategories,
-              ),
-              onChanged: (query) => setState(() => _query = query),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+                ListSearchField(
+                  hint: CategoryStrings.of(context).searchCategories,
+                  onChanged: (query) => setState(() => _query = query),
+                ),
+                if (visible.isEmpty)
+                  PageMessage(icon: Icons.category_outlined, title: strings.empty),
+              ],
             ),
           ),
-          if (visible.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: Text(strings.empty)),
-            ),
-          for (final category in visible)
-            _CategoryRow(
-              category: category,
-              isNested: hasParentIn(_categories, category),
-              isSelected: _selectedIds?.contains(category.id),
-              onSelect: () => _toggleSelected(category),
-              onEdit: canChange ? () => _openForm(category) : null,
-              onDelete: canChange ? () => _delete(category) : null,
-            ),
+          RowSection.builder(
+            rowCount: visible.length,
+            rowBuilder: (_, index) {
+              final category = visible[index];
+              return _CategoryRow(
+                category: category,
+                isNested: hasParentIn(_categories, category),
+                isSelected: _selectedIds?.contains(category.id),
+                onSelect: () => _toggleSelected(category),
+                onEdit: canChange ? () => _openForm(category) : null,
+                onDelete: canChange ? () => _delete(category) : null,
+              );
+            },
+          ),
+          // Keeps the last row clear of the add button
+          SliverPadding(
+            padding: _selectedIds == null
+                ? const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context)
+                : const EdgeInsets.only(bottom: SureSpacing.xxxl),
+          ),
         ],
       ),
     );
@@ -465,8 +483,11 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = isSelected;
-    final padding = EdgeInsets.only(left: isNested ? 40 : 16, right: 4);
-    final avatar = CategoryAvatar(category: category, size: 36);
+    final padding = EdgeInsets.only(
+      left: isNested ? SureSpacing.xl + SureSpacing.huge : SureSpacing.xl,
+      right: SureSpacing.xs,
+    );
+    final avatar = CategoryAvatar(category: category, size: isNested ? 28 : 36);
 
     if (selected != null) {
       return CheckboxListTile(

@@ -6,12 +6,12 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/transaction_tag.dart';
 import '../providers/auth_provider.dart';
+import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
-import 'busy.dart';
+import 'collapsing_page.dart';
+import 'list_page_parts.dart';
 import 'strings/tag_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 import 'tag_cache.dart';
 import 'tag_change_publisher.dart';
 import 'tag_delete_dialog.dart';
@@ -201,14 +201,12 @@ class _TagsScreenState extends State<TagsScreen> {
     final canChange = !_isOffline && !_isBusy && !_isLoading;
     final isReloading = _isLoading && _cache.tags.isNotEmpty;
 
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: Column(
-        children: [
-          if (_isBusy || isReloading) const LinearProgressIndicator(),
-          Expanded(child: _buildBody(strings, canChange)),
-        ],
-      ),
+    final hasList = _cache.tags.isNotEmpty || (!_isLoading && !_hasLoadFailed);
+
+    return CollapsingPage(
+      title: strings.title,
+      belowHeader: _isBusy || isReloading ? const LinearProgressIndicator() : null,
+      onRefresh: hasList ? _refresh : null,
       floatingActionButton: canChange
           ? FloatingActionButton(
               // Two of them are briefly there when it leaves and comes back
@@ -219,59 +217,58 @@ class _TagsScreenState extends State<TagsScreen> {
               child: const Icon(Icons.add),
             )
           : null,
+      slivers: hasList ? _buildList(strings, canChange) : [PageFill(child: _buildMissing(strings))],
     );
   }
 
-  Widget _buildBody(TagStrings strings, bool canChange) {
-    final tags = _sortedTags();
-    if (_isLoading && tags.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (_hasLoadFailed && tags.isEmpty) {
-      return LoadFailedView(message: strings.loadFailed, onRetry: _refresh);
-    }
+  Widget _buildMissing(TagStrings strings) {
+    if (_isLoading) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: _isOffline,
+      message: strings.loadFailed,
+      onRetry: _refresh,
+    );
+  }
 
+  List<Widget> _buildList(TagStrings strings, bool canChange) {
+    final tags = _sortedTags();
     final needle = _query.trim().toLowerCase();
     final visible = tags.where((tag) => tag.name.toLowerCase().contains(needle)).toList();
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        // Keeps the last row clear of the add button
-        padding: const EdgeInsets.only(bottom: floatingButtonClearance).aboveSystemBar(context),
-        children: [
-          if (_isOffline)
-            ListTile(leading: const Icon(Icons.cloud_off), title: Text(strings.offline)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: strings.search,
-              ),
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          children: [
+            if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+            ListSearchField(
+              hint: strings.search,
               onChanged: (query) => setState(() => _query = query),
             ),
-          ),
-          if (visible.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(child: Text(tags.isEmpty ? strings.empty : strings.noMatches)),
-            ),
-          for (final tag in visible)
-            ListTile(
-              contentPadding: const EdgeInsets.only(left: 16, right: 4),
-              leading: TagDot(color: tag.color),
-              title: Text(tag.name),
-              onTap: canChange ? () => _openForm(tag) : null,
-              trailing: IconButton(
-                tooltip: AppLocalizations.of(context).commonDelete,
-                icon: const Icon(Icons.delete_outline),
-                onPressed: canChange ? () => _delete(tag) : null,
+            if (visible.isEmpty)
+              PageMessage(
+                icon: Icons.sell_outlined,
+                title: tags.isEmpty ? strings.empty : strings.noMatches,
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    );
+      RowSection.builder(
+        rowCount: visible.length,
+        rowBuilder: (_, index) {
+          final tag = visible[index];
+          return ListTile(
+            contentPadding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
+            leading: TagDot(color: tag.color),
+            title: Text(tag.name),
+            onTap: canChange ? () => _openForm(tag) : null,
+            trailing: IconButton(
+              tooltip: AppLocalizations.of(context).commonDelete,
+              icon: const Icon(Icons.delete_outline),
+              onPressed: canChange ? () => _delete(tag) : null,
+            ),
+          );
+        },
+      ),
+    ];
   }
 }

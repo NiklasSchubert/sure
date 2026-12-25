@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
 import 'package:sure_mobile/fork/tag_change_publisher.dart';
@@ -200,6 +201,56 @@ void main() {
     });
     expect(find.byType(TagFormScreen), findsNothing);
     expect(find.text('Garden'), findsOneWidget);
+  });
+
+  testWidgets('losing the connection keeps the search and what is found', (tester) async {
+    await pumpScreen(tester);
+    await tester.enterText(find.byType(TextField), 'tri');
+    await tester.pump();
+
+    server.onList = () => throw http.ClientException('offline');
+    await tester.fling(find.text('Trip'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PageNotice), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'tri'), findsOneWidget);
+    expect(find.text('Trip'), findsOneWidget);
+    expect(find.text('Work'), findsNothing);
+  });
+
+  testWidgets('changing a tag further down keeps the place in the list', (tester) async {
+    server.tags = [
+      for (var i = 10; i < 60; i++) _tag('$i', 'Tag $i'),
+    ];
+    server.onWrite = (_) {
+      server.tags = [
+        for (final tag in server.tags) tag['id'] == '55' ? _tag('55', 'Tag 55b') : tag,
+      ];
+      return _json(_tag('55', 'Tag 55b'));
+    };
+    await pumpScreen(tester);
+    final list = find.byType(CustomScrollView);
+    await tester.scrollUntilVisible(
+      find.text('Tag 55'),
+      400,
+      scrollable: find.descendant(of: list, matching: find.byType(Scrollable)).first,
+    );
+    await tester.pumpAndSettle();
+    double offset() => tester
+        .state<ScrollableState>(find.descendant(of: list, matching: find.byType(Scrollable)).first)
+        .position
+        .pixels;
+    final before = offset();
+    expect(before, greaterThan(1000));
+
+    await tester.tap(find.text('Tag 55'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Tag 55b');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tag 55b'), findsOneWidget);
+    expect(offset(), before);
   });
 
   testWidgets('renames a tag and keeps a color from outside the palette', (tester) async {
