@@ -20,6 +20,39 @@ void main() {
       tester.widget<AnimatedContainer>(find.byType(AnimatedContainer)).decoration
           as BoxDecoration;
 
+  group('a screen reader hears one button', () {
+    for (final variant in SureButtonVariant.values) {
+      testWidgets('named once, ${variant.name}', (tester) async {
+        var taps = 0;
+        await pump(
+          tester,
+          SureButton(
+            label: 'Save',
+            variant: variant,
+            leading: const Icon(Icons.save, semanticLabel: 'Disk'),
+            onPressed: () => taps++,
+          ),
+        );
+
+        final node = tester.getSemantics(find.byType(SureButton));
+        expect(node.label, 'Save');
+        expect(node, containsSemantics(isButton: true, isEnabled: true, hasTapAction: true));
+        tester.semantics.tap(find.semantics.byLabel('Save'));
+        expect(taps, 1);
+      });
+    }
+
+    testWidgets('that is loading or disabled', (tester) async {
+      await pump(tester, SureButton(label: 'Save', loading: true, onPressed: () {}));
+      final loading = tester.getSemantics(find.byType(SureButton));
+      expect(loading.label, 'Save, loading');
+      expect(loading, containsSemantics(isButton: true, isEnabled: false, hasTapAction: false));
+
+      await pump(tester, const SureButton(label: 'Save', onPressed: null));
+      expect(tester.getSemantics(find.byType(SureButton)).label, 'Save');
+    });
+  });
+
   testWidgets('primary uses the button-primary token + inverse label', (tester) async {
     await pump(
       tester,

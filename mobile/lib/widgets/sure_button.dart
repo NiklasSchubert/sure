@@ -188,7 +188,8 @@ class _SureButtonState extends State<SureButton> {
           inkColor: style.foreground.withValues(alpha: InkAbove.inkOpacity),
           margin: EdgeInsets.symmetric(vertical: metrics.tapMargin),
           borderRadius: AppRadii.controlBorder,
-          child: button,
+          // The text would be read a second time, and the spinner a third
+          child: ExcludeSemantics(child: button),
         ),
       ),
     );

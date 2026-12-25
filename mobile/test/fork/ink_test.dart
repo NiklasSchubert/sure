@@ -303,7 +303,7 @@ void main() {
       ),
     );
     final tappable = find.semantics.byAction(SemanticsAction.tap).evaluate();
-    expect(tappable.map((node) => node.label.split('\n').toSet().single), {'Save', 'Uncategorized', 'All', 'Over'});
+    expect(tappable.map((node) => node.label), ['Save', 'Uncategorized', 'All', 'Over']);
     expect(tappable.every((node) => node.hasFlag(SemanticsFlag.isButton)), isTrue);
   });
 
