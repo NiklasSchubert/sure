@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
+import '../fork/snack_bars.dart';
 import '../fork/transaction_meta_store.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsaved_edits_guard.dart';
@@ -291,12 +292,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
     final accessToken = await authProvider.getValidAccessToken();
     if (accessToken == null) {
       if (mounted) setState(() => _working = false);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l.transactionEditSessionExpired),
-          backgroundColor: palette.destructive,
-        ),
-      );
+      messenger.showError(l.transactionEditSessionExpired);
       return;
     }
 
@@ -311,9 +307,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
       final message = result.error == TransactionSplitsProvider.offlineError
           ? l.splitEditorOffline
           : translatedTo(locale, result.error ?? l.splitUnsplitFailed);
-      messenger.showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: palette.destructive),
-      );
+      messenger.showError(message);
       return;
     }
 
@@ -323,10 +317,7 @@ class _TransactionSplitSectionState extends State<TransactionSplitSection> {
       removedChildIds: result.removedChildIds,
     );
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(l.splitUnsplitSuccess),
-        backgroundColor: palette.success,
-      ),
+      SnackBar(content: Text(l.splitUnsplitSuccess)),
     );
     if (mounted && (page?.isCurrent ?? true)) {
       widget.onChanged?.call(split.transactionId != _id);

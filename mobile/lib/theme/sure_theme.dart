@@ -63,6 +63,10 @@ class SureTheme {
         margin: EdgeInsets.zero,
         shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardBorder),
       ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.controlBorder),
+      ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: AppSurfaces.of(colorScheme).sheet,
       ),

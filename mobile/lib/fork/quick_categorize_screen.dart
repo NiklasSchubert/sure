@@ -18,6 +18,7 @@ import 'quick_categorize_group_view.dart';
 import 'quick_categorize_publisher.dart';
 import 'quick_categorize_service.dart';
 import 'strings/quick_categorize_strings.dart';
+import 'snack_bars.dart';
 import 'sync_status.dart';
 
 /// What a rule looks for. The server compares neither case nor extra spaces.
@@ -136,11 +137,13 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     });
   }
 
-  void _showMessage(String message) {
-    _messenger
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showMessage(String message) => _messenger
+    ..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  void _showError(String message) => _messenger
+    ..clearSnackBars()
+    ..showError(message);
 
   /// Runs one request at a time, so that no answer is older than a change.
   Future<void> _run(Future<void> Function(String token) action) async {
@@ -152,7 +155,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
       if (!mounted) return;
       if (token != null) return await action(token);
 
-      _showMessage(QuickCategorizeStrings.of(context).signInAgain);
+      _showError(QuickCategorizeStrings.of(context).signInAgain);
       if (!_hasLoaded) setState(() => _loadError = const ForkApiException(401));
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -257,7 +260,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
           _createsRule = _canCreateRules && !_isRequested(matches);
         });
       } on ForkApiException catch (e) {
-        if (mounted) _showMessage(strings.failure(e, fallback: strings.loadFailed));
+        if (mounted) _showError(strings.failure(e, fallback: strings.loadFailed));
       }
     });
   }
@@ -306,7 +309,7 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
 
       _applyOutcome(outcome, category);
       if (outcome.hasRuleFailed) {
-        _showMessage(strings.ruleFailed);
+        _showError(strings.ruleFailed);
       } else if (outcome.skippedIds.isNotEmpty) {
         _showMessage(strings.leftAlone(outcome.skippedIds.length));
       }
@@ -395,12 +398,12 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
   }) async {
     final mayBeSaved = error.mayHaveSucceeded;
     if (mayBeSaved) unawaited(_publisher.publishUnknown(accessToken: token));
-    if (!mayBeSaved) return _showMessage(strings.failure(error, fallback: fallback));
-    if (!mounted) return _showMessage(strings.mayBeSaved);
+    if (!mayBeSaved) return _showError(strings.failure(error, fallback: fallback));
+    if (!mounted) return _showError(strings.mayBeSaved);
 
     setState(() => _isOutcomeUnknown = true);
     await _loadGroups(token);
-    if (mounted && _loadError == null) _showMessage(strings.outcomeUnknown);
+    if (mounted && _loadError == null) _showError(strings.outcomeUnknown);
   }
 
   @override

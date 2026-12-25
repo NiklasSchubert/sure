@@ -10,6 +10,7 @@ import 'busy.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'recurring_form_fields.dart';
+import 'snack_bars.dart';
 import 'strings/account_entry_strings.dart';
 
 enum EntryAction { save, delete }
@@ -56,7 +57,7 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
     bool isOpen() => mounted && (route?.isCurrent ?? false);
     void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
     void complain(String message) =>
-        isOpen() ? setState(() => _error = message) : say(message);
+        isOpen() ? setState(() => _error = message) : messenger.showError(message);
 
     setState(() {
       _running = action;
@@ -75,7 +76,7 @@ mixin AccountEntryForm<W extends StatefulWidget> on State<W> {
         if (isOpen()) navigator.pop();
       } on UnconfirmedWriteException {
         onUncertain(accessToken);
-        say(strings.unconfirmed);
+        messenger.showError(strings.unconfirmed);
         if (isOpen()) navigator.pop();
       } on ForkApiException catch (e) {
         if (AccountEntryStrings.isGone(e)) onUncertain(accessToken);

@@ -8,6 +8,7 @@ import 'color_choice_button.dart';
 import 'form_page.dart';
 import 'recurring_form_fields.dart';
 import 'strings/tag_strings.dart';
+import 'snack_bars.dart';
 import 'tag_dot.dart';
 import 'tag_edit_service.dart';
 import 'unsaved_edits_guard.dart';
@@ -83,7 +84,7 @@ class _TagFormScreenState extends State<TagFormScreen> {
       if (isOpen()) {
         setState(() => _error = strings.failure(e));
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+        messenger.showError(strings.failure(e));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

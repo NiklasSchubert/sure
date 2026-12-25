@@ -11,6 +11,7 @@ import '../widgets/sure_card.dart';
 import 'api/fork_api_client.dart';
 import 'recurring_service.dart';
 import 'strings/recurring_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_meta_store.dart';
 
 /// The web transaction drawer's "Recurring transaction" setting.
@@ -53,15 +54,17 @@ class _TransactionRecurringSectionState
         context.read<AuthProvider>().getValidAccessToken;
     final token = await loadToken();
     if (token == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(strings.signInAgain)),
-      );
+      messenger.showError(strings.signInAgain);
       if (mounted) setState(() => _isMarking = false);
       return;
     }
 
     final (message, isRecurring) = await _requestMarking(token, transactionId, strings);
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (isRecurring) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } else {
+      messenger.showError(message);
+    }
     if (!mounted) return;
     setState(() {
       _isMarking = false;

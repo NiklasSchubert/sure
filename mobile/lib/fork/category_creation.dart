@@ -31,7 +31,6 @@ void openNewCategoryForm(
   final authProvider = context.read<AuthProvider>();
   final categoriesProvider = context.read<CategoriesProvider>();
   final categoryCache = CategoryCache.instance;
-  final messenger = ScaffoldMessenger.of(context);
   final strings = CategoryManagementStrings.of(context);
   late final Route<void> formRoute;
   var hasUnansweredSave = false;
@@ -66,11 +65,8 @@ void openNewCategoryForm(
   Future<bool> save(CategoryDraft draft) async {
     final token = await authProvider.getValidAccessToken();
     if (token == null) {
-      if (formRoute.isCurrent) {
-        messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
-      } else {
-        onFailedAfterLeaving(strings.signInAgain);
-      }
+      if (formRoute.isCurrent) throw const ForkApiException(401);
+      onFailedAfterLeaving(strings.signInAgain);
       return false;
     }
 

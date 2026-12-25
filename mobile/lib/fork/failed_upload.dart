@@ -13,6 +13,7 @@ import '../services/transactions_service.dart';
 import 'account_recalculation.dart';
 import 'busy.dart';
 import 'session.dart';
+import 'snack_bars.dart';
 import 'strings/failed_upload_strings.dart';
 
 enum _FailedUploadChoice { retry, discard }
@@ -52,6 +53,7 @@ Future<void> resolveFailedUpload(
     final storage = OfflineStorageService();
     final session = Session.current;
     void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+    void complain(String message) => messenger.showError(message);
 
     final choice = await _askWhatToDo(context, transaction, strings);
     if (choice == null) return;
@@ -59,7 +61,7 @@ Future<void> resolveFailedUpload(
     await tellingWork(onWorkingChanged, () async {
       final accessToken = await auth.getValidAccessToken();
       if (accessToken == null) {
-        say(strings.signInAgain);
+        complain(strings.signInAgain);
         return;
       }
 
@@ -70,7 +72,7 @@ Future<void> resolveFailedUpload(
         final (:uploaded, :leftOut, :error) = await _upload(accessToken, transaction);
         if (session.isOver) return;
         if (uploaded == null) {
-          say(strings.failure(error));
+          complain(strings.failure(error));
           return;
         }
         await storage.updateTransactionSyncStatus(

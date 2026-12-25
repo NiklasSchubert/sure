@@ -19,6 +19,7 @@ import 'form_page.dart';
 import 'recurring_form_fields.dart';
 import 'session.dart';
 import 'strings/transfer_strings.dart';
+import 'snack_bars.dart';
 import 'sync_status.dart';
 import 'transfer_amount.dart';
 import 'transfer_amount_field.dart';
@@ -383,7 +384,7 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
       );
     } on UnconfirmedWriteException {
       _stopSaving(error: strings.maybeCreated, unanswered: fields);
-      if (!mounted) messenger.showSnackBar(SnackBar(content: Text(strings.leaveUnconfirmed)));
+      if (!mounted) messenger.showError(strings.leaveUnconfirmed);
       await publisher.publishUnanswered(accessToken: accessToken);
     }
   }

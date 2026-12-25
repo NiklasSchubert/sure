@@ -12,6 +12,7 @@ import 'account_recalculation.dart';
 import 'busy.dart';
 import 'session.dart';
 import 'strings/unreachable_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_cache_prune.dart';
 import 'unsent_changes.dart';
 
@@ -57,7 +58,7 @@ Future<bool> blockSplitDeletes(
   final reason = anySplit
       ? l.transactionsListSplitDeleteBlocked
       : l.transactionsListSplitStatusUnknown;
-  messenger.showSnackBar(SnackBar(content: Text(reason)));
+  messenger.showError(reason);
   return true;
 }
 
@@ -88,9 +89,7 @@ Future<bool> confirmAndDeleteTransaction(
 
     final token = await auth.getValidAccessToken();
     if (token == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.transactionsListDeleteNoToken)),
-      );
+      messenger.showError(l.transactionsListDeleteNoToken);
       return false;
     }
 
@@ -99,7 +98,7 @@ Future<bool> confirmAndDeleteTransaction(
       transactionId: transaction.id!,
     );
     if (!deleted) {
-      messenger.showSnackBar(SnackBar(content: Text(l.transactionsListSingleDeleteFailed)));
+      messenger.showError(l.transactionsListSingleDeleteFailed);
       return false;
     }
     await publishDeletion(token, l.transactionsListDeletedSuccess);
@@ -133,9 +132,7 @@ Future<bool> confirmAndDeleteTransactions(
 
     final token = await auth.getValidAccessToken();
     if (token == null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.transactionsListDeleteNoToken)),
-      );
+      messenger.showError(l.transactionsListDeleteNoToken);
       return false;
     }
 
@@ -144,7 +141,7 @@ Future<bool> confirmAndDeleteTransactions(
       transactionIds: [for (final transaction in transactions) transaction.id!],
     );
     if (!deleted) {
-      messenger.showSnackBar(SnackBar(content: Text(l.transactionsListDeleteFailed)));
+      messenger.showError(l.transactionsListDeleteFailed);
       return false;
     }
     await publishDeletion(token, l.transactionsListDeletedMulti(transactions.length));
@@ -174,8 +171,11 @@ Future<void> Function(String accessToken, String deletedMessage) _afterDeletionO
       );
       isUndone = isUndone && isRestored;
     }
-    final message = isUndone ? l.transactionsListUndoRestored : l.transactionsListUndoFailed;
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (isUndone) {
+      messenger.showSnackBar(SnackBar(content: Text(l.transactionsListUndoRestored)));
+    } else {
+      messenger.showError(l.transactionsListUndoFailed);
+    }
   }
 
   return (accessToken, deletedMessage) async {
@@ -228,10 +228,11 @@ Future<void> confirmAndUndoPendingTransaction(
     localId: transaction.localId,
     syncStatus: transaction.syncStatus,
   );
-  final message = undone
-      ? l.transactionsListUndoPendingRemoved
-      : l.transactionsListUndoFailed;
-  messenger.showSnackBar(SnackBar(content: Text(message)));
+  if (undone) {
+    messenger.showSnackBar(SnackBar(content: Text(l.transactionsListUndoPendingRemoved)));
+  } else {
+    messenger.showError(l.transactionsListUndoFailed);
+  }
 }
 
 Future<bool> _confirm(

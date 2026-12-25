@@ -10,6 +10,7 @@ import 'merchant_edit_service.dart';
 import 'merchant_logo.dart';
 import 'recurring_form_fields.dart';
 import 'strings/merchant_strings.dart';
+import 'snack_bars.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -92,7 +93,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
       if (isOpen()) {
         setState(() => _error = strings.failure(e));
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+        messenger.showError(strings.failure(e));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

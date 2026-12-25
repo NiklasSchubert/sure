@@ -8,6 +8,7 @@ import 'budget_failure.dart';
 import 'budget_move_rules.dart';
 import 'budget_rollover_service.dart';
 import 'budget_rollover_switch.dart';
+import 'snack_bars.dart';
 import 'strings/budget_strings.dart';
 
 /// Asks for the budget's totals and saves them. [onChanged] is called whenever
@@ -105,7 +106,7 @@ Future<String?> _save(
   } on ForkApiException catch (e) {
     if (!e.mayHaveChangedBudget) return _refusal(e, strings);
     onChanged();
-    messenger.showSnackBar(SnackBar(content: Text(strings.noClearAnswer)));
+    messenger.showError(strings.noClearAnswer);
     return null;
   }
 }

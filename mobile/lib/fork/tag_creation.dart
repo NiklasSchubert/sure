@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../models/transaction_tag.dart';
 import '../providers/auth_provider.dart';
+import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
-import 'strings/tag_strings.dart';
 import 'tag_change_publisher.dart';
 import 'tag_edit_service.dart';
 import 'tag_form_screen.dart';
@@ -22,15 +22,10 @@ void openNewTagForm(
   final tagEditService = service ?? TagEditService();
   final tagChangePublisher = publisher ?? TagChangePublisher.of(context);
   final authProvider = context.read<AuthProvider>();
-  final messenger = ScaffoldMessenger.of(context);
-  final signInAgain = TagStrings.of(context).signInAgain;
 
   Future<bool> save(TagDraft draft) async {
     final token = await authProvider.getValidAccessToken();
-    if (token == null) {
-      messenger.showSnackBar(SnackBar(content: Text(signInAgain)));
-      return false;
-    }
+    if (token == null) throw const ForkApiException(401);
 
     final created = await tagChangePublisher.write(
       () => tagEditService.create(accessToken: token, draft: draft),

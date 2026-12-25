@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import 'busy.dart';
+import 'snack_bars.dart';
 import 'strings/upstream_texts.dart';
 
 /// Asks whether to turn on the assistant and stays open until the server has
@@ -49,7 +50,7 @@ class _EnableAiDialogState extends State<_EnableAiDialog> {
 
     final failure = translatedTo(locale, auth.errorMessage ?? unknownFailure);
     if (!mounted || !isOpen) {
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
+      messenger.showError(failure);
       return;
     }
     setState(() {

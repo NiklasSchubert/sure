@@ -13,6 +13,7 @@ import 'merchant_picker_sheet.dart';
 import 'recurring_form_fields.dart';
 import 'strings/merchant_strings.dart';
 import 'strings/transaction_edit_strings.dart';
+import 'snack_bars.dart';
 import 'tag_cache.dart';
 import 'tag_change_publisher.dart';
 import 'tag_creation.dart';
@@ -99,7 +100,7 @@ class _TransactionLabelFieldsState extends State<TransactionLabelFields> {
 
     final hasOwnReason = failure.isUnauthorized || failure.isNetworkError;
     final reason = hasOwnReason ? strings.failure(failure) : strings.loadFailed;
-    messenger.showSnackBar(SnackBar(content: Text(reason)));
+    messenger.showError(reason);
     return false;
   }
 

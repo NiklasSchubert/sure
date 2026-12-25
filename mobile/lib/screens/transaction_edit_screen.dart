@@ -8,6 +8,7 @@ import '../fork/category_picker_sheet.dart';
 import '../fork/category_source.dart';
 import '../fork/fold_away.dart';
 import '../fork/managed_merchant.dart';
+import '../fork/snack_bars.dart';
 import '../fork/strings/pending_duplicate_strings.dart';
 import '../fork/strings/transaction_edit_strings.dart';
 import '../fork/strings/transfer_strings.dart';
@@ -30,7 +31,6 @@ import '../providers/accounts_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
 import '../providers/transaction_splits_provider.dart';
-import '../theme/sure_colors.dart';
 import '../widgets/transaction_split_section.dart';
 import '../l10n/app_localizations.dart';
 
@@ -148,7 +148,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     if (!_formKey.currentState!.validate()) {
       // fork: the marked field can be scrolled away
       final reason = TransactionEditStrings.of(context).checkFields;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+      ScaffoldMessenger.of(context).showError(reason);
       return;
     }
     // Re-check: the API rejects direct edits to split children.
@@ -170,12 +170,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     if (accessToken == null) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l.transactionEditSessionExpired),
-          backgroundColor: SureColors.of(context).palette.destructive,
-        ),
-      );
+      ScaffoldMessenger.of(context).showError(l.transactionEditSessionExpired);
       setState(() {
         _isSaving = false;
         _isSavingEdits = false;

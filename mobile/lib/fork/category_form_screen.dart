@@ -10,6 +10,7 @@ import 'category_picker_sheet.dart';
 import 'form_page.dart';
 import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
+import 'snack_bars.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The palette the web offers.
@@ -138,7 +139,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
       if (isOpen()) {
         setState(() => _error = strings.failure(e));
       } else {
-        messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+        messenger.showError(strings.failure(e));
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);

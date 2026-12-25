@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../fork/app_look.dart';
 import '../fork/open_link.dart';
+import '../fork/snack_bars.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/unsent_changes.dart';
 import '../models/sso_provider.dart';
@@ -119,9 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final launched = await openLinkOutside(signUpUrl);
 
     if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.loginSignUpOpenError)),
-      );
+      ScaffoldMessenger.of(context).showError(l.loginSignUpOpenError);
     }
   }
 

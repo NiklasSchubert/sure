@@ -7,6 +7,7 @@ import '../widgets/sure_button.dart';
 import 'api/fork_api_client.dart';
 import 'budget_copy_service.dart';
 import 'budget_failure.dart';
+import 'snack_bars.dart';
 import 'strings/budget_strings.dart';
 
 /// Offers to set up budgets of [month] from the last ones: the one shown, and
@@ -82,18 +83,19 @@ class _BudgetCopyOfferState extends State<BudgetCopyOffer> {
     final locale = Localizations.localeOf(context);
     // The user may move on to another month, which removes this widget
     final onChanged = widget.onChanged;
-    void show(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+    void complain(String message) => messenger.showError(message);
 
     setState(() => _copying = option);
     try {
       final token = await widget.accessToken();
-      if (token == null) return show(strings.signInAgain);
+      if (token == null) return complain(strings.signInAgain);
 
       final budgetId = await _service.copy(accessToken: token, month: widget.month, option: option);
-      show(strings.budgetCopied(option.sourceName.inLanguage(locale)));
+      final copied = strings.budgetCopied(option.sourceName.inLanguage(locale));
+      messenger.showSnackBar(SnackBar(content: Text(copied)));
       onChanged(budgetId);
     } on ForkApiException catch (e) {
-      show(_failureMessage(e, strings));
+      complain(_failureMessage(e, strings));
       // Refused or unanswered, the offer may be out of date
       if (!e.isUnauthorized && !e.wasNeverSent) onChanged(null);
     } finally {

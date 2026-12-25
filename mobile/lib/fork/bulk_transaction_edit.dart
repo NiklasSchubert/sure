@@ -11,6 +11,7 @@ import 'category_picker_sheet.dart';
 import 'session.dart';
 import 'strings/bulk_edit_strings.dart';
 import 'strings/upstream_texts.dart';
+import 'snack_bars.dart';
 import 'tag_creation.dart';
 import 'tag_picker_sheet.dart';
 import 'transaction_meta_store.dart';
@@ -126,7 +127,7 @@ Future<bool> _updateEach(
   return tellingWork(onWorkingChanged, () async {
     final accessToken = await auth.getValidAccessToken();
     if (accessToken == null) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
+      messenger.showError(strings.signInAgain);
       return false;
     }
 
@@ -151,7 +152,12 @@ Future<bool> _updateEach(
       result,
       if (lastFailure != null) translatedTo(locale, lastFailure),
     ].join('. ');
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    final hasFailed = updatedCount < transactions.length;
+    if (hasFailed) {
+      messenger.showError(message);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
     return updatedCount > 0;
   });
 }

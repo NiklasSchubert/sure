@@ -9,6 +9,7 @@ import '../theme/sure_colors.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
 import 'sheet_body.dart';
+import 'snack_bars.dart';
 import 'strings/import_export_strings.dart';
 
 typedef OpenLink = Future<bool> Function(Uri uri);
@@ -44,24 +45,26 @@ mixin ServerScreen<T extends StatefulWidget> on State<T> {
   Future<String?> accessToken() async {
     final loader = accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
     final token = await loader();
-    if (token == null && mounted) showMessage(ImportExportStrings.of(context).signInAgain);
+    if (token == null && mounted) showError(ImportExportStrings.of(context).signInAgain);
     return token;
   }
 
   /// False once the user is leaving, also while the screen still closes.
   bool get isOnTop => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
 
-  void showMessage(String message) {
-    _messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void showMessage(String message) => _messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  void showError(String message) => _messenger
+    ..hideCurrentSnackBar()
+    ..showError(message);
 
   /// Opens a page of the web app, or says that it could not.
   Future<void> openPage(OpenLink openLink, Uri page) async {
     final failed = ImportExportStrings.of(context).openWebFailed;
     final opened = await openLink(page);
-    if (!opened) showMessage(failed);
+    if (!opened) showError(failed);
   }
 }
 

@@ -31,6 +31,7 @@ import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
+import '../support/messages.dart';
 import '../support/tag_fakes.dart';
 import '../support/taps.dart';
 import '../support/transaction_edit_fixtures.dart';
@@ -182,7 +183,7 @@ void main() {
 
       expect(patches(), isEmpty);
       expect(page, findsOneWidget);
-      expect(find.text(_strings.checkFields), findsOneWidget);
+      expectErrorMessage(tester, _strings.checkFields);
     });
   });
 

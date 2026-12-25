@@ -12,6 +12,7 @@ import 'busy.dart';
 import 'collapsing_page.dart';
 import 'list_page_parts.dart';
 import 'paged_entries.dart';
+import 'snack_bars.dart';
 import 'strings/account_entry_strings.dart';
 
 /// Says that the balance of an account is not up to date yet. Empty otherwise.
@@ -32,13 +33,13 @@ class RecalculationNotice extends StatelessWidget {
     final strings = this.strings;
     final accessToken = await context.read<AuthProvider>().getValidAccessToken();
     if (accessToken == null) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
+      messenger.showError(strings.signInAgain);
       return;
     }
     try {
       await recalculations.restart(accessToken: accessToken, accountId: accountId);
     } on ForkApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+      messenger.showError(strings.failure(e));
     }
   }
 

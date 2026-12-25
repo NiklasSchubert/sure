@@ -121,14 +121,14 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
         maxBytes: AutomaticImportService.maxBytes,
       );
       if (picked == null || !mounted || !isOnTop) return;
-      if (picked.extension != '.csv') return showMessage(strings.wrongType);
+      if (picked.extension != '.csv') return showError(strings.wrongType);
       uploaded = await _send(picked, strings);
     } on PhoneFilesException catch (e) {
-      showMessage(
+      showError(
         strings.fileFailure(e.reason, maxMegabytes: AutomaticImportService.maxMegabytes),
       );
     } on FileSystemException {
-      showMessage(strings.fileFailed);
+      showError(strings.fileFailed);
     } finally {
       if (picked != null) await widget.files.delete(picked.file);
       if (mounted) setState(() => _isBusy = false);
@@ -193,7 +193,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
     final refusal = strings.refusal(error);
     if (refusal == null) {
       final isUncertain = error.mayHaveSucceeded;
-      showMessage(isUncertain ? strings.uploadUncertain : strings.failure(error));
+      showError(isUncertain ? strings.uploadUncertain : strings.failure(error));
       return null;
     }
     if (!mounted || !isOnTop) return null;

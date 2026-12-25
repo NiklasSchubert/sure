@@ -30,6 +30,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/refused_connection.dart';
 import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
@@ -118,6 +119,7 @@ void main() {
   setUpAll(() async => refused = await refusedConnection());
 
   late _Server server;
+  late String? token;
   late CategoryCache cache;
   late FakeCategoriesProvider categoriesProvider;
   late _RecordingPublisher publisher;
@@ -127,6 +129,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     server = _Server();
+    token = 'token';
     FakeSqflite.install();
     Session.reset();
     cache = CategoryCache.instance;
@@ -172,7 +175,7 @@ void main() {
               service: CategoryEditService(client: client ?? server.client),
               cache: cache,
               publisher: publisher,
-              accessTokenLoader: () async => 'token',
+              accessTokenLoader: () async => token,
             ),
           ),
         ),
@@ -207,6 +210,19 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nothing like it');
     await tester.pump();
     expect(find.text('No categories found'), findsOneWidget);
+  });
+
+  testWidgets('a form tells above its button that the session ended', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('New category'));
+    await tester.pumpAndSettle();
+    token = null;
+    await tester.enterText(find.byType(TextFormField).first, 'Garden');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expectErrorInSaveBar(tester, 'Session expired, sign in again');
+    expect(server.writes, isEmpty);
   });
 
   testWidgets('creates a category', (tester) async {

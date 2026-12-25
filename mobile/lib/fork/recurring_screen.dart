@@ -20,6 +20,7 @@ import 'recurring_cache.dart';
 import 'recurring_form_screen.dart';
 import 'recurring_series.dart';
 import 'recurring_service.dart';
+import 'snack_bars.dart';
 import 'strings/recurring_strings.dart';
 
 class RecurringScreen extends StatefulWidget {
@@ -74,16 +75,16 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final loader =
         widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
     final token = await loader();
-    if (token == null && mounted) _showMessage(RecurringStrings.of(context).signInAgain);
+    if (token == null && mounted) _showError(RecurringStrings.of(context).signInAgain);
     return token;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showError(message);
   }
 
   void _showFailure(ForkApiException error, String fallback) {
-    _showMessage(error.isUnauthorized ? RecurringStrings.of(context).signInAgain : fallback);
+    _showError(error.isUnauthorized ? RecurringStrings.of(context).signInAgain : fallback);
   }
 
   Future<void> _refresh() async {
@@ -152,7 +153,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
         _ when e.isUnauthorized => strings.signInAgain,
         _ => strings.actionFailed,
       };
-      messenger.showSnackBar(SnackBar(content: Text(reason)));
+      messenger.showError(reason);
       // The change may have been made although its answer got lost
       if (mounted && !e.isUnauthorized && !e.wasNeverSent) await _refresh();
     } finally {

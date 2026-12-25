@@ -11,7 +11,6 @@ import '../providers/privacy_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../services/connectivity_service.dart';
 import '../services/log_service.dart';
-import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import 'amount_calculator.dart';
@@ -25,6 +24,7 @@ import 'recurring_form_fields.dart';
 import 'saving_sheet.dart';
 import 'strings/new_transaction_strings.dart';
 import 'strings/transfer_strings.dart';
+import 'snack_bars.dart';
 import 'subcategory_chips.dart';
 import 'system_bar_inset.dart';
 import 'transaction_amount_text.dart';
@@ -141,12 +141,9 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
   /// page behind it once the form is gone.
   Future<String?> _save() async {
     final l = AppLocalizations.of(context);
-    final palette = SureColors.of(context).palette;
     final messenger = ScaffoldMessenger.of(context);
     final connectivity = context.read<ConnectivityService>();
     final route = ModalRoute.of(context);
-    void show(String message, Color color) =>
-        messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: color));
 
     setState(() {
       _isSaving = true;
@@ -162,16 +159,14 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
         _failure = failure;
       });
     } else if (failure != null) {
-      show(failure, palette.destructive);
+      messenger.showError(failure);
     }
     if (failure != null) return failure;
 
-    show(
-      connectivity.isOnline
-          ? l.transactionFormCreateSuccessOnline
-          : l.transactionFormCreateSuccessOffline,
-      palette.success,
-    );
+    final created = connectivity.isOnline
+        ? l.transactionFormCreateSuccessOnline
+        : l.transactionFormCreateSuccessOffline;
+    messenger.showSnackBar(SnackBar(content: Text(created)));
     return null;
   }
 

@@ -17,9 +17,9 @@ import 'package:sure_mobile/providers/theme_provider.dart';
 import 'package:sure_mobile/screens/settings_screen.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
-import '../support/contrast.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/signed_in_auth.dart';
 
 void main() {
@@ -102,8 +102,7 @@ void main() {
       await confirm(tester, 'Abmelden');
       auth.signOut.completeError(StateError('keystore'));
       await tester.pumpAndSettle();
-      expect(tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor, scheme.error);
-      expect(contrast(scheme.error, scheme.onInverseSurface), greaterThanOrEqualTo(4.5));
+      expectErrorMessage(tester, 'Das Abmelden hat nicht geklappt. Versuch es noch einmal.');
     });
   }
 

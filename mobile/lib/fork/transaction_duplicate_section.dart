@@ -15,6 +15,7 @@ import 'pending_duplicate_publisher.dart';
 import 'pending_duplicate_service.dart';
 import 'pending_duplicate_sheet.dart';
 import 'strings/pending_duplicate_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_meta_store.dart';
 
 /// Merges a pending transaction with its booking: the one the server suggests,
@@ -96,6 +97,8 @@ class _Surroundings {
   });
 
   void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+
+  void complain(String message) => messenger.showError(message);
 
   /// False as soon as the page starts to close.
   bool get isPageOpen => page?.isActive ?? false;
@@ -200,7 +203,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
       final canRetry = !PendingDuplicateService.isUnsupported(e);
       _update(() => _suggestion = _UnavailableSuggestion(reason, canRetry: canRetry));
       final isShown = mounted && around.isPageOpen;
-      if (isAfterWrite && !isShown) around.say(reason);
+      if (isAfterWrite && !isShown) around.complain(reason);
       return false;
     }
   }
@@ -248,7 +251,7 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     try {
       final accessToken = await around.auth.getValidAccessToken();
       if (accessToken == null) {
-        around.say(around.strings.signInAgain);
+        around.complain(around.strings.signInAgain);
         return;
       }
       await request(accessToken);
@@ -305,11 +308,11 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
     if (error.mayHaveSucceeded) {
       _isMergeUnconfirmed = true;
       final stillExists = await _reloadSuggestion(around, accessToken, isAfterWrite: true);
-      if (stillExists) around.say(strings.mergeFailed);
+      if (stillExists) around.complain(strings.mergeFailed);
       return;
     }
 
-    around.say(pendingDuplicateFailure(error, strings, fallback: strings.mergeFailed));
+    around.complain(pendingDuplicateFailure(error, strings, fallback: strings.mergeFailed));
     final isOutdated = error.statusCode == 422;
     if (!isOutdated) return;
     around.publisher.syncInBackground(accessToken: accessToken);
@@ -345,10 +348,10 @@ class _TransactionDuplicateSectionState extends State<TransactionDuplicateSectio
       final stillExists = await _reloadSuggestion(around, accessToken, isAfterWrite: true);
       if (!stillExists) return false;
       final isDismissed = !_meta.possibleDuplicate;
-      if (!isDismissed) around.say(strings.dismissFailed);
+      if (!isDismissed) around.complain(strings.dismissFailed);
       return isDismissed;
     }
-    around.say(pendingDuplicateFailure(error, strings, fallback: strings.dismissFailed));
+    around.complain(pendingDuplicateFailure(error, strings, fallback: strings.dismissFailed));
     return false;
   }
 

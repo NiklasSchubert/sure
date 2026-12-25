@@ -12,6 +12,7 @@ import 'bank_sync_scope.dart';
 import 'collapsing_page.dart';
 import 'list_page_parts.dart';
 import 'strings/tag_strings.dart';
+import 'snack_bars.dart';
 import 'tag_cache.dart';
 import 'tag_change_publisher.dart';
 import 'tag_delete_dialog.dart';
@@ -64,15 +65,20 @@ class _TagsScreenState extends State<TagsScreen> {
     if (mounted) await _refresh();
   }
 
-  Future<String?> _accessToken() async {
+  Future<String?> _loadAccessToken() {
     final loader = widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
-    final token = await loader();
-    if (token == null && mounted) _showMessage(TagStrings.of(context).signInAgain);
+    return loader();
+  }
+
+  /// Tells the user when there is none.
+  Future<String?> _accessToken() async {
+    final token = await _loadAccessToken();
+    if (token == null && mounted) _showError(TagStrings.of(context).signInAgain);
     return token;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showError(message);
   }
 
   Future<void> _refresh() async {
@@ -89,7 +95,7 @@ class _TagsScreenState extends State<TagsScreen> {
       _finishLoading(failed: true, offline: e.isNetworkError);
       if (!mounted || e.isNetworkError) return;
       final strings = TagStrings.of(context);
-      _showMessage(e.isUnauthorized ? strings.signInAgain : strings.loadFailed);
+      _showError(e.isUnauthorized ? strings.signInAgain : strings.loadFailed);
     }
   }
 
@@ -106,7 +112,7 @@ class _TagsScreenState extends State<TagsScreen> {
   /// [expected] is that for the case that its answer gets lost. From there on
   /// everything runs to its end even when the user leaves.
   ///
-  /// Completes with false when signed out, which the user has been told.
+  /// Completes with false when another change is still running.
   ///
   /// @throws [ForkApiException]
   Future<bool> _change(
@@ -118,8 +124,8 @@ class _TagsScreenState extends State<TagsScreen> {
     _setBusy(true);
     var isPublishing = false;
     try {
-      final token = await _accessToken();
-      if (token == null) return false;
+      final token = await _loadAccessToken();
+      if (token == null) throw const ForkApiException(401);
 
       final replacements = await _publisher.write(
         () => request(token),
@@ -188,7 +194,7 @@ class _TagsScreenState extends State<TagsScreen> {
         return replacements;
       });
     } on ForkApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+      messenger.showError(strings.failure(e));
     }
   }
 

@@ -26,6 +26,7 @@ import 'collapsing_page.dart';
 import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'open_link.dart';
+import 'snack_bars.dart';
 import 'strings/bills_strings.dart';
 
 enum _Reload { failed, withoutSuggestions, complete }
@@ -55,7 +56,6 @@ class BillsScreen extends StatefulWidget {
 class _BillsScreenState extends State<BillsScreen> {
   static const _suggestedSnoozeDays = 7;
   static const _maxSnoozeDays = 365;
-  static const _messageDuration = Duration(seconds: 4);
   static const _failedUndoDuration = Duration(minutes: 1);
 
   late final BillsService _service = widget.service ?? BillsService();
@@ -120,21 +120,25 @@ class _BillsScreenState extends State<BillsScreen> {
 
   void _showError(String message) {
     final failedUndo = _failedUndo;
-    _showMessage(
-      message,
-      action: failedUndo == null ? null : _undoAction(failedUndo),
-      duration: failedUndo == null ? _messageDuration : _failedUndoDuration,
-    );
+    final messenger = _messengerKey.currentState?..hideCurrentSnackBar();
+    if (failedUndo == null) {
+      messenger?.showError(message);
+    } else {
+      messenger?.showError(
+        message,
+        action: _undoAction(failedUndo),
+        duration: _failedUndoDuration,
+      );
+    }
   }
 
   SnackBarAction _undoAction(VoidCallback onUndo) =>
       SnackBarAction(label: AppLocalizations.of(context).commonUndo, onPressed: onUndo);
 
-  void _showMessage(String message, {SnackBarAction? action, Duration duration = _messageDuration}) {
-    _messengerKey.currentState
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), action: action, duration: duration));
-  }
+  void _showMessage(String message, {SnackBarAction? action}) =>
+      _messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message), action: action));
 
   /// Loads everything again, with [token] when one is at hand. A failure is
   /// told unless [isSilent].
@@ -257,7 +261,7 @@ class _BillsScreenState extends State<BillsScreen> {
           );
         } else {
           final reason = _reasonAfterLeaving(e, strings);
-          _outerMessenger.showSnackBar(SnackBar(content: Text(reason)));
+          _outerMessenger.showError(reason);
         }
         return null;
       }
@@ -317,7 +321,7 @@ class _BillsScreenState extends State<BillsScreen> {
     if (isOutdated || refusal != null) {
       setState(() => _isUpToDate = false);
       final canTryAgain = refusal != null && onRefused != null;
-      canTryAgain ? onRefused(refusal) : _showMessage(refusal ?? strings.billChangedElsewhere);
+      canTryAgain ? onRefused(refusal) : _showError(refusal ?? strings.billChangedElsewhere);
       await _refresh(token: token, isSilent: canTryAgain);
       return;
     }
@@ -563,7 +567,7 @@ class _BillsScreenState extends State<BillsScreen> {
 
     final failed = BillsStrings.of(context).openLinkFailed;
     final opened = await widget.openLink(url);
-    if (!opened) _showMessage(failed);
+    if (!opened) _showError(failed);
   }
 
   Future<void> _markPaid(BillOccurrence bill) async {

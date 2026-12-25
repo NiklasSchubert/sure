@@ -19,6 +19,7 @@ import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/categories_provider.dart';
 
 import '../support/category_fakes.dart';
+import '../support/messages.dart';
 import 'support/transfer_fixtures.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -261,7 +262,7 @@ void main() {
     await tapSave(tester);
     await tester.pumpAndSettle();
 
-    expect(find.text('Session expired, sign in again'), findsOneWidget);
+    expectErrorInSaveBar(tester, 'Session expired, sign in again');
     expect(find.byType(CategoryFormScreen), findsOneWidget);
     expect(writes, isEmpty);
   });

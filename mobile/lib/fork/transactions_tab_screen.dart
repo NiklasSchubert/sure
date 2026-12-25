@@ -36,6 +36,7 @@ import 'strings/category_strings.dart';
 import 'strings/quick_categorize_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'strings/upstream_texts.dart';
+import 'snack_bars.dart';
 import 'sync_banner.dart';
 import 'sync_banner_controller.dart';
 import 'sync_status.dart';
@@ -192,9 +193,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   Future<String?> _accessToken() async {
     final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(TransactionStrings.of(context).signInAgain)),
-      );
+      ScaffoldMessenger.of(context).showError(TransactionStrings.of(context).signInAgain);
     }
     return token;
   }
@@ -401,9 +400,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       );
       if (!updated) {
         final reason = _transactionsProvider.error;
-        messenger.showSnackBar(
-          SnackBar(content: Text(translatedTo(locale, reason ?? strings.changeFailed))),
-        );
+        messenger.showError(translatedTo(locale, reason ?? strings.changeFailed));
       }
       await _reloadFromCache();
     });

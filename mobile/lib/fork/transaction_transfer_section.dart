@@ -20,6 +20,7 @@ import 'minor_units.dart';
 import 'session.dart';
 import 'api/fork_api_client.dart';
 import 'strings/transfer_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_details_section.dart';
 import 'transfer_failure.dart';
@@ -128,7 +129,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
     try {
       final accessToken = await auth.getValidAccessToken();
       if (accessToken == null) {
-        messenger.showSnackBar(SnackBar(content: Text(strings.signInAgain)));
+        messenger.showError(strings.signInAgain);
         return false;
       }
       await action(accessToken);
@@ -137,7 +138,7 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
       return true;
     } on ForkApiException catch (e) {
       final reason = transferFailure(e, strings, fallback: strings.actionFailed);
-      messenger.showSnackBar(SnackBar(content: Text(reason)));
+      messenger.showError(reason);
       return false;
     } finally {
       if (mounted) setState(() => _running = null);

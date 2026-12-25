@@ -5,6 +5,7 @@ import '../models/offline_transaction.dart';
 import '../models/transaction.dart';
 import 'busy.dart';
 import 'strings/transaction_reporting_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_figures.dart';
 import 'transaction_meta_store.dart';
 import 'transaction_reporting_saver.dart';
@@ -84,7 +85,7 @@ class _TransactionReportingSectionState extends State<TransactionReportingSectio
     final failure = outcome.failure;
     final isPageOpen = page?.isCurrent ?? false;
     if (failure != null && !isPageOpen) {
-      messenger.showSnackBar(SnackBar(content: Text(failure)));
+      messenger.showError(failure);
     }
     if (!mounted) return;
 

@@ -22,6 +22,7 @@ import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/tag_fakes.dart';
 import '../support/taps.dart';
 import '../support/unsaved_edits.dart';
@@ -522,6 +523,19 @@ void main() {
     expect(find.text('Session expired, sign in again'), findsOneWidget);
     expect(server.writes, isEmpty);
     expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a form tells above its button that the session ended', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.byTooltip('New tag'));
+    await tester.pumpAndSettle();
+    token = null;
+    await tester.enterText(find.byType(TextFormField).first, 'Garden');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expectErrorInSaveBar(tester, 'Session expired, sign in again');
+    expect(server.writes, isEmpty);
   });
 
   testWidgets('leaving a tag asks only when something was edited', (tester) async {

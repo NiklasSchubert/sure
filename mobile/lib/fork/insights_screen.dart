@@ -21,6 +21,7 @@ import 'insight_link.dart';
 import 'insights_feed.dart';
 import 'insights_service.dart';
 import 'list_page_parts.dart';
+import 'snack_bars.dart';
 import 'strings/insight_strings.dart';
 
 class InsightsScreen extends StatefulWidget {
@@ -97,24 +98,30 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Future<String?> _accessToken() async {
     final loader = widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
     final token = await loader();
-    if (token == null && mounted) _showMessage(InsightStrings.of(context).signInAgain);
+    if (token == null && mounted) _showError(InsightStrings.of(context).signInAgain);
     return token;
   }
 
   /// Replaces the message on screen, which may offer an undo.
-  void _showMessage(String message, {VoidCallback? onUndo, Duration duration = _messageDuration}) {
-    final undo = onUndo == null
-        ? null
-        : SnackBarAction(label: AppLocalizations.of(context).commonUndo, onPressed: onUndo);
-    _messengerKey.currentState
-      ?..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(message), action: undo, duration: duration));
-  }
+  void _showMessage(String message, {VoidCallback? onUndo}) => _messengerKey.currentState
+    ?..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(message), action: _undoAction(onUndo)));
 
-  void _showMessageNext(String message) {
-    _messengerKey.currentState
-        ?.showSnackBar(SnackBar(content: Text(message), duration: _messageDuration));
-  }
+  void _showError(
+    String message, {
+    VoidCallback? onUndo,
+    Duration duration = _messageDuration,
+  }) =>
+      _messengerKey.currentState
+        ?..clearSnackBars()
+        ..showError(message, action: _undoAction(onUndo), duration: duration);
+
+  SnackBarAction? _undoAction(VoidCallback? onUndo) => onUndo == null
+      ? null
+      : SnackBarAction(label: AppLocalizations.of(context).commonUndo, onPressed: onUndo);
+
+  void _showMessageNext(String message) =>
+      _messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
 
   Future<void> _reload() async {
     if (!mounted) return;
@@ -157,7 +164,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final strings = InsightStrings.of(context);
     final isServerFault = (error.statusCode ?? 0) >= 500;
     final message = isServerFault ? fallback : _refusal(error, strings, fallback: fallback);
-    _showMessage(message, onUndo: onUndo);
+    _showError(message, onUndo: onUndo);
   }
 
   static String _refusal(ForkApiException error, InsightStrings strings, {String? fallback}) =>
@@ -203,8 +210,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
         final isCurrent = await _load(token, isSilent: true);
         if (!mounted) return;
-        if (!isCurrent) return _showMessage(strings.outcomeUnknown);
-        _isListed(insight.id) ? _showMessage(strings.actionFailed) : tellDone();
+        if (!isCurrent) return _showError(strings.outcomeUnknown);
+        _isListed(insight.id) ? _showError(strings.actionFailed) : tellDone();
       }
     });
     if (mounted) setState(() => _acknowledgingId = null);
@@ -217,7 +224,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     await _change((token) async {
       _ownChanges.add(insight.id);
       void offerAgain(String message) =>
-          _showMessage(message, onUndo: () => _undo(insight), duration: _failedUndoDuration);
+          _showError(message, onUndo: () => _undo(insight), duration: _failedUndoDuration);
 
       ForkApiException? failure;
       try {
@@ -244,16 +251,16 @@ class _InsightsScreenState extends State<InsightsScreen> {
   void _tellAfterLeaving(ForkApiException error, InsightStrings strings) {
     final isUncertain = error.mayHaveSucceeded;
     final message = isUncertain ? strings.outcomeUnknown : _refusal(error, strings);
-    _outerMessenger.showSnackBar(SnackBar(content: Text(message)));
+    _outerMessenger.showError(message);
   }
 
   /// After the server refused a change.
   Future<void> _recover(ForkApiException error, String token, {VoidCallback? onUndo}) async {
     final strings = InsightStrings.of(context);
-    if (InsightsService.lacksEndpoint(error)) return _showMessage(strings.actionUnsupported);
+    if (InsightsService.lacksEndpoint(error)) return _showError(strings.actionUnsupported);
 
     if (error.errorCode == 'record_not_found') {
-      _showMessage(strings.changedElsewhere);
+      _showError(strings.changedElsewhere);
       await _load(token, isSilent: true);
       return;
     }
@@ -284,9 +291,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       if (!mounted) return _tellAfterLeaving(e, strings);
       if (e.mayHaveSucceeded) {
         setState(() => _isOffline = e.isNetworkError);
-        return _showMessage(strings.checkOutcomeUnknown);
+        return _showError(strings.checkOutcomeUnknown);
       }
-      if (InsightsService.lacksEndpoint(e)) return _showMessage(strings.actionUnsupported);
+      if (InsightsService.lacksEndpoint(e)) return _showError(strings.actionUnsupported);
       if (!e.wasNeverSent) _noteFailure(e);
       _tellFailure(e, strings.actionFailed);
     } finally {

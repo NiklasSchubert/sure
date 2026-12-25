@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../fork/app_look.dart';
 import '../fork/busy.dart';
+import '../fork/snack_bars.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/sync_banner.dart';
 import '../fork/system_bar_inset.dart';
@@ -11,7 +12,6 @@ import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import 'chat_conversation_screen.dart';
 import '../l10n/app_localizations.dart';
-import '../theme/sure_colors.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -51,9 +51,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     // fork: without a list, the page itself says what is wrong
     final error = chatProvider.errorMessage;
     if (error == null || chatProvider.chats.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(translated(context, error))),
-    );
+    ScaffoldMessenger.of(context).showError(translated(context, error));
   }
 
   /// fork: Returns false after saying that [chatIds] are not all deleted.
@@ -65,7 +63,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
     final locale = Localizations.localeOf(context);
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final chatProvider = Provider.of<ChatProvider>(context, listen: false);
-    final palette = SureColors.of(context).palette;
     setState(() => _isDeleting = true);
     try {
       final accessToken = await authProvider.getValidAccessToken();
@@ -78,12 +75,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       if (!isDone) {
         final failed =
             chatIds.length == 1 ? 'Failed to delete chat' : 'Failed to delete chats';
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(translatedTo(locale, failed)),
-            backgroundColor: palette.destructive,
-          ),
-        );
+        messenger.showError(translatedTo(locale, failed));
       }
       return isDone;
     } finally {
@@ -166,10 +158,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l.chatListDeletedSuccess),
-        backgroundColor: SureColors.of(context).palette.success,
-      ),
+      SnackBar(content: Text(l.chatListDeletedSuccess)),
     );
   }
 

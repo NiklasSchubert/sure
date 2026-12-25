@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../fork/busy.dart';
+import '../fork/snack_bars.dart';
 import '../l10n/app_localizations.dart';
 import '../services/biometric_service.dart';
 
@@ -39,8 +40,8 @@ class _BiometricLockScreenState extends State<BiometricLockScreen> {
     if (success) {
       widget.onUnlocked();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).biometricLockFailedRetry)),
+      ScaffoldMessenger.of(context).showError(
+        AppLocalizations.of(context).biometricLockFailedRetry,
       );
     }
   }

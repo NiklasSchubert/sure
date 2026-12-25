@@ -15,6 +15,7 @@ import 'package:sure_mobile/screens/chat_list_screen.dart';
 import 'package:sure_mobile/services/chat_service.dart';
 
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/signed_in_auth.dart';
 
 const _networkError = 'Netzwerkfehler. Prüf deine Internetverbindung und versuch es noch einmal.';
@@ -80,7 +81,7 @@ void main() {
 
       answer.complete(http.Response('{}', 500));
       await tester.pumpAndSettle();
-      expect(find.text('Chat konnte nicht gelöscht werden'), findsOneWidget);
+      expectErrorMessage(tester, 'Chat konnte nicht gelöscht werden');
       expect(find.text('Miete').hitTestable(), findsOneWidget);
       expect(find.byType(BusySpinner), findsNothing);
       expect(tester.takeException(), isNull);
@@ -113,7 +114,7 @@ void main() {
 
       answer.complete(http.Response('{}', 500));
       await tester.pumpAndSettle();
-      expect(find.text('Chat konnte nicht gelöscht werden'), findsOneWidget);
+      expectErrorMessage(tester, 'Chat konnte nicht gelöscht werden');
       expect(find.byType(Checkbox), findsNWidgets(2));
     });
 
@@ -159,7 +160,7 @@ void main() {
 
       answer.complete(http.Response('{}', 500));
       await tester.pumpAndSettle();
-      expect(find.text('Chat konnte nicht aktualisiert werden'), findsOneWidget);
+      expectErrorMessage(tester, 'Chat konnte nicht aktualisiert werden');
       expect(find.byType(BusySpinner), findsNothing);
       expect(find.text('Budget'), findsOneWidget);
     });

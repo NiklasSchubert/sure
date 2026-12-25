@@ -32,6 +32,7 @@ import '../support/category_creation.dart';
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/recording_transactions.dart';
 import '../support/tag_fakes.dart';
 import '../support/taps.dart';
@@ -381,7 +382,7 @@ void main() {
 
       answer.complete(false);
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(SnackBar, 'Failed to create transaction'), findsOneWidget);
+      expectErrorMessage(tester, 'Failed to create transaction');
     });
 
     testWidgets('an expired session is explained', (tester) async {

@@ -22,6 +22,7 @@ import 'recurring_form_fields.dart';
 import 'sheet_body.dart';
 import 'strings/budget_strings.dart';
 import 'strings/category_strings.dart';
+import 'snack_bars.dart';
 import 'unsaved_edits_guard.dart';
 
 /// Moves budgeted money between two of [categories], all of one budget.
@@ -158,7 +159,7 @@ class _BudgetMoveSheetState extends State<_BudgetMoveSheet> {
       return;
     }
 
-    messenger.showSnackBar(SnackBar(content: Text(outcome.message)));
+    messenger.showError(outcome.message);
     if (isOpen) navigator.pop();
   }
 

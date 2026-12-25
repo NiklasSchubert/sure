@@ -12,6 +12,7 @@ import 'category_source.dart';
 import 'category_tile.dart';
 import 'sheet_title.dart';
 import 'strings/category_strings.dart';
+import 'snack_bars.dart';
 import 'system_bar_inset.dart';
 
 /// A [category] of null means the user picked "Uncategorized".
@@ -178,7 +179,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
         if (isOpen) {
           _showNotice(reason);
         } else {
-          messenger.showSnackBar(SnackBar(content: Text(reason)));
+          messenger.showError(reason);
         }
       },
     );

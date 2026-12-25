@@ -132,9 +132,9 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       );
       if (picked == null || !mounted || !isOnTop) return;
       if (!AccountStatementService.contentTypes.containsKey(picked.extension)) {
-        return showMessage(strings.wrongType);
+        return showError(strings.wrongType);
       }
-      if (picked.size == 0) return showMessage(strings.emptyFile);
+      if (picked.size == 0) return showError(strings.emptyFile);
 
       final choice = await chooseAccount(
         context,
@@ -144,11 +144,11 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       if (choice == null || !mounted) return;
       await _send(picked, choice.accountId, strings);
     } on PhoneFilesException catch (e) {
-      showMessage(
+      showError(
         strings.fileFailure(e.reason, maxMegabytes: AccountStatementService.maxMegabytes),
       );
     } on FileSystemException {
-      showMessage(strings.fileFailed);
+      showError(strings.fileFailed);
     } finally {
       if (picked != null) await widget.files.delete(picked.file);
       if (mounted) setState(() => _isBusy = false);
@@ -178,9 +178,9 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       final isUncertain = e.mayHaveSucceeded;
       final isUnreadable = e.errorCode == 'validation_failed';
       if (isUncertain) {
-        showMessage(strings.uploadUncertain);
+        showError(strings.uploadUncertain);
       } else {
-        showMessage(isUnreadable ? strings.unreadable : strings.failure(e));
+        showError(isUnreadable ? strings.unreadable : strings.failure(e));
       }
       if (mounted && !e.wasNeverSent) await _load(token);
     } finally {
@@ -199,7 +199,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       if (token != null) await action(token, strings);
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
-      showMessage(isUncertain ? strings.noAnswer : strings.failure(e));
+      showError(isUncertain ? strings.noAnswer : strings.failure(e));
       if (mounted && !e.wasNeverSent) unawaited(_load(token!));
     } finally {
       if (mounted) setState(() => _isBusy = false);

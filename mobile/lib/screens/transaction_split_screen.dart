@@ -6,6 +6,7 @@ import '../fork/amount_input.dart';
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
+import '../fork/snack_bars.dart';
 import '../fork/split_category_field.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/system_bar_inset.dart';
@@ -264,7 +265,6 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final locale = Localizations.localeOf(context);
     final page = ModalRoute.of(context);
-    final palette = SureColors.of(context).palette;
 
     final rows = _rows.map((row) {
       final units =
@@ -283,12 +283,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
     if (accessToken == null) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l.transactionEditSessionExpired),
-          backgroundColor: palette.destructive,
-        ),
-      );
+      messenger.showError(l.transactionEditSessionExpired);
       return;
     }
 
@@ -305,9 +300,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
       final message = result.error == TransactionSplitsProvider.offlineError
           ? l.splitEditorOffline
           : translatedTo(locale, result.error ?? l.splitEditorSaveFailed);
-      messenger.showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: palette.destructive),
-      );
+      messenger.showError(message);
       return;
     }
 
@@ -319,10 +312,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
     );
 
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(_isEditing ? l.splitEditorUpdated : l.splitEditorSaved),
-        backgroundColor: palette.success,
-      ),
+      SnackBar(content: Text(_isEditing ? l.splitEditorUpdated : l.splitEditorSaved)),
     );
     if (mounted && (page?.isCurrent ?? true)) Navigator.pop(context, true);
   }

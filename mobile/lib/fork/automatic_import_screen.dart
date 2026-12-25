@@ -92,7 +92,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     final strings = AutomaticImportStrings.of(context);
     await _load();
     final error = _loadError;
-    if (error != null) showMessage(strings.failure(error, fallback: strings.loadFailed));
+    if (error != null) showError(strings.failure(error, fallback: strings.loadFailed));
   }
 
   Future<void> _publish() async {
@@ -116,7 +116,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
       if (token != null) await widget.follower.publish(accessToken: token, id: widget.id);
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
-      showMessage(isUncertain ? strings.publishUncertain : strings.failure(e));
+      showError(isUncertain ? strings.publishUncertain : strings.failure(e));
       if (mounted && !isUncertain && !e.wasNeverSent) unawaited(_load());
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -144,7 +144,7 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     } on ForkApiException catch (e) {
       // Gone already, as after an earlier try whose answer got lost
       if (e.errorCode == 'record_not_found') return _leave();
-      showMessage(e.mayHaveSucceeded ? strings.noAnswer : strings.failure(e));
+      showError(e.mayHaveSucceeded ? strings.noAnswer : strings.failure(e));
       if (mounted && !e.wasNeverSent) unawaited(_load());
     } finally {
       if (mounted) setState(() => _isBusy = _isDiscarding = false);

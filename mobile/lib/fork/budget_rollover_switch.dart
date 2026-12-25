@@ -5,6 +5,7 @@ import 'api/fork_api_client.dart';
 import 'budget_failure.dart';
 import 'budget_rollover_service.dart';
 import 'busy.dart';
+import 'snack_bars.dart';
 import 'strings/budget_strings.dart';
 
 /// What came of switching. [isOutdated] when the amounts shown may be.
@@ -65,7 +66,7 @@ class _BudgetRolloverSwitchState extends State<BudgetRolloverSwitch> {
       return;
     }
 
-    if (failure != null) messenger.showSnackBar(SnackBar(content: Text(failure)));
+    if (failure != null) messenger.showError(failure);
   }
 
   Future<_SwitchOutcome> _save(bool enabled, BudgetStrings strings) async {

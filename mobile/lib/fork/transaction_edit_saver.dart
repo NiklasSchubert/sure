@@ -8,6 +8,7 @@ import '../services/connectivity_service.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'strings/transaction_edit_strings.dart';
+import 'snack_bars.dart';
 import 'transaction_edit_publisher.dart';
 import 'transaction_edit_service.dart';
 import 'transaction_figures.dart';
@@ -178,12 +179,12 @@ class TransactionEditSaver {
   }
 
   bool _succeed() {
-    messenger.showSnackBar(SnackBar(content: Text(strings.saved), backgroundColor: Colors.green));
+    messenger.showSnackBar(SnackBar(content: Text(strings.saved)));
     return true;
   }
 
   bool _fail(String reason) {
-    messenger.showSnackBar(SnackBar(content: Text(reason), backgroundColor: Colors.red));
+    messenger.showError(reason);
     return false;
   }
 }

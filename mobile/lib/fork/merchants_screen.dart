@@ -19,6 +19,7 @@ import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
 import 'strings/merchant_strings.dart';
+import 'snack_bars.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
 
@@ -70,15 +71,20 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
     await _refresh();
   }
 
-  Future<String?> _accessToken() async {
+  Future<String?> _loadAccessToken() {
     final loader = widget.accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
-    final token = await loader();
-    if (token == null && mounted) _showMessage(MerchantStrings.of(context).signInAgain);
+    return loader();
+  }
+
+  /// Tells the user when there is none.
+  Future<String?> _accessToken() async {
+    final token = await _loadAccessToken();
+    if (token == null && mounted) _showError(MerchantStrings.of(context).signInAgain);
     return token;
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showError(message);
   }
 
   Future<void> _refresh() async {
@@ -113,7 +119,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         _hasLoadFailed = true;
       });
       final strings = MerchantStrings.of(context);
-      if (!e.isNetworkError) _showMessage(e.isUnauthorized ? strings.signInAgain : strings.loadFailed);
+      if (!e.isNetworkError) _showError(e.isUnauthorized ? strings.signInAgain : strings.loadFailed);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -134,8 +140,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
   /// [expected] is that for the case that its answer gets lost. From there on
   /// everything runs to its end even when the user leaves.
   ///
-  /// Completes with false when signed out, which the user has been told, or
-  /// when another change is still running.
+  /// Completes with false when another change is still running.
   ///
   /// @throws [ForkApiException]
   Future<bool> _change(
@@ -145,10 +150,10 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
     if (_isBusy) return false;
     setState(() => _isBusy = true);
 
-    final token = await _accessToken();
+    final token = await _loadAccessToken();
     if (token == null) {
       if (mounted) setState(() => _isBusy = false);
-      return false;
+      throw const ForkApiException(401);
     }
 
     try {
@@ -174,7 +179,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       final changed = await _change(write, expected: expected);
       if (changed && mounted) setState(() => _selectedIds = null);
     } on ForkApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(strings.failure(e))));
+      messenger.showError(strings.failure(e));
     }
   }
 

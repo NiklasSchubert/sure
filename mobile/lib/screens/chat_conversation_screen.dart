@@ -4,6 +4,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 import '../fork/app_look.dart';
 import '../fork/busy.dart';
+import '../fork/snack_bars.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/chat.dart';
 import '../providers/auth_provider.dart';
@@ -165,11 +166,8 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       if (chat == null) {
         // Restore the message so the user doesn't lose it.
         _messageController.text = content;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(translated(context, chatProvider.errorMessage ?? l.chatConversationStartFailed)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+        ScaffoldMessenger.of(context).showError(
+          translated(context, chatProvider.errorMessage ?? l.chatConversationStartFailed),
         );
         return;
       }
@@ -261,7 +259,7 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
             chatId: _chatId!,
             title: newTitle,
           );
-      if (!isSaved) messenger.showSnackBar(SnackBar(content: Text(failed)));
+      if (!isSaved) messenger.showError(failed);
       if (mounted) setState(() => _isSavingTitle = false);
     }
   }

@@ -8,6 +8,7 @@ import '../fork/collapsing_page.dart';
 import '../fork/guided_create_setting.dart';
 import '../fork/open_link.dart';
 import '../fork/session_scope.dart';
+import '../fork/snack_bars.dart';
 import '../fork/strings/connection_strings.dart';
 import '../fork/strings/settings_strings.dart';
 import '../fork/strings/upstream_texts.dart';
@@ -109,9 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).settingsUpdateError)),
-        );
+        ScaffoldMessenger.of(context).showError(AppLocalizations.of(context).settingsUpdateError);
       }
     } finally {
       if (mounted) setState(() => _isCheckingForUpdate = false);
@@ -143,8 +142,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? await openLinkOutside(uri)
           : false;
       if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).settingsUpdateOpenStoreError)),
+        ScaffoldMessenger.of(context).showError(
+          AppLocalizations.of(context).settingsUpdateOpenStoreError,
         );
       }
     }
@@ -180,8 +179,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
         if (!mounted) return;
         if (!success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context).settingsBiometricFailed)),
+          ScaffoldMessenger.of(context).showError(
+            AppLocalizations.of(context).settingsBiometricFailed,
           );
           return;
         }
@@ -287,12 +286,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
 
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l.settingsClearDataFailed),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              duration: const Duration(seconds: 3),
-            ),
+          ScaffoldMessenger.of(context).showError(
+            l.settingsClearDataFailed,
+            duration: const Duration(seconds: 3),
           );
         }
       } finally {
@@ -306,9 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final uri = Uri.parse('https://discord.com/invite/36ZGBsxYEK');
     final launched = await openLinkOutside(uri);
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l.settingsContactOpenLinkError)),
-      );
+      ScaffoldMessenger.of(context).showError(l.settingsContactOpenLinkError);
     }
   }
 
@@ -373,11 +367,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
         await authProvider.logout();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(translated(context, result['error'] ?? l.settingsResetAccountFailed)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+        ScaffoldMessenger.of(context).showError(
+          translated(context, result['error'] ?? l.settingsResetAccountFailed),
         );
       }
     } catch (e) {
@@ -432,11 +423,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (result['success'] == true) {
         await authProvider.logout();
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(translated(context, result['error'] ?? l.settingsDeleteAccountFailed)),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+        ScaffoldMessenger.of(context).showError(
+          translated(context, result['error'] ?? l.settingsDeleteAccountFailed),
         );
       }
     } catch (e) {
@@ -484,9 +472,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _tellFailure(Object error, String message) {
     LogService.instance.error('Settings', 'Failed with ${error.runtimeType}');
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: Theme.of(context).colorScheme.error),
-    );
+    ScaffoldMessenger.of(context).showError(message);
   }
 
   Future<void> _showCustomHeadersDialog() async {
@@ -565,12 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Settings',
         'Failed to save custom proxy headers with ${e.runtimeType}',
       );
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l.settingsProxyHeadersSaveFailed),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
+      ScaffoldMessenger.of(context).showError(l.settingsProxyHeadersSaveFailed);
     }
   }
 

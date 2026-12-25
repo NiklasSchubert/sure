@@ -30,12 +30,15 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/category_fakes.dart';
+import '../support/messages.dart';
 import '../support/tag_fakes.dart';
 import '../support/taps.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
+  String? token = 'token';
+
   @override
-  Future<String?> getValidAccessToken() async => 'token';
+  Future<String?> getValidAccessToken() async => token;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -153,8 +156,9 @@ void main() {
   /// With what screens that open other screens need.
   Future<void> pumpInScope(
     WidgetTester tester,
-    Future<void> Function(BuildContext context) start,
-  ) async {
+    Future<void> Function(BuildContext context) start, {
+    AuthProvider? auth,
+  }) async {
     final bankSync = BankSyncController(
       service: BankSyncService(),
       accessToken: () async => null,
@@ -168,7 +172,7 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ChangeNotifierProvider<AuthProvider>.value(value: _FakeAuthProvider()),
+          ChangeNotifierProvider<AuthProvider>.value(value: auth ?? _FakeAuthProvider()),
           ChangeNotifierProvider<TagsProvider>.value(value: FakeTagsProvider([])),
           ChangeNotifierProvider<TransactionsProvider>.value(value: FakeTransactionsProvider([])),
           ChangeNotifierProvider.value(value: bankSync),
@@ -353,7 +357,7 @@ void main() {
         picked = null;
       });
 
-      Future<void> pumpPicker(WidgetTester tester) async {
+      Future<void> pumpPicker(WidgetTester tester, {AuthProvider? auth}) async {
         final cache = TagCache();
         final service = TagEditService(
           client: MockClient((request) async {
@@ -382,6 +386,7 @@ void main() {
               publisher: publisher,
             ),
           ),
+          auth: auth,
         );
       }
 
@@ -407,6 +412,14 @@ void main() {
         await tester.tap(find.text('Apply'));
         await tester.pumpAndSettle();
         expect(picked, {'t1', 't3'});
+      });
+
+      testWidgets('tells in the form that the session ended', (tester) async {
+        onCreate = () => throw StateError('nothing is sent');
+        await pumpPicker(tester, auth: _FakeAuthProvider()..token = null);
+        await saveGarden(tester);
+
+        expectErrorInSaveBar(tester, 'Session expired, sign in again');
       });
 
       testWidgets('offers it when only the answer got lost', (tester) async {

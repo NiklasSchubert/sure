@@ -113,7 +113,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
       if (token != null) await action(token, strings);
     } on ForkApiException catch (e) {
       final isUncertain = e.mayHaveSucceeded;
-      showMessage(isUncertain ? strings.noAnswer : strings.failure(e));
+      showError(isUncertain ? strings.noAnswer : strings.failure(e));
       if (mounted && !e.wasNeverSent) unawaited(_load(token!));
     } finally {
       if (mounted) setState(() => _isBusy = false);
@@ -206,11 +206,11 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     } on TransferCancelledException {
       // The user asked for it
     } on ForkApiException catch (e) {
-      showMessage(e.isNetworkError ? strings.downloadFailed : strings.failure(e));
+      showError(e.isNetworkError ? strings.downloadFailed : strings.failure(e));
     } on PhoneFilesException catch (e) {
-      showMessage(strings.fileFailure(e.reason));
+      showError(strings.fileFailure(e.reason));
     } on FileSystemException {
-      showMessage(strings.fileFailed);
+      showError(strings.fileFailed);
     } finally {
       // The app it was shared with still reads it; it is deleted later
       if (file != null && !isShared) await widget.files.delete(file);

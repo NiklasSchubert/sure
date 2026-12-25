@@ -16,6 +16,7 @@ import 'api/fork_api_client.dart';
 import 'minor_units.dart';
 import 'strings/tag_strings.dart';
 import 'strings/transfer_strings.dart';
+import 'snack_bars.dart';
 import 'transfer_edit_sheet.dart';
 import 'transfer_failure.dart';
 import 'transfer_publisher.dart';
@@ -79,6 +80,8 @@ class _Surroundings {
   });
 
   void say(String message) => messenger.showSnackBar(SnackBar(content: Text(message)));
+
+  void complain(String message) => messenger.showError(message);
 
   void leavePage() {
     final isPageOpen = page?.isActive ?? false;
@@ -244,7 +247,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
   Future<void> _confirmAndRemove(_Surroundings around, TransferDetails details) async {
     if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     if (around.isOffline()) {
-      around.say(around.strings.offline);
+      around.complain(around.strings.offline);
       return;
     }
     final recalculations = widget.recalculations ?? AccountRecalculations.of(context);
@@ -255,7 +258,7 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
     try {
       final accessToken = await around.auth.getValidAccessToken();
       if (accessToken == null) {
-        around.say(around.strings.signInAgain);
+        around.complain(around.strings.signInAgain);
         return;
       }
       await _remove(around, accessToken, details, recalculations);
@@ -288,13 +291,13 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
         around.leavePage();
         return;
       }
-      around.say(transferFailure(e, strings, fallback: strings.removeFailed));
+      around.complain(transferFailure(e, strings, fallback: strings.removeFailed));
     } on UnconfirmedWriteException {
       _isRemovalUnconfirmed = true;
       final stillExists = await _reload(around, accessToken);
-      if (stillExists) around.say(strings.removeFailed);
+      if (stillExists) around.complain(strings.removeFailed);
       final isUnknown = _isRemovalUnconfirmed && !_isGone;
-      if (isUnknown && !mounted) around.say(strings.maybeRemoved);
+      if (isUnknown && !mounted) around.complain(strings.maybeRemoved);
       if (isUnknown) await around.publisher.publishUnanswered(accessToken: accessToken);
     }
   }
