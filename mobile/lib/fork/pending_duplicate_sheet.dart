@@ -8,6 +8,7 @@ import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'api/fork_api_client.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'pending_duplicate_service.dart';
 import 'sheet_body.dart';

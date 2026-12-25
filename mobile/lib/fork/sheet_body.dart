@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import 'app_look.dart';
 
@@ -150,54 +149,6 @@ class SheetButtons extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// Rows on one card among the slivers of a [SheetBody], each built as it comes
-/// into view. The card cuts their ink to its corners.
-class SheetRows extends StatelessWidget {
-  static const _corner = Radius.circular(AppRadii.card);
-
-  final int count;
-  final IndexedWidgetBuilder rowBuilder;
-
-  const SheetRows({super.key, required this.count, required this.rowBuilder});
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = SureColors.of(context).palette;
-
-    return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
-      sliver: SliverList.builder(
-        itemCount: count,
-        itemBuilder: (context, index) {
-          final isFirst = index == 0;
-          final isLast = index == count - 1;
-          return Material(
-            color: palette.container,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.vertical(
-              top: isFirst ? _corner : Radius.zero,
-              bottom: isLast ? _corner : Radius.zero,
-            ),
-            child: Column(
-              children: [
-                if (!isFirst)
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: SureSpacing.xl,
-                    endIndent: SureSpacing.xl,
-                    color: palette.borderSubdued,
-                  ),
-                rowBuilder(context, index),
-              ],
-            ),
-          );
-        },
-      ),
     );
   }
 }

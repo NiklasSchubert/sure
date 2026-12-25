@@ -36,7 +36,6 @@ class RowSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (_rowCount == 0) return const SliverToBoxAdapter();
 
-    final palette = SureColors.of(context).palette;
     final title = this.title;
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(
@@ -48,28 +47,60 @@ class RowSection extends StatelessWidget {
       sliver: SliverMainAxisGroup(
         slivers: [
           if (title != null) SliverToBoxAdapter(child: SectionTitle(title)),
-          DecoratedSliver(
-            decoration: BoxDecoration(
-              color: palette.container,
-              borderRadius: AppRadii.cardBorder,
-            ),
-            sliver: SliverList.builder(
-              itemCount: _rowCount,
-              itemBuilder: (context, index) {
-                final isFirst = index == 0;
-                final isLast = index == _rowCount - 1;
-                return _Row(
-                  corners: BorderRadius.vertical(
-                    top: isFirst ? AppRadii.cardBorder.topLeft : Radius.zero,
-                    bottom: isLast ? AppRadii.cardBorder.bottomLeft : Radius.zero,
-                  ),
-                  hasDividerAbove: !isFirst,
-                  child: _rowBuilder(context, index),
-                );
-              },
-            ),
+          _CardRows(
+            count: _rowCount,
+            rowBuilder: (context, index) => _RowTexts(child: _rowBuilder(context, index)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Like [RowSection], among the slivers of a `SheetBody`. The rows keep the texts of a
+/// plain [ListTile].
+class SheetRows extends StatelessWidget {
+  final int count;
+  final IndexedWidgetBuilder rowBuilder;
+
+  const SheetRows({super.key, required this.count, required this.rowBuilder});
+
+  @override
+  Widget build(BuildContext context) => SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
+        sliver: _CardRows(count: count, rowBuilder: rowBuilder),
+      );
+}
+
+/// Rows on one card, each built as it comes into view. The card cuts their ink to its
+/// corners.
+class _CardRows extends StatelessWidget {
+  final int count;
+  final IndexedWidgetBuilder rowBuilder;
+
+  const _CardRows({required this.count, required this.rowBuilder});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        color: SureColors.of(context).palette.container,
+        borderRadius: AppRadii.cardBorder,
+      ),
+      sliver: SliverList.builder(
+        itemCount: count,
+        itemBuilder: (context, index) {
+          final isFirst = index == 0;
+          final isLast = index == count - 1;
+          return _RowSurface(
+            corners: BorderRadius.vertical(
+              top: isFirst ? AppRadii.cardBorder.topLeft : Radius.zero,
+              bottom: isLast ? AppRadii.cardBorder.bottomLeft : Radius.zero,
+            ),
+            hasDividerAbove: !isFirst,
+            child: rowBuilder(context, index),
+          );
+        },
       ),
     );
   }
@@ -86,7 +117,7 @@ class RowGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SureListGroup(
         margin: _margin,
-        children: [for (final row in rows) _Row(child: row)],
+        children: [for (final row in rows) _RowSurface(child: _RowTexts(child: row))],
       );
 }
 
@@ -115,7 +146,10 @@ class ExpandableRows extends StatelessWidget {
             // Its lines would run along the edge of the group
             shape: const Border(),
             collapsedShape: const Border(),
-            children: [for (final row in rows) _Row(hasDividerAbove: true, child: row)],
+            children: [
+              for (final row in rows)
+                _RowSurface(hasDividerAbove: true, child: _RowTexts(child: row)),
+            ],
           ),
         ],
       ),
@@ -123,14 +157,13 @@ class ExpandableRows extends StatelessWidget {
   }
 }
 
-/// Gives the ink of a row a surface above the fill of its group, and its texts the
-/// style of a `SureListRow`.
-class _Row extends StatelessWidget {
+/// Gives the ink of a row a surface above the fill of its card.
+class _RowSurface extends StatelessWidget {
   final BorderRadius corners;
   final bool hasDividerAbove;
   final Widget child;
 
-  const _Row({
+  const _RowSurface({
     this.corners = BorderRadius.zero,
     this.hasDividerAbove = false,
     required this.child,
@@ -138,8 +171,6 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = SureColors.of(context).palette;
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,19 +181,33 @@ class _Row extends StatelessWidget {
             thickness: 1,
             indent: SureSpacing.xl,
             endIndent: SureSpacing.xl,
-            color: palette.borderSubdued,
+            color: SureColors.of(context).palette.borderSubdued,
           ),
         Material(
           type: MaterialType.transparency,
           borderRadius: corners,
           clipBehavior: corners == BorderRadius.zero ? Clip.none : Clip.antiAlias,
-          child: ListTileTheme.merge(
-            titleTextStyle: textTheme.titleMedium?.copyWith(color: palette.textPrimary),
-            subtitleTextStyle: textTheme.bodySmall?.copyWith(color: palette.textSecondary),
-            child: child,
-          ),
+          child: child,
         ),
       ],
+    );
+  }
+}
+
+/// Gives the texts of a [ListTile] the style of a `SureListRow`.
+class _RowTexts extends StatelessWidget {
+  final Widget child;
+
+  const _RowTexts({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = SureColors.of(context).palette;
+    final textTheme = Theme.of(context).textTheme;
+    return ListTileTheme.merge(
+      titleTextStyle: textTheme.titleMedium?.copyWith(color: palette.textPrimary),
+      subtitleTextStyle: textTheme.bodySmall?.copyWith(color: palette.textSecondary),
+      child: child,
     );
   }
 }
