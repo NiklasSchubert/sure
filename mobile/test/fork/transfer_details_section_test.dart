@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/transfer_details_section.dart';
 import 'package:sure_mobile/fork/transfer_service.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -382,7 +383,10 @@ void main() {
         ),
       );
       await openSheet(tester);
+      CategoryAvatar tile() => tester.widget(find.byType(CategoryAvatar));
+      expect(tile().category, isNull);
       await pickHousing(tester);
+      expect(tile().category?.name, 'Housing');
       await save(tester);
 
       expect(jsonDecode(requests.last.body), {
@@ -390,6 +394,20 @@ void main() {
       });
       expect(changedCount, 1);
       expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a category that is not loaded is not shown as uncategorized', (tester) async {
+      await openPage(
+        tester,
+        answering(
+          transferDetailsJson(takesCategory: true, category: {'id': 'travel', 'name': 'Travel'}),
+        ),
+      );
+      await openSheet(tester);
+
+      final sheet = find.byType(BottomSheet);
+      expect(find.descendant(of: sheet, matching: find.text('Travel')), findsOneWidget);
+      expect(find.byType(CategoryAvatar), findsNothing);
     });
 
     testWidgets('a new category keeps the page of the other side', (tester) async {

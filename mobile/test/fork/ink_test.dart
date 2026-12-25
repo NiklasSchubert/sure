@@ -90,6 +90,25 @@ void main() {
         await expectInk(tester, position: box.center, shape: box);
       });
 
+      testWidgets('ink fills a picker field around the picture of its choice', (tester) async {
+        await pump(
+          tester,
+          RecurringTapField(
+            label: 'Category',
+            text: 'None',
+            leading: const CategoryAvatar(category: null, size: categoryFieldAvatarSize),
+            onTap: () {},
+          ),
+          theme: theme,
+        );
+        final box = tester.getRect(find.byType(InputDecorator));
+        final tile = tester.getRect(find.byType(CategoryIconTile));
+        expect(tile.size, const Size.square(categoryFieldAvatarSize));
+        expect(tile.center.dy, box.center.dy);
+
+        await expectInk(tester, position: box.center, shape: box);
+      });
+
       testWidgets('ink fills a select field, which opens wherever it is tapped', (tester) async {
         final picked = <int>[];
         await pump(

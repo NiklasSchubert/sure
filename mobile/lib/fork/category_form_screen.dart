@@ -157,6 +157,7 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
   Widget _buildForm(BuildContext context) {
     final strings = CategoryManagementStrings.of(context);
     final textTheme = Theme.of(context).textTheme;
+    final parent = _parent;
     final preview = models.Category(id: '', name: '', color: _shownColor, icon: _icon);
 
     return Form(
@@ -180,7 +181,10 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
           else
             RecurringTapField(
               label: strings.parent,
-              text: _parent?.name ?? strings.noParent,
+              text: parent?.name ?? strings.noParent,
+              leading: parent == null
+                  ? null
+                  : CategoryAvatar(category: parent, size: categoryFieldAvatarSize),
               icon: Icons.arrow_drop_down,
               onTap: _pickParent,
             ),

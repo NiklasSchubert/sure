@@ -12,6 +12,7 @@ import '../utils/amount_parser.dart';
 import 'amount_input.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
+import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'form_page.dart';
@@ -697,6 +698,9 @@ class _RecurringFormScreenState extends State<RecurringFormScreen> {
     return RecurringTapField(
       label: strings.category,
       text: selected?.displayName ?? unknownName,
+      leading: selected == null
+          ? null
+          : CategoryAvatar(category: selected, size: categoryFieldAvatarSize),
       icon: Icons.arrow_drop_down,
       onTap: () => _pickCategory(categories),
     );

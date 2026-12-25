@@ -5,6 +5,7 @@ import '../models/category.dart' as models;
 import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_picker_sheet.dart';
+import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
 
 /// Asks whether to delete [category] and which of [categories] takes over its
@@ -61,6 +62,8 @@ class _CategoryDeleteDialogState extends State<_CategoryDeleteDialog> {
     final replacement = _choice.category;
 
     return AlertDialog(
+      // Leaves the replacement enough room on a small phone
+      insetPadding: const EdgeInsets.all(24),
       title: Text(strings.deleteQuestion(widget.category.name)),
       content: SingleChildScrollView(
         child: Column(
@@ -75,12 +78,11 @@ class _CategoryDeleteDialogState extends State<_CategoryDeleteDialog> {
             Text(strings.deletedWithCategory),
             if (widget.category.subcategoriesCount > 0) Text(strings.subcategoriesMoveUp),
             const SizedBox(height: 16),
-            Text(strings.moveTransactionsTo, style: Theme.of(context).textTheme.labelMedium),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: CategoryAvatar(category: replacement, size: 36),
-              title: Text(replacement?.displayName ?? strings.uncategorized),
-              trailing: const Icon(Icons.arrow_drop_down),
+            RecurringTapField(
+              label: strings.replacement,
+              text: replacement?.displayName ?? strings.uncategorized,
+              leading: CategoryAvatar(category: replacement, size: categoryFieldAvatarSize),
+              icon: Icons.arrow_drop_down,
               onTap: _pickReplacement,
             ),
           ],

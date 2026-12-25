@@ -18,6 +18,9 @@ const recurringCurrencies = [
   'THB', 'IDR', 'PHP', 'VND', 'BRL', 'MXN', 'ARS', 'CLP', 'COP', 'PEN',
 ];
 
+/// Of the category in the `leading` of a [RecurringTapField].
+const categoryFieldAvatarSize = 36.0;
+
 class RecurringSelect<T> extends StatelessWidget {
   final String label;
   final T selected;
@@ -97,6 +100,9 @@ class RecurringTapField extends StatelessWidget {
 
   /// Beside the label, for forms whose other fields have one there.
   final IconData? leadingIcon;
+
+  /// In place of [leadingIcon], for a picture of the choice.
+  final Widget? leading;
   final IconData? icon;
   final VoidCallback? onTap;
   final Widget? trailing;
@@ -107,11 +113,22 @@ class RecurringTapField extends StatelessWidget {
     required this.label,
     required this.text,
     this.leadingIcon,
+    this.leading,
     this.icon,
     required this.onTap,
     this.trailing,
     this.error,
   });
+
+  Widget? _prefix() {
+    final leading = this.leading;
+    if (leading == null) return leadingIcon == null ? null : Icon(leadingIcon);
+    // Unlike an icon it would be stretched to the least size of a prefix
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: SureSpacing.lg),
+      child: Align(widthFactor: 1, heightFactor: 1, child: leading),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +143,7 @@ class RecurringTapField extends StatelessWidget {
             label: label,
             hasError: error != null,
             isEnabled: onTap != null,
-            prefixIcon: leadingIcon == null ? null : Icon(leadingIcon),
+            prefixIcon: _prefix(),
             suffixIcon: trailing ?? (icon == null ? null : Icon(icon)),
           ),
           child: Text(

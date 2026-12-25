@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/recurring_form_screen.dart';
 import 'package:sure_mobile/fork/recurring_service.dart';
@@ -191,10 +192,13 @@ void main() {
     await select(tester, 'How often', 'Custom interval');
     await tester.enterText(field('Repeats every'), '3');
     await select(tester, 'Unit', 'weeks');
+    expect(find.byType(CategoryAvatar), findsNothing);
     await tester.tap(find.text('No category'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Housing'));
     await tester.pumpAndSettle();
+    final tile = tester.widget<CategoryAvatar>(find.byType(CategoryAvatar));
+    expect(tile.category?.name, 'Housing');
     await save(tester);
 
     expect(sent, [

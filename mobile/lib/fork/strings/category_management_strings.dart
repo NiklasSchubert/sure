@@ -56,10 +56,7 @@ class CategoryManagementStrings extends FeatureStrings {
         en: 'Its subcategories stay and become top-level categories.',
         de: 'Ihre Unterkategorien bleiben und rücken auf die oberste Ebene.',
       );
-  String get moveTransactionsTo => text(
-        en: 'Move transactions to',
-        de: 'Transaktionen verschieben nach',
-      );
+  String get replacement => text(en: 'Replace with', de: 'Ersetzen durch');
 
   String get mergeCategories => text(en: 'Merge categories', de: 'Kategorien zusammenführen');
   String get selectSources => text(

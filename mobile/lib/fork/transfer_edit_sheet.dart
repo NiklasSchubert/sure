@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/category.dart' as models;
 import '../providers/categories_provider.dart';
+import 'category_avatar.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
 import 'form_sheet.dart';
@@ -88,11 +90,13 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
     };
   }
 
+  static List<models.Category> _knownCategories(CategoriesProvider provider) =>
+      provider.categories.isNotEmpty ? provider.categories : CategoryCache.instance.categories;
+
   Future<void> _pickCategory() async {
-    final fetched = context.read<CategoriesProvider>().categories;
     final picked = await showCategoryPicker(
       context,
-      categories: fetched.isNotEmpty ? fetched : CategoryCache.instance.categories,
+      categories: _knownCategories(context.read<CategoriesProvider>()),
       selectedCategoryId: _categoryId,
     );
     if (picked == null || !mounted) return;
@@ -100,6 +104,22 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
       _categoryId = picked.categoryId;
       _categoryName = picked.category?.displayName;
     });
+  }
+
+  Widget _categoryField(TransferStrings strings) {
+    final categories = _knownCategories(context.watch<CategoriesProvider>());
+    final category = categories.where((category) => category.id == _categoryId).firstOrNull;
+    // "Uncategorized" has a tile of its own, a category not loaded yet has none
+    final hasTile = category != null || _categoryId == null;
+    return RecurringTapField(
+      label: strings.category,
+      text: _categoryName ?? strings.uncategorized,
+      leading: hasTile
+          ? CategoryAvatar(category: category, size: categoryFieldAvatarSize)
+          : null,
+      icon: Icons.arrow_drop_down,
+      onTap: _pickCategory,
+    );
   }
 
   Future<void> _save() async {
@@ -147,12 +167,7 @@ class _TransferEditSheetState extends State<_TransferEditSheet> {
               spacing: 16,
               children: [
                 if (details.canUpdate && details.takesCategory)
-                  RecurringTapField(
-                    label: strings.category,
-                    text: _categoryName ?? strings.uncategorized,
-                    icon: Icons.arrow_drop_down,
-                    onTap: _pickCategory,
-                  ),
+                  _categoryField(strings),
                 if (details.canUpdate && details.isContributionSwitchable)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

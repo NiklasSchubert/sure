@@ -229,6 +229,8 @@ void main() {
   final parentField = find.widgetWithText(RecurringTapField, 'Parent category');
   Finder parentNamed(String name) =>
       find.descendant(of: parentField, matching: find.text(name));
+  final parentTileInField =
+      find.descendant(of: parentField, matching: find.byType(CategoryAvatar));
   Finder parentTile(String name) =>
       find.descendant(of: find.byType(BottomSheet), matching: find.text(name));
 
@@ -251,6 +253,7 @@ void main() {
     await tester.tap(find.text('Travel'));
     await tester.pumpAndSettle();
     expect(parentNamed('None'), findsOneWidget);
+    expect(parentTileInField, findsNothing);
 
     await openParents(tester);
     expect(find.text('Choose parent category'), findsOneWidget);
@@ -263,6 +266,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(parentNamed('Food'), findsOneWidget);
+    expect(parentTileInField, findsOneWidget);
     expect(find.byTooltip('#e99537'), findsNothing);
     expect(
       tester.widget<CategoryAvatar>(find.byType(CategoryAvatar).first).category?.color,
@@ -419,7 +423,8 @@ void main() {
     await tester.tap(dialogText('Uncategorized'));
     await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
-    expect(find.descendant(of: sheet, matching: find.text('Food')), findsNothing);
+    final offered = tester.widgetList<CategoryTile>(find.byType(CategoryTile));
+    expect(offered.map((tile) => tile.category?.name), isNot(contains('Food')));
     await tester.tap(find.descendant(of: sheet, matching: find.text('Travel')));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
