@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/account.dart';
 import '../providers/accounts_provider.dart';
+import '../theme/sure_spacing.dart';
 import '../widgets/account_detail_header.dart';
+import '../widgets/sure_button.dart';
 import 'account_entries_view.dart';
 import 'account_recalculation.dart';
 import 'bank_sync_scope.dart';
@@ -55,19 +57,22 @@ class AccountOverview extends StatelessWidget {
           strings: ValuationStrings.of(context, account.accountType),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
           child: Wrap(
+            spacing: SureSpacing.md,
             children: [
-              TextButton.icon(
+              SureButton(
+                variant: SureButtonVariant.secondary,
                 onPressed: () => open((_) => ValuationsScreen(account: latest)),
-                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
-                label: Text(ValuationStrings.of(context, account.accountType).title),
+                leading: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                label: ValuationStrings.of(context, account.accountType).title,
               ),
               if (_accountTypesWithTrades.contains(account.accountType))
-                TextButton.icon(
+                SureButton(
+                  variant: SureButtonVariant.secondary,
                   onPressed: () => open((_) => TradesScreen(account: latest)),
-                  icon: const Icon(Icons.candlestick_chart_outlined, size: 18),
-                  label: Text(TradeStrings.of(context).title),
+                  leading: const Icon(Icons.candlestick_chart_outlined, size: 18),
+                  label: TradeStrings.of(context).title,
                 ),
             ],
           ),

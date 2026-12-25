@@ -7,8 +7,11 @@ import 'package:provider/provider.dart';
 import '../models/account.dart';
 import '../providers/auth_provider.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_colors.dart';
+import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
+import '../widgets/sure_card.dart';
 import 'account_entries_view.dart';
 import 'account_recalculation.dart';
 import 'account_valuation.dart';
@@ -16,9 +19,9 @@ import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'paged_entries.dart';
 import 'strings/valuation_strings.dart';
-import 'sync_status.dart';
 import 'valuation_form_screen.dart';
 
 /// A page, and which recalculation its balance is from.
@@ -136,8 +139,8 @@ class _ValuationsScreenState extends State<ValuationsScreen> {
         final isBalanceCurrent =
             loaded?.revision == _recalculations.revisionOf(widget.account.id);
         final canAdd = overview != null && overview.canAdd;
-        return Scaffold(
-          appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
+        return AccountEntriesPage<AccountValuation>(
+          title: strings.title,
           floatingActionButton: canAdd
               ? FloatingActionButton.extended(
                   onPressed: () => _open(overview, isBalanceCurrent: isBalanceCurrent),
@@ -145,37 +148,35 @@ class _ValuationsScreenState extends State<ValuationsScreen> {
                   label: Text(strings.updateBalance),
                 )
               : null,
-          body: AccountEntriesView<AccountValuation>(
-            paged: _paged,
-            strings: strings,
-            emptyText: strings.empty,
-            onReload: _reload,
-            onLoadMore: () => _withToken(_paged.loadMore),
-            header: [
-              if (overview != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(widget.account.name),
-                  subtitle: Text(strings.currentBalance),
-                  trailing: isBalanceCurrent
-                      ? Text(
-                          money(overview.balance, overview.currency),
-                          style: SureMoney.tabular(textTheme.titleLarge),
-                        )
-                      : null,
-                ),
-              RecalculationNotice(
-                accountId: widget.account.id,
-                recalculations: _recalculations,
-                strings: strings,
+          paged: _paged,
+          strings: strings,
+          emptyIcon: Icons.account_balance_wallet_outlined,
+          emptyText: strings.empty,
+          onReload: _reload,
+          onLoadMore: () => _withToken(_paged.loadMore),
+          header: [
+            if (overview != null)
+              _BalanceCard(
+                accountName: widget.account.name,
+                label: strings.currentBalance,
+                balance:
+                    isBalanceCurrent ? money(overview.balance, overview.currency) : null,
               ),
-              if (overview != null && !overview.canEdit) Text(strings.readOnly),
-              const Divider(),
-            ],
-            rowOf: (valuation) => ListTile(
-              key: ValueKey(valuation.id),
-              contentPadding: EdgeInsets.zero,
-              title: Text(strings.kind(valuation.kind)),
+            RecalculationNotice(
+              accountId: widget.account.id,
+              recalculations: _recalculations,
+              strings: strings,
+            ),
+            if (overview != null && !overview.canEdit)
+              PageNotice(icon: Icons.lock_outline, text: strings.readOnly),
+          ],
+          rowOf: (valuation) => AmountPlacement(
+            key: ValueKey(valuation.id),
+            name: Text(strings.kind(valuation.kind)),
+            amount: money(valuation.amount, valuation.currency),
+            amountStyle: SureMoney.tabular(textTheme.titleSmall),
+            builder: (_, title, amount) => ListTile(
+              title: title,
               subtitle: Text(
                 [
                   DateFormat.yMMMd(deviceLocale).format(valuation.date),
@@ -184,15 +185,43 @@ class _ValuationsScreenState extends State<ValuationsScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              trailing: Text(
-                money(valuation.amount, valuation.currency),
-                style: SureMoney.tabular(textTheme.titleSmall),
-              ),
+              trailing: amount,
               onTap: overview != null && overview.canEdit ? () => _open(overview, valuation: valuation) : null,
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _BalanceCard extends StatelessWidget {
+  final String accountName;
+  final String label;
+
+  /// Null while only an outdated one is known.
+  final String? balance;
+
+  const _BalanceCard({required this.accountName, required this.label, required this.balance});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final secondary = SureColors.of(context).palette.textSecondary;
+    final balance = this.balance;
+    return SureCard(
+      margin: pageCardMargin,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(accountName, style: textTheme.titleMedium),
+          Text(label, style: textTheme.bodySmall?.copyWith(color: secondary)),
+          if (balance != null) ...[
+            const SizedBox(height: SureSpacing.xs),
+            Text(balance, style: SureMoney.tabular(textTheme.titleLarge)),
+          ],
+        ],
+      ),
     );
   }
 }

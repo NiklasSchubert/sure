@@ -7,6 +7,7 @@ import 'package:sure_mobile/fork/account_valuation.dart';
 import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/valuation_form_screen.dart';
 import 'package:sure_mobile/fork/valuations_screen.dart';
+import 'package:sure_mobile/widgets/sure_card.dart';
 
 import '../support/feedback.dart';
 import 'support/account_entries_harness.dart';
@@ -414,11 +415,20 @@ void main() {
       tester.getTopLeft(find.text('No connection to the server')).dy,
       greaterThan(entryBottom),
     );
+    double cardLeft(String text) => tester
+        .getTopLeft(
+          find.descendant(
+            of: find.widgetWithText(SureCard, text),
+            matching: find.byType(DecoratedBox),
+          ),
+        )
+        .dx;
+    expect(cardLeft('No connection to the server'), cardLeft('Current balance'));
 
     totalPages = 1;
     valuations = [_valuation('older', amount: '7.0')];
     server.respond = (_) => list();
-    await tester.tap(find.text('Try again'));
+    await tester.tap(find.text('Try Again'));
     await tester.pumpAndSettle();
     expect(server.requests.last.url.queryParameters['page'], '2');
     expect(find.text('950,00\u00a0€'), findsOneWidget);

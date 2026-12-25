@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
 import '../theme/sure_colors.dart';
+import '../theme/sure_spacing.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
+import 'collapsing_page.dart';
+import 'list_page_parts.dart';
 import 'paged_entries.dart';
-import 'system_bar_inset.dart';
 import 'strings/account_entry_strings.dart';
 
 /// Says that the balance of an account is not up to date yet. Empty otherwise.
@@ -51,7 +53,7 @@ class RecalculationNotice extends StatelessWidget {
         final isRunning = state == RecalculationState.running;
         final palette = SureColors.of(context).palette;
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl, vertical: SureSpacing.xs),
           child: Row(
             children: [
               if (isRunning)
@@ -85,10 +87,12 @@ class RecalculationNotice extends StatelessWidget {
   }
 }
 
-/// The states of a paged list of an account's entries.
-class AccountEntriesView<T> extends StatelessWidget {
+/// A page with a paged list of an account's entries in all its states.
+class AccountEntriesPage<T> extends StatelessWidget {
+  final String title;
   final PagedEntries<T, Object> paged;
   final AccountEntryStrings strings;
+  final IconData emptyIcon;
   final String emptyText;
 
   /// Above the entries, once they are loaded.
@@ -96,72 +100,84 @@ class AccountEntriesView<T> extends StatelessWidget {
   final Widget Function(T entry) rowOf;
   final Future<void> Function() onReload;
   final Future<void> Function() onLoadMore;
+  final Widget? floatingActionButton;
 
-  const AccountEntriesView({
+  const AccountEntriesPage({
     super.key,
+    required this.title,
     required this.paged,
     required this.strings,
+    required this.emptyIcon,
     required this.emptyText,
     required this.header,
     required this.rowOf,
     required this.onReload,
     required this.onLoadMore,
+    this.floatingActionButton,
   });
 
-  Widget _failure(ForkApiException error, {required Future<void> Function() onRetry}) {
-    return ListTile(
-      leading: const Icon(Icons.cloud_off),
-      title: Text(strings.failure(error)),
-      trailing: BusyAction(
-        action: onRetry,
-        builder: (_, retry) => TextButton(
-          onPressed: retry,
-          child: BusyLabel(strings.tryAgain, isBusy: retry == null),
-        ),
-      ),
+  Widget _failure(ForkApiException error, {required Future<void> Function() onRetry}) =>
+      PageNotice(icon: Icons.cloud_off, text: strings.failure(error), onRetry: onRetry);
+
+  Widget _buildMissing(ForkApiException? error) {
+    if (error == null) return const CircularProgressIndicator();
+    return PageMessage.failed(
+      isOffline: error.isNetworkError,
+      message: strings.failure(error),
+      onRetry: onReload,
     );
+  }
+
+  List<Widget> _buildList(List<T> entries, ForkApiException? error) {
+    final isAppending = paged.isAppending;
+    final loadMoreFailed = isAppending && error != null;
+
+    return [
+      PageList(
+        children: [
+          if (error != null && !isAppending) _failure(error, onRetry: onReload),
+          ...header,
+          if (entries.isEmpty) PageMessage(icon: emptyIcon, title: emptyText),
+        ],
+      ),
+      RowSection.builder(
+        rowCount: entries.length,
+        rowBuilder: (_, index) => rowOf(entries[index]),
+      ),
+      PageList(
+        padding: const EdgeInsets.only(bottom: SureSpacing.md),
+        children: [
+          if (loadMoreFailed) _failure(error, onRetry: onLoadMore),
+          if (paged.hasMore && !loadMoreFailed)
+            Padding(
+              padding: pageCardMargin,
+              child: BusyAction(
+                action: onLoadMore,
+                builder: (_, loadMore) => TextButton(
+                  onPressed: paged.isLoading ? null : loadMore,
+                  child: BusyLabel(strings.loadMore, isBusy: loadMore == null),
+                ),
+              ),
+            ),
+        ],
+      ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
     final entries = paged.entries;
     final error = paged.error;
+    final isReloading = entries != null && paged.isLoading && !paged.isAppending;
 
-    if (entries == null) {
-      if (error == null) return const Center(child: CircularProgressIndicator());
-      return LoadFailedView(message: strings.failure(error), onRetry: onReload);
-    }
-
-    final isAppending = paged.isAppending;
-    final loadMoreFailed = isAppending && error != null;
-
-    return RefreshIndicator(
-      onRefresh: onReload,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        // Room for the button that floats above the last entry
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, floatingButtonClearance).aboveSystemBar(context),
-        children: [
-          if (paged.isLoading && !isAppending) const LinearProgressIndicator(),
-          if (error != null && !isAppending) _failure(error, onRetry: onReload),
-          ...header,
-          if (entries.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 48),
-              child: Text(emptyText, textAlign: TextAlign.center),
-            ),
-          for (final entry in entries) rowOf(entry),
-          if (loadMoreFailed) _failure(error, onRetry: onLoadMore),
-          if (paged.hasMore && !loadMoreFailed)
-            BusyAction(
-              action: onLoadMore,
-              builder: (_, loadMore) => TextButton(
-                onPressed: paged.isLoading ? null : loadMore,
-                child: BusyLabel(strings.loadMore, isBusy: loadMore == null),
-              ),
-            ),
-        ],
-      ),
+    return CollapsingPage(
+      title: title,
+      belowHeader: isReloading ? const LinearProgressIndicator() : null,
+      onRefresh: entries == null ? null : onReload,
+      floatingActionButton: floatingActionButton,
+      slivers: entries == null
+          ? [PageFill(child: _buildMissing(error))]
+          : _buildList(entries, error),
     );
   }
 }

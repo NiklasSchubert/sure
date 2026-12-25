@@ -10,7 +10,6 @@ abstract class AccountEntryStrings extends FeatureStrings {
   String get notes => text(en: 'Notes', de: 'Notizen');
   String get amount => text(en: 'Amount', de: 'Betrag');
   String get loadMore => text(en: 'Show more', de: 'Mehr anzeigen');
-  String get tryAgain => text(en: 'Try again', de: 'Erneut versuchen');
   String get checkAgain => text(en: 'Recalculate', de: 'Neu berechnen');
   String get cannotUndo => text(
         en: 'This action cannot be undone.',

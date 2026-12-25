@@ -16,9 +16,9 @@ import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'paged_entries.dart';
 import 'strings/trade_strings.dart';
-import 'sync_status.dart';
 import 'trade_form_screen.dart';
 
 /// Purchases, sales, dividends and interest of an investment account.
@@ -122,8 +122,8 @@ class _TradesScreenState extends State<TradesScreen> {
       builder: (context, _) {
         final overview = _paged.overview;
         final canAdd = overview != null && overview.canAdd;
-        return Scaffold(
-          appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
+        return AccountEntriesPage<AccountTrade>(
+          title: strings.title,
           floatingActionButton: canAdd
               ? FloatingActionButton.extended(
                   onPressed: () => _open(overview),
@@ -131,29 +131,33 @@ class _TradesScreenState extends State<TradesScreen> {
                   label: Text(strings.newTrade),
                 )
               : null,
-          body: AccountEntriesView<AccountTrade>(
-            paged: _paged,
-            strings: strings,
-            emptyText: strings.empty,
-            onReload: _reload,
-            onLoadMore: () => _withToken(_paged.loadMore),
-            header: [
-              RecalculationNotice(
-                accountId: widget.account.id,
-                recalculations: _recalculations,
-                strings: strings,
-              ),
-              if (overview != null && !overview.canEdit) Text(strings.readOnly),
-            ],
-            rowOf: (trade) => ListTile(
-              key: ValueKey(trade.id),
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                [
-                  tradeActivity(trade, strings),
-                  if (trade.security case final security?) security.ticker,
-                ].join(' · '),
-              ),
+          paged: _paged,
+          strings: strings,
+          emptyIcon: Icons.candlestick_chart_outlined,
+          emptyText: strings.empty,
+          onReload: _reload,
+          onLoadMore: () => _withToken(_paged.loadMore),
+          header: [
+            RecalculationNotice(
+              accountId: widget.account.id,
+              recalculations: _recalculations,
+              strings: strings,
+            ),
+            if (overview != null && !overview.canEdit)
+              PageNotice(icon: Icons.lock_outline, text: strings.readOnly),
+          ],
+          rowOf: (trade) => AmountPlacement(
+            key: ValueKey(trade.id),
+            name: Text(
+              [
+                tradeActivity(trade, strings),
+                if (trade.security case final security?) security.ticker,
+              ].join(' · '),
+            ),
+            amount: money(absoluteDecimal(trade.amount), trade.currency),
+            amountStyle: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
+            builder: (_, title, amount) => ListTile(
+              title: title,
               subtitle: Text(
                 [
                   DateFormat.yMMMd(deviceLocale).format(trade.date),
@@ -164,10 +168,7 @@ class _TradesScreenState extends State<TradesScreen> {
                     ),
                 ].join(' · '),
               ),
-              trailing: Text(
-                money(absoluteDecimal(trade.amount), trade.currency),
-                style: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
-              ),
+              trailing: amount,
               onTap: overview != null && overview.canEdit ? () => _open(overview, trade) : null,
             ),
           ),
