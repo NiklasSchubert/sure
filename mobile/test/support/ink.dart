@@ -29,6 +29,11 @@ class ScreenPixels {
 
   int _at(int x, int y) => _rgba.getUint32((y * width + x) * 4);
 
+  Color colorAt(Offset position) {
+    final rgba = _at(position.dx.floor(), position.dy.floor());
+    return Color((rgba & 0xFF) << 24 | rgba >> 8);
+  }
+
   bool differsAt(ScreenPixels other, Offset position) =>
       _at(position.dx.floor(), position.dy.floor()) !=
       other._at(position.dx.floor(), position.dy.floor());

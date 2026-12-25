@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../fork/accent_scheme.dart';
 import '../fork/app_accent.dart';
 import '../fork/app_look.dart';
+import '../fork/page_transition.dart';
 import 'sure_colors.dart';
 import 'sure_spacing.dart';
 import 'sure_tokens.dart';
@@ -48,6 +49,12 @@ class SureTheme {
     return base.copyWith(
       textTheme: AppTitles.strengthen(base.textTheme),
       extensions: <ThemeExtension<dynamic>>[SureColors(tokens)],
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {
+          ...base.pageTransitionsTheme.builders,
+          TargetPlatform.android: const RisingPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: const AppBarTheme(centerTitle: false),
       cardTheme: CardThemeData(
         color: tokens.container,

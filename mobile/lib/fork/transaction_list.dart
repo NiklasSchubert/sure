@@ -12,6 +12,7 @@ import '../theme/sure_tokens.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import '../widgets/sync_status_badge.dart';
+import 'app_look.dart';
 import 'busy.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
@@ -30,6 +31,7 @@ import 'transaction_subtitle.dart';
 class TransactionList extends StatelessWidget {
   // Cashew's container transform on Android
   static const _openDuration = Duration(milliseconds: 400);
+  static const _rowShape = RoundedRectangleBorder(borderRadius: AppRadii.cardBorder);
 
   final List<OfflineTransaction> transactions;
   final Map<String, models.Category> categoriesById;
@@ -135,28 +137,53 @@ class TransactionList extends StatelessWidget {
     final isSynced = transaction.syncStatus == SyncStatus.synced;
     final opensDetail = isSynced && !isSelecting;
 
+    final theme = Theme.of(context);
+    final isSelected = selectedIds?.contains(transaction.id);
+    // Solid, or the list would show through the page while it shrinks into the row
+    final rowColor = isSelected == true
+        ? theme.colorScheme.secondaryContainer
+        : theme.scaffoldBackgroundColor;
+
+    Widget rowOpeningWith(VoidCallback openDetail) => _TransactionRow(
+          transaction: transaction,
+          category: categoriesById[transaction.categoryId],
+          isSelected: isSelected,
+          isPairedTransfer: pairedTransferIds.contains(transaction.id),
+          isBusy: busyLocalIds.contains(transaction.localId),
+          onTap: opensDetail ? openDetail : () => onTap(transaction),
+          onAvatarTap: () => onAvatarTap(transaction),
+          onLongPress: () => onLongPress(transaction),
+        );
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Material(
+        color: rowColor,
+        shape: _rowShape,
+        child: rowOpeningWith(() => _openWithoutGrowing(context, transaction)),
+      );
+    }
     return OpenContainer<bool>(
       transitionType: ContainerTransitionType.fade,
       transitionDuration: _openDuration,
       tappable: false,
       closedElevation: 0,
       openElevation: 0,
-      closedColor: Colors.transparent,
-      openColor: Theme.of(context).scaffoldBackgroundColor,
-      closedShape: const RoundedRectangleBorder(),
+      closedColor: rowColor,
+      openColor: theme.scaffoldBackgroundColor,
+      closedShape: _rowShape,
+      // Nothing in a row reaches into its corners
+      clipBehavior: Clip.none,
       openBuilder: (_, __) => detailPageFor(transaction),
       onClosed: (_) => onDetailClosed(),
-      closedBuilder: (_, openDetail) => _TransactionRow(
-        transaction: transaction,
-        category: categoriesById[transaction.categoryId],
-        isSelected: selectedIds?.contains(transaction.id),
-        isPairedTransfer: pairedTransferIds.contains(transaction.id),
-        isBusy: busyLocalIds.contains(transaction.localId),
-        onTap: opensDetail ? openDetail : () => onTap(transaction),
-        onAvatarTap: () => onAvatarTap(transaction),
-        onLongPress: () => onLongPress(transaction),
-      ),
+      closedBuilder: (_, openDetail) => rowOpeningWith(openDetail),
     );
+  }
+
+  Future<void> _openWithoutGrowing(BuildContext context, OfflineTransaction transaction) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<bool>(builder: (_) => detailPageFor(transaction)),
+    );
+    onDetailClosed();
   }
 }
 
@@ -378,11 +405,12 @@ class _TransactionRow extends StatelessWidget {
 
     final avatarTap = canChangeCategory && !isBusy ? onAvatarTap : null;
 
-    final row = Opacity(
+    return Opacity(
       opacity: isDimmed ? 0.5 : 1,
       child: InkWell(
         onTap: onTap,
         onLongPress: isSynced && !isSelecting ? onLongPress : null,
+        borderRadius: AppRadii.cardBorder,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 6, 16, 6),
           child: Row(
@@ -398,7 +426,9 @@ class _TransactionRow extends StatelessWidget {
                   margin: _avatarMargin,
                   borderRadius: CategoryIconTile.borderRadiusFor(CategoryAvatar.defaultSize),
                   child: AnimatedSwitcher(
-                    duration: _avatarSwapDuration,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : _avatarSwapDuration,
                     child: avatar,
                   ),
                 ),
@@ -493,12 +523,6 @@ class _TransactionRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-
-    final tint = Theme.of(context).colorScheme.secondaryContainer;
-    return Material(
-      color: isChecked ? tint : Colors.transparent,
-      child: row,
     );
   }
 }

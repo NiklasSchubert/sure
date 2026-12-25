@@ -10,6 +10,9 @@ import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
+import '../support/ink.dart';
+import 'support/phone_harness.dart';
+
 void main() {
   OfflineTransaction transaction(
     String id, {
@@ -40,6 +43,7 @@ void main() {
     void Function(OfflineTransaction)? onTap,
     VoidCallback? onDetailClosed,
     void Function(OfflineTransaction)? onLongPress,
+    bool isStill = false,
   }) async {
     await tester.pumpWidget(
       MultiProvider(
@@ -51,6 +55,10 @@ void main() {
         ],
         child: MaterialApp(
           theme: SureTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: isStill),
+            child: child!,
+          ),
           home: Scaffold(
             body: TransactionList(
               transactions: transactions ?? [synced, pending],
@@ -140,6 +148,76 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Detail of Shop a'), findsNothing);
+    expect(closedCount, 1);
+  });
+
+  testWidgets('while a page shrinks into its row, the list does not show through', (tester) async {
+    usePhone(tester);
+    final transactions = [for (final id in 'abcdefgh'.split('')) transaction(id)];
+    await pumpList(tester, transactions: transactions);
+    await tester.tap(find.text('Shop a'));
+    await tester.pumpAndSettle();
+    final pageColor = SureTheme.light.scaffoldBackgroundColor;
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    for (var frame = 0; frame < 8; frame++) {
+      await tester.pump(const Duration(milliseconds: 40));
+      final page = find.text('Detail of Shop a');
+      if (page.evaluate().isEmpty) break;
+      final shrinking = tester.getRect(find.ancestor(of: page, matching: find.byType(FittedBox)));
+      final pixels = await ScreenPixels.read(tester);
+      final belowText = tester.getRect(page).bottom.ceil() + 1;
+      for (var y = belowText; y < shrinking.bottom - 20; y += 4) {
+        for (final share in [0.3, 0.5, 0.7]) {
+          final position = Offset(shrinking.left + shrinking.width * share, y.toDouble());
+          expect(pixels.colorAt(position), isSameColorAs(pageColor), reason: 'frame $frame at $position');
+        }
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Shop a'), findsOneWidget);
+  });
+
+  testWidgets('ink and the mark of a selected row have the same rounded shape', (tester) async {
+    usePhone(tester);
+    Finder rowOf(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(InkWell)).first;
+    await pumpList(tester);
+    final shape = tester.getRect(rowOf('Shop a'));
+    final besideAvatar = tester.getCenter(find.text('Shop a'));
+    await expectInk(tester, position: besideAvatar, shape: shape);
+
+    final resting = await ScreenPixels.read(tester);
+    await pumpList(tester, selectedIds: {'a'});
+    await tester.pumpAndSettle();
+    final selected = await ScreenPixels.read(tester);
+    expect(selected.differenceTo(resting), shape);
+    expect(selected.differsAt(resting, shape.topLeft + const Offset(1, 1)), isFalse);
+    final edge = shape.centerLeft + const Offset(3, 0);
+    expect(
+      selected.colorAt(edge),
+      isSameColorAs(SureTheme.light.colorScheme.secondaryContainer),
+    );
+  });
+
+  testWidgets('without animations a row opens its page without growing', (tester) async {
+    var closedCount = 0;
+    await pumpList(tester, isStill: true, onDetailClosed: () => closedCount++);
+
+    await tester.tap(find.text('Shop a'));
+    await tester.pump();
+    await tester.pump();
+    expect(tester.getRect(find.byType(Scaffold).last), tester.getRect(find.byType(Navigator)));
+    expect(find.text('Detail of Shop a'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(closedCount, 0);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Detail of Shop a'), findsNothing);
+    expect(find.text('Shop a').hitTestable(), findsOneWidget);
     expect(closedCount, 1);
   });
 

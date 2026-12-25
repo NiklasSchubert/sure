@@ -60,6 +60,12 @@ CollapsingPage(
 - Leave out `SafeArea`, `aboveSystemBar` and `floatingButtonClearance`.
 - Forms in a sheet and pages that swap their bar while selecting keep a normal `AppBar`.
 
+## Motion
+
+- The theme gives every page its transition on Android (`page_transition.dart`): it fades in while sliding up, and out faster. Push a `MaterialPageRoute` or `BankSyncScope.route` and never a route with a transition of its own.
+- Something that grows into a page with `OpenContainer` needs the solid color of the page behind it as `closedColor`. With transparency the list shows through while it closes.
+- Without animations (`MediaQuery.disableAnimationsOf`) use `Duration.zero`, and an ordinary route instead of an `OpenContainer`, which loses its closed child then.
+
 ## Taps
 
 Every tap shows ink in the shape one sees, on a target of at least 48 px. Each action has one obvious target, and nothing looks tappable that is not.
