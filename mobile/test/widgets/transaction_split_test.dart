@@ -294,6 +294,95 @@ void main() {
       expect(harness.splits.isSplitParent('parent_1'), isTrue);
     });
 
+    testWidgets('sends the categories picked in the sheet', (tester) async {
+      await useTallView(tester);
+      final harness = _Harness(
+        handler: (_) async => http.Response(_splitJson(), 201),
+      );
+      await tester.pumpWidget(
+        harness.wrap(_Launcher(TransactionSplitScreen(target: _target()))),
+      );
+      await tester.pumpAndSettle();
+      Future<void> pick(int row, String category) async {
+        await tester.tap(find.byKey(Key('split-category-$row')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(category),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pick(0, 'Uncategorized');
+      await pick(1, 'Home');
+      await tester.enterText(_field('split-amount-0'), '60');
+      await tester.enterText(_field('split-name-1'), 'Household');
+      await tester.enterText(_field('split-amount-1'), '40');
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('split-save')));
+      await tester.pumpAndSettle();
+
+      final splits = ((jsonDecode(harness.requests.single.body) as Map)['split']
+          as Map)['splits'] as List;
+      expect(splits.map((s) => s['category_id']), [null, 'cat_home']);
+    });
+
+    testWidgets('a missing name far out of sight still stops the save',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final harness = _Harness();
+      await tester.pumpWidget(
+        harness.wrap(_Launcher(TransactionSplitScreen(target: _target()))),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_field('split-name-0'), '');
+      await tester.enterText(_field('split-amount-0'), '100');
+      for (var row = 1; row < 5; row++) {
+        final add = find.byKey(const Key('split-add-row'));
+        if (row > 1) {
+          await tester.ensureVisible(add);
+          await tester.tap(add);
+          await tester.pumpAndSettle();
+        }
+        await tester.enterText(_field('split-name-$row'), 'Part $row');
+        await tester.enterText(_field('split-amount-$row'), row.isOdd ? '1' : '-1');
+        await tester.pumpAndSettle();
+      }
+      expect(_remaining(tester), r'$0.00');
+
+      final save = find.byKey(const Key('split-save'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_field('split-name-0')).bottom, lessThan(-700));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(harness.requests, isEmpty);
+      expect(find.text('Name is required'), findsOneWidget);
+    });
+
+    testWidgets('leaving asks when only a category was changed',
+        (tester) async {
+      await useTallView(tester);
+      final harness = _Harness();
+      await tester.pumpWidget(
+        harness.wrap(_Launcher(TransactionSplitScreen(target: _target()))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('split-category-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+
+      await expectQuestionBeforeLeaving(
+        tester,
+        find.byType(TransactionSplitScreen),
+      );
+    });
+
     for (final (status, message, refreshes) in [
       (201, 'Transaction split', 1),
       (422, 'Failed to split transaction', 0),

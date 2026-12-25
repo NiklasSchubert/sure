@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../fork/amount_input.dart';
+import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/device_locale.dart';
+import '../fork/split_category_field.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../fork/system_bar_inset.dart';
 import '../fork/unsaved_edits_guard.dart';
 import '../l10n/app_localizations.dart';
-import '../models/category.dart' as models;
 import '../models/transaction_split.dart';
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
@@ -326,40 +327,6 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
     if (mounted && (page?.isCurrent ?? true)) Navigator.pop(context, true);
   }
 
-  List<DropdownMenuItem<String?>> _categoryItems(
-    List<models.Category> categories,
-    _SplitRow row,
-  ) {
-    final l = AppLocalizations.of(context);
-    final items = <DropdownMenuItem<String?>>[
-      DropdownMenuItem<String?>(
-        value: null,
-        child: Text(l.splitUncategorized),
-      ),
-    ];
-
-    final hasCurrent = row.categoryId == null ||
-        categories.any((category) => category.id == row.categoryId);
-    if (!hasCurrent) {
-      items.add(
-        DropdownMenuItem<String?>(
-          value: row.categoryId,
-          child: Text(l.transactionEditCurrentCategory),
-        ),
-      );
-    }
-
-    items.addAll(
-      categories.map(
-        (category) => DropdownMenuItem<String?>(
-          value: category.id,
-          child: Text(category.displayName, overflow: TextOverflow.ellipsis),
-        ),
-      ),
-    );
-    return items;
-  }
-
   String _money(BigInt units, {required bool hidden}) {
     return MoneyMasker.mask(
       formatDecimalMoney(
@@ -398,9 +365,10 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        // fork: a ListView drops fields out of sight, which are not validated then
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(SureSpacing.xl).aboveSystemBar(context),
-          children: [
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!isOnline) ...[
               SplitNoticeBanner(
                 text: l.splitEditorOffline,
@@ -496,7 +464,7 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
               loading: _isSaving,
               onPressed: canSave ? _save : null,
             ),
-          ],
+          ]),
         ),
       ),
     );
@@ -509,7 +477,6 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
 
     return SureCard(
       key: row.key,
-      elevated: false,
       padding: const EdgeInsets.all(SureSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -562,22 +529,12 @@ class _TransactionSplitScreenState extends State<TransactionSplitScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: SureSpacing.xl),
-          Consumer<CategoriesProvider>(
-            builder: (context, categoriesProvider, _) {
-              return DropdownButtonFormField<String?>(
-                key: Key('split-category-$index'),
-                value: row.categoryId,
-                isExpanded: true,
-                style: Theme.of(context).textTheme.bodyLarge,
-                decoration: InputDecoration(
-                  labelText: l.splitEditorCategoryLabel,
-                ),
-                items: _categoryItems(categoriesProvider.categories, row),
-                onChanged: _isSaving
-                    ? null
-                    : (value) => setState(() => row.categoryId = value),
-              );
-            },
+          SplitCategoryField(
+            key: Key('split-category-$index'),
+            categoryId: row.categoryId,
+            onPicked: _isSaving
+                ? null
+                : (categoryId) => setState(() => row.categoryId = categoryId),
           ),
         ],
       ),
@@ -609,8 +566,7 @@ class _RemainingIndicator extends StatelessWidget {
       padding: const EdgeInsets.all(SureSpacing.lg),
       decoration: BoxDecoration(
         color: tone.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-        border: Border.all(color: tone.withValues(alpha: 0.5)),
+        borderRadius: AppRadii.cardBorder,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

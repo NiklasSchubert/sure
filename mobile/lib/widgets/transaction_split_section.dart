@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/transaction_meta_store.dart';
 import '../fork/strings/upstream_texts.dart';
@@ -566,8 +567,7 @@ class _ChildRow extends StatelessWidget {
       padding: const EdgeInsets.all(SureSpacing.lg),
       decoration: BoxDecoration(
         color: highlighted ? palette.containerInset : null,
-        borderRadius: BorderRadius.circular(SureTokens.radiusMd),
-        border: Border.all(color: palette.borderSecondary),
+        borderRadius: AppRadii.controlBorder,
       ),
       child: Row(
         children: [
@@ -629,8 +629,7 @@ class SplitNoticeBanner extends StatelessWidget {
       padding: const EdgeInsets.all(SureSpacing.lg),
       decoration: BoxDecoration(
         color: palette.warning.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(SureTokens.radiusLg),
-        border: Border.all(color: palette.warning.withValues(alpha: 0.4)),
+        borderRadius: AppRadii.cardBorder,
       ),
       child: Row(
         children: [
@@ -668,8 +667,7 @@ class SplitBadge extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: palette.containerInset,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.borderSecondary),
+        borderRadius: AppRadii.controlBorder,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
