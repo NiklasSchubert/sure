@@ -268,6 +268,16 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     if (_isSearching) _searchFocus.requestFocus();
   }
 
+  void _endSelecting() => setState(() => _selectedIds = null);
+
+  void _closeSelectionOrSearch() {
+    if (_selectedIds != null) {
+      _endSelecting();
+    } else if (_isSearching) {
+      _toggleSearch();
+    }
+  }
+
   void _setBusy(OfflineTransaction transaction, bool isBusy) {
     if (!mounted) return;
     final localId = transaction.localId;
@@ -523,7 +533,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final list = _isFiltering ? listOf(listed.rows, strings.noMatchingTransactions) : monthPages;
     final account = widget.account;
 
-    return DefaultTabController(
+    final page = DefaultTabController(
       // Rebuilt only when the month range grows, so a sync keeps the selected tab
       key: ValueKey(months.length),
       length: months.length,
@@ -549,6 +559,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
               ),
       ),
     );
+    final hasSomethingToClose = _selectedIds != null || _isSearching;
+    return _BackInstead(
+      // A running action goes on without the page
+      isWanted: hasSomethingToClose && _runningAction == null,
+      onBack: _closeSelectionOrSearch,
+      child: page,
+    );
   }
 
   PreferredSizeWidget _buildAppBar(
@@ -569,7 +586,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       return SelectionAppBar(
         selectedCount: selected.length,
         running: _runningAction,
-        onCancel: () => setState(() => _selectedIds = null),
+        onCancel: _endSelecting,
         onSetCategory: _setCategoryOnSelected,
         onSetTags: () => _setTagsOnSelected(_currentFilterOptions(categories).tagNamesById),
         onDelete: _deleteSelected,
@@ -614,5 +631,28 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final isThisYear = month.year == DateTime.now().year;
     final format = isThisYear ? DateFormat.MMMM(deviceLocale) : DateFormat.yMMM(deviceLocale);
     return format.format(month);
+  }
+}
+
+/// Has back call [onBack] instead of leaving, while that [isWanted]. A widget of its
+/// own, so that changing the tab does not rebuild the page.
+class _BackInstead extends StatelessWidget {
+  final bool isWanted;
+  final VoidCallback onBack;
+  final Widget child;
+
+  const _BackInstead({required this.isWanted, required this.onBack, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    // The tabs stay mounted out of sight, where back is not meant for them
+    final takesBack = isWanted && Visibility.of(context);
+    return PopScope(
+      canPop: !takesBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && takesBack) onBack();
+      },
+      child: child,
+    );
   }
 }

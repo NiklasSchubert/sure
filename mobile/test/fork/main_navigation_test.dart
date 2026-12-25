@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/sync_banner.dart';
+import 'package:sure_mobile/fork/transactions_tab_screen.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/screens/chat_list_screen.dart';
 import 'package:sure_mobile/screens/settings_screen.dart';
@@ -111,6 +112,34 @@ void main() {
     expect(await navigator.maybePop(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(SettingsScreen), findsNothing);
+    expect(await navigator.maybePop(), isFalse);
+  });
+
+  testWidgets('back closes the search only while Transactions is on screen', (tester) async {
+    usePhone(tester);
+    await pumpTabs(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    final searchField = find.descendant(
+      of: find.byType(TransactionsTabScreen, skipOffstage: false),
+      matching: find.byType(TextField, skipOffstage: false),
+      skipOffstage: false,
+    );
+    await openTab(tester, 'Transactions');
+    await tester.tap(find.byTooltip('Search transactions'));
+    await tester.pumpAndSettle();
+
+    await openTab(tester, 'Budgets');
+    expect(await navigator.maybePop(), isFalse);
+    expect(searchField, findsOneWidget);
+
+    await openTab(tester, 'Transactions');
+    await openSettings(tester);
+    await goBackWithSystem(tester);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(searchField, findsOneWidget);
+
+    await goBackWithSystem(tester);
+    expect(searchField, findsNothing);
     expect(await navigator.maybePop(), isFalse);
   });
 

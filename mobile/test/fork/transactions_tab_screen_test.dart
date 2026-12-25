@@ -295,6 +295,63 @@ void main() {
     });
   });
 
+  group('back', () {
+    Future<bool> goBack(WidgetTester tester) async {
+      final isTaken = await tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
+      await tester.pumpAndSettle();
+      return isTaken;
+    }
+
+    testWidgets('closes the selection, then the search, and only then leaves', (tester) async {
+      await pumpTab(tester);
+      await tester.tap(find.byTooltip('Search transactions'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Hot');
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('Hotel'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 selected'), findsOneWidget);
+
+      expect(await goBack(tester), isTrue);
+      expect(find.text('1 selected'), findsNothing);
+      expect(find.text('Hot'), findsOneWidget);
+      expect(find.text('Bakery'), findsNothing);
+
+      expect(await goBack(tester), isTrue);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Bakery'), findsOneWidget);
+
+      expect(await goBack(tester), isFalse);
+    });
+
+    testWidgets('leaves the page of an account once its search is closed', (tester) async {
+      await pumpTab(tester);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      final tab = tester.element(find.byType(TransactionsTabScreen));
+      final bankSync = tab.read<BankSyncController>();
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => ChangeNotifierProvider.value(
+              value: bankSync,
+              child: TransactionsTabScreen(storage: storage),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BackButton), findsOneWidget);
+      await tester.tap(find.byTooltip('Search transactions'));
+      await tester.pumpAndSettle();
+
+      expect(await goBack(tester), isTrue);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(BackButton), findsOneWidget);
+      expect(await goBack(tester), isTrue);
+      expect(find.byType(BackButton), findsNothing);
+    });
+  });
+
   group('the search field', () {
     bool hasFocus(WidgetTester tester) =>
         tester.state<EditableTextState>(find.byType(EditableText)).widget.focusNode.hasFocus;
@@ -398,6 +455,8 @@ void main() {
       await tester.tap(find.text('Bakery'));
       await tester.pump();
       expect(find.text('1 selected'), findsOneWidget);
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+      expect(await navigator.maybePop(), isFalse, reason: 'Back leaves while the action runs');
 
       transactionsProvider.updated.complete(false);
       await tester.pumpAndSettle();

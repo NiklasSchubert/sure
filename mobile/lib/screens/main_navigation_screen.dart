@@ -210,7 +210,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           body: PopScope(
             canPop: !_isSettingsOpen,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _closeSettings();
+              // A tab can hold back as well
+              if (!didPop && _isSettingsOpen) _closeSettings();
             },
             child: TabActionsScope(
               onOpenSettings: _openSettings,
