@@ -8,13 +8,12 @@ import '../providers/privacy_provider.dart';
 import 'api/fork_api_client.dart';
 import 'automatic_import.dart';
 import 'busy.dart';
+import 'collapsing_page.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
 import 'import_preview_view.dart';
 import 'open_link.dart';
 import 'strings/automatic_import_strings.dart';
-import 'sync_status.dart';
-import 'system_bar_inset.dart';
 
 /// One transaction import: what it will do, and once published what became of
 /// it.
@@ -160,21 +159,29 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
   Widget build(BuildContext context) {
     final strings = AutomaticImportStrings.of(context);
     final import = _import;
-    return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
-      body: Column(
-        children: [
-          Expanded(
-            child: import == null ? _buildUnloaded(strings) : _buildImport(strings, import),
-          ),
-        ],
-      ),
+    final preview = import?.preview;
+    final isWaiting =
+        import?.status == ImportStatus.pending || import?.status == ImportStatus.failed;
+    if (import != null && preview != null && isWaiting && import.isPublishable) {
+      return CollapsingPage(
+        title: strings.title,
+        slivers: [_buildPreview(strings, import, preview)],
+        bottomBar: _buildDecision(strings, import),
+      );
+    }
+    return CollapsingPage(
+      title: strings.title,
+      slivers: [
+        PageFill(
+          child: import == null ? _buildUnloaded(strings) : _buildState(strings, import),
+        ),
+      ],
     );
   }
 
   Widget _buildUnloaded(AutomaticImportStrings strings) {
     final error = _loadError;
-    if (error == null) return const Center(child: CircularProgressIndicator());
+    if (error == null) return const CircularProgressIndicator();
     // One made from a statement or by another program, which the web shows
     if (error.errorCode == 'record_not_found') return _buildWebHint(strings);
     return LoadFailedView(
@@ -183,11 +190,8 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     );
   }
 
-  Widget _buildImport(AutomaticImportStrings strings, AutomaticImport import) {
-    final preview = import.preview;
+  Widget _buildState(AutomaticImportStrings strings, AutomaticImport import) {
     return switch (import.status) {
-      ImportStatus.pending || ImportStatus.failed when import.isPublishable && preview != null =>
-        _buildPublishable(strings, import, preview),
       ImportStatus.pending || ImportStatus.failed => _buildWebHint(strings, error: import.error),
       ImportStatus.importing => _buildRunning(strings),
       ImportStatus.complete => _buildComplete(strings, import),
@@ -242,63 +246,58 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
     );
   }
 
-  Widget _buildPublishable(
+  Widget _buildPreview(
     AutomaticImportStrings strings,
     AutomaticImport import,
     ImportPreview preview,
   ) {
     final hasFailed = import.status == ImportStatus.failed;
-    final isDataCommitted = import.isDataCommitted;
-    return Column(
+    return PageList(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [
-              if (hasFailed)
-                ListTile(
-                  leading: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
-                  title: Text(isDataCommitted ? strings.failedAfterwards : strings.failedHint),
-                  subtitle: Text(import.error ?? strings.actionFailed),
-                )
-              else
-                ListTile(title: Text(strings.nothingImportedYet)),
-              ImportPreviewView(
-                preview: preview,
-                transactionsCount: import.transactionsCount,
-                hidesAmounts: context.watch<PrivacyProvider>().hidden,
-              ),
-            ],
-          ),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                if (!isDataCommitted) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _isBusy ? null : _discard,
-                      child: BusyLabel(strings.discard, isBusy: _isDiscarding),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _isBusy ? null : _publish,
-                    child: BusyLabel(
-                      hasFailed ? AppLocalizations.of(context).commonTryAgain : strings.publish,
-                      isBusy: _isBusy && !_isDiscarding,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (hasFailed)
+          ListTile(
+            leading: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
+            title: Text(import.isDataCommitted ? strings.failedAfterwards : strings.failedHint),
+            subtitle: Text(import.error ?? strings.actionFailed),
+          )
+        else
+          ListTile(title: Text(strings.nothingImportedYet)),
+        ImportPreviewView(
+          preview: preview,
+          transactionsCount: import.transactionsCount,
+          hidesAmounts: context.watch<PrivacyProvider>().hidden,
         ),
       ],
+    );
+  }
+
+  Widget _buildDecision(AutomaticImportStrings strings, AutomaticImport import) {
+    final hasFailed = import.status == ImportStatus.failed;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          if (!import.isDataCommitted) ...[
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _isBusy ? null : _discard,
+                child: BusyLabel(strings.discard, isBusy: _isDiscarding),
+              ),
+            ),
+            const SizedBox(width: 16),
+          ],
+          Expanded(
+            child: FilledButton(
+              onPressed: _isBusy ? null : _publish,
+              child: BusyLabel(
+                hasFailed ? AppLocalizations.of(context).commonTryAgain : strings.publish,
+                isBusy: _isBusy && !_isDiscarding,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -317,25 +316,23 @@ class _Notice extends StatelessWidget {
     final icon = this.icon;
     final text = this.text;
     final action = this.action;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24).aboveSystemBar(context),
-        child: Column(
-          children: [
-            if (icon == null) const CircularProgressIndicator() else Icon(icon, size: 48),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            if (text != null) ...[
-              const SizedBox(height: 8),
-              Text(text, textAlign: TextAlign.center),
-            ],
-            if (action != null) ...[const SizedBox(height: 16), action],
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          if (icon == null) const CircularProgressIndicator() else Icon(icon, size: 48),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (text != null) ...[
+            const SizedBox(height: 8),
+            Text(text, textAlign: TextAlign.center),
           ],
-        ),
+          if (action != null) ...[const SizedBox(height: 16), action],
+        ],
       ),
     );
   }
