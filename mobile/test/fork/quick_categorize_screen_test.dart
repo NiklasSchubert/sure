@@ -16,6 +16,7 @@ import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/providers/categories_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+import 'package:sure_mobile/widgets/sure_card.dart';
 
 import '../support/category_fakes.dart';
 import '../support/feedback.dart';
@@ -422,7 +423,9 @@ void main() {
     expect(createsRule(tester), isTrue);
     await assignFun(tester);
     expect(createsRule(tester), isFalse);
-    expect(find.textContaining('already asked for this rule'), findsOneWidget);
+    final note = find.textContaining('already asked for this rule');
+    final card = find.ancestor(of: note, matching: find.byType(SureCard));
+    expect(tester.getRect(card).bottom - tester.getRect(note).bottom, greaterThanOrEqualTo(12));
 
     // Undoing the first part deletes its rule, so it is offered again
     await tapText(tester, 'Undo');

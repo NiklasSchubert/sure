@@ -8,10 +8,12 @@ import '../l10n/app_localizations.dart';
 import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
 import '../providers/categories_provider.dart';
+import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'category_cache.dart';
 import 'category_picker_sheet.dart';
+import 'list_page_parts.dart';
 import 'quick_categorize_group_view.dart';
 import 'quick_categorize_publisher.dart';
 import 'quick_categorize_service.dart';
@@ -412,7 +414,10 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     final group = _group;
 
     return Scaffold(
-      appBar: AppBar(title: SyncStatusTitle(title: strings.title)),
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+        title: SyncStatusTitle(title: strings.title),
+      ),
       body: Column(
         children: [
           SizedBox(height: 4, child: _isBusy ? const LinearProgressIndicator() : null),
@@ -438,19 +443,26 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
 
   Widget _buildUndo(_Undoable undoable, QuickCategorizeStrings strings) {
     final ruleName = undoable.ruleName;
-    return ListTile(
-      leading: const Icon(Icons.check_circle_outline),
-      title: Text(
-        strings.categorized(undoable.count, undoable.categoryName),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: ruleName == null
-          ? null
-          : Text(strings.ruleCreated(ruleName), maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: TextButton(
-        onPressed: _isBusy ? null : () => _undo(undoable),
-        child: Text(AppLocalizations.of(context).commonUndo),
+    return Padding(
+      padding: const EdgeInsets.only(top: SureSpacing.md),
+      child: RowGroup(
+        rows: [
+          ListTile(
+            leading: const Icon(Icons.check_circle_outline),
+            title: Text(
+              strings.categorized(undoable.count, undoable.categoryName),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: ruleName == null
+                ? null
+                : Text(strings.ruleCreated(ruleName), maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: TextButton(
+              onPressed: _isBusy ? null : () => _undo(undoable),
+              child: Text(AppLocalizations.of(context).commonUndo),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -458,9 +470,11 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
   Widget _buildBody(CategorizeGroup? group, QuickCategorizeStrings strings) {
     final error = _loadError;
     if (error != null) {
+      final reason = strings.failure(error, fallback: strings.loadFailed);
       return CategorizeNotice(
-        title: _isOutcomeUnknown ? strings.mayBeSaved : null,
-        text: strings.failure(error, fallback: strings.loadFailed),
+        icon: error.isNetworkError ? Icons.cloud_off_outlined : Icons.error_outline,
+        title: _isOutcomeUnknown ? strings.mayBeSaved : reason,
+        text: _isOutcomeUnknown ? reason : null,
         actionLabel: AppLocalizations.of(context).commonTryAgain,
         onAction: _isBusy ? null : () => _run(_loadGroups),
       );
@@ -509,12 +523,14 @@ class _QuickCategorizeScreenState extends State<QuickCategorizeScreen> {
     if (_uncategorizedCount == 0) {
       return CategorizeNotice(
         icon: Icons.task_alt,
+        iconColor: SureColors.of(context).palette.success,
         title: strings.allDone,
         text: strings.allDoneDescription,
       );
     }
     return CategorizeNotice(
       icon: Icons.task_alt,
+      iconColor: SureColors.of(context).palette.success,
       title: strings.endReached,
       text: strings.remaining(_uncategorizedCount),
       actionLabel: strings.startOver,

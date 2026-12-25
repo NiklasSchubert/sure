@@ -9,8 +9,10 @@ import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
+import '../widgets/sure_card.dart';
 import 'category_avatar.dart';
 import 'device_locale.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'quick_categorize_service.dart';
 import 'system_bar_inset.dart';
@@ -62,9 +64,9 @@ class CategorizeGroupView extends StatelessWidget {
             _SelectionRow(group: group, selectedIds: selectedIds, onSelect: onSelect),
           ],
         ),
-        SliverList.builder(
-          itemCount: transactions.length,
-          itemBuilder: (_, index) {
+        RowSection.builder(
+          rowCount: transactions.length,
+          rowBuilder: (_, index) {
             final transaction = transactions[index];
             final toggle = onToggle;
             return _TransactionRow(
@@ -120,6 +122,9 @@ class _GroupHeader extends StatelessWidget {
 }
 
 class _RuleOption extends StatelessWidget {
+  static const _notePadding =
+      EdgeInsets.fromLTRB(SureSpacing.xl, 0, SureSpacing.xl, SureSpacing.lg);
+
   final CategorizeGroup group;
   final bool isOn;
   final bool isRequested;
@@ -139,35 +144,39 @@ class _RuleOption extends StatelessWidget {
     final strings = QuickCategorizeStrings.of(context);
     final warning = TextStyle(color: Theme.of(context).colorScheme.error);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SwitchListTile(
-          title: Text(strings.createRule),
-          subtitle: Text(strings.ruleExplanation(group.ruleText, isIncome: group.isIncome)),
-          value: isOn,
-          onChanged: onChanged,
-        ),
-        if (isRequested)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
-            child: Text(strings.ruleRequested),
+    return SureCard(
+      margin: pageCardMargin,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            title: Text(strings.createRule),
+            subtitle: Text(strings.ruleExplanation(group.ruleText, isIncome: group.isIncome)),
+            value: isOn,
+            onChanged: onChanged,
           ),
-        if (isOn && !group.isFoundByRule)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
-            child: Text(strings.ruleFindsNone(group.ruleText), style: warning),
-          ),
-        if (isOn)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xs),
-            child: TextButton.icon(
-              onPressed: onChangeText,
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text(strings.changeRuleText),
+          if (isRequested)
+            Padding(
+              padding: _notePadding,
+              child: Text(strings.ruleRequested),
             ),
-          ),
-      ],
+          if (isOn && !group.isFoundByRule)
+            Padding(
+              padding: _notePadding,
+              child: Text(strings.ruleFindsNone(group.ruleText), style: warning),
+            ),
+          if (isOn)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xs),
+              child: TextButton.icon(
+                onPressed: onChangeText,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: Text(strings.changeRuleText),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -187,7 +196,7 @@ class _SelectionRow extends StatelessWidget {
     final select = onSelect;
 
     return Padding(
-      padding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
+      padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
       child: Row(
         children: [
           Expanded(child: Text(strings.selected(selectedIds.length, shownCount))),
@@ -202,6 +211,9 @@ class _SelectionRow extends StatelessWidget {
 }
 
 class _TransactionRow extends StatelessWidget {
+  // With the gap beside it
+  static const _checkboxWidth = 56.0;
+
   final GroupedTransaction transaction;
   final bool isSelected;
   final VoidCallback? onToggle;
@@ -219,20 +231,23 @@ class _TransactionRow extends StatelessWidget {
     final date = DateTime.tryParse(transaction.date);
     final amount = formatMinorUnits(-transaction.amountCents, transaction.currency);
 
-    return CheckboxListTile(
-      controlAffinity: ListTileControlAffinity.leading,
-      value: isSelected,
-      onChanged: toggle == null ? null : (_) => toggle(),
-      title: Text(transaction.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          date == null ? transaction.date : DateFormat.yMMMd(deviceLocale).format(date),
-          transaction.accountName,
-        ].where((part) => part.isNotEmpty).join(' · '),
-      ),
-      secondary: Text(
-        MoneyMasker.mask(amount, hidden: hidden),
-        style: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
+    return AmountPlacement(
+      name: Text(transaction.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      amount: MoneyMasker.mask(amount, hidden: hidden),
+      amountStyle: SureMoney.tabular(Theme.of(context).textTheme.titleMedium),
+      controlsWidth: _checkboxWidth,
+      builder: (_, title, amount) => CheckboxListTile(
+        controlAffinity: ListTileControlAffinity.leading,
+        value: isSelected,
+        onChanged: toggle == null ? null : (_) => toggle(),
+        title: title,
+        subtitle: Text(
+          [
+            date == null ? transaction.date : DateFormat.yMMMd(deviceLocale).format(date),
+            transaction.accountName,
+          ].where((part) => part.isNotEmpty).join(' · '),
+        ),
+        secondary: amount,
       ),
     );
   }
@@ -259,7 +274,7 @@ class CategorizeActions extends StatelessWidget {
     final assign = onAssign;
 
     return Material(
-      elevation: 4,
+      color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(SureSpacing.xl),
@@ -308,49 +323,38 @@ class CategorizeActions extends StatelessWidget {
 
 /// Fills the screen when there is no group to show.
 class CategorizeNotice extends StatelessWidget {
-  final IconData? icon;
-  final String? title;
-  final String text;
+  final IconData icon;
+  final Color? iconColor;
+  final String title;
+  final String? text;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   const CategorizeNotice({
     super.key,
-    this.icon,
-    this.title,
-    required this.text,
+    required this.icon,
+    this.iconColor,
+    required this.title,
+    this.text,
     this.actionLabel,
     this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
-    final icon = this.icon;
-    final title = this.title;
     final actionLabel = this.actionLabel;
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(SureSpacing.huge).aboveSystemBar(context),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) Icon(icon, size: 48, color: SureColors.of(context).palette.success),
-            if (title != null) ...[
-              const SizedBox(height: SureSpacing.lg),
-              Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: SureSpacing.xs),
-            ],
-            Text(text, textAlign: TextAlign.center),
-            if (actionLabel != null) ...[
-              const SizedBox(height: SureSpacing.xl),
-              OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
-            ],
-          ],
+        padding: EdgeInsets.zero.aboveSystemBar(context),
+        child: PageMessage(
+          icon: icon,
+          iconColor: iconColor,
+          title: title,
+          text: text,
+          action: actionLabel == null
+              ? null
+              : OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
         ),
       ),
     );
