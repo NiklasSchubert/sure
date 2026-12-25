@@ -40,12 +40,8 @@ mixin ServerScreen<T extends StatefulWidget> on State<T> {
     _messenger = ScaffoldMessenger.of(context);
   }
 
-  /// For tests; null takes the token of the signed-in user.
-  Future<String?> Function()? get accessTokenLoader;
-
   Future<String?> accessToken() async {
-    final loader = accessTokenLoader ?? context.read<AuthProvider>().getValidAccessToken;
-    final token = await loader();
+    final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null && mounted) showError(ImportExportStrings.of(context).signInAgain);
     return token;
   }

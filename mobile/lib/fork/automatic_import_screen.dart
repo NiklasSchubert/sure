@@ -26,7 +26,6 @@ class AutomaticImportScreen extends StatefulWidget {
   final AutomaticImport? import;
   final AutomaticImportService service;
   final ImportFollower follower;
-  final Future<String?> Function()? accessTokenLoader;
   final OpenLink openLink;
 
   const AutomaticImportScreen({
@@ -35,7 +34,6 @@ class AutomaticImportScreen extends StatefulWidget {
     this.import,
     required this.service,
     required this.follower,
-    this.accessTokenLoader,
     this.openLink = openLinkOutside,
   });
 
@@ -48,9 +46,6 @@ class _AutomaticImportScreenState extends State<AutomaticImportScreen> with Serv
   ForkApiException? _loadError;
   bool _isBusy = false;
   bool _isDiscarding = false;
-
-  @override
-  Future<String?> Function()? get accessTokenLoader => widget.accessTokenLoader;
 
   @override
   void initState() {

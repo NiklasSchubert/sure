@@ -8,7 +8,6 @@ class TransactionEditStrings extends FeatureStrings {
 
   String get date => text(en: 'Date', de: 'Datum');
   String get changeAmount => text(en: 'Change amount', de: 'Betrag ändern');
-  String get type => text(en: 'Type', de: 'Typ');
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
   String get tryAgain => text(en: 'Try again', de: 'Erneut versuchen');

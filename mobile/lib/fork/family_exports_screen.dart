@@ -22,14 +22,12 @@ enum _Action { save, share, giveUp, delete }
 class FamilyExportsScreen extends StatefulWidget {
   final FamilyExportService? service;
   final PhoneFiles files;
-  final Future<String?> Function()? accessTokenLoader;
   final DateTime Function() clock;
 
   const FamilyExportsScreen({
     super.key,
     this.service,
     this.files = const PhoneFiles(),
-    this.accessTokenLoader,
     this.clock = DateTime.now,
   });
 
@@ -49,9 +47,6 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
   RunningTransfer? _download;
   int _latestLoad = 0;
   Timer? _pollTimer;
-
-  @override
-  Future<String?> Function()? get accessTokenLoader => widget.accessTokenLoader;
 
   @override
   void initState() {

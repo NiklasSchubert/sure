@@ -45,7 +45,6 @@ class TransactionFiguresSection extends StatefulWidget {
   /// Fires once the server said where the transaction comes from, and with it
   /// everything else about it.
   final VoidCallback? onOriginChecked;
-  final TransactionEditService? service;
 
   const TransactionFiguresSection({
     super.key,
@@ -59,7 +58,6 @@ class TransactionFiguresSection extends StatefulWidget {
     required this.nameField,
     this.accountName,
     this.onOriginChecked,
-    this.service,
   });
 
   @override
@@ -71,7 +69,7 @@ class _TransactionFiguresSectionState extends State<TransactionFiguresSection> {
   static const _supportedYears = 30;
   static final _lastDate = DateTime(2100);
 
-  late final TransactionEditService _service = widget.service ?? TransactionEditService();
+  final _service = TransactionEditService();
   bool _isChecking = false;
 
   TransactionFigures get _figures => widget.figures;

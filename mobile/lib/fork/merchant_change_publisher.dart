@@ -86,8 +86,8 @@ class MerchantChangePublisher {
   final TransactionsProvider _transactionsProvider;
   final MerchantCache _cache;
   final DatabaseHelper _database;
-  final RecurringCache _recurringCache;
-  final BillsCache _billsCache;
+  final _recurringCache = RecurringCache();
+  final _billsCache = BillsCache();
   final Session _session = Session.current;
 
   MerchantChangePublisher({
@@ -95,14 +95,10 @@ class MerchantChangePublisher {
     required TransactionsProvider transactionsProvider,
     MerchantCache? cache,
     DatabaseHelper? database,
-    RecurringCache? recurringCache,
-    BillsCache? billsCache,
   })  : _merchantsProvider = merchantsProvider,
         _transactionsProvider = transactionsProvider,
         _cache = cache ?? MerchantCache.instance,
-        _database = database ?? DatabaseHelper.instance,
-        _recurringCache = recurringCache ?? RecurringCache(),
-        _billsCache = billsCache ?? BillsCache();
+        _database = database ?? DatabaseHelper.instance;
 
   factory MerchantChangePublisher.of(BuildContext context) => MerchantChangePublisher(
         merchantsProvider: context.read<MerchantsProvider>(),

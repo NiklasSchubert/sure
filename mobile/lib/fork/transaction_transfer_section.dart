@@ -27,8 +27,6 @@ import 'transfer_details_section.dart';
 import 'transfer_failure.dart';
 import 'transfer_match_confirmation.dart';
 import 'transfer_match_service.dart';
-import 'transfer_publisher.dart';
-import 'transfer_service.dart';
 import 'unsaved_edits_guard.dart';
 
 /// The web's transfer hint, "Match transfer" dialog, auto-match review and
@@ -49,8 +47,6 @@ class TransactionTransferSection extends StatefulWidget {
   /// Whether the page is saving the transaction.
   final bool isSaving;
   final TransferMatchService? service;
-  final TransferService? transferService;
-  final TransferPublisher? transferPublisher;
 
   const TransactionTransferSection({
     super.key,
@@ -60,8 +56,6 @@ class TransactionTransferSection extends StatefulWidget {
     this.hasUnsavedEdits,
     this.isSaving = false,
     this.service,
-    this.transferService,
-    this.transferPublisher,
   });
 
   /// Whether a transaction with [meta] can still become a transfer.
@@ -245,8 +239,6 @@ class _TransactionTransferSectionState extends State<TransactionTransferSection>
         onTransactionChanged: widget.onTransferChanged,
         hasUnsavedEdits: widget.hasUnsavedEdits,
         isSaving: widget.isSaving,
-        service: widget.transferService,
-        publisher: widget.transferPublisher,
       );
     }
     final meta = TransactionMetaStore.instance.get(widget.transaction.id);

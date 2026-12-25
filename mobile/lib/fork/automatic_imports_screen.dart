@@ -34,7 +34,6 @@ class AutomaticImportsScreen extends StatefulWidget {
   final AutomaticImportService? service;
   final ImportFollower? follower;
   final PhoneFiles files;
-  final Future<String?> Function()? accessTokenLoader;
   final OpenLink openLink;
 
   const AutomaticImportsScreen({
@@ -42,7 +41,6 @@ class AutomaticImportsScreen extends StatefulWidget {
     this.service,
     this.follower,
     this.files = const PhoneFiles(),
-    this.accessTokenLoader,
     this.openLink = openLinkOutside,
   });
 
@@ -68,9 +66,6 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
   bool _isBusy = false;
   RunningTransfer? _upload;
   int _latestLoad = 0;
-
-  @override
-  Future<String?> Function()? get accessTokenLoader => widget.accessTokenLoader;
 
   @override
   void initState() {
@@ -216,7 +211,6 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
           import: import,
           service: _service,
           follower: _follower,
-          accessTokenLoader: widget.accessTokenLoader,
           openLink: widget.openLink,
         ),
       ),

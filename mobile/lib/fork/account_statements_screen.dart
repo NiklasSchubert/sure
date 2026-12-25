@@ -36,13 +36,11 @@ String _periodText(AccountStatement statement, AccountStatementStrings strings) 
 class AccountStatementsScreen extends StatefulWidget {
   final AccountStatementService? service;
   final PhoneFiles files;
-  final Future<String?> Function()? accessTokenLoader;
 
   const AccountStatementsScreen({
     super.key,
     this.service,
     this.files = const PhoneFiles(),
-    this.accessTokenLoader,
   });
 
   @override
@@ -68,9 +66,6 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
   bool _isBusy = false;
   RunningTransfer? _upload;
   int _latestLoad = 0;
-
-  @override
-  Future<String?> Function()? get accessTokenLoader => widget.accessTokenLoader;
 
   @override
   void initState() {

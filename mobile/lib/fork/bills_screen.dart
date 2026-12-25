@@ -33,7 +33,6 @@ enum _Reload { failed, withoutSuggestions, complete }
 
 class BillsScreen extends StatefulWidget {
   final BillsService? service;
-  final BillsCache? cache;
   final Future<String?> Function()? accessTokenLoader;
   final Future<bool> Function(Uri uri) openLink;
   final DateTime Function() clock;
@@ -42,7 +41,6 @@ class BillsScreen extends StatefulWidget {
   const BillsScreen({
     super.key,
     this.service,
-    this.cache,
     this.accessTokenLoader,
     this.openLink = openLinkOutside,
     this.clock = DateTime.now,
@@ -59,7 +57,7 @@ class _BillsScreenState extends State<BillsScreen> {
   static const _failedUndoDuration = Duration(minutes: 1);
 
   late final BillsService _service = widget.service ?? BillsService();
-  late final BillsCache _cache = widget.cache ?? BillsCache();
+  final _cache = BillsCache();
 
   // Kept, so a payment is still published when the user leaves meanwhile
   late final PublishLinkedPayment _publishLinkedPayment;
