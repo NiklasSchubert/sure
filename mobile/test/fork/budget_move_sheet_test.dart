@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/budget_move_service.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/providers/budgets_provider.dart';
 import 'package:sure_mobile/screens/budgets_screen.dart';
 import 'package:sure_mobile/services/budgets_service.dart';
@@ -69,10 +71,33 @@ void main() {
     loads.clear();
   }
 
-  Future<void> choose(WidgetTester tester, String field, String category) async {
-    await tester.tap(find.byKey(ValueKey('budget-move-$field')));
+  Finder fieldOf(String side) => find.byKey(ValueKey('budget-move-$side'));
+
+  Future<void> openPicker(WidgetTester tester, String side) async {
+    await tester.tap(fieldOf(side));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(category).last);
+  }
+
+  Finder tileOf(String category) => find.widgetWithText(CategoryTile, category);
+
+  List<String?> offered(WidgetTester tester) => tester
+      .widgetList<CategoryTile>(find.byType(CategoryTile))
+      .map((tile) => tile.category?.name)
+      .toList();
+
+  /// [below] is the parent whose subcategories have to be opened first.
+  Future<void> choose(
+    WidgetTester tester,
+    String side,
+    String category, {
+    String? below,
+  }) async {
+    await openPicker(tester, side);
+    if (below != null) {
+      await tester.tap(tileOf(below));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(tileOf(category).last);
     await tester.pumpAndSettle();
   }
 
@@ -121,11 +146,67 @@ void main() {
   testWidgets('a target that no longer fits the source is cleared', (tester) async {
     await openFrom(tester, 'bc_groceries');
 
-    await choose(tester, 'source', 'Food');
+    await choose(tester, 'source', 'Food', below: 'Food');
     await submit(tester, '10');
 
     expect(moves, isEmpty);
     expect(find.text('Choose a category'), findsOneWidget);
+  });
+
+  testWidgets('offers only categories that have something to give', (tester) async {
+    await openFrom(tester, 'bc_groceries');
+
+    await openPicker(tester, 'source');
+    expect(find.text('Move from'), findsOneWidget);
+    expect(offered(tester), ['Food', 'Transport']);
+    expect(find.byType(NewCategoryTile), findsNothing);
+    await tester.tap(tileOf('Food'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(BottomSheet).last, matching: tileOf('Groceries')), findsOneWidget);
+    expect(tileOf('Restaurants'), findsNothing);
+  });
+
+  testWidgets('offers a target for the chosen source, not the source itself', (tester) async {
+    await openFrom(tester, 'bc_transport');
+
+    await openPicker(tester, 'target');
+    expect(find.text('Move to'), findsOneWidget);
+    expect(offered(tester), ['Food', 'Gifts']);
+  });
+
+  testWidgets('money can move between two subcategories', (tester) async {
+    await openFrom(tester, 'bc_restaurants');
+    await choose(tester, 'source', 'Groceries', below: 'Food');
+
+    expect(
+      find.descendant(of: fieldOf('source'), matching: find.text('Food > Groceries')),
+      findsOneWidget,
+    );
+    await submit(tester, '10');
+    expect(jsonDecode(moves.single.body), {
+      'budget_move': {'from_id': 'bc_groceries', 'to_id': 'bc_restaurants', 'amount': '10.00'},
+    });
+  });
+
+  testWidgets('a field shows the tile of its category, and closing the picker keeps it',
+      (tester) async {
+    await openFrom(tester, 'bc_transport');
+    Finder avatarIn(String side) =>
+        find.descendant(of: fieldOf(side), matching: find.byType(CategoryAvatar));
+    CategoryAvatar tileIn(String side) => tester.widget(avatarIn(side));
+    expect(tileIn('source').category?.color, '#4da568');
+    expect(avatarIn('target'), findsNothing);
+    expect(
+      find.descendant(of: fieldOf('target'), matching: find.text('Choose category')),
+      findsOneWidget,
+    );
+
+    await choose(tester, 'target', 'Gifts');
+    expect(tileIn('target').category?.name, 'Gifts');
+    await openPicker(tester, 'target');
+    await tapBesideSheet(tester);
+    await tester.pumpAndSettle();
+    expect(tileIn('target').category?.name, 'Gifts');
   });
 
   testWidgets('sends nothing without a target or a possible amount', (tester) async {

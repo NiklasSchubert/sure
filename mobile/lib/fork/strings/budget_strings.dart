@@ -46,6 +46,8 @@ class BudgetStrings extends FeatureStrings {
   String get move => text(en: 'Move', de: 'Verschieben');
   String get moveFrom => text(en: 'From', de: 'Von');
   String get moveTo => text(en: 'To', de: 'Nach');
+  String get moveSourceTitle => text(en: 'Move from', de: 'Verschieben von');
+  String get moveTargetTitle => text(en: 'Move to', de: 'Verschieben nach');
   String get moveAmount => text(en: 'Amount', de: 'Betrag');
   String get chooseCategory => text(en: 'Choose a category', de: 'Wähl eine Kategorie');
   String get moneyMoved => text(en: 'Money moved', de: 'Geld verschoben');
