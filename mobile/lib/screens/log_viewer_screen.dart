@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../fork/app_look.dart';
+import '../fork/collapsing_page.dart';
 import '../l10n/app_localizations.dart';
 import '../services/log_service.dart';
+import '../theme/sure_colors.dart';
 
 class LogViewerScreen extends StatefulWidget {
   const LogViewerScreen({super.key});
@@ -34,17 +37,18 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
   }
 
   Color _getLevelColor(String level) {
+    final palette = SureColors.of(context).palette;
     switch (level) {
       case 'ERROR':
-        return Colors.red;
+        return palette.destructive;
       case 'WARNING':
-        return Colors.orange;
+        return palette.warning;
       case 'INFO':
-        return Colors.blue;
+        return palette.info;
       case 'DEBUG':
-        return Colors.grey;
+        return palette.textSecondary;
       default:
-        return Colors.black;
+        return palette.textPrimary;
     }
   }
 
@@ -76,9 +80,11 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l.logViewerTitle),
+    final palette = SureColors.of(context).palette;
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: CollapsingPage(
+        title: l.logViewerTitle,
         actions: [
           PopupMenuButton<String>(
             initialValue: _selectedLevel,
@@ -94,7 +100,9 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
               PopupMenuItem(value: 'INFO', child: Text(l.logViewerFilterInfo)),
               PopupMenuItem(value: 'DEBUG', child: Text(l.logViewerFilterDebug)),
             ],
-            child: Padding(
+            borderRadius: AppRadii.controlBorder,
+            child: Container(
+              height: kMinInteractiveDimension,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 children: [
@@ -146,7 +154,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
                         LogService.instance.clear();
                         Navigator.pop(context);
                       },
-                      style: TextButton.styleFrom(foregroundColor: Colors.red),
+                      style: TextButton.styleFrom(foregroundColor: palette.destructive),
                       child: Text(l.logViewerClear),
                     ),
                   ],
@@ -156,8 +164,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
             tooltip: l.logViewerClearLogs,
           ),
         ],
-      ),
-      body: Consumer<LogService>(
+        slivers: [Consumer<LogService>(
         builder: (context, logService, child) {
           final logs = _selectedLevel == 'ALL'
               ? logService.logs
@@ -166,23 +173,22 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
           WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
 
           if (logs.isEmpty) {
-            return Center(
+            return PageFill(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.text_snippet_outlined, size: 64, color: Colors.grey),
+                  Icon(Icons.text_snippet_outlined, size: 64, color: palette.textSubdued),
                   const SizedBox(height: 16),
                   Text(
                     AppLocalizations.of(context).logViewerEmpty,
-                    style: const TextStyle(fontSize: 16, color: Colors.grey),
+                    style: TextStyle(fontSize: 16, color: palette.textSecondary),
                   ),
                 ],
               ),
             );
           }
 
-          return ListView.builder(
-            controller: _scrollController,
+          return SliverList.builder(
             itemCount: logs.length,
             itemBuilder: (context, index) {
               final log = logs[index];
@@ -192,7 +198,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: Colors.grey.withValues(alpha: 0.2),
+                      color: palette.borderSubdued,
                       width: 1,
                     ),
                   ),
@@ -214,10 +220,10 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
                   ),
                   subtitle: Text(
                     log.formattedTime,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 10,
-                      color: Colors.grey,
+                      color: palette.textSecondary,
                     ),
                   ),
                 ),
@@ -225,6 +231,7 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
             },
           );
         },
+      )],
       ),
     );
   }
