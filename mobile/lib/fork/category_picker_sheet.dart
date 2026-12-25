@@ -22,13 +22,16 @@ class CategoryChoice {
 }
 
 /// Completes with null when the sheet is dismissed without a choice. Turn
-/// [offersNew] off where not every new category would be a valid choice.
+/// [offersNew] off where not every new category would be a valid choice, and
+/// give [title] and [uncategorizedLabel] where the choice means something else.
 Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
   String? selectedCategoryId,
   bool offersUncategorized = true,
   bool offersNew = true,
+  String? title,
+  String? uncategorizedLabel,
 }) {
   return _showTileSheet(
     context,
@@ -37,6 +40,8 @@ Future<CategoryChoice?> showCategoryPicker(
       selectedCategoryId: selectedCategoryId,
       offersUncategorized: offersUncategorized,
       offersNew: offersNew,
+      title: title,
+      uncategorizedLabel: uncategorizedLabel,
     ),
   );
 }
@@ -58,12 +63,16 @@ class _CategoryPickerSheet extends StatefulWidget {
   final String? selectedCategoryId;
   final bool offersUncategorized;
   final bool offersNew;
+  final String? title;
+  final String? uncategorizedLabel;
 
   const _CategoryPickerSheet({
     required this.categories,
     required this.selectedCategoryId,
     required this.offersUncategorized,
     required this.offersNew,
+    required this.title,
+    required this.uncategorizedLabel,
   });
 
   @override
@@ -153,10 +162,14 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
 
   List<Widget> _topLevelTiles() {
     final selectedId = widget.selectedCategoryId;
+    final uncategorizedLabel = widget.uncategorizedLabel;
     return [
       if (widget.offersUncategorized)
         CategoryTile(
-          category: null,
+          // Without a colour and an icon it looks like the tile it stands in for
+          category: uncategorizedLabel == null
+              ? null
+              : models.Category(id: '', name: uncategorizedLabel),
           selected: selectedId == null,
           onTap: () => _pick(const CategoryChoice(null)),
         ),
@@ -183,7 +196,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
     final tiles = isSearching ? _searchResults(needle) : _topLevelTiles();
 
     return _TileSheet(
-      title: strings.chooseCategory,
+      title: widget.title ?? strings.chooseCategory,
       header: [
         TextField(
           decoration: InputDecoration(

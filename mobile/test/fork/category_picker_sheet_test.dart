@@ -45,6 +45,8 @@ void main() {
     String? selectedCategoryId,
     bool offersUncategorized = true,
     bool offersNew = true,
+    String? title,
+    String? uncategorizedLabel,
     double textScale = 1,
     Locale locale = const Locale('en'),
   }) async {
@@ -75,6 +77,8 @@ void main() {
                     selectedCategoryId: selectedCategoryId,
                     offersUncategorized: offersUncategorized,
                     offersNew: offersNew,
+                    title: title,
+                    uncategorizedLabel: uncategorizedLabel,
                   );
                 },
                 child: const Text('open'),
@@ -199,6 +203,18 @@ void main() {
       expect(find.text('Food'), findsOneWidget);
       expect(find.text('Uncategorized'), findsNothing);
     });
+  });
+
+  testWidgets('title and empty tile can say what the choice means', (tester) async {
+    await openPicker(tester, title: 'Choose parent category', uncategorizedLabel: 'None');
+    expect(find.text('Choose parent category'), findsOneWidget);
+    expect(find.text('Choose category'), findsNothing);
+    expect(find.text('Uncategorized'), findsNothing);
+
+    await tapTile(tester, 'None');
+    final picked = await choice;
+    expect(picked, isNotNull);
+    expect(picked?.category, isNull);
   });
 
   group('the search', () {

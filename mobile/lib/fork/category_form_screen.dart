@@ -7,6 +7,7 @@ import 'busy.dart';
 import 'category_avatar.dart';
 import 'category_edit_service.dart';
 import 'category_icon_picker.dart';
+import 'category_picker_sheet.dart';
 import 'recurring_form_fields.dart';
 import 'strings/category_management_strings.dart';
 import 'sync_status.dart';
@@ -86,9 +87,22 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
     return [if (isCustom) current, ...categoryColors];
   }
 
-  String get _shownColor {
-    final parent = _parents.where((c) => c.id == _parentId).firstOrNull;
-    return parent?.color ?? _color;
+  models.Category? get _parent => _parents.where((c) => c.id == _parentId).firstOrNull;
+
+  String get _shownColor => _parent?.color ?? _color;
+
+  Future<void> _pickParent() async {
+    final strings = CategoryManagementStrings.of(context);
+    final choice = await showCategoryPicker(
+      context,
+      categories: _parents,
+      selectedCategoryId: _parentId,
+      offersNew: false,
+      title: strings.chooseParent,
+      uncategorizedLabel: strings.noParent,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _parentId = choice.categoryId);
   }
 
   Future<void> _pickIcon() async {
@@ -175,17 +189,11 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> {
               if (_hasSubcategories)
                 Text(strings.cannotHaveParent, style: textTheme.bodySmall)
               else
-                DropdownButtonFormField<String?>(
-                  value: _parentId,
-                  isExpanded: true,
-                  style: Theme.of(context).textTheme.bodyLarge,
-                  decoration: InputDecoration(labelText: strings.parent),
-                  items: [
-                    DropdownMenuItem(value: null, child: Text(strings.noParent)),
-                    for (final parent in _parents)
-                      DropdownMenuItem(value: parent.id, child: Text(parent.name)),
-                  ],
-                  onChanged: (parentId) => setState(() => _parentId = parentId),
+                RecurringTapField(
+                  label: strings.parent,
+                  text: _parent?.name ?? strings.noParent,
+                  icon: Icons.arrow_drop_down,
+                  onTap: _pickParent,
                 ),
               const SizedBox(height: 16),
               RecurringTapField(

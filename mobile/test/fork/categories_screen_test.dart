@@ -10,10 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/categories_screen.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/category_cache.dart';
 import 'package:sure_mobile/fork/category_change_publisher.dart';
 import 'package:sure_mobile/fork/category_edit_service.dart';
 import 'package:sure_mobile/fork/category_form_screen.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
+import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/category.dart' as models;
@@ -223,6 +226,78 @@ void main() {
     expect(publisher.published.single.keys, ['new']);
   });
 
+  final parentField = find.widgetWithText(RecurringTapField, 'Parent category');
+  Finder parentNamed(String name) =>
+      find.descendant(of: parentField, matching: find.text(name));
+  Finder parentTile(String name) =>
+      find.descendant(of: find.byType(BottomSheet), matching: find.text(name));
+
+  Future<void> openParents(WidgetTester tester) async {
+    await tester.tap(parentField);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a category gets a parent and its color', (tester) async {
+    server.categories = [
+      _category('food', 'Food', subcategories: 1, color: '#4da568'),
+      _category('groceries', 'Groceries', parent: {'id': 'food', 'name': 'Food'}),
+      _category('home', 'Home'),
+      _category('travel', 'Travel'),
+    ];
+    categoriesProvider.categories = server.categories.map(models.Category.fromJson).toList();
+    server.onWrite =
+        (_) => _json(_category('travel', 'Travel', parent: {'id': 'food', 'name': 'Food'}));
+    await pumpScreen(tester);
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    expect(parentNamed('None'), findsOneWidget);
+
+    await openParents(tester);
+    expect(find.text('Choose parent category'), findsOneWidget);
+    expect(find.byType(NewCategoryTile), findsNothing);
+    final offered = tester.widgetList<CategoryTile>(find.byType(CategoryTile));
+    expect(offered.map((tile) => tile.category?.name), ['None', 'Food', 'Home']);
+    expect(offered.map((tile) => tile.selected), [true, false, false]);
+
+    await tester.tap(parentTile('Food'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(parentNamed('Food'), findsOneWidget);
+    expect(find.byTooltip('#e99537'), findsNothing);
+    expect(
+      tester.widget<CategoryAvatar>(find.byType(CategoryAvatar).first).category?.color,
+      '#4da568',
+    );
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect((jsonDecode(server.writes.single.body)['category'] as Map)['parent_id'], 'food');
+  });
+
+  testWidgets('dismissing the parents keeps the choice', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    expect(parentNamed('Food'), findsOneWidget);
+
+    await openParents(tester);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(parentNamed('Food'), findsOneWidget);
+  });
+
+  testWidgets('another parent counts as an unsaved edit', (tester) async {
+    await pumpScreen(tester);
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    await openParents(tester);
+    await tester.tap(parentTile('Food'));
+    await tester.pumpAndSettle();
+
+    await expectQuestionBeforeLeaving(tester, find.byType(CategoryFormScreen));
+  });
+
   testWidgets('a subcategory can lose its parent', (tester) async {
     server.onWrite = (_) => _json(_category('groceries', 'Groceries'));
     await pumpScreen(tester);
@@ -231,9 +306,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('#e99537'), findsNothing);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String?>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('None').last);
+    await openParents(tester);
+    await tester.tap(parentTile('None'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('#e99537'), findsOneWidget);
 
@@ -252,7 +326,7 @@ void main() {
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(DropdownButtonFormField<String?>), findsNothing);
+    expect(parentField, findsNothing);
     expect(
       find.text('A category with subcategories cannot have a parent category.'),
       findsOneWidget,
