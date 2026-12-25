@@ -5,15 +5,15 @@ import 'package:provider/provider.dart';
 
 import '../models/category.dart' as models;
 import '../services/connectivity_service.dart';
+import '../theme/sure_spacing.dart';
 import 'busy.dart';
 import 'category_creation.dart';
 import 'category_hierarchy.dart';
 import 'category_source.dart';
 import 'category_tile.dart';
-import 'sheet_title.dart';
+import 'sheet_body.dart';
 import 'strings/category_strings.dart';
 import 'snack_bars.dart';
-import 'system_bar_inset.dart';
 
 /// A [category] of null means the user picked "Uncategorized".
 class CategoryChoice {
@@ -88,10 +88,7 @@ Future<CategoryChoice?> _showTileSheet(BuildContext context, Widget sheet) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: sheet,
-    ),
+    builder: (_) => sheet,
   );
 }
 
@@ -327,10 +324,8 @@ class _SubcategorySheet extends StatelessWidget {
   }
 }
 
-/// A large title, [header] and a grid. All of it scrolls, so that it also fits
-/// above the keyboard with large text.
+/// A [header] and a grid of tiles.
 class _TileSheet extends StatelessWidget {
-  static const _maxHeightShare = 0.75;
   static const _horizontalPadding = 12.0;
   static const _minTileWidth = 96.0;
   static const _phoneColumns = 4;
@@ -357,41 +352,33 @@ class _TileSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.sizeOf(context).height * _maxHeightShare;
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final gridWidth = constraints.maxWidth - 2 * _horizontalPadding;
-          final columns = _columnsFor(gridWidth, MediaQuery.textScalerOf(context));
-          return CustomScrollView(
-            shrinkWrap: true,
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                sliver: SliverList.list(
-                  children: [
-                    SheetTitle(title, action: titleAction?.call(context)),
-                    ...header,
-                  ],
+    return SheetBody(
+      title: title,
+      titleAction: titleAction?.call(context),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            _horizontalPadding,
+            header.isEmpty ? SureSpacing.xl : 0,
+            _horizontalPadding,
+            0,
+          ),
+          sliver: SliverLayoutBuilder(
+            builder: (context, constraints) {
+              final columns =
+                  _columnsFor(constraints.crossAxisExtent, MediaQuery.textScalerOf(context));
+              return SliverList.builder(
+                itemCount: (tiles.length / columns).ceil(),
+                itemBuilder: (context, row) => _TileRow(
+                  tiles: tiles.skip(row * columns).take(columns).toList(),
+                  columns: columns,
                 ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(_horizontalPadding, 0, _horizontalPadding, 16)
-                    .aboveSystemBar(context),
-                sliver: SliverList.builder(
-                  itemCount: (tiles.length / columns).ceil(),
-                  itemBuilder: (context, row) => _TileRow(
-                    tiles: tiles.skip(row * columns).take(columns).toList(),
-                    columns: columns,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+              );
+            },
+          ),
+        ),
+      ],
+      children: header,
     );
   }
 }

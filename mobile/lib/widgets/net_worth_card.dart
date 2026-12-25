@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../fork/app_look.dart';
+import '../fork/list_page_parts.dart';
+import '../fork/sheet_body.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/sure_colors.dart';
@@ -190,70 +192,28 @@ class NetWorthCard extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (context) {
-        final palette = SureColors.of(context).palette;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Title with icon
-              Row(
-                children: [
-                  SureIcon(
-                    title == 'Assets'
-                        ? SureIcons.trendingUp
-                        : SureIcons.trendingDown,
-                    color: color,
-                    size: SureIconSize.md,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    translated(context, title),
-                    style: AppTitles.ofSheet(context, translated(context, title))
-                        ?.copyWith(color: color),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Currency list (scrollable when many entries)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                ),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: sortedEntries.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final entry = sortedEntries[index];
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          entry.key,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: SureTokens.weightMedium,
-                                color: palette.textSecondary,
-                              ),
-                        ),
-                        Text(
-                          formatAmount(entry.key, entry.value),
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: SureTokens.weightMedium,
-                                color: palette.textPrimary,
-                              ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
+      builder: (context) => SheetBody(
+        title: translated(context, title),
+        titleAction: SureIcon(
+          title == 'Assets' ? SureIcons.trendingUp : SureIcons.trendingDown,
+          color: color,
+          size: SureIconSize.md,
+        ),
+        slivers: [
+          SheetRows(
+            count: sortedEntries.length,
+            rowBuilder: (context, index) {
+              final MapEntry(key: currency, value: total) = sortedEntries[index];
+              return AmountPlacement(
+                name: Text(currency),
+                amount: formatAmount(currency, total),
+                amountStyle: SureMoney.tabular(Theme.of(context).textTheme.titleMedium),
+                builder: (_, name, amount) => ListTile(title: name, trailing: amount),
+              );
+            },
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }

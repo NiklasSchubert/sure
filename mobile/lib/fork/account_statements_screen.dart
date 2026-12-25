@@ -8,20 +8,20 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/accounts_provider.dart';
 import '../providers/privacy_provider.dart';
+import '../theme/sure_colors.dart';
 import '../theme/sure_spacing.dart';
 import '../utils/money_masker.dart';
 import '../widgets/money_text.dart';
 import 'account_statement.dart';
 import 'api/fork_api_client.dart';
-import 'app_look.dart';
 import 'collapsing_page.dart';
 import 'decimal_text.dart';
 import 'device_locale.dart';
 import 'import_export_widgets.dart';
 import 'list_page_parts.dart';
 import 'phone_files.dart';
+import 'sheet_body.dart';
 import 'strings/account_statement_strings.dart';
-import 'system_bar_inset.dart';
 
 enum _Action { linkSuggestion, linkOther, reject, unlink, delete }
 
@@ -384,47 +384,44 @@ class _StatementSheet extends StatelessWidget {
     final account = statement.account;
     final suggested = statement.suggestedAccount;
 
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: SureSpacing.xxxl).aboveSystemBar(context),
-      children: [
-        ListTile(
-          title: Text(
-            statement.filename,
-            style: AppTitles.ofSheet(context, statement.filename),
-          ),
-          subtitle: Text(
-            '${formatFileSize(statement.byteSize)} · ${_periodText(statement, strings)}',
-          ),
-        ),
-        _buildBalance(context, strings.openingBalance, statement.openingBalance),
-        _buildBalance(context, strings.closingBalance, statement.closingBalance),
-        const Divider(),
-        if (account != null)
-          _buildAction(context, _Action.unlink, Icons.link_off, strings.unlink)
-        else ...[
-          if (suggested != null) ...[
-            _buildAction(
-              context,
-              _Action.linkSuggestion,
-              Icons.link,
-              strings.linkTo(suggested.name),
-            ),
-            _buildAction(context, _Action.reject, Icons.close, strings.reject),
-          ],
+    final actions = [
+      if (account != null)
+        _buildAction(context, _Action.unlink, Icons.link_off, strings.unlink)
+      else ...[
+        if (suggested != null) ...[
           _buildAction(
             context,
-            _Action.linkOther,
-            Icons.account_balance_outlined,
-            strings.linkOther,
+            _Action.linkSuggestion,
+            Icons.link,
+            strings.linkTo(suggested.name),
           ),
+          _buildAction(context, _Action.reject, Icons.close, strings.reject),
         ],
         _buildAction(
           context,
-          _Action.delete,
-          Icons.delete_outline,
-          AppLocalizations.of(context).commonDelete,
+          _Action.linkOther,
+          Icons.account_balance_outlined,
+          strings.linkOther,
         ),
+      ],
+      _buildAction(
+        context,
+        _Action.delete,
+        Icons.delete_outline,
+        AppLocalizations.of(context).commonDelete,
+      ),
+    ];
+
+    return SheetBody(
+      title: statement.filename,
+      slivers: [SheetRows(count: actions.length, rowBuilder: (_, index) => actions[index])],
+      children: [
+        Text(
+          '${formatFileSize(statement.byteSize)} · ${_periodText(statement, strings)}',
+          style: TextStyle(color: SureColors.of(context).palette.textSecondary),
+        ),
+        _buildBalance(context, strings.openingBalance, statement.openingBalance),
+        _buildBalance(context, strings.closingBalance, statement.closingBalance),
       ],
     );
   }
@@ -437,7 +434,12 @@ class _StatementSheet extends StatelessWidget {
       name: Text(label),
       amount: MoneyMasker.mask(formatDecimalMoney(amount, currency), hidden: isHidden),
       amountStyle: SureMoney.tabular(Theme.of(context).textTheme.bodyMedium),
-      builder: (_, title, amount) => ListTile(dense: true, title: title, trailing: amount),
+      builder: (_, title, amount) => ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: title,
+        trailing: amount,
+      ),
     );
   }
 

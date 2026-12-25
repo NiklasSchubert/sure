@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/fork/app_look.dart';
+import 'package:sure_mobile/fork/sheet_body.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/net_worth_card.dart';
 
@@ -10,7 +11,11 @@ import '../support/ink.dart';
 import '../support/sure_palette.dart';
 
 void main() {
-  Future<void> pump(WidgetTester tester, {Brightness brightness = Brightness.light}) {
+  Future<void> pump(
+    WidgetTester tester, {
+    Brightness brightness = Brightness.light,
+    Map<String, double> assets = const {'USD': 125000.0},
+  }) {
     return tester.pumpWidget(
       ChangeNotifierProvider<PrivacyProvider>(
         create: (_) => PrivacyProvider(initialHidden: false),
@@ -19,7 +24,7 @@ void main() {
               brightness == Brightness.light ? SureTheme.light : SureTheme.dark,
           home: Scaffold(
             body: ListView(children: [NetWorthCard(
-              assetTotalsByCurrency: const {'USD': 125000.0},
+              assetTotalsByCurrency: assets,
               liabilityTotalsByCurrency: const {'USD': 32000.0},
               currentFilter: AccountFilter.all,
               onFilterChanged: (_) {},
@@ -71,5 +76,31 @@ void main() {
 
     expect(pressed.differsAt(resting, half.topLeft + const Offset(1, 1)), isTrue);
     expect(pressed.differsAt(resting, half.bottomLeft + const Offset(1, -2)), isFalse);
+  });
+
+  testWidgets('the last currency of a half stays clear of the navigation bar', (tester) async {
+    const navigationBar = 48.0;
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(360, 640)
+      ..padding = const FakeViewPadding(bottom: navigationBar)
+      ..viewPadding = const FakeViewPadding(bottom: navigationBar);
+    addTearDown(tester.view.reset);
+    await pump(tester, assets: {for (var i = 1; i <= 20; i++) 'C$i': 1000.0 - i});
+
+    await tester.longPress(find.textContaining('C1').first);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SheetBody, 'Assets'), findsOneWidget);
+    expect(find.text('C1'), findsOneWidget);
+
+    await tester.dragUntilVisible(
+      find.text('C20'),
+      find.byType(CustomScrollView),
+      const Offset(0, -200),
+    );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$980 C20'), findsOneWidget);
+    expect(tester.getRect(find.text('C20')).bottom, lessThan(640 - navigationBar));
   });
 }

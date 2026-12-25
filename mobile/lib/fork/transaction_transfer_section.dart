@@ -15,12 +15,13 @@ import '../widgets/money_text.dart';
 import '../widgets/sure_button.dart';
 import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
-import 'busy.dart';
+import 'list_page_parts.dart';
 import 'minor_units.dart';
 import 'session.dart';
 import 'api/fork_api_client.dart';
-import 'strings/transfer_strings.dart';
+import 'sheet_body.dart';
 import 'snack_bars.dart';
+import 'strings/transfer_strings.dart';
 import 'transaction_meta_store.dart';
 import 'transfer_details_section.dart';
 import 'transfer_failure.dart';
@@ -380,95 +381,89 @@ class _MatchSheetState extends State<_MatchSheet> {
       ? transferFailure(error, strings, fallback: strings.matchOptionsFailed)
       : strings.matchOptionsFailed;
 
-  @override
-  Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.75;
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        child: FutureBuilder<TransferMatchOptions>(
-          future: _options,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return LoadFailedView(
-                message: _failureText(snapshot.error, TransferStrings.of(context)),
-                onRetry: _retry,
-              );
-            }
-            final options = snapshot.data;
-            if (options == null) {
-              return const Padding(
-                padding: EdgeInsets.all(SureSpacing.xl),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            return _OptionList(transaction: widget.transaction, options: options);
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _OptionList extends StatelessWidget {
-  final OfflineTransaction transaction;
-  final TransferMatchOptions options;
-
-  const _OptionList({required this.transaction, required this.options});
-
-  Future<void> _choose(
-    BuildContext context,
-    _MatchChoice choice,
-    Future<bool> confirmation,
-  ) async {
+  Future<void> _choose(_MatchChoice choice, Future<bool> confirmation) async {
     final confirmed = await confirmation;
-    if (confirmed && context.mounted) Navigator.of(context).pop(choice);
+    if (confirmed && mounted) Navigator.of(context).pop(choice);
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = TransferStrings.of(context);
-    final headerStyle = Theme.of(context).textTheme.titleSmall;
-    final hideAmounts = context.watch<PrivacyProvider>().hidden;
-    String money(TransferCandidate candidate) => MoneyMasker.mask(
-          formatMinorUnits(-candidate.amountCents, candidate.currency),
-          hidden: hideAmounts,
+    return FutureBuilder<TransferMatchOptions>(
+      future: _options,
+      builder: (context, snapshot) {
+        final options = snapshot.data;
+        return SheetBody(
+          title: strings.matchTransfer,
+          slivers: options == null ? const [] : _optionRows(options, strings),
+          children: [
+            if (snapshot.hasError)
+              PageMessage.failed(
+                message: _failureText(snapshot.error, strings),
+                onRetry: _retry,
+              )
+            else if (options == null)
+              const Padding(
+                padding: EdgeInsets.all(SureSpacing.xl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else ...[
+              Text(strings.matchingTransactions, style: Theme.of(context).textTheme.titleMedium),
+              if (options.candidates.isEmpty) Text(strings.noMatchingTransactions),
+            ],
+          ],
         );
+      },
+    );
+  }
 
-    return ListView(
-      shrinkWrap: true,
-      children: [
-        ListTile(title: Text(strings.matchingTransactions, style: headerStyle)),
-        if (options.candidates.isEmpty)
-          ListTile(title: Text(strings.noMatchingTransactions)),
-        for (final candidate in options.candidates)
-          ListTile(
-            title: Text(candidate.name),
-            subtitle: Text(_candidateDetails(candidate, strings)),
-            trailing: Text(
-              money(candidate),
-              style: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
-            ),
-            onTap: () => _choose(
-              context,
-              _WithTransaction(candidate.transactionId),
-              confirmMatch(context, transaction: transaction, candidate: candidate),
-            ),
-          ),
+  List<Widget> _optionRows(TransferMatchOptions options, TransferStrings strings) => [
+        SheetRows(
+          count: options.candidates.length,
+          rowBuilder: (_, index) => _candidateRow(options.candidates[index], strings),
+        ),
         if (options.accounts.isNotEmpty)
-          ListTile(title: Text(strings.bookOtherSideIn, style: headerStyle)),
-        for (final account in options.accounts)
-          ListTile(
-            leading: const Icon(Icons.account_balance_outlined),
-            title: Text(account.name),
-            onTap: () => _choose(
-              context,
-              _InAccount(account.id),
-              confirmBooking(context, transaction: transaction, account: account),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
+              child: SectionTitle(strings.bookOtherSideIn),
             ),
           ),
-      ],
+        SheetRows(
+          count: options.accounts.length,
+          rowBuilder: (_, index) => _accountRow(options.accounts[index]),
+        ),
+      ];
+
+  Widget _candidateRow(TransferCandidate candidate, TransferStrings strings) {
+    final hideAmounts = context.watch<PrivacyProvider>().hidden;
+    return AmountPlacement(
+      name: Text(candidate.name),
+      amount: MoneyMasker.mask(
+        formatMinorUnits(-candidate.amountCents, candidate.currency),
+        hidden: hideAmounts,
+      ),
+      amountStyle: SureMoney.tabular(Theme.of(context).textTheme.titleSmall),
+      builder: (_, title, amount) => ListTile(
+        title: title,
+        subtitle: Text(_candidateDetails(candidate, strings)),
+        trailing: amount,
+        onTap: () => _choose(
+          _WithTransaction(candidate.transactionId),
+          confirmMatch(context, transaction: widget.transaction, candidate: candidate),
+        ),
+      ),
+    );
+  }
+
+  Widget _accountRow(TransferTargetAccount account) {
+    return ListTile(
+      leading: const Icon(Icons.account_balance_outlined),
+      title: Text(account.name),
+      onTap: () => _choose(
+        _InAccount(account.id),
+        confirmBooking(context, transaction: widget.transaction, account: account),
+      ),
     );
   }
 

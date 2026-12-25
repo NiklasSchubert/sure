@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/sure_spacing.dart';
-import 'app_look.dart';
+import 'sheet_title.dart';
 
 /// What a bottom sheet shows: a large title and below it the content, which
 /// scrolls with it when there is not enough room. Keeps clear of the keyboard
@@ -12,6 +12,7 @@ class SheetBody extends StatelessWidget {
   static const _minHeightWithFooter = 240.0;
 
   final String title;
+  final Widget? titleAction;
 
   /// Below the title. All of them stay mounted, as fields that are validated
   /// have to be.
@@ -29,6 +30,7 @@ class SheetBody extends StatelessWidget {
   const SheetBody({
     super.key,
     required this.title,
+    this.titleAction,
     this.children = const [],
     this.slivers = const [],
     this.footer,
@@ -95,7 +97,7 @@ class SheetBody extends StatelessWidget {
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [_Title(title), ...children],
+              children: [SheetTitle(title, action: titleAction), ...children],
             ),
           ),
         ),
@@ -103,23 +105,6 @@ class SheetBody extends StatelessWidget {
         SliverToBoxAdapter(child: SizedBox(height: spaceBelowContent)),
         if (bottom != null) SliverToBoxAdapter(child: bottom),
       ],
-    );
-  }
-}
-
-class _Title extends StatelessWidget {
-  final String title;
-
-  const _Title(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: SureSpacing.lg),
-      child: Semantics(
-        header: true,
-        child: Text(title, style: AppTitles.ofSheet(context, title)),
-      ),
     );
   }
 }

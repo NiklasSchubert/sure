@@ -10,7 +10,7 @@ import 'category_source.dart';
 import 'draft_fields.dart';
 import 'form_sheet.dart';
 import 'saving_sheet.dart';
-import 'sheet_title.dart';
+import 'sheet_body.dart';
 import 'strings/new_transaction_strings.dart';
 import 'strings/transfer_strings.dart';
 import 'transaction_color_block.dart';
@@ -121,40 +121,28 @@ class _TitleStep extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final strings = NewTransactionStrings.of(context);
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        SureSpacing.xl,
-        0,
-        SureSpacing.xl,
-        SureSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SheetTitle(l.transactionFormNewTitle, action: const _OpenFormButton()),
-            DraftTitleField(
-              draft: draft,
-              onNext: () => _finish(context, TitleStepOutcome.next),
-            ),
-            const SizedBox(height: SureSpacing.xl),
-            FilledButton(
-              onPressed: () => _finish(context, TitleStepOutcome.next),
-              child: Text(strings.next),
-            ),
-            if (offersTransfer) ...[
-              const SizedBox(height: SureSpacing.md),
-              TextButton.icon(
-                icon: const Icon(Icons.swap_horiz),
-                label: Text(TransferStrings.of(context).transferInstead),
-                onPressed: () => _finish(context, TitleStepOutcome.transfer),
-              ),
-            ],
-          ],
+    return SheetBody(
+      title: l.transactionFormNewTitle,
+      titleAction: const _OpenFormButton(),
+      children: [
+        DraftTitleField(
+          draft: draft,
+          onNext: () => _finish(context, TitleStepOutcome.next),
         ),
-      ),
+        const SizedBox(height: SureSpacing.xl),
+        FilledButton(
+          onPressed: () => _finish(context, TitleStepOutcome.next),
+          child: Text(strings.next),
+        ),
+        if (offersTransfer) ...[
+          const SizedBox(height: SureSpacing.md),
+          TextButton.icon(
+            icon: const Icon(Icons.swap_horiz),
+            label: Text(TransferStrings.of(context).transferInstead),
+            onPressed: () => _finish(context, TitleStepOutcome.transfer),
+          ),
+        ],
+      ],
     );
   }
 }
