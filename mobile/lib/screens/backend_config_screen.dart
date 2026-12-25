@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import '../fork/app_look.dart';
+import '../fork/collapsing_page.dart';
 import '../fork/strings/connection_strings.dart';
 import '../models/custom_proxy_header.dart';
 import '../services/api_config.dart';
@@ -10,6 +12,7 @@ import '../services/custom_proxy_headers_service.dart';
 import '../services/log_service.dart';
 import '../widgets/custom_proxy_headers_editor.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/sure_colors.dart';
 
 class BackendConfigScreen extends StatefulWidget {
   final VoidCallback? onConfigSaved;
@@ -162,7 +165,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
       ApiConfig.setBaseUrl(normalizedUrl);
 
       // Notify parent that config is saved
-      if (mounted && widget.onConfigSaved != null) {
+      if (widget.onConfigSaved != null) {
         widget.onConfigSaved!();
       }
     } catch (e) {
@@ -210,48 +213,32 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final palette = SureColors.of(context).palette;
 
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
+    return Form(
+      key: _formKey,
+      child: CollapsingPage(
+        title: l.backendConfigTitle,
+        slivers: [SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 48),
-                // Logo/Title
-                Icon(
-                  Icons.settings_outlined,
-                  size: 80,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l.backendConfigTitle,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
                 Text(
                   l.backendConfigSubtitle,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
-                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 48),
+                const SizedBox(height: 24),
 
                 // Info box
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: AppRadii.cardBorder,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +278,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
                       color: colorScheme.errorContainer,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: AppRadii.cardBorder,
                     ),
                     child: Row(
                       children: [
@@ -324,21 +311,20 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                     padding: const EdgeInsets.all(12),
                     margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green),
+                      color: palette.success.withValues(alpha: 0.1),
+                      borderRadius: AppRadii.cardBorder,
                     ),
                     child: Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.check_circle_outline,
-                          color: Colors.green,
+                          color: palette.success,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             _successMessage!,
-                            style: TextStyle(color: Colors.green[800]),
+                            style: TextStyle(color: palette.success),
                           ),
                         ),
                         IconButton(
@@ -370,6 +356,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
                 ),
                 const SizedBox(height: 24),
                 ExpansionTile(
+                  shape: const Border(),
                   tilePadding: EdgeInsets.zero,
                   leading: const Icon(Icons.http_outlined),
                   title: Text(l.backendConfigProxyHeadersLabel),
@@ -445,7 +432,7 @@ class _BackendConfigScreenState extends State<BackendConfigScreen> {
               ],
             ),
           ),
-        ),
+        )],
       ),
     );
   }

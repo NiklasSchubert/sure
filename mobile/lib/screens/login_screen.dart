@@ -58,7 +58,16 @@ class _LoginScreenState extends State<LoginScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (routeContext) => BackendConfigScreen(
-          onConfigSaved: () => Navigator.of(routeContext).pop(),
+          // fork: the user may have gone back while it was saving
+          onConfigSaved: () {
+            final isOpen = routeContext.mounted &&
+                (ModalRoute.of(routeContext)?.isCurrent ?? false);
+            if (isOpen) {
+              Navigator.of(routeContext).pop();
+            } else if (mounted) {
+              setState(() {});
+            }
+          },
         ),
       ),
     );
