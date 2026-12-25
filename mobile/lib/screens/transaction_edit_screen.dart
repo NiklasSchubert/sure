@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../fork/busy.dart';
 import '../fork/category_avatar.dart';
-import '../fork/category_cache.dart';
 import '../fork/category_picker_sheet.dart';
+import '../fork/category_source.dart';
 import '../fork/managed_merchant.dart';
 import '../fork/strings/pending_duplicate_strings.dart';
 import '../fork/strings/transaction_edit_strings.dart';
@@ -60,6 +60,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
   String? _selectedCategoryId;
   // Not in the list of categories yet when it was only just created
   models.Category? _pickedCategory;
+  List<models.Category> _pickableCategories = const [];
   final _labels = ValueNotifier(const TransactionLabels());
   late final _figures = TransactionFigures.of(context, widget.transaction);
   late final _saver = TransactionEditSaver.of(context);
@@ -297,10 +298,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     return false;
   }
 
-  List<models.Category> _categoriesFrom(CategoriesProvider provider) {
-    final fetched = provider.categories;
-    return fetched.isNotEmpty ? fetched : CategoryCache.instance.categories;
-  }
+  List<models.Category> _categoriesFrom(CategoriesProvider provider) =>
+      knownCategories(provider, seen: _pickableCategories);
 
   models.Category? _selectedCategoryIn(List<models.Category> categories) {
     final id = _selectedCategoryId;
@@ -332,7 +331,9 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       categories: _categoriesFrom(context.read<CategoriesProvider>()),
       selectedCategoryId: _selectedCategoryId,
     );
-    if (choice != null && mounted) _selectCategory(choice.category);
+    if (choice == null || !mounted) return;
+    _pickableCategories = choice.categories;
+    _selectCategory(choice.category);
   }
 
   @override

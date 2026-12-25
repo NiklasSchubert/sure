@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/category_colors.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
@@ -32,6 +33,7 @@ import 'package:sure_mobile/services/transaction_splits_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 import 'package:sure_mobile/widgets/sure_button.dart';
 
+import '../support/category_creation.dart';
 import '../support/category_fakes.dart';
 import '../support/fake_sqflite.dart';
 import '../support/feedback.dart';
@@ -181,6 +183,26 @@ void main() {
 
         await save(tester);
         expect(sentTransaction(), {'category_id': 'rent'});
+      });
+    });
+
+    testWidgets('gets a subcategory just created in the sheet from the chips', (tester) async {
+      await onPage(tester, meta: meta, () async {
+        await tester.tap(inBlock(find.text('Food')));
+        await tester.pumpAndSettle();
+        await createCategoryInSheet(
+          tester,
+          models.Category(id: 'butcher', name: 'Butchers', parent: _food),
+        );
+        final foodTile = find.widgetWithText(CategoryTile, 'Food');
+        await tester.tap(foodTile);
+        await tester.pumpAndSettle();
+        await tester.tap(foodTile.last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Butchers'));
+        await tester.pump();
+        expect(inBlock(find.text('Food > Butchers')), findsOneWidget);
       });
     });
 

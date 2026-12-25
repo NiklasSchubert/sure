@@ -8,6 +8,10 @@ class NewTransactionStrings extends FeatureStrings {
         en: 'Optional, otherwise the merchant or type',
         de: 'Optional, sonst Händler oder Art',
       );
+  String get account => text(en: 'Account', de: 'Konto');
+  String get chooseCategory => text(en: 'Choose category', de: 'Kategorie wählen');
+  String get noCategoryYet => text(en: 'No category yet', de: 'Noch keine Kategorie');
+  String get enterAmount => text(en: 'Enter amount', de: 'Betrag eingeben');
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
 

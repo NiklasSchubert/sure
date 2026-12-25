@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sure_mobile/fork/category_avatar.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/fork/transaction_amount_text.dart';
 
 import 'calculator.dart';
@@ -15,12 +17,22 @@ final amountButton = find.ancestor(
 final nameField = find.widgetWithText(TextFormField, 'Name');
 final notesField = find.widgetWithText(TextFormField, 'Notes');
 
+/// Also in the form of a new transaction.
 Future<void> enterAmount(WidgetTester tester, String amount) async {
-  await tester.ensureVisible(amountButton);
-  await tester.tap(amountButton);
+  final shownAmount = find.byType(TransactionAmountText);
+  await tester.ensureVisible(shownAmount);
+  await tester.tap(shownAmount);
   await tester.pumpAndSettle();
   await typeOnCalculator(tester, amount);
   await confirmCalculator(tester);
+}
+
+/// Does the first step the button of a new transaction asks for.
+Future<void> leaveUncategorized(WidgetTester tester) async {
+  await tester.tap(find.byType(CategoryIconTile).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byType(CategoryTile).first);
+  await tester.pumpAndSettle();
 }
 
 /// Unfolds the rarely used actions, or folds them away.

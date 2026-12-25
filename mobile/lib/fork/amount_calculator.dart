@@ -14,11 +14,13 @@ import 'strings/calculator_strings.dart';
 
 /// Asks for an amount in [currency] with a number pad. Completes with a plain
 /// decimal, or with null when it is dismissed. [needsPositive] refuses zero.
+/// [onInputChanged] lets the caller keep what was typed until then.
 Future<String?> showAmountCalculator(
   BuildContext context, {
   required CalculatorInput initialInput,
   required String currency,
   bool needsPositive = false,
+  ValueChanged<CalculatorInput>? onInputChanged,
 }) {
   return showFormSheet<String>(
     context,
@@ -30,6 +32,7 @@ Future<String?> showAmountCalculator(
         currency: currency,
         needsPositive: needsPositive,
         confirmLabel: strings.setAmount,
+        onInputChanged: onInputChanged,
         onConfirmed: (amount) {
           final isOpen = ModalRoute.of(context)?.isCurrent ?? false;
           if (isOpen) Navigator.of(context).pop(amount);

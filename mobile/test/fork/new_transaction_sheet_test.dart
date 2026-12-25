@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
+import 'package:sure_mobile/fork/new_transaction_form.dart';
 import 'package:sure_mobile/fork/new_transaction_sheet.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
@@ -22,6 +23,7 @@ import 'package:sure_mobile/providers/transactions_provider.dart';
 
 import '../support/category_fakes.dart';
 import '../support/tag_fakes.dart';
+import '../support/transaction_page.dart';
 import '../support/unsaved_edits.dart';
 import 'support/transfer_fixtures.dart';
 
@@ -44,11 +46,13 @@ void main() {
   });
 
   bool? isCreated;
+  final form = find.byType(NewTransactionForm);
+  final transferButton = find.byTooltip('Transfer between accounts');
 
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.text('add'));
     await tester.pumpAndSettle();
-    expect(find.text('Account savings'), findsOneWidget);
+    expect(form, findsOneWidget);
   }
 
   Future<void> pumpPage(WidgetTester tester) async {
@@ -112,7 +116,7 @@ void main() {
     await pumpPage(tester);
     await openSheet(tester);
 
-    await tester.tap(find.text('Transfer between accounts'));
+    await tester.tap(transferButton);
     await tester.pumpAndSettle();
     expect(find.text('New transfer'), findsOneWidget);
     final from = tester.widget<DropdownButton<String?>>(
@@ -124,9 +128,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(isCreated, isFalse);
   });
-
-  final form = find.text('Account savings');
-  final amount = find.byType(TextFormField);
 
   for (final (way, leave) in [
     ('a tap beside it', tapBesideSheet),
@@ -146,8 +147,7 @@ void main() {
       await expectNoQuestionBeforeLeaving(tester, form, leave: leave);
 
       await openSheet(tester);
-      await tester.enterText(amount, '12');
-      await tester.pump();
+      await enterAmount(tester, '12');
       await expectQuestionBeforeLeaving(tester, form, leave: leave);
       expect(isCreated, isFalse);
     });
@@ -156,9 +156,9 @@ void main() {
   testWidgets('the sheet stays open until the transaction is created', (tester) async {
     await pumpPage(tester);
     await openSheet(tester);
-    await tester.enterText(amount, '12');
-    await tester.ensureVisible(find.text('Create Transaction'));
-    await tester.tap(find.text('Create Transaction'));
+    await leaveUncategorized(tester);
+    await enterAmount(tester, '12');
+    await tester.tap(find.text('Save'));
     await tester.pump();
     await tapBesideSheet(tester);
     await tester.pump(const Duration(seconds: 1));
@@ -169,18 +169,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(form, findsNothing);
     expect(discardQuestion, findsNothing);
+    expect(find.text('Transaction created successfully'), findsOneWidget);
     expect(isCreated, isTrue);
   });
 
   testWidgets('switching to a transfer asks before the entries are lost', (tester) async {
     await pumpPage(tester);
     await openSheet(tester);
-    await tester.enterText(amount, '12');
-    await tester.pump();
+    await enterAmount(tester, '12');
     await expectQuestionBeforeLeaving(
       tester,
       find.text('New Transaction'),
-      leave: (tester) => tester.tap(find.text('Transfer between accounts')),
+      leave: (tester) => tester.tap(transferButton),
     );
     expect(find.text('New transfer'), findsOneWidget);
   });

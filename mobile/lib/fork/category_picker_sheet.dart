@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 
 import '../models/category.dart' as models;
 import '../services/connectivity_service.dart';
+import 'busy.dart';
 import 'category_creation.dart';
 import 'category_hierarchy.dart';
+import 'category_source.dart';
 import 'category_tile.dart';
 import 'sheet_title.dart';
 import 'strings/category_strings.dart';
@@ -16,7 +18,10 @@ import 'system_bar_inset.dart';
 class CategoryChoice {
   final models.Category? category;
 
-  const CategoryChoice(this.category);
+  /// All that could be chosen from, also those created meanwhile.
+  final List<models.Category> categories;
+
+  const CategoryChoice(this.category, {this.categories = const []});
 
   String? get categoryId => category?.id;
 }
@@ -24,6 +29,8 @@ class CategoryChoice {
 /// Completes with null when the sheet is dismissed without a choice. Turn
 /// [offersNew] off where not every new category would be a valid choice, and
 /// give [title] and [uncategorizedLabel] where the choice means something else.
+/// Turn [marksUncategorized] off while nothing was chosen yet. With a [source]
+/// the sheet also shows what arrives there while it is open.
 Future<CategoryChoice?> showCategoryPicker(
   BuildContext context, {
   required List<models.Category> categories,
@@ -32,6 +39,8 @@ Future<CategoryChoice?> showCategoryPicker(
   bool offersNew = true,
   String? title,
   String? uncategorizedLabel,
+  bool marksUncategorized = true,
+  CategorySource? source,
 }) {
   return _showTileSheet(
     context,
@@ -42,6 +51,8 @@ Future<CategoryChoice?> showCategoryPicker(
       offersNew: offersNew,
       title: title,
       uncategorizedLabel: uncategorizedLabel,
+      marksUncategorized: marksUncategorized,
+      source: source,
     ),
   );
 }
@@ -65,6 +76,8 @@ class _CategoryPickerSheet extends StatefulWidget {
   final bool offersNew;
   final String? title;
   final String? uncategorizedLabel;
+  final bool marksUncategorized;
+  final CategorySource? source;
 
   const _CategoryPickerSheet({
     required this.categories,
@@ -73,6 +86,8 @@ class _CategoryPickerSheet extends StatefulWidget {
     required this.offersNew,
     required this.title,
     required this.uncategorizedLabel,
+    required this.marksUncategorized,
+    required this.source,
   });
 
   @override
@@ -80,12 +95,32 @@ class _CategoryPickerSheet extends StatefulWidget {
 }
 
 class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
-  late List<models.Category> _categories = widget.categories;
+  List<models.Category> _added = const [];
   String _query = '';
 
-  void _pick(CategoryChoice choice) {
+  List<models.Category> get _categories => _withAdded(
+        widget.source?.categories ?? widget.categories,
+        _added,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    widget.source?.addListener(_onSourceChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.source?.removeListener(_onSourceChanged);
+    super.dispose();
+  }
+
+  void _onSourceChanged() => setState(() {});
+
+  void _pick(models.Category? category) {
     final isOpen = ModalRoute.of(context)?.isCurrent ?? false;
-    if (isOpen) Navigator.of(context).pop(choice);
+    if (!isOpen) return;
+    Navigator.of(context).pop(CategoryChoice(category, categories: _categories));
   }
 
   Future<void> _pickBelow(models.Category parent) async {
@@ -97,7 +132,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
         selectedCategoryId: widget.selectedCategoryId,
       ),
     );
-    if (choice != null && mounted) _pick(choice);
+    if (choice != null && mounted) _pick(choice.category);
   }
 
   void _createCategory() {
@@ -124,10 +159,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
 
   void _add(List<models.Category> added) {
     if (!mounted) return;
-    final addedIds = {for (final category in added) category.id};
-    setState(() {
-      _categories = [..._categories.where((c) => !addedIds.contains(c.id)), ...added];
-    });
+    setState(() => _added = _withAdded(_added, added));
   }
 
   // A snack bar would stay hidden behind the sheet
@@ -155,7 +187,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
           category: category,
           showsParent: true,
           selected: category.id == widget.selectedCategoryId,
-          onTap: () => _pick(CategoryChoice(category)),
+          onTap: () => _pick(category),
         ),
     ];
   }
@@ -170,8 +202,8 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
           category: uncategorizedLabel == null
               ? null
               : models.Category(id: '', name: uncategorizedLabel),
-          selected: selectedId == null,
-          onTap: () => _pick(const CategoryChoice(null)),
+          selected: widget.marksUncategorized && selectedId == null,
+          onTap: () => _pick(null),
         ),
       for (final category in topLevelCategories(_categories)) _topLevelTile(category, selectedId),
     ];
@@ -184,7 +216,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
       category: category,
       selected: category.id == selectedId || hasSelectedBelow,
       onTap: () =>
-          subcategories.isEmpty ? _pick(CategoryChoice(category)) : _pickBelow(category),
+          subcategories.isEmpty ? _pick(category) : _pickBelow(category),
     );
   }
 
@@ -193,6 +225,7 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
     final strings = CategoryStrings.of(context);
     final needle = _query.trim().toLowerCase();
     final isSearching = needle.isNotEmpty;
+    final isLoading = widget.source?.isLoading ?? false;
     final tiles = isSearching ? _searchResults(needle) : _topLevelTiles();
 
     return _TileSheet(
@@ -205,15 +238,32 @@ class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
           ),
           onChanged: (query) => setState(() => _query = query),
         ),
-        if (isSearching && tiles.isEmpty)
+        if (isLoading)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: BusySpinner()),
+          )
+        else if (isSearching && tiles.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 16),
             child: Text(strings.nothingFound, textAlign: TextAlign.center),
           ),
       ],
-      tiles: [...tiles, if (widget.offersNew) NewCategoryTile(onTap: _createCategory)],
+      tiles: [
+        ...tiles,
+        // The parents to choose from are not there yet while it loads
+        if (widget.offersNew && !isLoading) NewCategoryTile(onTap: _createCategory),
+      ],
     );
   }
+}
+
+List<models.Category> _withAdded(
+  List<models.Category> categories,
+  List<models.Category> added,
+) {
+  final addedIds = {for (final category in added) category.id};
+  return [...categories.where((category) => !addedIds.contains(category.id)), ...added];
 }
 
 class _SubcategorySheet extends StatelessWidget {

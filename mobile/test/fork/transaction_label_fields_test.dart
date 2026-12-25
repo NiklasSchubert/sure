@@ -8,9 +8,11 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/busy.dart';
+import 'package:sure_mobile/fork/category_tile.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_change_publisher.dart';
+import 'package:sure_mobile/fork/new_transaction_form.dart';
 import 'package:sure_mobile/fork/recurring_form_fields.dart';
 import 'package:sure_mobile/fork/tag_cache.dart';
 import 'package:sure_mobile/fork/tag_change_publisher.dart';
@@ -23,7 +25,6 @@ import 'package:sure_mobile/providers/merchants_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
 import 'package:sure_mobile/providers/tags_provider.dart';
 import 'package:sure_mobile/providers/transactions_provider.dart';
-import 'package:sure_mobile/screens/transaction_form_screen.dart';
 import 'package:sure_mobile/services/connectivity_service.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
@@ -34,6 +35,7 @@ import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart';
+import '../support/transaction_page.dart';
 
 class _FakeAuthProvider extends ChangeNotifier implements AuthProvider {
   @override
@@ -117,7 +119,7 @@ void main() {
                   onPressed: () => showModalBottomSheet<void>(
                     context: context,
                     isScrollControlled: true,
-                    builder: (_) => TransactionFormScreen(
+                    builder: (_) => NewTransactionForm(
                       account: Account(
                         id: 'checking',
                         name: 'Checking',
@@ -135,8 +137,6 @@ void main() {
         ),
       );
       await tester.tap(find.text('Add'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       await body();
     }, () => client);
@@ -162,8 +162,10 @@ void main() {
   }
 
   Future<void> submit(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextFormField).first, '12.5');
-    await tap(tester, find.text('Create Transaction'));
+    await tap(tester, find.text('Choose category'));
+    await tap(tester, find.widgetWithText(CategoryTile, 'Uncategorized'));
+    await enterAmount(tester, '12.5');
+    await tap(tester, find.text('Save'));
   }
 
   Map<String, Object?> queued() => FakeSqflite.instance.transactions.single;
@@ -251,13 +253,10 @@ void main() {
     });
   });
 
-  testWidgets('a merchant can be removed again, and folding the form keeps the rest',
-      (tester) async {
+  testWidgets('a merchant can be removed again', (tester) async {
     await onForm(tester, () async {
       await pickMerchant(tester, 'Bakery');
       await pickTags(tester, ['Trip']);
-      await tap(tester, find.text('Less'));
-      await tap(tester, find.text('More'));
       expect(find.text('Bakery'), findsOneWidget);
       expect(find.text('Trip'), findsOneWidget);
 

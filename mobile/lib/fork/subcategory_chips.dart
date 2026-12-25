@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/category.dart' as models;
 import '../theme/sure_spacing.dart';
+import 'chip_row.dart';
 
 /// The subcategories beside or below [selected], in one row. Tapping the
 /// selected one goes back to its parent. Empty when there are none.
@@ -31,66 +32,19 @@ class SubcategoryChips extends StatelessWidget {
     if (subcategories.isEmpty) return const SizedBox.shrink();
 
     final select = onSelected;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return ChipRow(
       padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
-      child: Row(
-        spacing: SureSpacing.md,
-        children: [
-          for (final subcategory in subcategories)
-            _InViewWhenSelected(
-              key: ValueKey(subcategory.id),
-              isSelected: subcategory.id == selected.id,
-              child: ChoiceChip(
-                label: Text(subcategory.name),
-                selected: subcategory.id == selected.id,
-                onSelected: select == null
-                    ? null
-                    : (isSelected) => select(isSelected ? subcategory : parent),
-              ),
-            ),
-        ],
-      ),
+      chips: [
+        for (final subcategory in subcategories)
+          RowChip(
+            id: subcategory.id,
+            label: subcategory.name,
+            isSelected: subcategory.id == selected.id,
+            onSelected: select == null
+                ? null
+                : (isSelected) => select(isSelected ? subcategory : parent),
+          ),
+      ],
     );
   }
-}
-
-/// Scrolls the row to [child] once that is selected.
-class _InViewWhenSelected extends StatefulWidget {
-  final bool isSelected;
-  final Widget child;
-
-  const _InViewWhenSelected({super.key, required this.isSelected, required this.child});
-
-  @override
-  State<_InViewWhenSelected> createState() => _InViewWhenSelectedState();
-}
-
-class _InViewWhenSelectedState extends State<_InViewWhenSelected> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isSelected) _scrollIntoView();
-  }
-
-  @override
-  void didUpdateWidget(_InViewWhenSelected oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isSelected && !oldWidget.isSelected) _scrollIntoView();
-  }
-
-  void _scrollIntoView() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final chip = context.findRenderObject();
-      if (chip == null) return;
-      // Not Scrollable.ensureVisible, which would scroll the page as well
-      final row = Scrollable.of(context).position;
-      row.ensureVisible(chip, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-      row.ensureVisible(chip, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }

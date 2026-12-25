@@ -25,9 +25,6 @@ void main() {
     }
   }
 
-  Finder scrollableAround(Finder content) =>
-      find.ancestor(of: content, matching: find.byType(Scrollable)).first;
-
   group('the end of a list', () {
     Widget list() => Builder(
           builder: (context) => ListView(
@@ -67,7 +64,7 @@ void main() {
   });
 
   for (final (name, keyboard) in [('above the bar', 0.0), ('above the keyboard', keyboardHeight)]) {
-    testWidgets('the button that creates a transaction can be scrolled $name', (tester) async {
+    testWidgets('the button that creates a transaction rests $name', (tester) async {
       usePhone(tester);
       await tester.pumpWidget(
         phoneApp(
@@ -83,14 +80,14 @@ void main() {
       );
       await tester.tap(find.text('add'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('More'));
       usePhone(tester, keyboardHeight: keyboard);
       await tester.pumpAndSettle();
 
-      final create = find.widgetWithText(ElevatedButton, 'Create Transaction', skipOffstage: false);
-      await scrollToEnd(tester, scrollableAround(create));
       final covered = keyboard > 0 ? keyboard : navigationBarHeight;
-      expect(tester.getBottomLeft(create).dy, phoneSize.height - covered - 24);
+      expect(
+        tester.getBottomLeft(find.widgetWithText(FilledButton, 'Choose category')).dy,
+        phoneSize.height - covered - 16,
+      );
     });
   }
 

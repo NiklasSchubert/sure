@@ -22,6 +22,7 @@ import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
+import 'package:sure_mobile/fork/new_transaction_form.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_banner_controller.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
@@ -50,7 +51,6 @@ import 'package:sure_mobile/screens/login_screen.dart';
 import 'package:sure_mobile/screens/main_navigation_screen.dart';
 import 'package:sure_mobile/screens/settings_screen.dart';
 import 'package:sure_mobile/screens/transaction_edit_screen.dart';
-import 'package:sure_mobile/screens/transaction_form_screen.dart';
 import 'package:sure_mobile/screens/transaction_split_screen.dart';
 import 'package:sure_mobile/utils/split_math.dart';
 import 'package:sure_mobile/models/transaction_split.dart';
@@ -69,6 +69,7 @@ import '../support/fake_sqflite.dart';
 import '../support/merchant_fakes.dart';
 import '../support/tag_fakes.dart';
 import '../support/transaction_edit_fixtures.dart' show cachedTransaction, manualOrigin, recordMeta;
+import '../support/transaction_page.dart';
 import 'support/app_fonts.dart';
 import 'support/automatic_import_fixtures.dart';
 import 'support/fake_phone_files.dart';
@@ -437,12 +438,13 @@ void main() {
   });
 
   testWidgets('a new transaction', (tester) async {
-    await pump(tester, Scaffold(body: TransactionFormScreen(account: _FakeAccounts().accounts.first)));
+    await pump(tester, Scaffold(body: NewTransactionForm(account: _FakeAccounts().accounts.first)));
 
     expect(find.text('Neue Transaktion'), findsOneWidget);
-    expect(find.text('123.456,78\u00a0€'), findsOneWidget);
-    await tester.tap(find.text('Mehr'));
-    await tester.pumpAndSettle();
+    expect(find.text('0\u00a0€'), findsOneWidget);
+    expect(find.text('Kategorie wählen'), findsOneWidget);
+    await enterAmount(tester, '1234,5');
+    expect(find.text('1.234,50\u00a0€'), findsOneWidget);
     await scrollThrough(tester);
   });
 

@@ -39,7 +39,6 @@ class TransactionLabels {
 /// device, so that they can be picked offline, and are brought up to date once
 /// their sheet opens.
 class TransactionLabelFields extends StatefulWidget {
-  /// Kept by the form, which can hide these fields.
   final ValueNotifier<TransactionLabels> labels;
   final bool isEnabled;
 

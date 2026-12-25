@@ -1,13 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../fork/decimal_text.dart';
-import '../fork/device_locale.dart';
-import '../fork/strings/new_transaction_strings.dart';
-import '../fork/system_bar_inset.dart';
-import '../fork/transaction_figures.dart';
-import '../fork/transaction_label_fields.dart';
-import '../fork/unsaved_edits_guard.dart';
 import '../models/account.dart';
 import '../models/category.dart' as models;
 import '../providers/auth_provider.dart';
@@ -37,20 +30,19 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   final _nameController = TextEditingController();
   final _log = LogService.instance;
 
-  final _openedOn = DateTime.now();
-  late DateTime _date = _openedOn; // fork: shown as the phone writes dates
   String _nature = 'expense';
   bool _showMoreFields = false;
   bool _isSubmitting = false;
-  String? _submitError; // fork: a snackbar would be hidden behind this sheet
   models.Category? _selectedCategory;
-  final _labels = ValueNotifier(const TransactionLabels());
 
   @override
   void initState() {
     super.initState();
     // Set default values
-    _dateController.text = DateFormat.yMMMd(deviceLocale).format(_date);
+    final now = DateTime.now();
+    final formattedDate = DateFormat('yyyy/MM/dd').format(now);
+    _dateController.text = formattedDate;
+    _nameController.text = 'SureApp';
     _fetchCategories();
   }
 
@@ -66,21 +58,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     }
   }
 
-  // fork: leaving asks first
-  bool get _hasUnsavedEdits =>
-      _amountController.text.trim().isNotEmpty ||
-      _nameController.text.trim().isNotEmpty ||
-      _selectedCategory != null ||
-      _labels.value.merchant != null ||
-      _labels.value.tagIds.isNotEmpty ||
-      !DateUtils.isSameDay(_date, _openedOn);
-
   @override
   void dispose() {
     _amountController.dispose();
     _dateController.dispose();
     _nameController.dispose();
-    _labels.dispose();
     super.dispose();
   }
 
@@ -112,57 +94,34 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   Future<void> _selectDate() async {
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _date,
+      initialDate: DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
 
     if (picked != null && mounted) {
       setState(() {
-        _date = picked;
-        _dateController.text = DateFormat.yMMMd(deviceLocale).format(picked);
+        _dateController.text = DateFormat('yyyy/MM/dd').format(picked);
       });
     }
   }
 
   Future<void> _handleSubmit() async {
-    if (_isSubmitting || !_formKey.currentState!.validate()) {
+    if (!_formKey.currentState!.validate()) {
       return;
-    }
-
-    final messenger = ScaffoldMessenger.of(context);
-    final route = ModalRoute.of(context);
-    // A dismissed sheet stays mounted while it slides away
-    bool isOpen() => mounted && (route?.isCurrent ?? true);
-    void fail(String message) {
-      if (isOpen()) {
-        setState(() => _submitError = message);
-      } else {
-        messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
-      }
     }
 
     setState(() {
       _isSubmitting = true;
-      _submitError = null;
     });
 
     _log.info('TransactionForm', 'Starting transaction creation...');
 
     final l = AppLocalizations.of(context);
-    final name = NewTransactionStrings.of(context).nameOf(
-      typed: _nameController.text,
-      merchant: _labels.value.merchant?.name,
-      nature: _nature,
-    );
 
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final transactionsProvider = Provider.of<TransactionsProvider>(
-        context,
-        listen: false,
-      );
-      final connectivityService = Provider.of<ConnectivityService>(
         context,
         listen: false,
       );
@@ -173,11 +132,21 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
           'TransactionForm',
           'Access token is null, session expired',
         );
-        fail(l.transactionFormSessionExpired);
-        if (mounted) await authProvider.logout();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(l.transactionFormSessionExpired),
+              backgroundColor: Colors.red,
+            ),
+          );
+          await authProvider.logout();
+        }
         return;
       }
 
+      // Convert date format from yyyy/MM/dd to yyyy-MM-dd
+      final parsedDate = DateFormat('yyyy/MM/dd').parse(_dateController.text);
+      final apiDate = DateFormat('yyyy-MM-dd').format(parsedDate);
       final canonicalAmount = AmountParser.canonicalize(
         _amountController.text,
         locale: _currentLocaleName(),
@@ -192,48 +161,64 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       final success = await transactionsProvider.createTransaction(
         accessToken: accessToken,
         accountId: widget.account.id,
-        name: name,
-        date: toApiDate(_date),
+        name: _nameController.text.trim(),
+        date: apiDate,
         amount: canonicalAmount,
         currency: widget.account.currency,
         nature: _nature,
+        notes: 'This transaction via mobile app.',
         categoryId: _selectedCategory?.id,
         categoryName: _selectedCategory?.name,
-        merchantId: _labels.value.merchant?.id,
-        merchantName: _labels.value.merchant?.name,
-        tagIds: _labels.value.tagIds,
-        tagNames: _labels.value.tagNames,
       );
 
-      if (success) {
-        _log.info(
-          'TransactionForm',
-          'Transaction created successfully (saved locally)',
-        );
+      if (mounted) {
+        if (success) {
+          _log.info(
+            'TransactionForm',
+            'Transaction created successfully (saved locally)',
+          );
 
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              connectivityService.isOnline
-                  ? l.transactionFormCreateSuccessOnline
-                  : l.transactionFormCreateSuccessOffline,
+          // Check current connectivity status to show appropriate message
+          final connectivityService = Provider.of<ConnectivityService>(
+            context,
+            listen: false,
+          );
+          final isOnline = connectivityService.isOnline;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isOnline
+                    ? l.transactionFormCreateSuccessOnline
+                    : l.transactionFormCreateSuccessOffline,
+              ),
+              backgroundColor: Colors.green,
             ),
-            backgroundColor: Colors.green,
-          ),
-        );
-        if (mounted && isOpen()) {
+          );
           Navigator.pop(context, true); // Return true to indicate success
+        } else {
+          _log.error('TransactionForm', 'Failed to create transaction');
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(l.transactionFormCreateFailed),
+              backgroundColor: Colors.red,
+            ),
+          );
         }
-      } else {
-        _log.error('TransactionForm', 'Failed to create transaction');
-        fail(l.transactionFormCreateFailed);
       }
     } catch (e) {
       _log.error(
         'TransactionForm',
         'Exception during transaction creation: $e',
       );
-      fail(l.transactionFormCreateFailed);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l.transactionFormGenericError(e.toString())),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -245,15 +230,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return UnsavedEditsGuard(
-      entries: [_amountController, _nameController, _labels],
-      hasUnsavedEdits: () => _hasUnsavedEdits,
-      staysOpen: _isSubmitting,
-      child: _buildForm(context),
-    );
-  }
-
-  Widget _buildForm(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final hideAmounts = context.watch<PrivacyProvider>().hidden;
@@ -262,8 +238,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(28),
-          topRight: Radius.circular(28),
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
         ),
       ),
       child: DraggableScrollableSheet(
@@ -276,34 +252,32 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
             children: [
               // Handle bar
               Container(
-                margin: const EdgeInsets.only(top: 22, bottom: 8),
-                width: 32,
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: colorScheme.onSurfaceVariant,
+                  color: Colors.grey[300],
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
               // Title
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
+                  horizontal: 24,
                   vertical: 8,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        l.transactionFormNewTitle,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    Text(
+                      l.transactionFormNewTitle,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.maybePop(context),
+                      onPressed: () => Navigator.pop(context),
                     ),
                   ],
                 ),
@@ -314,11 +288,11 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                 child: SingleChildScrollView(
                   controller: scrollController,
                   padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
+                    left: 24,
+                    right: 24,
                     top: 16,
                     bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                  ).aboveSystemBar(context),
+                  ),
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -351,7 +325,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        MoneyMasker.mask(inPhoneFormat(widget.account.balance, widget.account.currency), hidden: hideAmounts),
+                                        '${MoneyMasker.mask(widget.account.balance, hidden: hideAmounts)} ${widget.account.currency}',
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodyMedium
@@ -406,7 +380,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                           ),
                           decoration: InputDecoration(
                             labelText: '${l.transactionFormAmountLabel} *',
-                            prefixIcon: const Icon(Icons.payments_outlined),
+                            prefixIcon: const Icon(Icons.attach_money),
                             suffixText: widget.account.currency,
                             helperText: l.transactionFormAmountHelper,
                           ),
@@ -456,7 +430,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             decoration: InputDecoration(
                               labelText: l.transactionFormNameLabel,
                               prefixIcon: const Icon(Icons.label),
-                              helperText: NewTransactionStrings.of(context).nameHint,
+                              helperText: l.transactionFormNameHelper,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -472,7 +446,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                   ),
                                   child: Text(
                                     l.transactionFormCategoryLoading,
-                                    style: Theme.of(context).textTheme.bodyLarge,
                                   ),
                                 );
                               }
@@ -481,7 +454,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
                               return DropdownButtonFormField<String?>(
                                 value: _selectedCategory?.id,
-                                style: Theme.of(context).textTheme.bodyLarge,
                                 decoration: InputDecoration(
                                   labelText: l.transactionFormCategoryLabel,
                                   prefixIcon: const Icon(Icons.category),
@@ -514,16 +486,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                               );
                             },
                           ),
-                          const SizedBox(height: 16),
-                          TransactionLabelFields(labels: _labels),
                         ],
 
                         const SizedBox(height: 32),
-
-                        if (_submitError case final error?) ...[
-                          Text(error, style: TextStyle(color: colorScheme.error)),
-                          const SizedBox(height: 16),
-                        ],
 
                         // Submit button
                         ElevatedButton(
