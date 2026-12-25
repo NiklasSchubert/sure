@@ -45,7 +45,7 @@ class ValuationStrings extends AccountEntryStrings {
       };
 
   String get updateBalance => text(en: 'Update $_balance', de: '$_balance aktualisieren');
-  String get editUpdate => text(en: 'Edit ${_update.toLowerCase()}', de: '$_update bearbeiten');
+  String get editUpdate => text(en: 'Edit ${_update.toLowerCase()}', de: 'Änderung bearbeiten');
   String get newBalance => text(en: 'New $_balance', de: 'Neuer $_balance');
   String get balanceOnDate => text(en: 'Account value on date', de: 'Kontowert am Stichtag');
   String get empty => text(
