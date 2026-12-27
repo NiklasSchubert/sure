@@ -1,3 +1,4 @@
+import '../api/fork_api_client.dart';
 import '../recurring_schedule.dart';
 import 'feature_strings.dart';
 
@@ -48,6 +49,49 @@ class RecurringStrings extends FeatureStrings {
         en: 'Could not update the recurring transaction',
         de: 'Die wiederkehrende Transaktion konnte nicht aktualisiert werden',
       );
+
+  String get moreActions => text(en: 'More actions', de: 'Weitere Aktionen');
+  String get detectPatterns => text(en: 'Identify patterns', de: 'Muster erkennen');
+  String detectedPatterns(int count) => text(
+        en: count == 1
+            ? 'Identified 1 recurring transaction pattern'
+            : 'Identified $count recurring transaction patterns',
+        de: count == 1
+            ? '1 wiederkehrendes Transaktionsmuster erkannt'
+            : '$count wiederkehrende Transaktionsmuster erkannt',
+      );
+  String get suggestionsOnWeb => text(
+        en: 'Confirm new suggestions in the web app.',
+        de: 'Neue Vorschläge bestätigst du in der Web-App.',
+      );
+  String get cleanUp => text(en: 'Pause stale entries', de: 'Alte Einträge pausieren');
+  String cleanedUp(int count) => text(
+        en: count == 1 ? 'Paused 1 stale entry' : 'Paused $count stale entries',
+        de: count == 1 ? '1 alten Eintrag pausiert' : '$count alte Einträge pausiert',
+      );
+  String get switchOff => text(
+        en: 'Disable recurring transactions',
+        de: 'Wiederkehrende Transaktionen deaktivieren',
+      );
+  String get switchOn => text(
+        en: 'Enable recurring transactions',
+        de: 'Wiederkehrende Transaktionen aktivieren',
+      );
+  String get switchedOff => text(
+        en: 'Recurring transactions are switched off for your family. New ones are not detected.',
+        de: 'Wiederkehrende Transaktionen sind für deine Familie deaktiviert. Neue werden nicht erkannt.',
+      );
+  String get _detectionFailed => text(
+        en: 'That did not work, try again later',
+        de: 'Das hat nicht geklappt, versuch es später noch einmal',
+      );
+
+  /// Of the switch, the detection or the cleanup.
+  String detectionFailure(ForkApiException error) {
+    if (error.isUnsentWrite) return neverSent;
+    if (error.isUnauthorized) return signInAgain;
+    return error.message ?? _detectionFailed;
+  }
 
   String get recurringTransaction => text(
         en: 'Recurring transaction',

@@ -23,6 +23,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
 import '../support/feedback.dart';
+import '../support/messages.dart';
 import '../support/refused_connection.dart';
 
 const _jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
@@ -169,6 +170,101 @@ void main() {
     expect(find.textContaining('12,500'), findsNWidgets(2));
     expect(find.textContaining('12,500.'), findsNothing);
     expect(find.textContaining('1,500.50'), findsNWidgets(2));
+  });
+
+  group('detection', () {
+    late bool isEnabled;
+    late List<String> writes;
+    late http.Response Function()? answer;
+
+    setUp(() {
+      isEnabled = true;
+      writes = [];
+      answer = null;
+    });
+
+    http.Response json(Object body, [int status = 200]) =>
+        http.Response(jsonEncode(body), status, headers: _jsonHeaders);
+
+    late final client = MockClient((request) async {
+      final path = request.url.path;
+      if (request.method != 'GET') {
+        writes.add('${request.method} $path ${request.body}'.trim());
+        final own = answer?.call();
+        if (own != null) return own;
+      }
+      if (request.method == 'PATCH') isEnabled = (jsonDecode(request.body) as Map)['enabled'] as bool;
+      if (path.endsWith('/identify')) return json({'identified_count': 2});
+      if (path.endsWith('/cleanup')) return json({'cleaned_up_count': 1});
+      return path.endsWith('/recurring_detection') ? json({'enabled': isEnabled}) : listAnswer();
+    });
+
+    Future<void> choose(WidgetTester tester, String entry) async {
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry));
+      await tester.pumpAndSettle();
+    }
+
+    bool canAdd(WidgetTester tester) => tester
+        .widget<PopupMenuButton<bool>>(find.byWidgetPredicate((w) => w is PopupMenuButton<bool>))
+        .enabled;
+
+    testWidgets('looks for patterns and says where suggestions are confirmed', (tester) async {
+      await pumpScreen(tester, client);
+      await choose(tester, 'Identify patterns');
+
+      expect(writes, ['POST /api/v1/recurring_detection/identify']);
+      expectPlainMessage(
+        tester,
+        'Identified 2 recurring transaction patterns. Confirm new suggestions in the web app.',
+      );
+    });
+
+    testWidgets('pauses stale entries', (tester) async {
+      await pumpScreen(tester, client);
+      await choose(tester, 'Pause stale entries');
+
+      expect(writes, ['POST /api/v1/recurring_detection/cleanup']);
+      expectPlainMessage(tester, 'Paused 1 stale entry');
+    });
+
+    testWidgets('is switched off and on again', (tester) async {
+      await pumpScreen(tester, client);
+      final notice = find.textContaining('Recurring transactions are switched off');
+      expect(notice, findsNothing);
+      expect(canAdd(tester), isTrue);
+
+      await choose(tester, 'Disable recurring transactions');
+      expect(writes, ['PATCH /api/v1/recurring_detection {"enabled":false}']);
+      expect(notice, findsOneWidget);
+      expect(canAdd(tester), isFalse);
+
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Identify patterns'), findsNothing);
+      await tester.tap(find.text('Enable recurring transactions'));
+      await tester.pumpAndSettle();
+      expect(writes.last, 'PATCH /api/v1/recurring_detection {"enabled":true}');
+      expect(notice, findsNothing);
+      expect(canAdd(tester), isTrue);
+    });
+
+    testWidgets('says why it did not run', (tester) async {
+      answer = () => json({'error': 'already_running', 'message': 'Already running'}, 409);
+      await pumpScreen(tester, client);
+      await choose(tester, 'Identify patterns');
+
+      expectErrorMessage(tester, 'Already running');
+    });
+
+    testWidgets('is not offered by an older server', (tester) async {
+      await pumpScreen(tester, serverClient());
+
+      expect(find.text('Netflix'), findsOneWidget);
+      expect(find.byTooltip('More actions'), findsNothing);
+      expect(canAdd(tester), isTrue);
+    });
   });
 
   testWidgets('pauses and resumes a series', (tester) async {
