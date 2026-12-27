@@ -99,3 +99,14 @@ end
 resources :automatic_imports, only: [ :show, :create, :destroy ] do
   post :publish, on: :member
 end
+
+resource :current_user, path: "users/me", only: [ :show, :update ] do
+  resource :picture, only: [ :show, :create, :destroy ], controller: "user_pictures"
+  resource :email_change, only: :create do
+    post :resend, on: :collection
+  end
+end
+
+resources :budget_shares, only: [ :index, :update ]
+resource :family_settings, only: :update, controller: "family_setting_changes"
+resource :setting_choices, only: :show

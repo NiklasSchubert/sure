@@ -242,6 +242,16 @@ class User < ApplicationRecord
     User.where(id: budget_shares_received.select(:owner_id))
   end
 
+  SETTINGS = %i[
+    first_name last_name email picture locale default_account_order show_split_grouped
+    show_balance_updates rule_prompts_disabled preview_features_enabled ai_enabled
+  ].freeze
+
+  # Guests always have AI on, see apply_role_based_ui_defaults.
+  def changeable_settings
+    guest? ? SETTINGS - [ :ai_enabled ] : SETTINGS
+  end
+
   def budget_share_candidates
     family.users.where.not(id: id).where(active: true)
   end

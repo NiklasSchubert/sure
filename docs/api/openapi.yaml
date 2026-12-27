@@ -961,6 +961,13 @@ components:
       - default_account_sharing
       - custom_enabled_currencies
       - enabled_currencies
+      - personal_budgets
+      - household_budget_enabled
+      - investment_contributions_as_spending
+      - manual_reconciliation
+      - auto_generate_transaction_names
+      - role
+      - changeable_fields
       - created_at
       - updated_at
       properties:
@@ -1002,12 +1009,187 @@ components:
           type: array
           items:
             type: string
+        personal_budgets:
+          type: boolean
+        household_budget_enabled:
+          type: boolean
+        investment_contributions_as_spending:
+          type: boolean
+        manual_reconciliation:
+          type: boolean
+        auto_generate_transaction_names:
+          type: boolean
+        role:
+          type: string
+          enum:
+          - guest
+          - member
+          - admin
+          - super_admin
+          description: Role of the signed-in user
+        changeable_fields:
+          type: array
+          items:
+            type: string
+          description: Fields the signed-in user may change
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+    CurrentUser:
+      type: object
+      required:
+      - id
+      - email
+      - unconfirmed_email
+      - first_name
+      - last_name
+      - display_name
+      - role
+      - ui_layout
+      - picture_id
+      - locale
+      - default_account_order
+      - show_split_grouped
+      - show_balance_updates
+      - rule_prompts_disabled
+      - preview_features_enabled
+      - ai_available
+      - ai_enabled
+      - changeable_fields
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        unconfirmed_email:
+          type: string
+          nullable: true
+          description: New address that waits for its confirmation
+        first_name:
+          type: string
+          nullable: true
+        last_name:
+          type: string
+          nullable: true
+        display_name:
+          type: string
+        role:
+          type: string
+          enum:
+          - guest
+          - member
+          - admin
+          - super_admin
+        ui_layout:
+          type: string
+          enum:
+          - dashboard
+          - intro
+        picture_id:
+          type: string
+          nullable: true
+          description: Changes with the picture, null without one
+        locale:
+          type: string
+          nullable: true
+          description: Language of the web app, null for the language of the browser
+        default_account_order:
+          type: string
+        show_split_grouped:
+          type: boolean
+        show_balance_updates:
+          type: boolean
+        rule_prompts_disabled:
+          type: boolean
+        preview_features_enabled:
+          type: boolean
+        ai_available:
+          type: boolean
+          description: Whether the server offers AI to this user
+        ai_enabled:
+          type: boolean
+          description: Whether AI is on and available
+        changeable_fields:
+          type: array
+          items:
+            type: string
+    SettingChoice:
+      type: object
+      required:
+      - value
+      - label
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    SettingChoices:
+      type: object
+      required:
+      - languages
+      - timezones
+      - countries
+      - date_formats
+      - currencies
+      - account_orders
+      properties:
+        languages:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+        timezones:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+        countries:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+        date_formats:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+        currencies:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+        account_orders:
+          type: array
+          items:
+            "$ref": "#/components/schemas/SettingChoice"
+    BudgetSharePermission:
+      type: object
+      required:
+      - id
+      - name
+      - permission
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The other member
+        name:
+          type: string
+        permission:
+          type: string
+          enum:
+          - read_write
+          - read_only
+          nullable: true
+          description: Null without access
+    BudgetSharePermissions:
+      type: object
+      required:
+      - budget_shares
+      properties:
+        budget_shares:
+          type: array
+          items:
+            "$ref": "#/components/schemas/BudgetSharePermission"
     BudgetSummary:
       type: object
       required:
@@ -8675,6 +8857,97 @@ paths:
                 enabled:
                   type: boolean
         required: true
+  "/api/v1/budget_shares":
+    get:
+      summary: List who may see the personal budget
+      tags:
+      - Budgets
+      description: Every other active member with the access to the signed-in user's
+        personal budget. Requires read scope, preview access and personal budgets.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: members and their access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetSharePermissions"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope, preview features and personal budgets required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/budget_shares/{id}":
+    patch:
+      summary: Give or take access to the personal budget
+      tags:
+      - Budgets
+      description: Requires write scope, preview access and personal budgets.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+        description: The other member
+      responses:
+        '200':
+          description: changed access
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BudgetSharePermission"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, preview features and personal budgets required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: no other active member of the family
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown permission
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - permission
+              properties:
+                permission:
+                  type: string
+                  enum:
+                  - read_write
+                  - read_only
+                  nullable: true
+                  description: Null takes the access away
+        required: true
   "/api/v1/budgets":
     get:
       summary: List budgets
@@ -9375,6 +9648,323 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/me":
+    get:
+      summary: Show the signed-in user
+      tags:
+      - Users
+      description: Profile and preferences of the signed-in user, and which of them
+        this user may change. Requires read scope.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: profile and preferences
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Change the signed-in user
+      tags:
+      - Users
+      description: Changes the fields sent and keeps the others. The choices for locale
+        and default_account_order come from setting_choices. Email address and picture
+        have endpoints of their own. Requires write scope.
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: changed user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '400':
+          description: no known field sent
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope required, guest changing ai_enabled, or AI unavailable
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: value not offered
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - user
+              properties:
+                user:
+                  type: object
+                  properties:
+                    first_name:
+                      type: string
+                    last_name:
+                      type: string
+                    locale:
+                      type: string
+                      nullable: true
+                      description: Null for the language of the browser
+                    default_account_order:
+                      type: string
+                    show_split_grouped:
+                      type: boolean
+                    show_balance_updates:
+                      type: boolean
+                    rule_prompts_disabled:
+                      type: boolean
+                    preview_features_enabled:
+                      type: boolean
+                    ai_enabled:
+                      type: boolean
+        required: true
+    delete:
+      summary: Delete account
+      tags:
+      - Users
+      description: Permanently deactivates the current user account and all associated
+        data. This action cannot be undone.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: account deleted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: unauthorized
+        '403':
+          description: insufficient scope
+        '422':
+          description: deactivation failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/me/picture":
+    get:
+      summary: Show the picture of the signed-in user
+      tags:
+      - Users
+      description: The picture as a small WebP image. Requires read scope.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: picture
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: authentication required
+          content:
+            image/webp:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope required
+          content:
+            image/webp:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: no picture
+          content:
+            image/webp:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Set the picture of the signed-in user
+      tags:
+      - Users
+      description: Replaces the picture with a JPEG or PNG file of at most 10 MB.
+        Requires write scope.
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: changed user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no usable picture
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+        required: true
+        description: Picture
+    delete:
+      summary: Remove the picture of the signed-in user
+      tags:
+      - Users
+      description: Does nothing when there is none. Requires write scope.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: changed user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/me/email_change":
+    post:
+      summary: Change the email address of the signed-in user
+      tags:
+      - Users
+      description: 'Sends a link to the new address and shows it as unconfirmed_email
+        until the link was opened. A self-hosted server that asks for no confirmation
+        changes the address at once. Only for the sign-in of the mobile app: API keys
+        and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: changed user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid, unchanged or taken address
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - email
+              properties:
+                email:
+                  type: string
+        required: true
+  "/api/v1/users/me/email_change/resend":
+    post:
+      summary: Send the confirmation of the new address again
+      tags:
+      - Users
+      description: 'Requires an address that waits for its confirmation. Only for
+        the sign-in of the mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: sent again
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CurrentUser"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no address waits for its confirmation
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/declared_bills":
     post:
       summary: Create a recurring bill or income
@@ -10027,9 +10617,103 @@ paths:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/family_settings":
+    patch:
+      summary: Change household settings
+      tags:
+      - Family Settings
+      description: 'Changes the fields sent and keeps the others. changeable_fields
+        of the household settings lists what the signed-in user may change: some fields
+        need the admin role, some preview access as well. Requires write scope.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: changed settings
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilySettings"
+        '400':
+          description: no known field sent
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, admin role or preview features required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: value not offered
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - family
+              properties:
+                family:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    currency:
+                      type: string
+                    country:
+                      type: string
+                    date_format:
+                      type: string
+                    timezone:
+                      type: string
+                    locale:
+                      type: string
+                    month_start_day:
+                      type: integer
+                      minimum: 1
+                      maximum: 28
+                    moniker:
+                      type: string
+                      enum:
+                      - Family
+                      - Group
+                    default_account_sharing:
+                      type: string
+                      enum:
+                      - shared
+                      - private
+                    enabled_currencies:
+                      type: array
+                      items:
+                        type: string
+                    investment_contributions_as_spending:
+                      type: boolean
+                    auto_generate_transaction_names:
+                      type: boolean
+                    personal_budgets:
+                      type: boolean
+                    household_budget_enabled:
+                      type: boolean
+                    manual_reconciliation:
+                      type: boolean
+        required: true
     get:
       summary: Retrieve family settings
-      description: Retrieve a read-only snapshot of non-secret family configuration.
+      description: Retrieve the non-secret household settings, and which of them the
+        signed-in user may change.
       tags:
       - Family Settings
       security:
@@ -14442,6 +15126,42 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/setting_choices":
+    get:
+      summary: List the choices of the settings
+      tags:
+      - Family Settings
+      description: 'What the forms for the settings of user and household offer: languages,
+        time zones, countries, date formats, currencies and account orders. Requires
+        read scope.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the labels
+      responses:
+        '200':
+          description: choices
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SettingChoices"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/spending_vs_normal":
     get:
       summary: Show spending per category against normal
@@ -16441,32 +17161,6 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '403':
           description: forbidden - requires admin role
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-  "/api/v1/users/me":
-    delete:
-      summary: Delete account
-      tags:
-      - Users
-      description: Permanently deactivates the current user account and all associated
-        data. This action cannot be undone.
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: account deleted
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/SuccessMessage"
-        '401':
-          description: unauthorized
-        '403':
-          description: insufficient scope
-        '422':
-          description: deactivation failed
           content:
             application/json:
               schema:

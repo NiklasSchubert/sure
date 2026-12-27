@@ -40,6 +40,7 @@ class RackAttackTest < ActionDispatch::IntegrationTest
       api_login/ip api_login/email
       api_sso_link/ip api_sso_link/email
       password_change/ip password_change/user
+      api_email_change/ip api_email_change/token
     ].each do |name|
       assert_includes throttles, name, "#{name} should have rate limiting configured"
     end
@@ -114,6 +115,25 @@ class RackAttackTest < ActionDispatch::IntegrationTest
 
     malformed_request = throttle_request("/api/v1/auth/login", method: "POST", json_body_raw: "not json")
     assert_nil api_login_email_block.call(malformed_request)
+  end
+
+  test "email change throttles cover changing and resending, by ip and token" do
+    ip_block = Rack::Attack.throttles["api_email_change/ip"].block
+    token_block = Rack::Attack.throttles["api_email_change/token"].block
+
+    %w[email_change email_change/resend email_change.json].each do |path|
+      request = throttle_request("/api/v1/users/me/#{path}", method: "POST")
+      assert_equal "203.0.113.5", ip_block.call(request), path
+      assert_nil token_block.call(request)
+
+      request.set_header("HTTP_AUTHORIZATION", "Bearer secret")
+      assert_equal Digest::SHA256.hexdigest("Bearer secret"), token_block.call(request)
+    end
+
+    unrelated = throttle_request("/api/v1/users/me", method: "POST")
+    unrelated.set_header("HTTP_AUTHORIZATION", "Bearer secret")
+    assert_nil ip_block.call(unrelated)
+    assert_nil token_block.call(unrelated)
   end
 
   test "password change throttles discriminate by ip and signed-in user, and ignore unrelated requests" do

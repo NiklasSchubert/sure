@@ -8,9 +8,20 @@ module Family::SettingsAccess
     investment_contributions_as_spending manual_reconciliation
   ].freeze
 
+  PREVIEW_SETTINGS = %i[personal_budgets household_budget_enabled manual_reconciliation].freeze
+
   # Forms send these two along unchanged
   SETTINGS_COMPARED = %i[moniker default_account_sharing].freeze
   private_constant :SETTINGS_COMPARED
+
+  # The web's form locks the name for everyone but admins, although the server
+  # takes it from them.
+  def settings_changeable_by(user)
+    return MEMBER_SETTINGS.without(:name) unless user.admin?
+
+    settings = [ *MEMBER_SETTINGS, *ADMIN_SETTINGS, :auto_generate_transaction_names ]
+    user.preview_features_enabled? ? settings : settings - PREVIEW_SETTINGS
+  end
 
   def admin_settings_change?(attributes)
     ADMIN_SETTINGS.any? do |setting|
