@@ -23,6 +23,24 @@ class ImportTest < ActiveSupport::TestCase
     assert_equal [ "5" ], csv.map { |row| row["amount"] }
   end
 
+  test "syncing mappings leaves those of other imports alone" do
+    foreign = families(:empty).imports.create!(type: "TransactionImport")
+    foreign.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Theirs")
+    foreign.sync_mappings
+    sibling = families(:dylan_family).imports.create!(type: "TransactionImport")
+    sibling.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Sibling's")
+    sibling.sync_mappings
+
+    import = families(:dylan_family).imports.create!(type: "TransactionImport")
+    row = import.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Ours")
+    import.sync_mappings
+    row.update_and_sync(category: "Changed")
+
+    assert_equal [ "Changed" ], import.mappings.categories.pluck(:key)
+    assert_equal [ "Theirs" ], foreign.mappings.categories.pluck(:key)
+    assert_equal [ "Sibling's" ], sibling.mappings.categories.pluck(:key)
+  end
+
   test "publish skips imports in terminal statuses" do
     import = imports(:transaction)
     import.update_columns(status: "complete")
