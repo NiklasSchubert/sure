@@ -118,12 +118,12 @@ class MerchantAliasTest < ActiveSupport::TestCase
     assert_equal @bank_netflix, transaction.reload.merchant
   end
 
-  test "whole names stay known, so that noisy bank texts still show them" do
-    add_rule("contains", "shop", @netflix)
+  test "merged names stay known in noisy bank texts, but names of rules do not" do
+    add_rule("exact", "Shop", @netflix)
     merge_merchants(@family.merchants.create!(name: "Netflix Intl"), into: @netflix)
 
     assert_includes @family.known_merchant_names, "Netflix Intl"
-    assert_not_includes @family.known_merchant_names, "shop"
+    assert_not_includes @family.known_merchant_names, "Shop"
   end
 
   test "users only see names of merchants they can see" do

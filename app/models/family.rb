@@ -377,10 +377,10 @@ class Family < ApplicationRecord
   # manually created FamilyMerchant) -- used to recognize a merchant embedded in
   # noisy provider text (e.g. Enable Banking's remittance lines) without
   # inventing a new one from scratch. Merged names stay known, as the bank keeps
-  # using them. Deliberately excludes recently-unlinked
+  # using them. The names of the user's rules must match as a whole, not within a text. Deliberately excludes recently-unlinked
   # merchants (unlike available_merchants), since those were explicitly removed.
   def known_merchant_names
-    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(match_kind: "exact").pluck(:name)).uniq
+    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(origin: "merge").pluck(:name)).uniq
   end
 
   def assigned_merchants_for(user)
