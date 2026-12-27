@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -10,12 +9,11 @@ import 'api/fork_api_client.dart';
 import 'collapsing_page.dart';
 import 'device_locale.dart';
 import 'family_export.dart';
+import 'file_delivery.dart';
 import 'import_export_widgets.dart';
 import 'list_page_parts.dart';
 import 'phone_files.dart';
 import 'strings/family_export_strings.dart';
-
-enum _Delivery { save, share }
 
 enum _Action { save, share, giveUp, delete }
 
@@ -35,7 +33,8 @@ class FamilyExportsScreen extends StatefulWidget {
   State<FamilyExportsScreen> createState() => _FamilyExportsScreenState();
 }
 
-class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerScreen {
+class _FamilyExportsScreenState extends State<FamilyExportsScreen>
+    with ServerScreen, FileDeliveryScreen {
   static const _pollInterval = Duration(seconds: 3);
 
   late final FamilyExportService _service = widget.service ?? FamilyExportService();
@@ -44,7 +43,6 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
   List<FamilyExport>? _exports;
   ForkApiException? _loadError;
   bool _isBusy = false;
-  RunningTransfer? _download;
   int _latestLoad = 0;
   Timer? _pollTimer;
 
@@ -57,8 +55,6 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
   @override
   void dispose() {
     _pollTimer?.cancel();
-    // Nothing would tell the user what became of it
-    _download?.cancellation.cancel();
     super.dispose();
   }
 
@@ -165,62 +161,29 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
     });
   }
 
-  Future<void> _deliver(FamilyExport export, _Delivery delivery) async {
+  Future<void> _deliver(FamilyExport export, FileDelivery delivery) async {
     if (_isBusy) return;
-    final transfer = RunningTransfer();
-    setState(() {
-      _isBusy = true;
-      _download = transfer;
-    });
-    final strings = FamilyExportStrings.of(context);
-
-    File? file;
-    var isShared = false;
-    try {
-      final token = await accessToken();
-      if (token == null) return;
-      file = await widget.files.newExport(export.filename);
-      await _service.download(
+    setState(() => _isBusy = true);
+    await deliver(
+      files: widget.files,
+      filename: export.filename,
+      mimeType: FamilyExportService.mimeType,
+      delivery: delivery,
+      strings: FamilyExportStrings.of(context),
+      fetch: (token, target, transfer) => _service.download(
         accessToken: token,
         export: export,
-        target: file,
+        target: target,
         onProgress: (progress) => transfer.progress.value = progress,
         cancellation: transfer.cancellation,
-      );
-      if (!isOnTop) return;
-      setState(() => _download = null);
-
-      switch (delivery) {
-        case _Delivery.save:
-          final isSaved = await widget.files.save(file, mimeType: FamilyExportService.mimeType);
-          if (isSaved) showMessage(strings.saved);
-        case _Delivery.share:
-          await widget.files.share(file, mimeType: FamilyExportService.mimeType);
-          isShared = true;
-      }
-    } on TransferCancelledException {
-      // The user asked for it
-    } on ForkApiException catch (e) {
-      showError(e.isNetworkError ? strings.downloadFailed : strings.failure(e));
-    } on PhoneFilesException catch (e) {
-      showError(strings.fileFailure(e.reason));
-    } on FileSystemException {
-      showError(strings.fileFailed);
-    } finally {
-      // The app it was shared with still reads it; it is deleted later
-      if (file != null && !isShared) await widget.files.delete(file);
-      if (mounted) {
-        setState(() {
-          _isBusy = false;
-          _download = null;
-        });
-      }
-    }
+      ),
+    );
+    if (mounted) setState(() => _isBusy = false);
   }
 
   void _perform(_Action action, FamilyExport export) => unawaited(switch (action) {
-        _Action.save => _deliver(export, _Delivery.save),
-        _Action.share => _deliver(export, _Delivery.share),
+        _Action.save => _deliver(export, FileDelivery.save),
+        _Action.share => _deliver(export, FileDelivery.share),
         _Action.giveUp => _giveUp(export),
         _Action.delete => _delete(export),
       });
@@ -228,7 +191,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen> with ServerSc
   @override
   Widget build(BuildContext context) {
     final strings = FamilyExportStrings.of(context);
-    final download = _download;
+    final download = runningDownload;
     final canChange = !_isBusy && _exports != null && _loadError == null;
 
     final exports = _exports;

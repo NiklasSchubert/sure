@@ -63,6 +63,13 @@ class ImportExportStrings extends FeatureStrings {
       );
   String downloading(int percent) =>
       text(en: 'Downloading, $percent %', de: 'Wird heruntergeladen, $percent %');
+  String get save => text(en: 'Save to phone', de: 'Auf dem Telefon speichern');
+  String get share => text(en: 'Share', de: 'Teilen');
+  String get saved => text(en: 'File saved', de: 'Datei gespeichert');
+  String get downloadFailed => text(
+        en: 'The file could not be downloaded completely',
+        de: 'Die Datei konnte nicht vollständig heruntergeladen werden',
+      );
   String get chooseAccount => text(en: 'Choose an account', de: 'Konto wählen');
   String get noAccounts => text(
         en: 'There are no accounts to choose from',
