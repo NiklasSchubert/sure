@@ -6,12 +6,6 @@
 # report can present "351 merchants, 12 duplicate clusters (3.4% clustered)"
 # style coverage.
 class WeeklyCleanup::MerchantDedup
-  # Common business suffixes that rarely distinguish the actual merchant.
-  SUFFIXES = %w[
-    inc llc ltd ll lp llp corp corporation co company gmbh sarl sas bv nv ag
-    sa spa plc pty limited group holdings international intl
-  ].freeze
-
   SIMILARITY_THRESHOLD = 0.6
 
   Result = Data.define(:total, :clustered, :clusters) do
@@ -49,14 +43,18 @@ class WeeklyCleanup::MerchantDedup
     }
     union = ->(a, b) { parent[find.(a)] = find.(b) }
 
-    # Bucket by first trigram-rich token to avoid full O(n^2) on huge lists:
-    # only names sharing at least one token can reach the threshold anyway.
-    tokens = normalized.to_h { |m, n| [ m.object_id, n.split ] }
-    normalized.combination(2) do |(ma, na), (mb, nb)|
-      next if (tokens[ma.object_id] & tokens[mb.object_id]).empty? && na != nb
+    # Only names that share a word, or are the same but for spaces, get compared.
+    trigrams_of = Hash.new { |hash, name| hash[name] = trigrams(name) }
+    buckets = Hash.new { |hash, part| hash[part] = [] }
+    normalized.each do |merchant, name|
+      [ *name.split, name.delete(" ") ].uniq.each { |part| buckets[part] << [ merchant, name ] }
+    end
+    buckets.each_value do |bucket|
+      bucket.combination(2) do |(ma, na), (mb, nb)|
+        next if find.(ma.object_id) == find.(mb.object_id)
 
-      if na == nb || jaccard(trigrams(na), trigrams(nb)) >= SIMILARITY_THRESHOLD
-        union.(ma.object_id, mb.object_id)
+        is_same = na.delete(" ") == nb.delete(" ")
+        union.(ma.object_id, mb.object_id) if is_same || jaccard(trigrams_of[na], trigrams_of[nb]) >= SIMILARITY_THRESHOLD
       end
     end
 
@@ -74,12 +72,7 @@ class WeeklyCleanup::MerchantDedup
   end
 
   def self.normalize(name)
-    s = name.to_s.downcase
-    s = s.gsub(/&/, " and ")
-    s = s.gsub(/[^a-z0-9\s]/, " ")      # punctuation (incl. store #1234) -> space
-    s = s.gsub(/\b\d{3,}\b/, " ")        # long store/location numbers carry no brand signal
-    words = s.split - SUFFIXES
-    words.join(" ").squish
+    Merchant::NameKey.words(name)
   end
 
   private

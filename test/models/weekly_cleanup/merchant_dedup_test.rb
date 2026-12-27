@@ -41,4 +41,18 @@ class WeeklyCleanup::MerchantDedupTest < ActiveSupport::TestCase
     result = WeeklyCleanup::MerchantDedup.call(merchants)
     assert_empty result.clusters
   end
+
+  test "clusters German and Japanese names" do
+    merchants = [ "Müller", "MUELLER GmbH", "ローソン", "ﾛｰｿﾝ", "Käserei Öztürk", "全日空" ].map { |name| MerchantStub.new(name) }
+
+    names = WeeklyCleanup::MerchantDedup.call(merchants).clusters.map { |cluster| cluster.members.map(&:name).sort }
+
+    assert_equal [ [ "MUELLER GmbH", "Müller" ], [ "ローソン", "ﾛｰｿﾝ" ] ], names.sort
+  end
+
+  test "clusters names that differ only in spaces" do
+    merchants = [ "Mc Donalds", "McDonald's" ].map { |name| MerchantStub.new(name) }
+
+    assert_equal 1, WeeklyCleanup::MerchantDedup.call(merchants).clusters.size
+  end
 end
