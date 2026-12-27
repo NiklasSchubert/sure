@@ -111,7 +111,7 @@ Future<bool> setTagsOnTransactions(
   );
 }
 
-// One request at a time: the API has no bulk update
+// One request at a time: the API changes neither categories nor tags in bulk
 Future<bool> _updateEach(
   BuildContext context,
   List<OfflineTransaction> transactions, {

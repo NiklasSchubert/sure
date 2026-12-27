@@ -21,7 +21,15 @@ class TransactionMerchantField extends StatefulWidget {
   final ValueNotifier<TransactionLabels> labels;
   final bool isEnabled;
 
-  const TransactionMerchantField({super.key, required this.labels, this.isEnabled = true});
+  /// Instead of "No merchant", where none means something else.
+  final String? emptyText;
+
+  const TransactionMerchantField({
+    super.key,
+    required this.labels,
+    this.isEnabled = true,
+    this.emptyText,
+  });
 
   @override
   State<TransactionMerchantField> createState() => _TransactionMerchantFieldState();
@@ -113,7 +121,7 @@ class _TransactionMerchantFieldState extends State<TransactionMerchantField> {
         final merchant = labels.merchant;
         return RecurringTapField(
           label: strings.merchant,
-          text: merchant?.name ?? strings.noMerchant,
+          text: merchant?.name ?? widget.emptyText ?? strings.noMerchant,
           leadingIcon: Icons.storefront,
           icon: Icons.arrow_drop_down,
           onTap: widget.isEnabled ? _pickMerchant : null,

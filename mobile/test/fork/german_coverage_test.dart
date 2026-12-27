@@ -264,6 +264,10 @@ void main() {
       serverMessage(german, 'You do not have permission to delete this transfer'),
       'Für diese Änderung fehlt dir die Berechtigung',
     );
+    expect(
+      serverMessage(german, 'Unknown merchant id'),
+      'Diesen Händler gibt es nicht mehr',
+    );
     expect(serverMessage(german, 'Etwas anderes'), 'Etwas anderes');
     expect(serverMessage(const Locale('en'), 'Unknown tag id'), 'Unknown tag id');
   });

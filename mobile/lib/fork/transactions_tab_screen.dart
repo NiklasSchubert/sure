@@ -18,6 +18,7 @@ import '../services/offline_storage_service.dart';
 import 'account_overview.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_scope.dart';
+import 'bulk_fields_sheet.dart';
 import 'bulk_transaction_edit.dart';
 import 'busy.dart';
 import 'category_cache.dart';
@@ -328,6 +329,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         ),
       );
 
+  Future<void> _editFieldsOfSelected() async {
+    final changed = await editFieldsOfTransactions(context, _selectedTransactions);
+    if (!changed || !mounted) return;
+    _endSelecting();
+    await _reloadFromCache();
+  }
+
   Future<void> _setCategoryOnSelected() => _changeSelected(
         SelectionAction.setCategory,
         (onWorkingChanged) => setCategoryOnTransactions(
@@ -586,6 +594,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         onCancel: _endSelecting,
         onSetCategory: _setCategoryOnSelected,
         onSetTags: () => _setTagsOnSelected(_currentFilterOptions(categories).tagNamesById),
+        onEditFields: _editFieldsOfSelected,
         onDelete: _deleteSelected,
         bottom: _isFiltering ? filterBar : monthTabs,
       );

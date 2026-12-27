@@ -233,12 +233,16 @@ class RecurringDateField extends StatelessWidget {
   /// Null when the date is required.
   final VoidCallback? onCleared;
 
+  /// Instead of "Not set", where no date means something else.
+  final String? emptyText;
+
   const RecurringDateField({
     super.key,
     required this.label,
     required this.date,
     required this.onPicked,
     this.onCleared,
+    this.emptyText,
   });
 
   Future<void> _pick(BuildContext context) async {
@@ -261,10 +265,11 @@ class RecurringDateField extends StatelessWidget {
     final strings = RecurringStrings.of(context);
     final shownDate = date;
     final canClear = shownDate != null && onCleared != null;
+    final emptyText = this.emptyText ?? strings.noDate;
 
     return RecurringTapField(
       label: label,
-      text: shownDate == null ? strings.noDate : DateFormat.yMMMd(deviceLocale).format(shownDate),
+      text: shownDate == null ? emptyText : DateFormat.yMMMd(deviceLocale).format(shownDate),
       icon: Icons.calendar_today,
       onTap: () => _pick(context),
       trailing: canClear
