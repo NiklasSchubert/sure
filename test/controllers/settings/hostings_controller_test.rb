@@ -39,6 +39,19 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "switches fetching merchant logos off, unless the environment decides" do
+    with_self_hosting do
+      assert Setting.fetches_merchant_logos?
+
+      patch settings_hosting_url, params: { setting: { merchant_logo_fetch_enabled: "0" } }
+      assert_not Setting.fetches_merchant_logos?
+
+      ClimateControl.modify(MERCHANT_LOGO_FETCH_ENABLED: "true") { assert Setting.fetches_merchant_logos? }
+      patch settings_hosting_url, params: { setting: { merchant_logo_fetch_enabled: "1" } }
+      ClimateControl.modify(MERCHANT_LOGO_FETCH_ENABLED: "false") { assert_not Setting.fetches_merchant_logos? }
+    end
+  end
+
   test "cannot edit when self hosting is disabled" do
     @provider.stubs(:usage).returns(@usage_response)
 

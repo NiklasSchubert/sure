@@ -10,6 +10,23 @@ Logos are currently matched in the following ways:
 > [!NOTE]
 > Currently ticker symbol matching cannot specify the exchange and since US exchanges are prioritized, securities from other exchanges might not have the right logo.
 
+## Which merchant logo is shown
+
+The first one there is:
+
+1. The logo a user uploaded, or one that the bank sync provider supplies.
+2. The copy this server stored for the merchant's website. It comes from the website itself, DuckDuckGo, Google, or the App Store and Google Play, asked in this order.
+3. The Brandfetch logo, when a Client ID is set. Its terms do not allow storing it, so it always comes from Brandfetch.
+4. The first letter of the name.
+
+### Stored copies
+
+The server looks for a logo when a merchant gets a website, and every night for merchants without one. It asks again after 30 days, or after 3 days when it found nothing. Merchants take turns, one every 30 seconds, so after a large import it can take a few hours. The other side only learns the domain of the website. A copy is shared by all merchants with the same website, and deleted once no merchant has it.
+
+This is on by default. Turn it off under `Self-Hosting`, or with `MERCHANT_LOGO_FETCH_ENABLED=false` for the web and worker services, which overrides the setting. Copies that are already stored stay.
+
+Websites are only asked on their public addresses, so a merchant with a website inside your own network gets no stored copy.
+
 ## Enabling Brandfetch Integration
 
 A Brandfetch Client ID is required and to obtain a client ID, sign up for an account [here](https://brandfetch.com/developers/logo-api).

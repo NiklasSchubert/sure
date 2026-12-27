@@ -36,9 +36,7 @@ class FamilyMerchant < Merchant
   end
 
   def logo_url
-    return super unless logo.attached?
-
-    Rails.application.routes.url_helpers.rails_representation_path(logo.variant(:small), only_path: true)
+    uploaded_logo_url || super
   end
 
   private

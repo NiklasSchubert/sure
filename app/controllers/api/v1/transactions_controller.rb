@@ -32,7 +32,7 @@ class Api::V1::TransactionsController < Api::V1::BaseController
     transactions_query = transactions_query.includes(
       { entry: :account },
       :category, :tags,
-      merchant: { logo_attachment: :blob },
+      merchant: [ :website_logo, { logo_attachment: :blob } ],
       transfer_as_outflow: { inflow_transaction: { entry: :account } },
       transfer_as_inflow: { outflow_transaction: { entry: :account } }
     ).reverse_chronological

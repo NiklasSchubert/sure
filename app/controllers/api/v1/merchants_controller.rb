@@ -23,7 +23,7 @@ module Api
           .or(Merchant.where(id: provider_merchant_ids, type: "ProviderMerchant"))
           .distinct
           .alphabetically
-          .with_attached_logo
+          .with_logos
 
         render json: @merchants.map { |m| merchant_json(m) }
       rescue StandardError => e
@@ -45,13 +45,10 @@ module Api
       end
 
       def logo
-        merchant = accessible_merchant
-        unless merchant&.logo&.attached? && FamilyMerchant::LOGO_CONTENT_TYPES.include?(merchant.logo.blob.content_type)
-          return head :not_found
-        end
-
         # Serve bytes through the adapter: storage redirects require browser auth.
-        data = merchant.logo.variant(:small).processed.download
+        data = accessible_merchant&.then { |merchant| logo_data(merchant) }
+        return head :not_found unless data
+
         expires_in 1.minute, public: false
         response.headers["Vary"] = "Authorization, X-Api-Key"
         response.headers["X-Content-Type-Options"] = "nosniff"
@@ -141,6 +138,13 @@ module Api
             ProviderMerchant.joins(transactions: :entry)
               .where(entries: { account_id: family.accounts.accessible_by(current_resource_owner).select(:id) })
               .distinct.find_by(id: params[:id])
+        end
+
+        def logo_data(merchant)
+          return merchant.website_logo&.data unless merchant.logo.attached?
+
+          is_image = FamilyMerchant::LOGO_CONTENT_TYPES.include?(merchant.logo.blob.content_type)
+          merchant.logo.variant(:small).processed.download if is_image
         end
 
         def merchant_json(merchant)

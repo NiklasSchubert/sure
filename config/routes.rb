@@ -553,6 +553,8 @@ Rails.application.routes.draw do
     delete :clear_filter, on: :member
   end
 
+  resources :website_logos, only: :show
+
   resources :family_merchants, only: %i[index new create edit update destroy] do
     collection do
       get :merge

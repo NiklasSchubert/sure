@@ -70,7 +70,8 @@ module DS
     # Returns true if the item has a logo (used in :logo variant)
     def logo_for(item)
       obj = item[:object]
-      obj&.respond_to?(:logo_url) && obj.logo_url.present? ? Setting.transform_brand_fetch_url(obj.logo_url) : nil
+      url = obj.try(:display_logo_url) || obj.try(:logo_url)
+      Setting.transform_brand_fetch_url(url).presence
     end
 
     # The logo (or lettermark) shown before an item's label in the :logo
