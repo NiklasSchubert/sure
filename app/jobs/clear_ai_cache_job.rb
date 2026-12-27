@@ -15,6 +15,49 @@ class ClearAiCacheJob < ApplicationJob
   # full tally still lands in the completion entry's metadata.
   MAX_LOGGED_RECORD_ERRORS = 5
 
+  # The reset itself happens in the background, so an enqueue that never lands
+  # looks exactly like a job that ran and found nothing. Logging the request
+  # separately from the job's own "started" entry tells those apart.
+  def self.request_later(family, user:, source:, origin: "the rules page")
+    enqueue_reset(family, user:, source:)
+
+    DebugLogEntry.capture(
+      category: DEBUG_CATEGORY,
+      level: "info",
+      message: "AI cache reset requested from #{origin}",
+      source: source,
+      family: family,
+      user: user
+    )
+  end
+
+  # Split out so the rescue covers only the enqueue it reports on. Anything that
+  # runs after the job is safely queued cannot be recorded as an enqueue failure.
+  def self.enqueue_reset(family, user:, source:)
+    attempted_job = nil
+    enqueued = perform_later(family) { |job| attempted_job = job }
+
+    # perform_later turns an ActiveJob::EnqueueError — or an enqueue aborted by
+    # a callback — into a false return rather than raising it, so the return
+    # value is the only signal that the reset never reached the queue. The
+    # yielded job carries the underlying error when there was one.
+    return if enqueued
+
+    raise attempted_job&.enqueue_error || ActiveJob::EnqueueError.new("ClearAiCacheJob was not enqueued")
+  rescue => e
+    DebugLogEntry.capture(
+      category: DEBUG_CATEGORY,
+      level: "error",
+      message: "AI cache reset could not be enqueued: #{e.class}: #{e.message}",
+      source: source,
+      family: family,
+      user: user,
+      metadata: { error_class: e.class.name, error_message: e.message }
+    )
+    raise
+  end
+  private_class_method :enqueue_reset
+
   def perform(family)
     if family.nil?
       capture("warn", "AI cache reset skipped: job received no family")

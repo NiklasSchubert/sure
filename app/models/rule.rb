@@ -263,6 +263,14 @@ class Rule < ApplicationRecord
     matching_scope
   end
 
+  # Groups go too: without their rules they would be empty folders.
+  def self.destroy_all_of(family)
+    transaction do
+      family.rules.destroy_all
+      family.rule_groups.destroy_all
+    end
+  end
+
   # Creates a categorization rule for the Quick Categorize Wizard.
   # Returns the saved rule, or nil if a duplicate or invalid rule already exists.
   def self.create_from_grouping(family, grouping_key, category, transaction_type: nil)
@@ -351,6 +359,31 @@ class Rule < ApplicationRecord
   rescue StandardError => e
     Rails.logger.error("Rule.apply_immediately_later failed for family #{family.id}: #{e.class}: #{e.message}")
     nil
+  end
+
+  # Another request may create the group named by new_rule_group_name at the same
+  # moment; the save then rolls back, and saving again finds it.
+  def save_joining_group
+    save
+  rescue ActiveRecord::RecordNotUnique
+    raise unless rule_group&.new_record?
+
+    save
+  end
+
+  # Switches the rule on and runs it over what it matches now, also where a value
+  # was set by hand. False when the rule stayed off for lack of a notification
+  # baseline: running it would only repeat the slow query.
+  def activate_and_apply_later
+    update!(active: true)
+    return false if notification_baseline_timed_out?
+
+    apply_later(ignore_attribute_locks: true)
+    true
+  end
+
+  def auto_categorizes?
+    actions.any? { |action| action.action_type == "auto_categorize" }
   end
 
   def apply_later(ignore_attribute_locks: false)
