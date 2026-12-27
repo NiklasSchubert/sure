@@ -17,13 +17,4 @@ class LoansController < ApplicationController
       super
     end
   end
-
-  private
-    def with_account_update_lock
-      @account.accountable.with_schedule_lock do
-        # The account row is locked too, but the request loaded it before the lock.
-        @account.reload
-        yield
-      end
-    end
 end

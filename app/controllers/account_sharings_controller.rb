@@ -2,7 +2,7 @@ class AccountSharingsController < ApplicationController
   before_action :set_account
 
   def show
-    @family_members = Current.family.users.where.not(id: @account.owner_id).where(active: true)
+    @family_members = sharing.eligible_members
     @account_shares = @account.account_shares.includes(:user).index_by(&:user_id)
   end
 
@@ -21,27 +21,7 @@ class AccountSharingsController < ApplicationController
       return
     end
 
-    eligible_members = Current.family.users.where.not(id: @account.owner_id).where(active: true)
-
-    AccountShare.transaction do
-      sharing_members_params.each do |member_params|
-        user = eligible_members.find_by(id: member_params[:user_id])
-        next unless user
-
-        share = @account.account_shares.find_by(user: user)
-
-        if ActiveModel::Type::Boolean.new.cast(member_params[:shared])
-          permission = AccountShare::PERMISSIONS.include?(member_params[:permission]) ? member_params[:permission] : (share&.permission || "read_only")
-          if share
-            share.update!(permission: permission)
-          else
-            @account.account_shares.create!(user: user, permission: permission, include_in_finances: true)
-          end
-        elsif share
-          share.destroy!
-        end
-      end
-    end
+    sharing.update(sharing_members_params)
 
     redirect_back_or_to accounts_path, notice: t("account_sharings.update.success")
   end
@@ -50,6 +30,10 @@ class AccountSharingsController < ApplicationController
 
     def set_account
       @account = Current.user.accessible_accounts.find(params[:account_id])
+    end
+
+    def sharing
+      @sharing ||= Account::Sharing.new(@account)
     end
 
     def sharing_members_params

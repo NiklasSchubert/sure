@@ -14,18 +14,7 @@ class PropertiesController < ApplicationController
   def create
     return create_via_avm_provider if params[:avm_provider].present?
 
-    @account = Current.family.accounts.create!(
-      property_params.merge(
-        balance: 0,
-        status: "draft",
-        owner: Current.user,
-        currency: property_params[:currency].presence || Current.family.currency
-      )
-    )
-    # Details typed into the manual wizard are user-set, so a later AVM link
-    # sends the user's area rather than deferring to the provider's record.
-    @account.accountable.lock_saved_attributes!
-    @account.auto_share_with_family! if Current.family.share_all_by_default?
+    @account = Property::Form.create_draft!(property_params, family: Current.family, owner: Current.user).account
 
     redirect_to balances_property_path(@account)
   end
@@ -61,18 +50,13 @@ class PropertiesController < ApplicationController
       return render_balances_error(t(".invalid_purchase_date"))
     end
 
-    result = nil
-    Account.transaction do
-      @account.update!(currency: balance_params[:currency]) if balance_params[:currency].present?
-      result = if @account.draft?
-        purchase_value.save(balance_params[:balance].to_d)
-      else
-        @account.set_current_balance(balance_params[:balance].to_d)
-      end
-      raise ActiveRecord::Rollback unless result.success?
-    end
+    result = Property::Form.new(@account).save_value(
+      balance: balance_params[:balance].to_d,
+      currency: balance_params[:currency],
+      purchase_value: purchase_value
+    )
 
-    if result&.success?
+    if result.success?
       @success_message = "Balance updated successfully."
 
       if @account.active?
@@ -81,7 +65,7 @@ class PropertiesController < ApplicationController
         redirect_to address_property_path(@account)
       end
     else
-      render_balances_error(result&.error)
+      render_balances_error(result.error)
     end
   end
 
