@@ -30,6 +30,10 @@ class CategoryDraft {
       };
 }
 
+/// Whether new categories are refused, and whether the user may change that.
+/// [canEdit] is about the categories themselves.
+typedef CategoryLock = ({bool isLocked, bool canChange, bool canEdit});
+
 /// Reads all categories and writes them; upstream's CategoriesService only
 /// reads single pages.
 class CategoryEditService {
@@ -103,6 +107,39 @@ class CategoryEditService {
     return _parse(target);
   }
 
+  /// Null when the server does not say, as an older one.
+  Future<CategoryLock?> fetchLock({required String accessToken}) async {
+    try {
+      return _parseLock(await _api.get('$_path/lock', accessToken: accessToken));
+    } on ForkApiException {
+      return null;
+    }
+  }
+
+  /// @throws [ForkApiException]
+  Future<CategoryLock?> setLocked(bool isLocked, {required String accessToken}) async {
+    final changed = await _api.patch(
+      '$_path/lock',
+      accessToken: accessToken,
+      body: {'locked': isLocked},
+    );
+    return _parseLock(changed);
+  }
+
+  /// Adds the default categories the family lacks.
+  ///
+  /// @throws [ForkApiException]
+  Future<void> addDefaults({required String accessToken}) async {
+    await _api.post('$_path/defaults', accessToken: accessToken);
+  }
+
+  /// Deletes nothing unless there are exactly [count] categories.
+  ///
+  /// @throws [ForkApiException]
+  Future<void> deleteAll({required String accessToken, required int count}) async {
+    await _api.delete('$_path/all', accessToken: accessToken, query: {'count': '$count'});
+  }
+
   /// How many transactions the user can see in the category itself, without
   /// its subcategories. Null when the server does not say.
   Future<int?> countTransactions({required String accessToken, required String id}) async {
@@ -121,6 +158,16 @@ class CategoryEditService {
   }
 
   static String _pathOf(String id) => '$_path/${Uri.encodeComponent(id)}';
+
+  static CategoryLock? _parseLock(Object? body) {
+    final isLocked = body is Map ? body['locked'] : null;
+    if (body is! Map || isLocked is! bool) return null;
+    return (
+      isLocked: isLocked,
+      canChange: body['can_change'] == true,
+      canEdit: body['can_edit'] != false,
+    );
+  }
 
   static models.Category _parse(Object? body) {
     if (body is! Map) throw const ForkApiException(200);

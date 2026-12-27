@@ -54,6 +54,9 @@ class ForkApiException implements Exception {
   }
 
   bool get isUnauthorized => statusCode == 401;
+
+  /// The server has more or fewer records than the user agreed to delete.
+  bool get isCountOutdated => errorCode == 'count_changed';
   bool get isNetworkError => statusCode == null;
 
   /// Whether a write that failed like this may have been carried out: it got

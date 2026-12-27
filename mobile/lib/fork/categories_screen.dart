@@ -18,12 +18,15 @@ import 'category_form_screen.dart';
 import 'category_hierarchy.dart';
 import 'category_merge.dart';
 import 'collapsing_page.dart';
+import 'delete_all_dialog.dart';
 import 'list_page_parts.dart';
 import 'strings/category_management_strings.dart';
 import 'strings/category_strings.dart';
 import 'snack_bars.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
+
+enum _ListAction { addDefaults, switchLock, deleteAll }
 
 class CategoriesScreen extends StatefulWidget {
   final CategoryEditService? service;
@@ -59,6 +62,9 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   bool _isOffline = false;
   bool _hasLoadFailed = false;
   bool _isBusy = false;
+
+  /// Null until the server has told.
+  CategoryLock? _lock;
   int _latestLoad = 0;
   // Null while not selecting categories to merge
   Set<String>? _selectedIds;
@@ -112,7 +118,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
 
   Future<void> _refresh() async {
     final token = await _accessToken();
-    if (token != null) return _load(token);
+    if (token != null) {
+      await Future.wait([_load(token), _loadLock(token)]);
+      return;
+    }
     if (!mounted) return;
     setState(() {
       _isLoading = false;
@@ -157,6 +166,11 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _loadLock(String token) async {
+    final lock = await _service.fetchLock(accessToken: token);
+    if (lock != null && mounted) setState(() => _lock = lock);
   }
 
   Future<void> _publishChange(String token, CategoryReplacements replacements) async {
@@ -230,6 +244,74 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       if (changed && mounted) setState(() => _selectedIds = null);
     } on ForkApiException catch (e) {
       messenger.showError(strings.failure(e));
+    }
+  }
+
+  Future<void> _run(_ListAction action) => switch (action) {
+        _ListAction.addDefaults => _addDefaults(),
+        _ListAction.switchLock => _switchLock(),
+        _ListAction.deleteAll => _deleteAll(),
+      };
+
+  Future<void> _addDefaults() async {
+    final strings = CategoryManagementStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final changed = await _change((token) async {
+        await _service.addDefaults(accessToken: token);
+        return const {};
+      });
+      if (changed) messenger.showSnackBar(SnackBar(content: Text(strings.defaultsAdded)));
+    } on ForkApiException catch (e) {
+      messenger.showError(strings.listActionFailure(e));
+    }
+  }
+
+  Future<void> _deleteAll() async {
+    final strings = CategoryManagementStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final categories = _categories;
+    final confirmed = await confirmDeletionOfAll(
+      context,
+      question: strings.deleteAllQuestion(categories.length),
+      consequences: [strings.transactionsStay, strings.budgetsGoToo, strings.cannotBeUndone],
+    );
+    if (!confirmed || !mounted) return;
+
+    final replacements = {for (final category in categories) category.id: null};
+    try {
+      final changed = await _change(expected: replacements, (token) async {
+        await _service.deleteAll(accessToken: token, count: categories.length);
+        return replacements;
+      });
+      if (changed) messenger.showSnackBar(SnackBar(content: Text(strings.allDeleted)));
+    } on ForkApiException catch (e) {
+      if (e.isCountOutdated) return _askAgainToDeleteAll();
+      messenger.showError(strings.listActionFailure(e));
+    }
+  }
+
+  Future<void> _askAgainToDeleteAll() async {
+    await _refresh();
+    if (!mounted || _hasLoadFailed || _categories.isEmpty) return;
+    await _deleteAll();
+  }
+
+  Future<void> _switchLock() async {
+    final lock = _lock;
+    if (lock == null || _isBusy) return;
+    final strings = CategoryManagementStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isBusy = true);
+    try {
+      final token = await _accessToken();
+      if (token == null) return;
+      final changed = await _service.setLocked(!lock.isLocked, accessToken: token);
+      if (mounted) setState(() => _lock = changed ?? lock);
+    } on ForkApiException catch (e) {
+      messenger.showError(strings.listActionFailure(e));
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
     }
   }
 
@@ -329,10 +411,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     final strings = CategoryManagementStrings.of(context);
-    final canChange = !_isOffline && !_isBusy && !_isLoading;
+    final canEdit = _lock?.canEdit ?? true;
+    final canChange = canEdit && !_isOffline && !_isBusy && !_isLoading;
     final isReloading = _isLoading && _categories.isNotEmpty;
     final selectedIds = _selectedIds;
     final isSelecting = selectedIds != null;
+    final isLocked = _lock?.isLocked ?? false;
     final barColor = Theme.of(context).colorScheme.secondaryContainer;
 
     return PopScope(
@@ -366,6 +450,30 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                         ? () => setState(() => _selectedIds = const {})
                         : null,
                   ),
+                  if (canEdit)
+                    PopupMenuButton<_ListAction>(
+                      tooltip: strings.moreActions,
+                      enabled: canChange && !_hasLoadFailed,
+                      onSelected: _run,
+                      itemBuilder: (_) => [
+                        if (_categories.isEmpty)
+                          PopupMenuItem(
+                            value: _ListAction.addDefaults,
+                            enabled: !isLocked,
+                            child: Text(strings.addDefaults),
+                          ),
+                        if (_lock?.canChange ?? false)
+                          PopupMenuItem(
+                            value: _ListAction.switchLock,
+                            child: Text(isLocked ? strings.unlock : strings.lock),
+                          ),
+                        PopupMenuItem(
+                          value: _ListAction.deleteAll,
+                          enabled: _categories.isNotEmpty,
+                          child: Text(strings.deleteAll),
+                        ),
+                      ],
+                    ),
                 ],
               ),
         body: Column(
@@ -374,7 +482,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             Expanded(child: _buildBody(strings, canChange)),
           ],
         ),
-        floatingActionButton: isSelecting || !canChange
+        floatingActionButton: isSelecting || !canChange || isLocked
             ? null
             : FloatingActionButton(
                 // It leaves and returns around a quick save, so two can be there
@@ -431,6 +539,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
             child: Column(
               children: [
                 if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+                if (_lock?.isLocked ?? false)
+                  PageNotice(icon: Icons.lock_outline, text: strings.lockedNotice),
                 ListSearchField(
                   hint: CategoryStrings.of(context).searchCategories,
                   onChanged: (query) => setState(() => _query = query),
