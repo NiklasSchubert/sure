@@ -671,6 +671,190 @@ RSpec.configure do |config|
               { type: :array, items: { '$ref' => '#/components/schemas/SettingChoice' } }
             end
           },
+          SettingsPages: {
+            type: :object,
+            required: %w[settings_pages],
+            properties: {
+              settings_pages: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[key label path],
+                  properties: { key: { type: :string }, label: { type: :string }, path: { type: :string } }
+                }
+              }
+            }
+          },
+          AiPrompt: {
+            type: :object,
+            required: %w[key title subtitle provider text default_text custom warning],
+            properties: {
+              key: { type: :string, enum: Family::AiPromptable::KEYS },
+              title: { type: :string },
+              subtitle: { type: :string },
+              provider: { type: :string, nullable: true, description: 'Null for prompts that every provider gets' },
+              text: { type: :string, description: 'The text in use' },
+              default_text: { type: :string },
+              custom: { type: :boolean },
+              warning: { type: :string, nullable: true }
+            }
+          },
+          AiPrompts: {
+            type: :object,
+            required: %w[max_length prompts],
+            properties: {
+              max_length: { type: :integer },
+              prompts: { type: :array, items: { '$ref' => '#/components/schemas/AiPrompt' } }
+            }
+          },
+          ClassifierRule: {
+            type: :object,
+            required: %w[id name label hint active exists],
+            properties: {
+              id: { type: :string, enum: Family::CLASSIFIER_ACTION_TYPES },
+              name: { type: :string },
+              label: { type: :string },
+              hint: { type: :string },
+              active: { type: :boolean },
+              exists: { type: :boolean, description: 'False once the rule was deleted' }
+            }
+          },
+          ClassifierRules: {
+            type: :object,
+            required: %w[classifier_rules],
+            properties: {
+              classifier_rules: { type: :array, items: { '$ref' => '#/components/schemas/ClassifierRule' } }
+            }
+          },
+          AiUsageCost: {
+            type: :object,
+            required: %w[name cost],
+            properties: { name: { type: :string }, cost: { type: :number, description: 'US dollars' } }
+          },
+          AiUsageCall: {
+            type: :object,
+            required: %w[id created_at operation model status requests_count prompt_tokens completion_tokens estimated_cost],
+            properties: {
+              id: { type: :string, format: :uuid },
+              created_at: { type: :string, format: :'date-time' },
+              operation: { type: :string },
+              model: { type: :string },
+              status: { type: :string, enum: LlmUsage.statuses.keys },
+              requests_count: { type: :integer },
+              prompt_tokens: { type: :integer },
+              completion_tokens: { type: :integer },
+              estimated_cost: { type: :number, nullable: true, description: 'US dollars; null when the price is unknown' }
+            }
+          },
+          AiUsage: {
+            type: :object,
+            required: %w[start_date end_date prices_checked_on total_calls total_requests calls_with_cost total_prompt_tokens total_completion_tokens total_tokens total_cost avg_cost by_operation by_model calls],
+            properties: {
+              start_date: { type: :string, format: :date },
+              end_date: { type: :string, format: :date },
+              prices_checked_on: { type: :string, format: :date },
+              total_calls: { type: :integer },
+              total_requests: { type: :integer },
+              calls_with_cost: { type: :integer },
+              total_prompt_tokens: { type: :integer },
+              total_completion_tokens: { type: :integer },
+              total_tokens: { type: :integer },
+              total_cost: { type: :number, description: 'US dollars' },
+              avg_cost: { type: :number, description: 'US dollars per call with a known price' },
+              by_operation: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCost' } },
+              by_model: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCost' } },
+              calls: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCall' }, description: 'The latest 100' }
+            }
+          },
+          InstanceSettingField: {
+            type: :object,
+            required: %w[key kind label hint value placeholder choices minimum maximum fixed present],
+            properties: {
+              key: { type: :string },
+              kind: { type: :string, enum: %w[switch text url secret number decimal time choice choices] },
+              label: { type: :string },
+              hint: { type: :string, nullable: true },
+              value: {
+                nullable: true,
+                description: 'True or false for a switch, a list for choices, a number or text for the rest. Always null for a secret; a URL comes without its credentials.',
+                oneOf: [ { type: :boolean }, { type: :number }, { type: :string }, { type: :array, items: { type: :string } } ]
+              },
+              placeholder: { type: :string, nullable: true },
+              choices: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[value label hint],
+                  properties: { value: { type: :string }, label: { type: :string }, hint: { type: :string, nullable: true } }
+                }
+              },
+              minimum: { type: :number, nullable: true },
+              maximum: { type: :number, nullable: true },
+              fixed: { type: :boolean, description: 'Set by an environment variable, so it cannot be changed' },
+              present: { type: :boolean, description: 'Whether something is set, also for a secret' }
+            }
+          },
+          InstanceSettingAction: {
+            type: :object,
+            required: %w[key label hint confirm_title confirm_body destructive],
+            properties: {
+              key: { type: :string },
+              label: { type: :string },
+              hint: { type: :string, nullable: true },
+              confirm_title: { type: :string },
+              confirm_body: { type: :string },
+              destructive: { type: :boolean }
+            }
+          },
+          InstanceSettingGroup: {
+            type: :object,
+            required: %w[key title note fields actions],
+            properties: {
+              key: { type: :string, enum: InstanceSettings::GROUPS },
+              title: { type: :string },
+              note: { type: :string, nullable: true },
+              fields: { type: :array, items: { '$ref' => '#/components/schemas/InstanceSettingField' } },
+              actions: { type: :array, items: { '$ref' => '#/components/schemas/InstanceSettingAction' } }
+            }
+          },
+          InstanceSettings: {
+            type: :object,
+            required: %w[groups],
+            properties: {
+              groups: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[key title],
+                  properties: { key: { type: :string, enum: InstanceSettings::GROUPS }, title: { type: :string } }
+                }
+              }
+            }
+          },
+          InstanceSettingChange: {
+            type: :object,
+            required: %w[group notice],
+            properties: {
+              group: { allOf: [ { '$ref' => '#/components/schemas/InstanceSettingGroup' } ], nullable: true, description: 'The group as it is now' },
+              notice: { type: :string, nullable: true, description: 'What the user should know, in the language asked for' }
+            }
+          },
+          InviteCode: {
+            type: :object,
+            required: %w[id token created_at],
+            properties: {
+              id: { type: :string, format: :uuid },
+              token: { type: :string },
+              created_at: { type: :string, format: :'date-time' }
+            }
+          },
+          InviteCodes: {
+            type: :object,
+            required: %w[invite_codes],
+            properties: {
+              invite_codes: { type: :array, items: { '$ref' => '#/components/schemas/InviteCode' } }
+            }
+          },
           BudgetSharePermission: {
             type: :object,
             required: %w[id name permission],
@@ -2417,7 +2601,7 @@ RSpec.configure do |config|
               error: {
                 type: :object,
                 nullable: true,
-                description: "Sanitized latest sync error summary. Null when the latest sync is not failed or stale.",
+                description: "Sanitized latest sync error summary. Null when the latest sync is not failed or stale, or was cancelled.",
                 required: %w[present],
                 properties: {
                   present: { type: :boolean, description: "Always true when this object is present." },
@@ -2439,9 +2623,29 @@ RSpec.configure do |config|
               }
             }
           },
+          ProviderConnectionSchedule: {
+            type: :object,
+            required: %w[sync_interval_minutes next_sync_at],
+            properties: {
+              sync_interval_minutes: { type: :integer, enum: SyncSchedule::INTERVALS, nullable: true, description: 'Null with the usual sync only' },
+              next_sync_at: { type: :string, format: :'date-time', nullable: true }
+            }
+          },
+          ProviderConnectionControls: {
+            type: :object,
+            description: 'What the signed-in user may do with the connection',
+            required: %w[can_sync can_cancel can_schedule sync_interval_minutes next_sync_at],
+            properties: {
+              can_sync: { type: :boolean, description: 'False also where a sync needs a login in the browser' },
+              can_cancel: { type: :boolean, description: 'Whether the latest sync runs and may be cancelled' },
+              can_schedule: { type: :boolean },
+              sync_interval_minutes: { type: :integer, enum: SyncSchedule::INTERVALS, nullable: true, description: 'Null with the usual sync only' },
+              next_sync_at: { type: :string, format: :'date-time', nullable: true }
+            }
+          },
           ProviderConnection: {
             type: :object,
-            required: %w[id provider provider_type name status requires_update credentials_configured scheduled_for_deletion pending_account_setup institution accounts sync created_at updated_at],
+            required: %w[id provider provider_type name status requires_update credentials_configured scheduled_for_deletion pending_account_setup institution accounts sync visible controls created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               provider: { type: :string },
@@ -2455,6 +2659,8 @@ RSpec.configure do |config|
               institution: { '$ref' => '#/components/schemas/ProviderConnectionInstitution' },
               accounts: { '$ref' => '#/components/schemas/ProviderConnectionAccounts' },
               sync: { '$ref' => '#/components/schemas/ProviderConnectionSync' },
+              visible: { type: :boolean, description: 'Whether the web shows this connection to the signed-in user beside their accounts' },
+              controls: { '$ref' => '#/components/schemas/ProviderConnectionControls' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }

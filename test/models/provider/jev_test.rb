@@ -52,6 +52,11 @@ class Provider::JevTest < ActiveSupport::TestCase
     assert_equal "", Provider::Jev.redacted_endpoint(nil)
   end
 
+  test "host_for never returns an unparseable endpoint, which can hold a password" do
+    assert_equal "[unparseable endpoint]", Provider::Jev.host_for("https://someone:s3 cret@gw.example.com") # pipelock:ignore Credential in URL
+    assert_equal "gw.example.com", Provider::Jev.host_for(CREDENTIALED)
+  end
+
   # The constructor's message reaches Rails logs and DebugLogEntry, so the
   # endpoint it names must already be redacted.
   test "the rejected-endpoint error names the endpoint without its credentials" do

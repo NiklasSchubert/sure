@@ -60,6 +60,10 @@ class TradeRepublicItem < ApplicationRecord
     good? && pending_login_state.blank? && session_configured? && !session_expired?
   end
 
+  def ready_for_sync_on_request?
+    ready_for_sync?
+  end
+
   def import_latest_data
     provider = trade_republic_provider
     raise Provider::TradeRepublicClient::ConfigurationError, "Trade Republic connection is not configured" unless provider

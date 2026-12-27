@@ -6,6 +6,8 @@
 Rails.application.config.filter_parameters += [
   :endpoint, :p256dh, /\Aauth\z/i,
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :openai_access_token,
+  # Addresses of AI servers, which can hold a password
+  :openai_uri_base, :anthropic_base_url, :external_assistant_url,
   :client_id, :application_id, :consumer_key, :snaptrade_user_id, :snaptrade_user_secret,
   :oauth_access_token, :oauth_refresh_token, :code_verifier, :code_challenge,
   /\Apin\z/i,

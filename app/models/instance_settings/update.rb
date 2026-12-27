@@ -12,6 +12,10 @@ class InstanceSettings::Update
     ai_health_probe_timeout: 1
   }.freeze
 
+  # What a form shows in place of a stored secret
+  UNCHANGED_SECRET = "********"
+  private_constant :UNCHANGED_SECRET
+
   class InvalidSyncTime < Setting::ValidationError; end
 
   def self.disconnect_external_assistant!(family)
@@ -26,7 +30,7 @@ class InstanceSettings::Update
   # @param source [String] who asks, for the debug log
   def initialize(user:, setting: {}, family_params: {}, source: self.class.name)
     @user = user
-    @setting = setting
+    @setting = setting.reject { |_, entered| entered.to_s.strip == UNCHANGED_SECRET }
     @family_params = family_params
     @source = source
     @scheduler_failed = false
@@ -399,8 +403,7 @@ class InstanceSettings::Update
     def submitted_external_assistant_token(current_token)
       return current_token unless setting.key?(:external_assistant_token)
 
-      value = setting[:external_assistant_token].to_s.strip
-      value == "********" ? current_token : value.presence
+      setting[:external_assistant_token].to_s.strip.presence
     end
 
     def external_assistant_model_ids(url, token)
@@ -487,14 +490,9 @@ class InstanceSettings::Update
 
     def update_encrypted_setting(param_key)
       return unless setting.key?(param_key)
-      value = setting[param_key].to_s.strip
 
-      # "********" is the masked placeholder rendered for an existing key; it
-      # means "leave the stored value untouched". A blank submission, however,
-      # is an explicit request to clear the key, so persist nil in that case.
-      return if value == "********"
-
-      Setting.public_send(:"#{param_key}=", value.presence)
+      # A blank submission is an explicit request to clear the key
+      Setting.public_send(:"#{param_key}=", setting[param_key].to_s.strip.presence)
     end
 
     def current_user_timezone

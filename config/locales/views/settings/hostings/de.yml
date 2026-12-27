@@ -2,6 +2,7 @@
 de:
   settings:
     hostings:
+      hidden_url_parts: Teile dieser Adresse sind verborgen, zum Beispiel ein Passwort. Wenn du sie änderst, gib sie wieder mit ein, sonst gehen sie verloren.
       invite_code_settings:
         description: Lege fest, wie sich neue Benutzer für deine %{product}-Instanz registrieren können.
         email_confirmation_description: Wenn aktiviert, müssen Benutzer ihre E-Mail-Adresse bestätigen, wenn sie diese ändern.
@@ -162,6 +163,7 @@ de:
         invalid_onboarding_state: Ungültiger Onboarding-Status
         invalid_sync_time: Ungültiges Synchronisierungszeitformat. Bitte verwende das Format HH:MM (z. B. 02:30).
         scheduler_sync_failed: Gespeichert, aber der Sync-Zeitplan ließ sich nicht aktualisieren. Versuch es erneut oder sieh in den Server-Logs nach.
+        openai_model_required_for_uri_base: Wenn du eine eigene Basis-URL setzt, musst du auch ein OpenAI-Modell angeben.
         anthropic_model_required_for_base_url: Wenn du eine eigene Basis-URL setzt, musst du auch ein Anthropic-Modell angeben.
         invalid_jev_endpoint: Der Jev-Endpunkt muss eine https-URL sein. Einfaches http ist nur für localhost erlaubt.
         invalid_categorization_rate: "%{field} muss eine Zahl zwischen 0 und 1 sein."

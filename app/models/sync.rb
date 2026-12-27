@@ -167,6 +167,15 @@ class Sync < ApplicationRecord
     completed? || failed? || stale?
   end
 
+  # Also when only a sync above it was cancelled, which ends the pending ones below
+  def cancelled?
+    stale? && cancel_requested_in_tree?
+  end
+
+  def cancel_requested_in_tree?
+    cancel_requested_at? || (parent&.cancel_requested_in_tree? || false)
+  end
+
   def api_error_payload
     return unless failed? || stale?
     return if stale? && error.blank?

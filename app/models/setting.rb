@@ -462,7 +462,7 @@ class Setting < RailsSettings::Base
     # If a custom URI base is set, model must also be set. OpenAI's own
     # hosts (including regional ones) fall back to the default model.
     if Provider::Openai.custom_endpoint?(uri_base_value) && model_value.blank?
-      raise ValidationError, "OpenAI model is required when custom URI base is configured"
+      raise ValidationError, I18n.t("settings.hostings.update.openai_model_required_for_uri_base")
     end
   end
 end

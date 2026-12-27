@@ -79,6 +79,17 @@ module Syncable
     end
   end
 
+  # For a sync a person asks for.
+  def sync_on_request
+    sync_later unless syncing?
+  end
+
+  # Whether #sync_on_request can work without someone logging in at the
+  # provider in the browser first.
+  def ready_for_sync_on_request?
+    true
+  end
+
   # Like sync_later, for changes that a running sync may have missed. It
   # cannot widen its window (Sync#expand_window_if_needed only widens a pending
   # one), so it is asked for a full resync once it finishes, as

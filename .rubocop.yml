@@ -31,6 +31,7 @@ Sure/NoAiEnv:
     - "app/models/eval/provider_factory.rb"                     # evals
     - "app/models/family/ai_promptable.rb"                      # prompt overrides
     - "app/models/family/ai_settings.rb"                        # family settings
+    - "app/models/instance_settings.rb"                         # settings pages
     - "app/models/instance_settings/update.rb"                  # settings pages
     - "app/models/provider/anthropic.rb"                        # chat
     - "app/models/provider/anthropic/auto_categorizer.rb"       # categorization

@@ -1161,6 +1161,421 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/SettingChoice"
+    SettingsPages:
+      type: object
+      required:
+      - settings_pages
+      properties:
+        settings_pages:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - label
+            - path
+            properties:
+              key:
+                type: string
+              label:
+                type: string
+              path:
+                type: string
+    AiPrompt:
+      type: object
+      required:
+      - key
+      - title
+      - subtitle
+      - provider
+      - text
+      - default_text
+      - custom
+      - warning
+      properties:
+        key:
+          type: string
+          enum:
+          - chat_system
+          - categorizer_openai
+          - categorizer_anthropic
+          - merchant_openai
+          - merchant_anthropic
+          - insight_dig_in
+        title:
+          type: string
+        subtitle:
+          type: string
+        provider:
+          type: string
+          nullable: true
+          description: Null for prompts that every provider gets
+        text:
+          type: string
+          description: The text in use
+        default_text:
+          type: string
+        custom:
+          type: boolean
+        warning:
+          type: string
+          nullable: true
+    AiPrompts:
+      type: object
+      required:
+      - max_length
+      - prompts
+      properties:
+        max_length:
+          type: integer
+        prompts:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AiPrompt"
+    ClassifierRule:
+      type: object
+      required:
+      - id
+      - name
+      - label
+      - hint
+      - active
+      - exists
+      properties:
+        id:
+          type: string
+          enum:
+          - fill_similar_merchants
+          - bayes_categorize
+        name:
+          type: string
+        label:
+          type: string
+        hint:
+          type: string
+        active:
+          type: boolean
+        exists:
+          type: boolean
+          description: False once the rule was deleted
+    ClassifierRules:
+      type: object
+      required:
+      - classifier_rules
+      properties:
+        classifier_rules:
+          type: array
+          items:
+            "$ref": "#/components/schemas/ClassifierRule"
+    AiUsageCost:
+      type: object
+      required:
+      - name
+      - cost
+      properties:
+        name:
+          type: string
+        cost:
+          type: number
+          description: US dollars
+    AiUsageCall:
+      type: object
+      required:
+      - id
+      - created_at
+      - operation
+      - model
+      - status
+      - requests_count
+      - prompt_tokens
+      - completion_tokens
+      - estimated_cost
+      properties:
+        id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        operation:
+          type: string
+        model:
+          type: string
+        status:
+          type: string
+          enum:
+          - succeeded
+          - failed
+          - cancelled
+        requests_count:
+          type: integer
+        prompt_tokens:
+          type: integer
+        completion_tokens:
+          type: integer
+        estimated_cost:
+          type: number
+          nullable: true
+          description: US dollars; null when the price is unknown
+    AiUsage:
+      type: object
+      required:
+      - start_date
+      - end_date
+      - prices_checked_on
+      - total_calls
+      - total_requests
+      - calls_with_cost
+      - total_prompt_tokens
+      - total_completion_tokens
+      - total_tokens
+      - total_cost
+      - avg_cost
+      - by_operation
+      - by_model
+      - calls
+      properties:
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        prices_checked_on:
+          type: string
+          format: date
+        total_calls:
+          type: integer
+        total_requests:
+          type: integer
+        calls_with_cost:
+          type: integer
+        total_prompt_tokens:
+          type: integer
+        total_completion_tokens:
+          type: integer
+        total_tokens:
+          type: integer
+        total_cost:
+          type: number
+          description: US dollars
+        avg_cost:
+          type: number
+          description: US dollars per call with a known price
+        by_operation:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AiUsageCost"
+        by_model:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AiUsageCost"
+        calls:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AiUsageCall"
+          description: The latest 100
+    InstanceSettingField:
+      type: object
+      required:
+      - key
+      - kind
+      - label
+      - hint
+      - value
+      - placeholder
+      - choices
+      - minimum
+      - maximum
+      - fixed
+      - present
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - switch
+          - text
+          - url
+          - secret
+          - number
+          - decimal
+          - time
+          - choice
+          - choices
+        label:
+          type: string
+        hint:
+          type: string
+          nullable: true
+        value:
+          nullable: true
+          description: True or false for a switch, a list for choices, a number or
+            text for the rest. Always null for a secret; a URL comes without its credentials.
+          oneOf:
+          - type: boolean
+          - type: number
+          - type: string
+          - type: array
+            items:
+              type: string
+        placeholder:
+          type: string
+          nullable: true
+        choices:
+          type: array
+          items:
+            type: object
+            required:
+            - value
+            - label
+            - hint
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              hint:
+                type: string
+                nullable: true
+        minimum:
+          type: number
+          nullable: true
+        maximum:
+          type: number
+          nullable: true
+        fixed:
+          type: boolean
+          description: Set by an environment variable, so it cannot be changed
+        present:
+          type: boolean
+          description: Whether something is set, also for a secret
+    InstanceSettingAction:
+      type: object
+      required:
+      - key
+      - label
+      - hint
+      - confirm_title
+      - confirm_body
+      - destructive
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        hint:
+          type: string
+          nullable: true
+        confirm_title:
+          type: string
+        confirm_body:
+          type: string
+        destructive:
+          type: boolean
+    InstanceSettingGroup:
+      type: object
+      required:
+      - key
+      - title
+      - note
+      - fields
+      - actions
+      properties:
+        key:
+          type: string
+          enum:
+          - assistant
+          - ai_provider
+          - categorization
+          - logos
+          - market_data
+          - property_valuation
+          - sync
+          - sign_up
+          - demo_refresh
+          - maintenance
+        title:
+          type: string
+        note:
+          type: string
+          nullable: true
+        fields:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InstanceSettingField"
+        actions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InstanceSettingAction"
+    InstanceSettings:
+      type: object
+      required:
+      - groups
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - title
+            properties:
+              key:
+                type: string
+                enum:
+                - assistant
+                - ai_provider
+                - categorization
+                - logos
+                - market_data
+                - property_valuation
+                - sync
+                - sign_up
+                - demo_refresh
+                - maintenance
+              title:
+                type: string
+    InstanceSettingChange:
+      type: object
+      required:
+      - group
+      - notice
+      properties:
+        group:
+          allOf:
+          - "$ref": "#/components/schemas/InstanceSettingGroup"
+          nullable: true
+          description: The group as it is now
+        notice:
+          type: string
+          nullable: true
+          description: What the user should know, in the language asked for
+    InviteCode:
+      type: object
+      required:
+      - id
+      - token
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        token:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    InviteCodes:
+      type: object
+      required:
+      - invite_codes
+      properties:
+        invite_codes:
+          type: array
+          items:
+            "$ref": "#/components/schemas/InviteCode"
     BudgetSharePermission:
       type: object
       required:
@@ -4465,7 +4880,7 @@ components:
           type: object
           nullable: true
           description: Sanitized latest sync error summary. Null when the latest sync
-            is not failed or stale.
+            is not failed or stale, or was cancelled.
           required:
           - present
           properties:
@@ -4495,6 +4910,62 @@ components:
           allOf:
           - "$ref": "#/components/schemas/ProviderConnectionSyncLatest"
           nullable: true
+    ProviderConnectionSchedule:
+      type: object
+      required:
+      - sync_interval_minutes
+      - next_sync_at
+      properties:
+        sync_interval_minutes:
+          type: integer
+          enum:
+          - 15
+          - 30
+          - 60
+          - 120
+          - 240
+          - 360
+          - 720
+          nullable: true
+          description: Null with the usual sync only
+        next_sync_at:
+          type: string
+          format: date-time
+          nullable: true
+    ProviderConnectionControls:
+      type: object
+      description: What the signed-in user may do with the connection
+      required:
+      - can_sync
+      - can_cancel
+      - can_schedule
+      - sync_interval_minutes
+      - next_sync_at
+      properties:
+        can_sync:
+          type: boolean
+          description: False also where a sync needs a login in the browser
+        can_cancel:
+          type: boolean
+          description: Whether the latest sync runs and may be cancelled
+        can_schedule:
+          type: boolean
+        sync_interval_minutes:
+          type: integer
+          enum:
+          - 15
+          - 30
+          - 60
+          - 120
+          - 240
+          - 360
+          - 720
+          nullable: true
+          description: Null with the usual sync only
+        next_sync_at:
+          type: string
+          format: date-time
+          nullable: true
     ProviderConnection:
       type: object
       required:
@@ -4510,6 +4981,8 @@ components:
       - institution
       - accounts
       - sync
+      - visible
+      - controls
       - created_at
       - updated_at
       properties:
@@ -4547,6 +5020,12 @@ components:
           "$ref": "#/components/schemas/ProviderConnectionAccounts"
         sync:
           "$ref": "#/components/schemas/ProviderConnectionSync"
+        visible:
+          type: boolean
+          description: Whether the web shows this connection to the signed-in user
+            beside their accounts
+        controls:
+          "$ref": "#/components/schemas/ProviderConnectionControls"
         created_at:
           type: string
           format: date-time
@@ -7507,6 +7986,171 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/ai_prompts":
+    get:
+      summary: List the AI prompts
+      tags:
+      - AI Settings
+      description: The texts the household sends to its AI provider, and their defaults.
+        Requires read scope and the admin role.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: prompts
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AiPrompts"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and admin role required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/ai_prompts/{key}":
+    parameters:
+    - name: key
+      in: path
+      schema:
+        type: string
+        enum:
+        - chat_system
+        - categorizer_openai
+        - categorizer_anthropic
+        - merchant_openai
+        - merchant_anthropic
+        - insight_dig_in
+      required: true
+    patch:
+      summary: Change an AI prompt
+      tags:
+      - AI Settings
+      description: 'An empty text, or the default itself, brings the default back.
+        Requires write scope and the admin role. Only for the sign-in of the mobile
+        app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: changed prompt
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AiPrompt"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, admin role and the mobile app's own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: text missing or too long
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - text
+              properties:
+                text:
+                  type: string
+                  maxLength: 20000
+        required: true
+  "/api/v1/ai_usage":
+    get:
+      summary: Show the AI usage and its cost
+      tags:
+      - AI Settings
+      description: Calls, tokens and estimated cost in US dollars for a period, the
+        last 30 days by default. Requires read scope and the admin role.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: start_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          default: 30
+        description: Days before end_date, unless start_date is given. The server
+          takes today in the household's time zone.
+      - name: end_date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: usage
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AiUsage"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and admin role required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: impossible period
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/auth/signup":
     post:
       summary: Sign up a new user
@@ -9648,6 +10292,116 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/classifier_rules":
+    get:
+      summary: List the switches of the classifier
+      tags:
+      - AI Settings
+      description: Whether the classifier and the merchant matcher run. Requires read
+        scope and the admin role.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: switches
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ClassifierRules"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and admin role required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/classifier_rules/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+        enum:
+        - fill_similar_merchants
+        - bayes_categorize
+      required: true
+    patch:
+      summary: Switch the classifier or the matcher
+      tags:
+      - AI Settings
+      description: Switches its rule. When the rule was deleted, switching on answers
+        409 until add_missing_rule is true. Requires write scope and the admin role.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: changed switch
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ClassifierRule"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and admin role required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: the rule was deleted
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: active is missing or no switch value
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - active
+              properties:
+                active:
+                  type: boolean
+                add_missing_rule:
+                  type: boolean
+        required: true
   "/api/v1/users/me":
     get:
       summary: Show the signed-in user
@@ -12867,6 +13621,401 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/instance_settings":
+    get:
+      summary: List the self-hosting settings
+      tags:
+      - Instance Settings
+      description: The groups of settings this user may change. Requires read scope
+        and the admin role on a self-hosted server.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: settings
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceSettings"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope, admin role and a self-hosted server required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/instance_settings/{group}":
+    parameters:
+    - name: group
+      in: path
+      schema:
+        type: string
+        enum:
+        - assistant
+        - ai_provider
+        - categorization
+        - logos
+        - market_data
+        - property_valuation
+        - sync
+        - sign_up
+        - demo_refresh
+        - maintenance
+      required: true
+    get:
+      summary: Show a group of the self-hosting settings
+      tags:
+      - Instance Settings
+      description: Its settings, described as a form. Secrets are left out; present
+        says whether one is set. Requires read scope and the admin role on a self-hosted
+        server.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: group
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceSettingGroup"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope, admin role and a self-hosted server required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Change a self-hosting setting
+      tags:
+      - Instance Settings
+      description: 'Takes one field and answers with its whole group, as one setting
+        can show or hide others. An empty text clears a field, but leaves a secret
+        as it is. Only for the sign-in of the mobile app: API keys and other OAuth
+        clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: changed group
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceSettingChange"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, admin role and the mobile app's own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: value refused or fixed by an environment variable
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - setting
+              properties:
+                setting:
+                  type: object
+                  minProperties: 1
+                  maxProperties: 1
+                  additionalProperties: true
+                  description: The key of the field and its new value
+        required: true
+  "/api/v1/instance_settings/{group}/secrets/{key}":
+    parameters:
+    - name: group
+      in: path
+      schema:
+        type: string
+        enum:
+        - assistant
+        - ai_provider
+        - categorization
+        - logos
+        - market_data
+        - property_valuation
+        - sync
+        - sign_up
+        - demo_refresh
+        - maintenance
+      required: true
+    - name: key
+      in: path
+      schema:
+        type: string
+      required: true
+    delete:
+      summary: Remove a stored secret
+      tags:
+      - Instance Settings
+      description: 'Requires write scope and the admin role on a self-hosted server.
+        Only for the sign-in of the mobile app: API keys and other OAuth clients get
+        403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: changed group
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceSettingChange"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, admin role and the mobile app's own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: fixed by an environment variable
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/instance_settings/{group}/actions/{key}":
+    parameters:
+    - name: group
+      in: path
+      schema:
+        type: string
+        enum:
+        - assistant
+        - ai_provider
+        - categorization
+        - logos
+        - market_data
+        - property_valuation
+        - sync
+        - sign_up
+        - demo_refresh
+        - maintenance
+      required: true
+    - name: key
+      in: path
+      schema:
+        type: string
+      required: true
+    post:
+      summary: Run an action of the self-hosting settings
+      tags:
+      - Instance Settings
+      description: 'Runs one of the actions listed with the group, such as clearing
+        the cache. Only for the sign-in of the mobile app: API keys and other OAuth
+        clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: done or started
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InstanceSettingChange"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, admin role and the mobile app's own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: could not be started
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/invite_codes":
+    get:
+      summary: List the invite codes
+      tags:
+      - Instance Settings
+      description: 'Codes that let someone sign up. Requires read scope and a super
+        admin on a self-hosted server. Only for the sign-in of the mobile app: API
+        keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: codes
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InviteCodes"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: super admin role, a self-hosted server and the mobile app's
+            own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Create an invite code
+      tags:
+      - Instance Settings
+      description: 'Requires write scope and a super admin on a self-hosted server.
+        Only for the sign-in of the mobile app: API keys and other OAuth clients get
+        403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '201':
+          description: new code
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/InviteCode"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: super admin role, a self-hosted server and the mobile app's
+            own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/invite_codes/{id}":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+        format: uuid
+      required: true
+    delete:
+      summary: Delete an invite code
+      tags:
+      - Instance Settings
+      description: 'Requires write scope and a super admin on a self-hosted server.
+        Only for the sign-in of the mobile app: API keys and other OAuth clients get
+        403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: deleted
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: super admin role, a self-hosted server and the mobile app's
+            own sign-in required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/merchants":
     post:
       summary: Import merchants from CSV, or create one from JSON
@@ -13252,6 +14401,181 @@ paths:
         '422':
           description: there is no suggestion (no_suggestion) or it could not be dismissed
             (dismiss_failed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/provider_connections/{provider_connection_id}/sync":
+    parameters:
+    - name: provider_connection_id
+      in: path
+      schema:
+        type: string
+        format: uuid
+      required: true
+    - name: provider_type
+      in: query
+      required: true
+      schema:
+        type: string
+      description: provider_type of the connection, as every provider has ids of its
+        own
+    post:
+      summary: Sync a connection now
+      tags:
+      - Provider Connections
+      description: Starts a sync unless one runs already. can_sync of the connection
+        says whether it works outside of the browser. Requires write scope and an
+        admin, or the member who owns the connection where the provider allows that.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: started
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the right to manage the connection required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: needs a login in the browser
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/provider_connections/{provider_connection_id}/sync_schedule":
+    parameters:
+    - name: provider_connection_id
+      in: path
+      schema:
+        type: string
+        format: uuid
+      required: true
+    - name: provider_type
+      in: query
+      required: true
+      schema:
+        type: string
+      description: provider_type of the connection, as every provider has ids of its
+        own
+    patch:
+      summary: Change how often a connection syncs
+      tags:
+      - Provider Connections
+      description: Null leaves only the usual sync. Same rights as for syncing.
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: schedule
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ProviderConnectionSchedule"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the right to manage the connection required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: interval not offered
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - interval_minutes
+              properties:
+                interval_minutes:
+                  type: integer
+                  enum:
+                  - 15
+                  - 30
+                  - 60
+                  - 120
+                  - 240
+                  - 360
+                  - 720
+                  nullable: true
+        required: true
+  "/api/v1/syncs/{id}/cancel":
+    parameters:
+    - name: id
+      in: path
+      schema:
+        type: string
+        format: uuid
+      required: true
+    post:
+      summary: Cancel a sync
+      tags:
+      - Syncs
+      description: Stops a running sync at its next step. Syncs of bank connections
+        need the admin role. Requires write scope.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '202':
+          description: cancelling
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already finished
           content:
             application/json:
               schema:
@@ -15150,6 +16474,41 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/SettingChoices"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/settings_pages":
+    get:
+      summary: List the settings pages of the web
+      tags:
+      - Settings
+      description: The pages the signed-in user may open in the browser, with the
+        labels of the web. Requires read scope.
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the texts
+      responses:
+        '200':
+          description: pages
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SettingsPages"
         '401':
           description: authentication required
           content:

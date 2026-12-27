@@ -23,6 +23,13 @@ class FilterParameterLoggingTest < ActiveSupport::TestCase
     assert_equal "[FILTERED]", filtered.dig(:simplefin_item, :access_url)
   end
 
+  test "filters the addresses of AI servers, which can hold a password" do
+    addresses = %w[openai_uri_base anthropic_base_url external_assistant_url jev_endpoint]
+    filtered = @filter.filter("setting" => addresses.index_with("https://user:secret@ai.example.com")) # pipelock:ignore Credential in URL
+
+    assert_equal [ "[FILTERED]" ], filtered["setting"].values.uniq
+  end
+
   test "keeps descriptive codes readable" do
     filtered = @filter.filter(currency_code: "EUR", country_code: "DE", postal_code: "10115")
 
