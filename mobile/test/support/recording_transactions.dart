@@ -33,6 +33,7 @@ class RecordingTransactions extends FakeTransactionsProvider {
       'amount': amount,
       'currency': currency,
       'nature': nature,
+      if (notes != null) 'notes': notes,
       'categoryId': categoryId,
       'categoryName': categoryName,
       'merchantId': merchantId,

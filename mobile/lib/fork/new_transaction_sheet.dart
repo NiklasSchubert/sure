@@ -5,9 +5,25 @@ import '../services/preferences_service.dart';
 import 'bank_sync_scope.dart';
 import 'form_sheet.dart';
 import 'new_transaction_form.dart';
+import 'transaction_draft.dart';
 import 'transfer_form_screen.dart';
 
 enum _Outcome { wantsTransfer }
+
+/// Asks for a new transaction of [account] that starts out like [template].
+/// Completes with true when it was created.
+Future<bool> showDuplicateTransactionSheet(
+  BuildContext context,
+  Account account,
+  TransactionTemplate template,
+) async {
+  final isCreated = await showFormSheet<bool>(
+    context,
+    hasSurface: false,
+    builder: (_) => NewTransactionForm(account: account, template: template),
+  );
+  return isCreated ?? false;
+}
 
 /// Asks for a new transaction of [account], or a transfer that starts there.
 /// Completes with true when a transaction was created. A transfer brings the

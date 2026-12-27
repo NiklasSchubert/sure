@@ -174,7 +174,7 @@ class _AmountStepState extends State<_AmountStep> with SavingSheet {
         listenable: _draft,
         builder: (context, _) => AmountCalculator(
           initialInput: _draft.calculation,
-          currency: _draft.account.currency,
+          currency: _draft.currency,
           needsPositive: true,
           confirmLabel: AppLocalizations.of(context).commonSave,
           isBusy: isSaving,
