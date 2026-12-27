@@ -12,14 +12,22 @@ import '../widgets/sure_card.dart';
 import 'api/fork_api_client.dart';
 import 'busy.dart';
 import 'list_page_parts.dart';
+import 'merchant_cache.dart';
+import 'merchant_change_publisher.dart';
+import 'merchant_edit_service.dart';
 import 'merchant_rule.dart';
+import 'merchant_suggestion.dart';
+import 'merchant_suggestion_answers.dart';
+import 'merchant_suggestion_card.dart';
 import 'snack_bars.dart';
 import 'strings/merchant_rule_strings.dart';
+import 'strings/merchant_suggestion_strings.dart';
 import 'transaction_edit_publisher.dart';
 import 'unsaved_edits_guard.dart';
 
-/// Says why the transaction got its merchant automatically, and undoes it. Shows
-/// nothing for any other merchant, or when the server does not tell.
+/// Says why the transaction got its merchant automatically, and undoes it, or asks
+/// whether its merchant is another one. Shows nothing for any other merchant, or
+/// when the server does not tell.
 class TransactionMerchantMatchSection extends StatefulWidget {
   final OfflineTransaction transaction;
   final bool Function() hasUnsavedEdits;
@@ -29,7 +37,7 @@ class TransactionMerchantMatchSection extends StatefulWidget {
   final ValueChanged<bool> onWorkingChanged;
 
   /// Fires once the merchant changed, while the page is on top.
-  final VoidCallback onUndone;
+  final VoidCallback onMerchantChanged;
 
   const TransactionMerchantMatchSection({
     super.key,
@@ -37,7 +45,7 @@ class TransactionMerchantMatchSection extends StatefulWidget {
     required this.hasUnsavedEdits,
     required this.isSaving,
     required this.onWorkingChanged,
-    required this.onUndone,
+    required this.onMerchantChanged,
   });
 
   @override
@@ -46,7 +54,7 @@ class TransactionMerchantMatchSection extends StatefulWidget {
 
 class _TransactionMerchantMatchSectionState extends State<TransactionMerchantMatchSection> {
   final _service = MerchantRuleService();
-  MerchantMatch? _match;
+  TransactionMerchantInfo _info = (match: null, suggestion: null);
   bool _isUndoing = false;
 
   @override
@@ -61,8 +69,8 @@ class _TransactionMerchantMatchSectionState extends State<TransactionMerchantMat
     final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null) return;
     try {
-      final match = await _service.fetchMatch(accessToken: token, transactionId: id);
-      if (mounted) setState(() => _match = match);
+      final info = await _service.fetchMatch(accessToken: token, transactionId: id);
+      if (mounted) setState(() => _info = info);
     } on ForkApiException {
       // Only an explanation is missing then
     }
@@ -81,14 +89,12 @@ class _TransactionMerchantMatchSectionState extends State<TransactionMerchantMat
 
     setState(() => _isUndoing = true);
     final isUndone = await tellingWork(
-      (isWorking) {
-        if (mounted) widget.onWorkingChanged(isWorking);
-      },
+      _tellWorking,
       () => _sendUndo(id, strings, messenger, auth, publisher),
     );
     if (!mounted) return;
     setState(() => _isUndoing = false);
-    if (isUndone && (page?.isCurrent ?? false)) widget.onUndone();
+    if (isUndone && (page?.isCurrent ?? false)) widget.onMerchantChanged();
   }
 
   Future<bool> _sendUndo(
@@ -116,11 +122,62 @@ class _TransactionMerchantMatchSectionState extends State<TransactionMerchantMat
     }
   }
 
+  MerchantSuggestionAnswers _answers() => MerchantSuggestionAnswers(
+        service: MerchantSuggestionService(),
+        merchants: MerchantEditService(),
+        publisher: MerchantChangePublisher.of(context),
+        cache: MerchantCache.instance,
+        loadAccessToken: context.read<AuthProvider>().getValidAccessToken,
+      );
+
+  Future<bool> _answer(
+    MerchantSuggestionAnswer send,
+    MerchantSuggestion suggestion,
+    String done,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final isAnswered = await send(context, suggestion, _tellWorking);
+    if (isAnswered) messenger.showSnackBar(SnackBar(content: Text(done)));
+    return isAnswered;
+  }
+
+  void _tellWorking(bool isWorking) {
+    if (mounted) widget.onWorkingChanged(isWorking);
+  }
+
+  Future<void> _merge(MerchantSuggestionAnswer send, MerchantSuggestion suggestion) async {
+    if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
+
+    final page = ModalRoute.of(context);
+    final isMerged = await _answer(send, suggestion, MerchantSuggestionStrings.of(context).merged);
+    if (isMerged && mounted && (page?.isCurrent ?? false)) widget.onMerchantChanged();
+  }
+
+  Future<void> _reject(MerchantSuggestion suggestion) async {
+    final rejected = MerchantSuggestionStrings.of(context).rejected;
+    final isRejected = await _answer(_answers().reject, suggestion, rejected);
+    if (isRejected && mounted) setState(() => _info = (match: _info.match, suggestion: null));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final match = _match;
-    if (match == null) return const SizedBox.shrink();
+    final (:match, :suggestion) = _info;
+    return Column(
+      children: [
+        if (match != null) _buildMatch(context, match),
+        if (suggestion != null)
+          MerchantSuggestionCard(
+            suggestion: suggestion,
+            isEnabled: !widget.isSaving,
+            onMerge: () => _merge(_answers().merge, suggestion),
+            onChooseAnother: () => _merge(_answers().chooseAnother, suggestion),
+            onReject: () => _reject(suggestion),
+          ),
+      ],
+    );
+  }
 
+  Widget _buildMatch(BuildContext context, MerchantMatch match) {
     final strings = MerchantRuleStrings.of(context);
     final textTheme = Theme.of(context).textTheme;
     final palette = SureColors.of(context).palette;

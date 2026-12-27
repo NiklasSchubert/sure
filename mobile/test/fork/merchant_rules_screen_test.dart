@@ -50,6 +50,7 @@ void main() {
   late List<Map<String, dynamic>> matching;
   late int matchedCount;
   late bool canChange;
+  bool? recognizesBrands;
   late int syncs;
   late AccountServer server;
   FutureOr<http.Response>? Function(http.Request request)? intercept;
@@ -62,6 +63,7 @@ void main() {
     matching = [];
     matchedCount = 0;
     canChange = true;
+    recognizesBrands = true;
     syncs = 0;
     intercept = null;
     server = AccountServer((request) {
@@ -82,9 +84,17 @@ void main() {
         matching = [];
         return jsonResponse({'changed_count': changed});
       }
+      if (path == '/api/v1/merchant_matching') {
+        recognizesBrands = server.bodyOf(request)['auto_merge'] as bool;
+        return jsonResponse({'auto_merge': recognizesBrands});
+      }
       switch (request.method) {
         case 'GET':
-          return jsonResponse({'can_change': canChange, 'merchant_aliases': rules});
+          return jsonResponse({
+            'can_change': canChange,
+            if (recognizesBrands != null) 'auto_merge': recognizesBrands,
+            'merchant_aliases': rules,
+          });
         case 'DELETE':
           rules = [for (final rule in rules) if (rule['id'] != request.url.pathSegments.last) rule];
           return http.Response('', 204);
@@ -122,6 +132,34 @@ void main() {
 
     expect(find.text('Name contains "netflix"'), findsOneWidget);
     expect(find.text('Name is "AMZN MKTP"\nFrom a merge'), findsOneWidget);
+    expect(find.text('Netflix'), findsOneWidget);
+  });
+
+  testWidgets('names the rules for known brands', (tester) async {
+    rules = [_rule('brand', kind: 'exact', name: 'NETFLIX.COM', origin: 'brand')];
+    await pump(tester);
+
+    expect(find.text('Name is "NETFLIX.COM"\nKnown brand'), findsOneWidget);
+  });
+
+  testWidgets('switches the recognition of brands', (tester) async {
+    await pump(tester);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+
+    await tap(tester, find.byType(SwitchListTile));
+    expect(server.bodyOf(server.sent('PATCH').single), {'auto_merge': false});
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+  });
+
+  testWidgets('a guest cannot switch, and an older server has no switch', (tester) async {
+    canChange = false;
+    await pump(tester);
+    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNull);
+
+    recognizesBrands = null;
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester);
+    expect(find.byType(SwitchListTile), findsNothing);
     expect(find.text('Netflix'), findsOneWidget);
   });
 

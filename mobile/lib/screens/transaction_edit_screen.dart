@@ -425,7 +425,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                   hasUnsavedEdits: () => _hasUnsavedEdits,
                   isSaving: _isSaving,
                   onWorkingChanged: (isWorking) => setState(() => _isSaving = isWorking),
-                  onUndone: () => Navigator.pop(context, true),
+                  onMerchantChanged: () => Navigator.pop(context, true),
                 ),
               Padding(
                 key: const ValueKey('reporting-section'),
