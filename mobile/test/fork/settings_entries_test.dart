@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sure_mobile/fork/account_settings_store.dart';
+import 'package:sure_mobile/fork/bank_connections_screen.dart';
 import 'package:sure_mobile/fork/display_settings_screen.dart';
 import 'package:sure_mobile/fork/household_settings_screen.dart';
 import 'package:sure_mobile/fork/profile_settings_screen.dart';
+import 'package:sure_mobile/fork/server_pages_screen.dart';
 import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/settings_entries.dart';
 import 'package:sure_mobile/models/user.dart';
@@ -21,6 +23,8 @@ void main() {
     ('Profile', ProfileSettingsScreen),
     ('Household', HouseholdSettingsScreen),
     ('Display and preferences', DisplaySettingsScreen),
+    ('Bank connections', BankConnectionsScreen),
+    ('AI, server and web app', ServerPagesScreen),
   ]) {
     testWidgets('leads to $title', (tester) async {
       final server = AccountSettingsServer();

@@ -40,6 +40,8 @@ const serverMessagesInGerman = {
 
   // Settings
   'This is your address already': 'Das ist bereits deine Adresse',
+  'This connection can only sync from the web page':
+      'Diese Verbindung lässt sich nur in der Web-App synchronisieren',
 
   // Imports
   'File is too large. Maximum size is #MB.': 'Die Datei ist zu groß. Erlaubt sind höchstens # MB.',

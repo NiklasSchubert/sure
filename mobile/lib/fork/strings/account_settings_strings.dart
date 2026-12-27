@@ -198,6 +198,10 @@ class AccountSettingsStrings extends FeatureStrings {
         de: 'Dein Server kann Einstellungen noch nicht über die App ändern. Aktualisiere ihn '
             'oder nutz die Web-App.',
       );
+  String get _gone => text(
+        en: 'This entry no longer exists, or you may not see it any more',
+        de: 'Diesen Eintrag gibt es nicht mehr, oder du darfst ihn nicht mehr sehen',
+      );
   String get _loadFailed => text(
         en: 'Could not load the settings',
         de: 'Die Einstellungen konnten nicht geladen werden',
@@ -254,6 +258,7 @@ class AccountSettingsStrings extends FeatureStrings {
     if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return _noConnection;
+    if (error.errorCode == 'record_not_found') return _gone;
     return error.statusCode == 404 ? _unsupported : null;
   }
 }

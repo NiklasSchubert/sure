@@ -8,13 +8,45 @@ import 'snack_bars.dart';
 import 'strings/account_settings_strings.dart';
 import 'unsaved_edits_guard.dart';
 
+enum SettingTextKind { name, technical, number, secret, long }
+
 class SettingText {
   final String label;
   final String? initial;
   final String? hint;
+  final String? placeholder;
   final bool isEmail;
+  final SettingTextKind kind;
+  final int? maxLength;
 
-  const SettingText({required this.label, required this.initial, this.hint, this.isEmail = false});
+  const SettingText({
+    required this.label,
+    required this.initial,
+    this.hint,
+    this.placeholder,
+    this.isEmail = false,
+    this.kind = SettingTextKind.name,
+    this.maxLength,
+  });
+
+  bool get _isProse => !isEmail && kind != SettingTextKind.technical && !_isSecret;
+  bool get _isSecret => kind == SettingTextKind.secret;
+  bool get _isLong => kind == SettingTextKind.long;
+
+  TextInputType get _keyboard => switch (kind) {
+        _ when isEmail => TextInputType.emailAddress,
+        SettingTextKind.name => TextInputType.name,
+        SettingTextKind.technical => TextInputType.url,
+        SettingTextKind.number => const TextInputType.numberWithOptions(decimal: true),
+        SettingTextKind.secret => TextInputType.visiblePassword,
+        SettingTextKind.long => TextInputType.multiline,
+      };
+
+  TextCapitalization get _capitalization => switch (kind) {
+        _ when !_isProse => TextCapitalization.none,
+        SettingTextKind.name => TextCapitalization.words,
+        _ => TextCapitalization.sentences,
+      };
 }
 
 /// Changes one setting that is typed, such as a name of several parts.
@@ -109,13 +141,18 @@ class _SettingTextFormState extends State<SettingTextForm> {
                   controller: _controllers[index],
                   decoration: InputDecoration(
                     labelText: text.label,
+                    hintText: text.placeholder,
                     helperText: text.hint,
-                    helperMaxLines: 4,
+                    helperMaxLines: 12,
                   ),
-                  keyboardType: text.isEmail ? TextInputType.emailAddress : TextInputType.name,
-                  textCapitalization:
-                      text.isEmail ? TextCapitalization.none : TextCapitalization.words,
-                  autocorrect: !text.isEmail,
+                  keyboardType: text._keyboard,
+                  textCapitalization: text._capitalization,
+                  autocorrect: text._isProse,
+                  enableSuggestions: !text._isSecret,
+                  obscureText: text._isSecret,
+                  minLines: text._isLong ? 8 : null,
+                  maxLines: text._isLong ? null : 1,
+                  maxLength: text.maxLength,
                   validator: (entered) {
                     final isMissing = text.isEmail && !(entered ?? '').contains('@');
                     return isMissing ? strings.emailInvalid : null;
