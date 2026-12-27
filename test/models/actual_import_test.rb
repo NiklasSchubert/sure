@@ -51,6 +51,17 @@ class ActualImportTest < ActiveSupport::TestCase
     assert_equal "Housing", import.rows.order(:source_row_number).first.category
   end
 
+  test "amounts that are not plain decimals are flagged instead of cut off" do
+    amounts = [ "-4.25", "100", "1.234,56", "1,234.56", "$5", "" ]
+    csv = CSV.generate { |file| file << %w[Date Amount]; amounts.each { |amount| file << [ "2024-01-01", amount ] } }
+    import = @family.imports.create!(type: "ActualImport", raw_file_str: csv, col_sep: ",")
+    import.generate_rows_from_csv
+
+    rows = import.rows.ordered
+    assert_equal [ "-4.25", "100.0", "", "", "", "" ], rows.map(&:amount)
+    assert_equal [ true, true, false, false, false, false ], rows.map(&:valid?)
+  end
+
   test "blank payee falls back to notes, then to the default row name" do
     import = @family.imports.create!(
       type: "ActualImport",

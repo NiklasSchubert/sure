@@ -12,6 +12,8 @@ class ActualImport < Import
     notes_col_label: "Notes"
   }.freeze
 
+  PLAIN_DECIMAL = /\A[+-]?(\d+(\.\d*)?|\.\d+)\z/
+
   CATEGORY_GROUP_COLUMN = "Category_Group".freeze
 
   def self.default_column_mappings
@@ -82,8 +84,11 @@ class ActualImport < Import
     CSV.parse(template, headers: true)
   end
 
+  # Nil for anything but a plain decimal, which makes the row invalid: "1.234,56"
+  # would otherwise become 1.234 unnoticed.
   def signed_csv_amount(csv_row)
-    csv_row[amount_col_label].to_d
+    amount = csv_row[amount_col_label].to_s.strip
+    amount.to_d if amount.match?(PLAIN_DECIMAL)
   end
 
   private
