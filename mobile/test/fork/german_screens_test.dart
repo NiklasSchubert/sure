@@ -588,6 +588,7 @@ void main() {
                 {
                   'id': 'statement-$account',
                   'filename': 'Kontoauszug_2026_04_Gemeinsames_Haushaltskonto.pdf',
+                  'content_type': 'application/pdf',
                   'byte_size': 2048,
                   'review_status': account == null ? 'unmatched' : 'linked',
                   'period_start_on': '2026-04-01',
@@ -639,7 +640,7 @@ void main() {
         await settleABit(tester);
         await tester.tap(entries.at(index));
         await settleABit(tester);
-        expect(find.textContaining(RegExp('[Ll]öschen|Als fehlgeschlagen markieren')), findsWidgets);
+        expect(find.textContaining(RegExp('[Ll]öschen|Als fehlgeschlagen markieren|Öffnen')), findsWidgets);
         expect(tester.takeException(), isNull, reason: '$title, entry $index');
         await tester.tapAt(const Offset(5, 5));
         await settleABit(tester);

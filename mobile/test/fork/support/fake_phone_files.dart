@@ -7,6 +7,7 @@ class FakePhoneFiles implements PhoneFiles {
   PickedFile? picked;
   PhoneFilesException? failure;
   bool isPlaceChosen = true;
+  bool lacksViewer = false;
 
   FakePhoneFiles({this.picked});
 
@@ -32,6 +33,12 @@ class FakePhoneFiles implements PhoneFiles {
   Future<bool> save(File export, {required String mimeType}) async {
     _call('save ${export.path} as $mimeType');
     return isPlaceChosen;
+  }
+
+  @override
+  Future<void> open(File export, {required String mimeType}) async {
+    calls.add('open ${export.path} as $mimeType');
+    if (lacksViewer) throw const PhoneFilesException(PhoneFilesFailure.unavailable);
   }
 
   @override

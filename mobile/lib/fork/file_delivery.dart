@@ -7,7 +7,7 @@ import 'import_export_widgets.dart';
 import 'phone_files.dart';
 import 'strings/import_export_strings.dart';
 
-enum FileDelivery { save, share }
+enum FileDelivery { open, save, share }
 
 /// Downloads a file from the server and hands it to the phone.
 mixin FileDeliveryScreen<T extends StatefulWidget> on ServerScreen<T> {
@@ -34,7 +34,7 @@ mixin FileDeliveryScreen<T extends StatefulWidget> on ServerScreen<T> {
     setState(() => _download = transfer);
 
     File? file;
-    var isShared = false;
+    var isInOtherApp = false;
     try {
       final token = await accessToken();
       if (token == null) return;
@@ -44,12 +44,14 @@ mixin FileDeliveryScreen<T extends StatefulWidget> on ServerScreen<T> {
       setState(() => _download = null);
 
       switch (delivery) {
+        case FileDelivery.open:
+          isInOtherApp = await _open(file, files: files, mimeType: mimeType, strings: strings);
         case FileDelivery.save:
           final isSaved = await files.save(file, mimeType: mimeType);
           if (isSaved) showMessage(strings.saved);
         case FileDelivery.share:
           await files.share(file, mimeType: mimeType);
-          isShared = true;
+          isInOtherApp = true;
       }
     } on TransferCancelledException {
       // The user asked for it
@@ -60,9 +62,25 @@ mixin FileDeliveryScreen<T extends StatefulWidget> on ServerScreen<T> {
     } on FileSystemException {
       showError(strings.fileFailed);
     } finally {
-      // The app it was shared with still reads it; it is deleted later
-      if (file != null && !isShared) await files.delete(file);
+      // That app still reads it; it is deleted later
+      if (file != null && !isInOtherApp) await files.delete(file);
       if (mounted) setState(() => _download = null);
+    }
+  }
+
+  Future<bool> _open(
+    File file, {
+    required PhoneFiles files,
+    required String mimeType,
+    required ImportExportStrings strings,
+  }) async {
+    try {
+      await files.open(file, mimeType: mimeType);
+      return true;
+    } on PhoneFilesException catch (e) {
+      final lacksViewer = e.reason == PhoneFilesFailure.unavailable;
+      showError(lacksViewer ? strings.noViewer : strings.fileFailure(e.reason));
+      return false;
     }
   }
 }

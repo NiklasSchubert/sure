@@ -63,6 +63,12 @@ class ImportExportStrings extends FeatureStrings {
       );
   String downloading(int percent) =>
       text(en: 'Downloading, $percent %', de: 'Wird heruntergeladen, $percent %');
+  String get open => text(en: 'Open', de: 'Öffnen');
+  String get noViewer => text(
+        en: 'No app on this phone opens this kind of file. Save or share it instead.',
+        de: 'Auf diesem Telefon öffnet keine App diese Art von Datei. Speicher oder teil sie '
+            'stattdessen.',
+      );
   String get save => text(en: 'Save to phone', de: 'Auf dem Telefon speichern');
   String get share => text(en: 'Share', de: 'Teilen');
   String get saved => text(en: 'File saved', de: 'Datei gespeichert');

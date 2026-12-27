@@ -76,6 +76,7 @@ class PhoneFilesPlugin :
                 "pick" -> pick(call.argument<List<String>>("mimeTypes")!!, call.argument<Number>("maxBytes")!!.toLong(), result)
                 "newExport" -> result.success(files.newExport(call.argument<String>("name")!!).path)
                 "save" -> save(exportOf(call), call.argument<String>("mimeType")!!, result)
+                "open" -> open(exportOf(call), call.argument<String>("mimeType")!!, result)
                 "share" -> share(exportOf(call), call.argument<String>("mimeType")!!, result)
                 "delete" -> {
                     files.delete(File(call.argument<String>("path")!!))
@@ -132,16 +133,29 @@ class PhoneFilesPlugin :
         target.use { output -> file.inputStream().use { it.copyTo(output) } }
     }
 
+    private fun open(file: File, mimeType: String, result: MethodChannel.Result) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uriOf(file), mimeType)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        handOver(file, intent, result)
+    }
+
     private fun share(file: File, mimeType: String, result: MethodChannel.Result) {
-        val activity = activityBinding?.activity ?: return result.error(UNAVAILABLE, null, null)
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
+        val uri = uriOf(file)
         val intent = Intent(Intent.ACTION_SEND)
             .setType(mimeType)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // The share sheet only passes the permission on for what is in the clip data
         intent.clipData = ClipData.newRawUri(null, uri)
-        activity.startActivity(Intent.createChooser(intent, null))
+        handOver(file, Intent.createChooser(intent, null), result)
+    }
+
+    private fun uriOf(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.exports", file)
+
+    private fun handOver(file: File, intent: Intent, result: MethodChannel.Result) {
+        val activity = activityBinding?.activity ?: return result.error(UNAVAILABLE, null, null)
+        activity.startActivity(intent)
         files.deleteLater(file)
         result.success(null)
     }

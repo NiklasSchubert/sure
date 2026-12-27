@@ -1,3 +1,4 @@
+import '../account_statement.dart';
 import '../api/fork_api_client.dart';
 import 'import_export_strings.dart';
 
@@ -60,6 +61,26 @@ class AccountStatementStrings extends ImportExportStrings {
   String get unknownPeriod => text(en: 'Period unknown', de: 'Zeitraum unbekannt');
   String get openingBalance => text(en: 'Opening balance', de: 'Anfangssaldo');
   String get closingBalance => text(en: 'Closing balance', de: 'Schlusssaldo');
+
+  String get edit => text(en: 'Edit details', de: 'Angaben bearbeiten');
+  String get compareBalances => text(en: 'Check balances', de: 'Salden prüfen');
+  String get comparisonTitle => text(en: 'Balance check', de: 'Saldenprüfung');
+  String checkKind(BalanceCheckKind kind) => switch (kind) {
+        BalanceCheckKind.opening => openingBalance,
+        BalanceCheckKind.closing => closingBalance,
+        BalanceCheckKind.movement => text(en: 'Change in the period', de: 'Bewegung im Zeitraum'),
+      };
+  String get matched => text(en: 'Matches', de: 'Stimmt überein');
+  String get mismatched => text(en: 'Does not match', de: 'Weicht ab');
+  String get onStatement => text(en: 'Statement', de: 'Kontoauszug');
+  String get inSure => text(en: 'In Sure', de: 'In Sure');
+  String get difference => text(en: 'Difference', de: 'Differenz');
+  String get nothingToCompare => text(
+        en: 'There is nothing to compare yet. The statement needs a period and an opening or closing '
+            'balance, and Sure needs balances for these days.',
+        de: 'Es gibt noch nichts zu vergleichen. Der Kontoauszug braucht einen Zeitraum und einen '
+            'Anfangs- oder Schlusssaldo, und Sure braucht Salden für diese Tage.',
+      );
 
   String linkTo(String account) => text(en: 'Link to $account', de: 'Mit $account verknüpfen');
   String get linkOther => text(en: 'Choose an account to link', de: 'Konto zum Verknüpfen wählen');

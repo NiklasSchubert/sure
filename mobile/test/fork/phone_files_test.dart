@@ -54,10 +54,12 @@ void main() {
 
   test('a platform without the channel has no file access', () async {
     await expectLater(files.newExport('a.zip'), failsBecause(PhoneFilesFailure.unavailable));
-    await expectLater(
-      files.share(File('/a'), mimeType: 'application/zip'),
-      failsBecause(PhoneFilesFailure.unavailable),
-    );
+    for (final handOver in [files.open, files.share]) {
+      await expectLater(
+        handOver(File('/a'), mimeType: 'application/zip'),
+        failsBecause(PhoneFilesFailure.unavailable),
+      );
+    }
     // Nobody could do anything about it
     await files.delete(File('/a'));
   });

@@ -144,6 +144,7 @@ void main() {
   test('the fork\'s texts differ between the languages unless the word is the same', () {
     const sameWords = {
       'Name', 'Tags', 'Budget', 'Insights', //
+      'Bank', 'In Sure', //
       'April', 'August', 'September', 'November',
       'Indigo', 'Orange', 'Pink',
       'plus', 'minus',
