@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:http/http.dart' as http;
 
 import 'api/fork_api_client.dart';
 import 'managed_merchant.dart';
+import 'merchant_logo_edit.dart';
 
 /// What the merchant form saves.
 class MerchantDraft {
@@ -13,7 +16,15 @@ class MerchantDraft {
   /// Empty for none.
   final String websiteUrl;
 
-  const MerchantDraft({required this.name, required this.color, required this.websiteUrl});
+  /// Null leaves the logo as it is.
+  final MerchantLogoEdit? logo;
+
+  const MerchantDraft({
+    required this.name,
+    required this.color,
+    required this.websiteUrl,
+    this.logo,
+  });
 
   Map<String, dynamic> toJson() => {
         'name': name,
@@ -31,6 +42,12 @@ class MerchantDraft {
 }
 
 class MerchantEditService {
+  /// The error code for a server without the logo endpoints.
+  static const logosUnsupported = 'logos_unsupported';
+
+  /// The error code for a picked logo that is gone from the phone.
+  static const unreadableFile = 'unreadable_file';
+
   static const _path = '/api/v1/merchants';
 
   final ForkApiClient _api;
@@ -72,6 +89,41 @@ class MerchantEditService {
     );
     return _parse(updated);
   }
+
+  /// Uploads or removes the logo of a merchant of the family.
+  ///
+  /// @throws [ForkApiException]
+  Future<ManagedMerchant> changeLogo({
+    required String accessToken,
+    required String id,
+    required MerchantLogoEdit edit,
+  }) async {
+    final path = '${_pathOf(id)}/logo';
+    try {
+      return _parse(await switch (edit) {
+        NewMerchantLogo(:final picked) => _api.upload(
+            path,
+            accessToken: accessToken,
+            file: picked.file,
+            filename: picked.name,
+            contentType: _contentTypeOf(picked.extension),
+          ),
+        RemovedMerchantLogo() => _api.delete(path, accessToken: accessToken),
+      });
+    } on ForkApiException catch (e) {
+      final isUnsupported = e.statusCode == 404 && e.errorCode != 'not_found';
+      if (isUnsupported) throw const ForkApiException(404, errorCode: logosUnsupported);
+      rethrow;
+    } on FileSystemException {
+      throw const ForkApiException(422, errorCode: unreadableFile);
+    }
+  }
+
+  static http.MediaType _contentTypeOf(String extension) => switch (extension) {
+        '.png' => http.MediaType('image', 'png'),
+        '.webp' => http.MediaType('image', 'webp'),
+        _ => http.MediaType('image', 'jpeg'),
+      };
 
   /// @throws [ForkApiException]
   Future<void> delete({required String accessToken, required String id}) async {

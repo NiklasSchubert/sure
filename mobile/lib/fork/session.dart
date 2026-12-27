@@ -14,6 +14,7 @@ import '../services/log_service.dart';
 import 'background_access_token.dart';
 import 'budget_widget_background.dart';
 import 'budget_widget_refresh.dart';
+import 'merchant_logo_files.dart';
 import 'phone_files.dart';
 import 'unanswered_transfer_store.dart';
 import 'unsent_changes.dart';
@@ -297,15 +298,22 @@ class Session {
   static bool _isAccountId(String? userId) =>
       userId != null && userId.isNotEmpty && !userId.startsWith(_keyPrefix);
 
-  static Future<void> _deleteStored() => _attempt('stored data', () async {
-        final prefs = await SharedPreferences.getInstance();
-        final outdated = prefs.getKeys().where(
-              (key) => key.startsWith(_storagePrefix) && !_survivingKeys.any(key.startsWith),
-            );
-        for (final key in outdated.toList()) {
-          await prefs.remove(key);
-        }
-      });
+  static Future<void> _deleteStored() async {
+    await Future.wait([
+      _attempt('the stored logos', MerchantLogoFiles.deleteAll),
+      _attempt('stored data', _deletePreferences),
+    ]);
+  }
+
+  static Future<void> _deletePreferences() async {
+    final prefs = await SharedPreferences.getInstance();
+    final outdated = prefs.getKeys().where(
+          (key) => key.startsWith(_storagePrefix) && !_survivingKeys.any(key.startsWith),
+        );
+    for (final key in outdated.toList()) {
+      await prefs.remove(key);
+    }
+  }
 
   static Future<void> _deleteSentRows() async {
     await DatabaseHelper.instance.clearSyncedTransactions();

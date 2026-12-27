@@ -53,6 +53,7 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
+    - assets/brand_logos.json
     - assets/icon/
     - assets/images/
     - assets/icons/lucide/

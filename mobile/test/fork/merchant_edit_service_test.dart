@@ -15,6 +15,7 @@ void main() {
     'color': null,
     'website_url': 'shop.example',
     'logo_url': 'https://logo.example/shop.png',
+    'has_uploaded_logo': true,
     'source': 'plaid',
   };
   const draft = MerchantDraft(name: 'Shop', color: '#e99537', websiteUrl: '');
@@ -46,6 +47,7 @@ void main() {
     ]).fetchAll(accessToken: 't');
 
     expect(merchants.single.websiteUrl, isNull);
+    expect(merchants.single.hasUploadedLogo, isFalse);
     expect(merchants.single.isFromProvider, isFalse);
   });
 

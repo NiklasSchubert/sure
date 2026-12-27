@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:sure_mobile/fork/merchant_change_publisher.dart';
 import 'package:sure_mobile/fork/merchant_edit_service.dart';
 import 'package:sure_mobile/fork/merchant_form_screen.dart';
 import 'package:sure_mobile/fork/merchants_screen.dart';
+import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/merchant.dart';
@@ -26,6 +28,7 @@ import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/messages.dart';
 import '../support/unsaved_edits.dart';
+import 'support/fake_phone_files.dart';
 
 class _RecordingPublisher extends MerchantChangePublisher {
   final List<Map<String, String?>> published = [];
@@ -101,11 +104,13 @@ void main() {
   late BankSyncController bankSync;
   late SurePullClock surePull;
   String? token;
+  late FakePhoneFiles files;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     server = _Server();
     token = 'token';
+    files = FakePhoneFiles();
     cache = MerchantCache();
     merchantsProvider = FakeMerchantsProvider([])
       ..merchants = server.merchants.map(Merchant.fromJson).toList();
@@ -144,6 +149,7 @@ void main() {
             cache: cache,
             publisher: publisher,
             accessTokenLoader: () async => token,
+            files: files,
           ),
         ),
       ),
@@ -198,6 +204,137 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nothing like it');
     await tester.pump();
     expect(find.text('No merchants found'), findsOneWidget);
+  });
+
+  group('the logo', () {
+    late Directory folder;
+    const logoPath = '/api/v1/merchants/bakery/logo';
+
+    setUp(() {
+      folder = Directory.systemTemp.createTempSync('picked');
+      final file = File('${folder.path}/picked')..writeAsStringSync('picture');
+      files.picked = PickedFile(file: file, name: 'Logo.PNG', size: 7);
+      server.merchants = [
+        {..._merchant('bakery', 'Bakery'), 'has_uploaded_logo': true},
+        _merchant('acme', 'Acme', source: 'plaid'),
+      ];
+      server.onWrite = (_) => _json(_merchant('bakery', 'Bakery'));
+    });
+
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    Future<void> chooseLogo(WidgetTester tester) async {
+      await tester.tap(find.text('Choose logo'));
+      await tester.pumpAndSettle();
+    }
+
+    // Reading the picked file runs outside the test's clock
+    Future<void> saveUpload(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is uploaded with Save, alone when nothing else changed', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await chooseLogo(tester);
+      expect(server.writes, isEmpty);
+      await saveUpload(tester);
+
+      final upload = server.writes.single;
+      expect((upload.method, upload.url.path), ('POST', logoPath));
+      expect(upload.body, allOf(contains('content-type: image/png'), contains('picture')));
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(files.calls, ['pick up to 5242880', 'delete ${files.picked!.file.path}']);
+    });
+
+    testWidgets('goes to the new merchant, which stays when the upload fails', (tester) async {
+      server.onWrite = (request) => request.url.path.endsWith('/logo')
+          ? _json({'error': 'unprocessable_entity', 'message': 'Logo is broken'}, 422)
+          : _json(_merchant('new', 'Florist'), 201);
+      await pumpScreen(tester);
+      await tester.tap(find.byTooltip('New merchant'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Florist');
+      await chooseLogo(tester);
+      await saveUpload(tester);
+
+      expect([for (final write in server.writes) write.url.path], [
+        '/api/v1/merchants',
+        '/api/v1/merchants/new/logo',
+      ]);
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(find.textContaining('saved, but not its logo. Logo is broken'), findsOneWidget);
+    });
+
+    testWidgets('is removed with Save, unless undone', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove logo'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(server.writes, isEmpty);
+
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect((server.writes.single.method, server.writes.single.url.path), ('DELETE', logoPath));
+    });
+
+    testWidgets('tells when the server is too old for it', (tester) async {
+      server.onWrite = (_) => _json({'status': 404, 'error': 'Not Found'}, 404);
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect(find.text('Your server cannot change logos from the app yet'), findsOneWidget);
+    });
+
+    testWidgets('must be a picture the phone can hand over', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      files.picked = pickedFile('logo.svg');
+      await chooseLogo(tester);
+      expect(find.text('Choose a JPEG, PNG or WebP image'), findsOneWidget);
+      expect(files.calls.last, 'delete /cache/picked');
+
+      files.failure = const PhoneFilesException(PhoneFilesFailure.tooLarge);
+      await chooseLogo(tester);
+      expect(find.text('The file is too large. The limit is 5 MB.'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('cannot be changed for a merchant from a provider', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Acme');
+      expect(find.text('Edit merchant'), findsOneWidget);
+      expect(find.text('Choose logo'), findsNothing);
+    });
+
+    testWidgets('that was chosen is an unsaved edit, and deleted when discarded', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await chooseLogo(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(files.calls.last, startsWith('delete '));
+      expect(server.writes, isEmpty);
+    });
   });
 
   testWidgets('creates a merchant', (tester) async {
