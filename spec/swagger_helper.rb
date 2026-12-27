@@ -1379,7 +1379,7 @@ RSpec.configure do |config|
               id: { type: :string, format: :uuid },
               match_kind: { type: :string, enum: %w[exact starts_with contains] },
               name: { type: :string, description: 'Compared without regard to case, full or half width, and repeated spaces' },
-              origin: { type: :string, enum: %w[merge user], description: 'merge when remembered from merged merchants. Only those of the user also look at the transaction name when there is no merchant.' },
+              origin: { type: :string, enum: %w[merge user brand], description: 'merge when remembered from merged merchants, brand when the name is a known spelling of a brand the family has a merchant for. Only those of the user also look at the transaction name when there is no merchant.' },
               merchant: { '$ref' => '#/components/schemas/Merchant' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
@@ -1387,9 +1387,10 @@ RSpec.configure do |config|
           },
           MerchantAliasCollection: {
             type: :object,
-            required: %w[can_change merchant_aliases],
+            required: %w[can_change auto_merge merchant_aliases],
             properties: {
               can_change: { type: :boolean, description: 'False for guests' },
+              auto_merge: { type: :boolean, description: 'Whether known spellings of brands get the same merchant without asking' },
               merchant_aliases: { type: :array, items: { '$ref' => '#/components/schemas/MerchantAlias' } }
             }
           },
@@ -1441,21 +1442,72 @@ RSpec.configure do |config|
           },
           TransactionMerchantMatch: {
             type: :object,
-            required: %w[can_undo merchant_match],
+            required: %w[can_undo merchant_match merchant_suggestion],
             properties: {
               can_undo: { type: :boolean, description: 'Whether the user may change the merchant of the transaction' },
               merchant_match: {
                 type: :object,
                 nullable: true,
-                required: %w[match_kind name matched_on original_merchant_name via_merchant_name],
+                required: %w[match_kind name matched_on original_merchant_name via_merchant_name origin confidence],
                 properties: {
                   match_kind: { type: :string, enum: %w[exact starts_with contains] },
                   name: { type: :string, description: 'The text of the merchant alias at that time' },
                   matched_on: { type: :string, enum: %w[merchant_name transaction_name] },
                   original_merchant_name: { type: :string, nullable: true, description: 'The merchant found by the bank or the AI, null when only the transaction name matched' },
-                  via_merchant_name: { type: :string, nullable: true, description: 'The merchant a remembered merge led to, when the rule matched its name' }
+                  via_merchant_name: { type: :string, nullable: true, description: 'The merchant a remembered merge led to, when the rule matched its name' },
+                  origin: { type: :string, nullable: true, enum: [ 'brand', nil ], description: 'brand when the name was recognized as a known spelling of a brand, otherwise null' },
+                  confidence: { type: :string, nullable: true, enum: [ 'certain', nil ], description: 'How sure the recognition of a brand is. Anything less than certain is only suggested.' }
                 }
+              },
+              merchant_suggestion: {
+                nullable: true,
+                allOf: [ { '$ref' => '#/components/schemas/MerchantSuggestion' } ],
+                description: 'What to ask about the merchant of the transaction'
               }
+            }
+          },
+          MerchantSuggestionMerchant: {
+            type: :object,
+            required: %w[id name type logo_url color website_url source],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant], description: 'Merging a FamilyMerchant into another merchant deletes it' },
+              logo_url: { type: :string, nullable: true },
+              color: { type: :string, nullable: true },
+              website_url: { type: :string, nullable: true },
+              source: { type: :string, nullable: true }
+            }
+          },
+          MerchantSuggestion: {
+            type: :object,
+            required: %w[brand transactions_count merchant target],
+            properties: {
+              brand: { type: :string, nullable: true, description: 'The brand both names probably stand for, null when the names only look alike or that of target also stands for something else' },
+              transactions_count: { type: :integer, description: 'How many transactions of the merchant the user can see' },
+              merchant: { '$ref' => '#/components/schemas/MerchantSuggestionMerchant' },
+              target: { '$ref' => '#/components/schemas/MerchantSuggestionMerchant' }
+            }
+          },
+          MerchantSuggestionCollection: {
+            type: :object,
+            required: %w[can_change total_count merchant_suggestions],
+            properties: {
+              can_change: { type: :boolean, description: 'False for guests, who get no suggestions' },
+              total_count: { type: :integer },
+              merchant_suggestions: {
+                type: :array,
+                description: 'The 50 with the most transactions. More follow once these are answered.',
+                items: { '$ref' => '#/components/schemas/MerchantSuggestion' }
+              }
+            }
+          },
+          MerchantSuggestionAnswer: {
+            type: :object,
+            required: %w[merchant_id suggested_id],
+            properties: {
+              merchant_id: { type: :string, format: :uuid, description: 'The merchant of the suggestion' },
+              suggested_id: { type: :string, format: :uuid, description: 'The target of the suggestion' }
             }
           },
           MerchantWriteRequest: {

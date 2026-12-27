@@ -20,15 +20,20 @@ import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
 import 'merchant_rules_screen.dart';
+import 'merchant_suggestion.dart';
+import 'merchant_suggestion_answers.dart';
+import 'merchant_suggestions_screen.dart';
 import 'phone_files.dart';
 import 'strings/merchant_rule_strings.dart';
 import 'strings/merchant_strings.dart';
+import 'strings/merchant_suggestion_strings.dart';
 import 'snack_bars.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
 
 class MerchantsScreen extends StatefulWidget {
   final MerchantEditService? service;
+  final MerchantSuggestionService? suggestionService;
   final MerchantCache? cache;
   final MerchantChangePublisher? publisher;
   final Future<String?> Function()? accessTokenLoader;
@@ -37,6 +42,7 @@ class MerchantsScreen extends StatefulWidget {
   const MerchantsScreen({
     super.key,
     this.service,
+    this.suggestionService,
     this.cache,
     this.publisher,
     this.accessTokenLoader,
@@ -49,10 +55,13 @@ class MerchantsScreen extends StatefulWidget {
 
 class _MerchantsScreenState extends State<MerchantsScreen> {
   late final MerchantEditService _service = widget.service ?? MerchantEditService();
+  late final MerchantSuggestionService _suggestionService =
+      widget.suggestionService ?? MerchantSuggestionService();
   late final MerchantCache _cache = widget.cache ?? MerchantCache.instance;
   late final MerchantChangePublisher _publisher;
 
   List<ManagedMerchant> _merchants = const [];
+  MerchantSuggestions _suggestions = (suggestions: const [], totalCount: 0);
   String _query = '';
   bool _isLoading = true;
   bool _isOffline = false;
@@ -95,12 +104,24 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
 
   Future<void> _refresh() async {
     final token = await _accessToken();
-    if (token != null) return _load(token);
+    if (token != null) {
+      unawaited(_loadSuggestions(token));
+      return _load(token);
+    }
     if (!mounted) return;
     setState(() {
       _isLoading = false;
       _hasLoadFailed = true;
     });
+  }
+
+  Future<void> _loadSuggestions(String token) async {
+    try {
+      final suggestions = await _suggestionService.fetchAll(accessToken: token);
+      if (mounted) setState(() => _suggestions = suggestions);
+    } on ForkApiException {
+      // The list works without them, and an older server has none
+    }
   }
 
   Future<void> _load(String token) async {
@@ -224,6 +245,26 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
       BankSyncScope.route<void>(context, (_) => MerchantRulesScreen(merchants: _merchants)),
     );
     // Applying or undoing a rule decides which provider merchants are in use
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _openSuggestions() async {
+    await Navigator.of(context).push(
+      BankSyncScope.route<void>(
+        context,
+        (_) => MerchantSuggestionsScreen(
+          initial: _suggestions,
+          service: _suggestionService,
+          answers: MerchantSuggestionAnswers(
+            service: _suggestionService,
+            merchants: _service,
+            publisher: _publisher,
+            cache: _cache,
+            loadAccessToken: _loadAccessToken,
+          ),
+        ),
+      ),
+    );
     if (mounted) await _refresh();
   }
 
@@ -418,6 +459,11 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                   hint: strings.search,
                   onChanged: (query) => setState(() => _query = query),
                 ),
+                if (_suggestions.totalCount > 0 && _selectedIds == null)
+                  _SuggestionsRow(
+                    count: _suggestions.totalCount,
+                    onTap: canChange ? _openSuggestions : null,
+                  ),
                 if (_selectedIds == null && !_isOffline)
                   MerchantEnhancementCard(merchants: _merchants, accessToken: _loadAccessToken),
                 if (visible.isEmpty)
@@ -460,6 +506,29 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
           onDelete: canChange ? () => _delete(merchant) : null,
         );
       },
+    );
+  }
+}
+
+class _SuggestionsRow extends StatelessWidget {
+  final int count;
+  final VoidCallback? onTap;
+
+  const _SuggestionsRow({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = MerchantSuggestionStrings.of(context);
+    return RowGroup(
+      rows: [
+        ListTile(
+          leading: const RowIcon(Icons.help_outline),
+          title: Text(strings.title),
+          subtitle: Text(strings.open(count)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
+      ],
     );
   }
 }

@@ -1,0 +1,32 @@
+---
+en:
+  merchant_matchings:
+    update:
+      'on': Known brands are recognized. Existing transactions follow in a moment.
+      'off': Known brands are no longer recognized
+  merchant_suggestions:
+    not_found: That merchant no longer exists
+    final: Merging applies to the whole family and cannot be undone.
+    index:
+      title: Same merchant?
+      more: More follow once you have answered these.
+    suggestion:
+      probably: Probably %{target}. Merge?
+      looks_like: Looks like %{target}. Merge?
+      transactions:
+        one: "%{count} transaction"
+        other: "%{count} transactions"
+      merge: Merge
+      choose: Choose another
+      reject: Not the same
+      confirm_title: Merge merchants?
+      confirm_body: The merchant %{merchant} is deleted. Its transactions get %{target}.
+    choose:
+      title: Merge into
+      merchant_label: Merchant
+      hint: All transactions of %{merchant} get this merchant, new ones as well.
+      submit: Merge
+    merge:
+      success: "%{merchant} was merged into %{target}"
+    reject:
+      success: Got it, you will not be asked again

@@ -73,6 +73,12 @@ resources :merchants, only: [ :index, :create, :update, :destroy ], controller: 
   delete :logo, on: :member, to: "merchant_logos#destroy"
 end
 
+resources :merchant_suggestions, only: :index do
+  post :merge, on: :collection
+  post :reject, on: :collection
+end
+resource :merchant_matching, only: :update
+
 resources :merchant_aliases, only: [ :index, :create, :update, :destroy ] do
   resource :existing_transactions, only: [ :show, :create, :destroy ], controller: "merchant_alias_transactions"
 end

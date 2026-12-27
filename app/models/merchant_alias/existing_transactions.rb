@@ -4,9 +4,12 @@ class MerchantAlias::ExistingTransactions
   BATCH_SIZE = 1_000
   PREVIEW_SIZE = 50
 
-  def initialize(merchant_alias, user:)
+  # @param user nil when nobody asked: then on all accounts, but only those of the
+  #   merchant, and without those of which a match was undone
+  def initialize(merchant_alias, user:, merchant: nil)
     @merchant_alias = merchant_alias
     @user = user
+    @merchant = merchant
   end
 
   # Those "apply" would change. Merchants that a person or a rule chose stay.
@@ -38,7 +41,7 @@ class MerchantAlias::ExistingTransactions
 
   # Those that have their merchant because of this alias.
   def matched
-    in_accounts = Transaction.joins(:entry).where(entries: { account_id: family.accounts.annotatable_by(user).select(:id) })
+    in_accounts = Transaction.joins(:entry).where(entries: { account_id: changeable_accounts.select(:id) })
     Transaction::MerchantMatch.current(in_accounts, alias_id: merchant_alias.id)
   end
 
@@ -55,15 +58,28 @@ class MerchantAlias::ExistingTransactions
     SQL
     private_constant :MERCHANT_SET_AUTOMATICALLY_SQL
 
-    attr_reader :merchant_alias, :user
+    attr_reader :merchant_alias, :user, :merchant
 
     def family
       merchant_alias.family
     end
 
+    def changeable_accounts
+      user ? family.accounts.annotatable_by(user) : family.accounts
+    end
+
     def changeable
+      user ? changeable_on_request : changeable_on_request.where(merchant: merchant).where.not(id: undone_ids)
+    end
+
+    def undone_ids
+      DataEnrichment.where(enrichable_type: "Transaction", attribute_name: "merchant_id", source: Transaction::MerchantMatch::SOURCE)
+        .where("metadata @> ?", { undone: true }.to_json).select(:enrichable_id)
+    end
+
+    def changeable_on_request
       Transaction.joins(:entry).merge(Entry.excluding_split_parents)
-        .where(entries: { account_id: family.accounts.visible.annotatable_by(user).select(:id) })
+        .where(entries: { account_id: changeable_accounts.visible.select(:id) })
         .where.not(kind: Transaction::TRANSFER_KINDS)
         .where("transactions.merchant_id IS DISTINCT FROM ?", merchant_alias.merchant_id)
         .without_user_merchant_lock

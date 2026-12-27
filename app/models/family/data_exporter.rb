@@ -338,13 +338,17 @@ class Family::DataExporter
         }.to_json
       end
 
-      # Export merchants (only family merchants)
+      # Export merchants (only family merchants). Those that got a website once do
+      # not get it again, even if the user removed it.
+      website_from_brand_ids = DataEnrichment.where(enrichable: @family.merchants, source: Merchant::BrandMatcher::WEBSITE_SOURCE)
+        .pluck(:enrichable_id).to_set
       @family.merchants.find_each do |merchant|
-        lines << {
-          type: "Merchant",
-          data: merchant.as_json
-        }.to_json
+        data = merchant.as_json
+        data[:website_from_brand] = true if website_from_brand_ids.include?(merchant.id)
+        lines << { type: "Merchant", data: data }.to_json
       end
+
+      lines << { type: "MerchantMatching", data: { auto_merge: false } }.to_json unless @family.auto_merge_merchants?
 
       # Export provider-assigned merchants (auto-detected by bank sync/AI enrichment)
       # referenced by this family's transactions and recurring transactions. These
@@ -373,6 +377,11 @@ class Family::DataExporter
           type: "MerchantAlias",
           data: merchant_alias.as_json(only: %i[id merchant_id name match_kind origin created_at updated_at])
         }.to_json
+      end
+
+      # Names the family said are not the same merchant
+      @family.rejected_merchant_merges.find_each do |rejection|
+        lines << { type: "RejectedMerchantMerge", data: rejection.as_json(only: %i[name other_name created_at]) }.to_json
       end
 
       # Export recurring transactions after accounts and merchants so import can remap dependencies.

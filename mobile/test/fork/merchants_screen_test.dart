@@ -16,6 +16,7 @@ import 'package:sure_mobile/fork/merchant_change_publisher.dart';
 import 'package:sure_mobile/fork/merchant_edit_service.dart';
 import 'package:sure_mobile/fork/merchant_form_screen.dart';
 import 'package:sure_mobile/fork/merchant_rules_screen.dart';
+import 'package:sure_mobile/fork/merchant_suggestion.dart';
 import 'package:sure_mobile/fork/merchants_screen.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
@@ -77,6 +78,8 @@ class _Server {
     _merchant('zoo', 'Zoo'),
     _merchant('acme', 'Acme', source: 'enable_banking'),
   ];
+  /// Null on a server that cannot suggest merges.
+  List<Map<String, dynamic>>? suggestions;
   final List<http.Request> writes = [];
   FutureOr<http.Response> Function(http.Request) onWrite = (_) => http.Response('', 204);
 
@@ -89,6 +92,15 @@ class _Server {
     if (request.method != 'GET') {
       writes.add(request);
       return onWrite(request);
+    }
+    if (request.url.path.endsWith('/merchant_suggestions')) {
+      final open = suggestions;
+      if (open == null) return _json({'status': 404, 'error': 'Not Found'}, 404);
+      return _json({
+        'can_change': true,
+        'total_count': open.length,
+        'merchant_suggestions': open,
+      });
     }
     if (request.url.path.endsWith('/transactions')) {
       return _json({
@@ -154,6 +166,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: MerchantsScreen(
             service: MerchantEditService(client: client ?? server.client),
+            suggestionService: MerchantSuggestionService(client: client ?? server.client),
             cache: cache,
             publisher: publisher,
             accessTokenLoader: () async => token,
@@ -916,5 +929,124 @@ void main() {
     await tester.enterText(nameField(), 'Animal Park');
     await tester.pump();
     await expectQuestionBeforeLeaving(tester, form);
+  });
+
+  group('suggestions', () {
+    Map<String, dynamic> suggest(int merchant, int target, {String? brand}) => {
+          'brand': brand,
+          'transactions_count': 3,
+          'merchant': server.merchants[merchant],
+          'target': server.merchants[target],
+        };
+
+    Future<void> openSuggestions(WidgetTester tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text('Same merchant?'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('are counted on the list, and only when there are any', (tester) async {
+      server.suggestions = [suggest(2, 0), suggest(1, 0)];
+      await pumpScreen(tester);
+      expect(find.text('2 questions'), findsOneWidget);
+
+      for (final none in [<Map<String, dynamic>>[], null]) {
+        server.suggestions = none;
+        await tester.pumpWidget(const SizedBox());
+        await pumpScreen(tester);
+        expect(find.text('Same merchant?'), findsNothing);
+        expect(find.text('Bakery'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+      }
+    });
+
+    testWidgets('merge a bank merchant at once', (tester) async {
+      server.suggestions = [suggest(2, 0, brand: 'Bakery')];
+      server.onWrite = (_) {
+        final target = server.merchants.first;
+        server
+          ..suggestions = []
+          ..remove('acme');
+        return _json(target);
+      };
+      await openSuggestions(tester);
+      expect(find.text('Probably Bakery. Merge?'), findsOneWidget);
+      expect(find.text('3 transactions'), findsOneWidget);
+      expect(find.textContaining('cannot be undone'), findsOneWidget);
+      await tap(tester, 'Merge');
+
+      final request = server.writes.single;
+      expect(request.url.path, '/api/v1/merchant_suggestions/merge');
+      expect(jsonDecode(request.body), {
+        'merchant_id': 'acme',
+        'suggested_id': 'bakery',
+        'target_id': 'bakery',
+      });
+      expect(publisher.published, contains(equals({'acme': 'bakery'})));
+      expect(find.text('Merchants merged'), findsOneWidget);
+      expect(find.text('No open questions'), findsOneWidget);
+    });
+
+    testWidgets('ask first when merging deletes a merchant of the user', (tester) async {
+      server.suggestions = [suggest(1, 0)];
+      await openSuggestions(tester);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+
+      await tap(tester, 'Merge');
+      expect(dialogText('Your own merchants among them are deleted.'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      expect(server.writes, isEmpty);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+    });
+
+    testWidgets('can be merged into another merchant', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) => _json(server.merchants[1]);
+      await openSuggestions(tester);
+      await tap(tester, 'Choose another');
+      await tap(tester, 'Zoo');
+      await tap(tester, 'Merge');
+
+      expect(jsonDecode(server.writes.single.body), {
+        'merchant_id': 'acme',
+        'suggested_id': 'bakery',
+        'target_id': 'zoo',
+      });
+      expect(publisher.published, contains(equals({'acme': 'zoo'})));
+    });
+
+    testWidgets('can be declined', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) {
+        server.suggestions = [];
+        return http.Response('', 204);
+      };
+      await openSuggestions(tester);
+      await tap(tester, 'Not the same');
+
+      expect(server.writes.single.url.path, '/api/v1/merchant_suggestions/reject');
+      expect(find.text('Got it, you will not be asked again'), findsOneWidget);
+      expect(find.text('No open questions'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+
+    testWidgets('stay open when the answer is refused', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) => _json({
+            'error': 'recurring_series_conflict',
+            'message': 'Both have the same bill',
+          }, 422);
+      await openSuggestions(tester);
+      await tap(tester, 'Merge');
+
+      expect(find.text('Both have the same bill'), findsOneWidget);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
   });
 }

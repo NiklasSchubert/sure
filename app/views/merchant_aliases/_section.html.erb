@@ -14,6 +14,24 @@
 
   <p class="px-4 text-xs text-secondary"><%= t(".info") %></p>
 
+  <div class="flex items-center justify-between gap-4 px-4">
+    <div>
+      <p id="auto_merge_merchants_label" class="text-sm font-medium text-primary"><%= t(".auto_merge_label") %></p>
+      <p class="text-xs text-secondary"><%= t(".auto_merge_description") %></p>
+    </div>
+    <% is_guest = Current.user&.guest? %>
+    <%= form_with url: merchant_matching_path, method: :patch, data: { controller: "auto-submit-form" } do %>
+      <%= render DS::Toggle.new(
+        id: "auto_merge_merchants",
+        name: "auto_merge",
+        checked: Current.family.auto_merge_merchants?,
+        disabled: is_guest,
+        aria: { labelledby: "auto_merge_merchants_label" },
+        data: { auto_submit_form_target: "auto" }
+      ) %>
+    <% end %>
+  </div>
+
   <% if merchant_aliases.any? %>
     <div class="rounded-xl bg-container-inset space-y-1 p-1">
       <div class="bg-container rounded-lg shadow-border-xs overflow-x-auto">

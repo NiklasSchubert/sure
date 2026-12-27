@@ -100,6 +100,11 @@ class Transaction::MerchantMatch
   def name = metadata["name"]
   def matched_on = metadata["matched_on"]
   def alias_id = metadata["alias_id"]
+
+  # Only given for a known spelling of a brand
+  def origin = metadata["origin"]
+  def confidence = metadata["confidence"]
+
   def original_merchant_id = metadata["original_merchant_id"]
   def original_merchant_name = metadata["original_merchant_name"]
 

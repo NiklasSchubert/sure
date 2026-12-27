@@ -2603,8 +2603,10 @@ components:
           enum:
           - merge
           - user
-          description: merge when remembered from merged merchants. Only those of
-            the user also look at the transaction name when there is no merchant.
+          - brand
+          description: merge when remembered from merged merchants, brand when the
+            name is a known spelling of a brand the family has a merchant for. Only
+            those of the user also look at the transaction name when there is no merchant.
         merchant:
           "$ref": "#/components/schemas/Merchant"
         created_at:
@@ -2617,11 +2619,16 @@ components:
       type: object
       required:
       - can_change
+      - auto_merge
       - merchant_aliases
       properties:
         can_change:
           type: boolean
           description: False for guests
+        auto_merge:
+          type: boolean
+          description: Whether known spellings of brands get the same merchant without
+            asking
         merchant_aliases:
           type: array
           items:
@@ -2690,6 +2697,7 @@ components:
       required:
       - can_undo
       - merchant_match
+      - merchant_suggestion
       properties:
         can_undo:
           type: boolean
@@ -2703,6 +2711,8 @@ components:
           - matched_on
           - original_merchant_name
           - via_merchant_name
+          - origin
+          - confidence
           properties:
             match_kind:
               type: string
@@ -2728,6 +2738,113 @@ components:
               nullable: true
               description: The merchant a remembered merge led to, when the rule matched
                 its name
+            origin:
+              type: string
+              nullable: true
+              enum:
+              - brand
+              -
+              description: brand when the name was recognized as a known spelling
+                of a brand, otherwise null
+            confidence:
+              type: string
+              nullable: true
+              enum:
+              - certain
+              -
+              description: How sure the recognition of a brand is. Anything less than
+                certain is only suggested.
+        merchant_suggestion:
+          nullable: true
+          allOf:
+          - "$ref": "#/components/schemas/MerchantSuggestion"
+          description: What to ask about the merchant of the transaction
+    MerchantSuggestionMerchant:
+      type: object
+      required:
+      - id
+      - name
+      - type
+      - logo_url
+      - color
+      - website_url
+      - source
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - FamilyMerchant
+          - ProviderMerchant
+          description: Merging a FamilyMerchant into another merchant deletes it
+        logo_url:
+          type: string
+          nullable: true
+        color:
+          type: string
+          nullable: true
+        website_url:
+          type: string
+          nullable: true
+        source:
+          type: string
+          nullable: true
+    MerchantSuggestion:
+      type: object
+      required:
+      - brand
+      - transactions_count
+      - merchant
+      - target
+      properties:
+        brand:
+          type: string
+          nullable: true
+          description: The brand both names probably stand for, null when the names
+            only look alike or that of target also stands for something else
+        transactions_count:
+          type: integer
+          description: How many transactions of the merchant the user can see
+        merchant:
+          "$ref": "#/components/schemas/MerchantSuggestionMerchant"
+        target:
+          "$ref": "#/components/schemas/MerchantSuggestionMerchant"
+    MerchantSuggestionCollection:
+      type: object
+      required:
+      - can_change
+      - total_count
+      - merchant_suggestions
+      properties:
+        can_change:
+          type: boolean
+          description: False for guests, who get no suggestions
+        total_count:
+          type: integer
+        merchant_suggestions:
+          type: array
+          description: The 50 with the most transactions. More follow once these are
+            answered.
+          items:
+            "$ref": "#/components/schemas/MerchantSuggestion"
+    MerchantSuggestionAnswer:
+      type: object
+      required:
+      - merchant_id
+      - suggested_id
+      properties:
+        merchant_id:
+          type: string
+          format: uuid
+          description: The merchant of the suggestion
+        suggested_id:
+          type: string
+          format: uuid
+          description: The target of the suggestion
     MerchantWriteRequest:
       type: object
       required:
@@ -7705,6 +7822,7 @@ components:
           - merchants
           - family_merchant_associations
           - merchant_aliases
+          - rejected_merchant_merges
           - provider_items
           - active_storage_attachments
           - plaid_items
@@ -7806,6 +7924,9 @@ components:
               type: integer
               minimum: 0
             merchant_aliases:
+              type: integer
+              minimum: 0
+            rejected_merchant_merges:
               type: integer
               minimum: 0
             provider_items:
@@ -16899,6 +17020,160 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/merchant_suggestions":
+    get:
+      summary: List merchant suggestions
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: 'Pairs of merchants that are probably the same: names that begin
+        like a well-known brand, and names that look alike. An answer is remembered,
+        so nothing is asked twice.'
+      responses:
+        '200':
+          description: merchant suggestions listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantSuggestionCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/merchant_suggestions/merge":
+    post:
+      summary: Merge the merchants of a suggestion
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Merges the merchant into the suggested one, or into target_id,
+        which also declines the suggested one. The rules of POST /api/v1/merchants/merge
+        apply.
+      parameters: []
+      responses:
+        '200':
+          description: the merchant that stays
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantSuggestionMerchant"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key or guest
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: one of the merchants not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: both merchants have the same bill
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+              - "$ref": "#/components/schemas/MerchantSuggestionAnswer"
+              - type: object
+                properties:
+                  target_id:
+                    type: string
+                    format: uuid
+                    description: Another merchant the user chose instead
+        required: true
+  "/api/v1/merchant_suggestions/reject":
+    post:
+      summary: Decline a merchant suggestion
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Remembers that the two are not the same merchant.
+      parameters: []
+      responses:
+        '204':
+          description: declined
+        '401':
+          description: unauthorized
+        '403':
+          description: read-only key or guest
+        '404':
+          description: one of the merchants not found
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MerchantSuggestionAnswer"
+        required: true
+  "/api/v1/merchant_matching":
+    patch:
+      summary: Switch the recognition of brands
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Whether known spellings of a brand get the merchant the family
+        has for it without asking. Turning it on also matches existing transactions,
+        in the background.
+      parameters: []
+      responses:
+        '200':
+          description: switched
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - auto_merge
+                properties:
+                  auto_merge:
+                    type: boolean
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key or guest
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: not true or false
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - auto_merge
+              properties:
+                auto_merge:
+                  type: boolean
+        required: true
   "/api/v1/merchants/{id}/logo":
     parameters:
     - name: id

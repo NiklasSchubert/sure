@@ -26,6 +26,10 @@
 <% end %>
 
 <div class="bg-container rounded-xl shadow-border-xs p-4 space-y-6">
+  <% unless Current.user&.guest? %>
+    <%= turbo_frame_tag "merchant_suggestions", src: merchant_suggestions_path, class: "contents" %>
+  <% end %>
+
   <section class="space-y-3">
     <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">
       <p><%= t(".family_title", moniker: family_moniker) %></p>

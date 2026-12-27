@@ -17,7 +17,22 @@ class MerchantRuleStrings extends FeatureStrings {
   String get empty => text(en: 'No rules yet', de: 'Noch keine Regeln');
   String get newRule => text(en: 'New rule', de: 'Neue Regel');
   String get editRule => text(en: 'Edit rule', de: 'Regel bearbeiten');
-  String get fromMerge => text(en: 'From a merge', de: 'Durch Zusammenführen');
+  String? origin(MerchantRuleOrigin origin) => switch (origin) {
+        MerchantRuleOrigin.user => null,
+        MerchantRuleOrigin.merge => text(en: 'From a merge', de: 'Durch Zusammenführen'),
+        MerchantRuleOrigin.brand => text(en: 'Known brand', de: 'Bekannte Marke'),
+      };
+  String get recognizeBrands => text(
+        en: 'Recognize known brands',
+        de: 'Bekannte Marken erkennen',
+      );
+  String get recognizeBrandsHint => text(
+        en: 'When your bank spells a well-known brand in several ways, all of them get the same '
+            'merchant. When off, rules added by this no longer apply to new transactions.',
+        de: 'Schreibt deine Bank eine bekannte Marke verschieden, bekommen alle Schreibweisen '
+            'denselben Händler. Ausgeschaltet gelten die so entstandenen Regeln nicht mehr für '
+            'neue Transaktionen.',
+      );
   String get loadFailed => text(
         en: 'Could not load the rules',
         de: 'Die Regeln konnten nicht geladen werden',
@@ -146,6 +161,12 @@ class MerchantRuleStrings extends FeatureStrings {
       return text(
         en: 'Replaces "$replaced", which was merged into "$mergedInto".',
         de: 'Ersetzt „$replaced“, das mit „$mergedInto“ zusammengeführt wurde.',
+      );
+    }
+    if (match.isBrandSpelling) {
+      return text(
+        en: 'Replaces "$replaced", a known spelling of this brand.',
+        de: 'Ersetzt „$replaced“, eine bekannte Schreibweise dieser Marke.',
       );
     }
     return switch (match.kind) {

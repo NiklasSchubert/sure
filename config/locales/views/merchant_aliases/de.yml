@@ -12,10 +12,13 @@ de:
     origins:
       merge: Zusammenführen
       user: Eigene Regel
+      brand: Bekannte Marke
     saved: Regel gespeichert
     section:
       title: Automatisch zusammenführen
       info: Neue Transaktionen deiner Bank bekommen den Händler, dessen Regel passt. Wenn du Händler von Hand zusammenführst, kommt hier eine Regel dazu. Ein Händler, den du selbst gewählt hast, wird nie geändert.
+      auto_merge_label: Bekannte Marken erkennen
+      auto_merge_description: Schreibt deine Bank eine bekannte Marke verschieden, bekommen alle Schreibweisen denselben Händler. Ausgeschaltet gelten die so entstandenen Regeln nicht mehr für neue Transaktionen.
       new: Neue Regel
       table:
         rule: Regel
@@ -97,6 +100,7 @@ de:
       title: Automatisch zugeordnet
       undo: Rückgängig machen
       via: Ersetzt „%{original}“, das mit „%{via}“ zusammengeführt wurde.
+      brand: Ersetzt „%{original}“, eine bekannte Schreibweise dieser Marke.
       merchant_name:
         exact: Ersetzt „%{original}“.
         starts_with: Ersetzt „%{original}“, das mit „%{name}“ beginnt.

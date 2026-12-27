@@ -27,11 +27,12 @@ Future<ManagedMerchant?> chooseMergeTarget(
   );
   if (target == null || !context.mounted) return null;
 
-  final confirmed = await _confirmMerge(context, sources, target);
+  final confirmed = await confirmMerge(context, sources, target);
   return confirmed ? target : null;
 }
 
-Future<bool> _confirmMerge(
+/// Asks whether [target] shall take over [sources].
+Future<bool> confirmMerge(
   BuildContext context,
   List<ManagedMerchant> sources,
   ManagedMerchant target,

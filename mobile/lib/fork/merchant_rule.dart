@@ -4,6 +4,7 @@ import '../models/transaction.dart';
 import '../services/response_list_parser.dart';
 import 'api/fork_api_client.dart';
 import 'managed_merchant.dart';
+import 'merchant_suggestion.dart';
 import 'pending_duplicate_service.dart';
 
 enum MerchantRuleKind {
@@ -23,6 +24,19 @@ enum MerchantRuleKind {
       );
 }
 
+enum MerchantRuleOrigin {
+  user,
+
+  /// Remembered when merchants were merged.
+  merge,
+
+  /// A known spelling of a brand that the family has a merchant for.
+  brand;
+
+  static MerchantRuleOrigin parse(Object? apiName) =>
+      values.firstWhere((origin) => origin.name == apiName, orElse: () => user);
+}
+
 /// A name that stands for [merchant] whenever a bank reports it.
 class MerchantRule {
   final String id;
@@ -30,15 +44,14 @@ class MerchantRule {
   final String name;
   final ManagedMerchant merchant;
 
-  /// Remembered when merchants were merged, not written by the user.
-  final bool isFromMerge;
+  final MerchantRuleOrigin origin;
 
   const MerchantRule({
     required this.id,
     required this.kind,
     required this.name,
     required this.merchant,
-    required this.isFromMerge,
+    required this.origin,
   });
 
   factory MerchantRule.fromJson(Map<String, dynamic> json) {
@@ -49,12 +62,13 @@ class MerchantRule {
       kind: MerchantRuleKind.parse(json['match_kind']),
       name: json['name']?.toString() ?? '',
       merchant: ManagedMerchant.fromJson(merchant.cast<String, dynamic>()),
-      isFromMerge: json['origin'] == 'merge',
+      origin: MerchantRuleOrigin.parse(json['origin']),
     );
   }
 }
 
-typedef MerchantRules = ({List<MerchantRule> rules, bool canChange});
+/// [recognizesBrands] is null on a server that cannot.
+typedef MerchantRules = ({List<MerchantRule> rules, bool canChange, bool? recognizesBrands});
 
 /// What the rule form saves.
 typedef MerchantRuleDraft = ({MerchantRuleKind kind, String name, String merchantId});
@@ -96,6 +110,9 @@ class MerchantMatch {
 
   /// What [replacedMerchant] was merged into, when the rule matched that name.
   final String? mergedInto;
+
+  /// Whether [replacedMerchant] is a known spelling of the merchant's brand.
+  final bool isBrandSpelling;
   final bool canUndo;
 
   const MerchantMatch({
@@ -103,6 +120,7 @@ class MerchantMatch {
     required this.name,
     required this.replacedMerchant,
     required this.mergedInto,
+    required this.isBrandSpelling,
     required this.canUndo,
   });
 
@@ -115,10 +133,14 @@ class MerchantMatch {
       name: match['name']?.toString() ?? '',
       replacedMerchant: match['original_merchant_name']?.toString(),
       mergedInto: match['via_merchant_name']?.toString(),
+      isBrandSpelling: match['origin'] == 'brand',
       canUndo: json['can_undo'] == true,
     );
   }
 }
+
+/// Why a transaction has its merchant, and what to ask about it.
+typedef TransactionMerchantInfo = ({MerchantMatch? match, MerchantSuggestion? suggestion});
 
 int _count(Object? count) => count is int ? count : throw const ForkApiException(200);
 
@@ -133,11 +155,20 @@ class MerchantRuleService {
   Future<MerchantRules> fetchAll({required String accessToken}) async {
     final body = _object(await _api.get(_path, accessToken: accessToken));
     final rules = extractJsonObjectList(body, key: 'merchant_aliases');
+    final recognizesBrands = body['auto_merge'];
     return (
       rules: rules.map(MerchantRule.fromJson).toList(),
       canChange: body['can_change'] == true,
+      recognizesBrands: recognizesBrands is bool ? recognizesBrands : null,
     );
   }
+
+  Future<void> setRecognizesBrands({required String accessToken, required bool enabled}) =>
+      _api.patch(
+        '/api/v1/merchant_matching',
+        accessToken: accessToken,
+        body: {'auto_merge': enabled},
+      );
 
   Future<MerchantRule> create({
     required String accessToken,
@@ -182,12 +213,12 @@ class MerchantRuleService {
   Future<int> undo({required String accessToken, required String id}) async =>
       _changedCount(await _api.delete(_transactionsPathOf(id), accessToken: accessToken));
 
-  Future<MerchantMatch?> fetchMatch({
+  Future<TransactionMerchantInfo> fetchMatch({
     required String accessToken,
     required String transactionId,
   }) async {
     final body = await _api.get(_matchPathOf(transactionId), accessToken: accessToken);
-    return MerchantMatch.tryParse(_object(body));
+    return _merchantInfo(_object(body));
   }
 
   /// Returns the transaction as it is now.
@@ -197,6 +228,14 @@ class MerchantRuleService {
   }) async {
     final body = await _api.delete(_matchPathOf(transactionId), accessToken: accessToken);
     return Transaction.fromJson(_object(body));
+  }
+
+  static TransactionMerchantInfo _merchantInfo(Map<String, dynamic> body) {
+    final suggestion = body['merchant_suggestion'];
+    return (
+      match: MerchantMatch.tryParse(body),
+      suggestion: suggestion is Map<String, dynamic> ? MerchantSuggestion.fromJson(suggestion) : null,
+    );
   }
 
   static String _pathOf(String id) => '$_path/${Uri.encodeComponent(id)}';

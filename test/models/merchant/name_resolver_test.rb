@@ -97,4 +97,15 @@ class Merchant::NameResolverTest < ActiveSupport::TestCase
 
     assert_nil resolve("Netflix Intl")
   end
+  # What is stored is compared as it is, so a change of MerchantAlias.normalize
+  # has to recompute normalized_name
+  test "names stored before still match" do
+    family = families(:dylan_family)
+    { "Müller Straße" => "müller strasse", "ﾛｰｿﾝ  新宿" => "ローソン 新宿", "REWE SAGT DANKE 43123" => "rewe sagt danke 43123",
+      "PAYPAL *SPOTIFY" => "paypal *spotify" }.each do |name, stored|
+      MerchantAlias.insert!({ family_id: family.id, merchant_id: merchants(:netflix).id, name: name, normalized_name: stored, match_kind: "exact", origin: "merge" })
+
+      assert_equal merchants(:netflix).id, Merchant::NameResolver.new(family).resolve(merchant_name: name)&.merchant_id, name
+    end
+  end
 end

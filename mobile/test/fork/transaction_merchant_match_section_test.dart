@@ -35,6 +35,7 @@ Map<String, Object?> _match({
   String kind = 'contains',
   String? original = 'NETFLIX.COM 8812',
   String? via,
+  String? origin,
   bool canUndo = true,
 }) =>
     {
@@ -45,8 +46,20 @@ Map<String, Object?> _match({
         'matched_on': original == null ? 'transaction_name' : 'merchant_name',
         'original_merchant_name': original,
         'via_merchant_name': via,
+        'origin': origin,
       },
     };
+
+final _suggestion = {
+  'can_undo': true,
+  'merchant_match': null,
+  'merchant_suggestion': {
+    'brand': 'Netflix',
+    'transactions_count': 2,
+    'merchant': {'id': 'netflix', 'name': 'NETFLIX.COM 8812', 'type': 'ProviderMerchant'},
+    'target': {'id': 'own', 'name': 'Netflix', 'type': 'FamilyMerchant'},
+  },
+};
 
 OfflineTransaction _transaction({String? merchantId = 'netflix'}) => OfflineTransaction(
       id: 'tx',
@@ -67,6 +80,7 @@ OfflineTransaction _transaction({String? merchantId = 'netflix'}) => OfflineTran
 
 void main() {
   late List<http.Request> matchRequests;
+  late List<http.Request> answers;
   late List<String> calls;
   late http.Response Function() onRead;
   late FutureOr<http.Response> Function() onUndo;
@@ -76,6 +90,7 @@ void main() {
     FakeSqflite.install();
     recordMeta({...manualOrigin, 'kind': 'standard'});
     matchRequests = [];
+    answers = [];
     calls = [];
     onRead = () => jsonResponse(_match());
     onUndo = () => jsonResponse(transactionJson());
@@ -90,6 +105,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final client = MockClient((request) async {
+      if (request.url.path.startsWith('/api/v1/merchant_suggestions/')) {
+        answers.add(request);
+        return request.url.path.endsWith('/reject')
+            ? http.Response('', 204)
+            : jsonResponse({'id': 'own', 'name': 'Netflix', 'type': 'FamilyMerchant'});
+      }
       if (request.url.path != _path) return jsonResponse(transactionJson());
       matchRequests.add(request);
       return request.method == 'DELETE' ? onUndo() : onRead();
@@ -166,6 +187,54 @@ void main() {
     onRead = () => jsonResponse(_match(original: 'NFLX', via: 'Netflix'));
     await onPage(tester, () async {
       expect(find.text('Replaces "NFLX", which was merged into "Netflix".'), findsOneWidget);
+    });
+  });
+
+  testWidgets('says that a known spelling was recognized', (tester) async {
+    onRead = () => jsonResponse(_match(kind: 'exact', origin: 'brand'));
+    await onPage(tester, () async {
+      expect(
+        find.text('Replaces "NETFLIX.COM 8812", a known spelling of this brand.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('asks about the merchant, and closes the outdated page once merged', (tester) async {
+    onRead = () => jsonResponse(_suggestion);
+    await onPage(tester, () async {
+      expect(find.text('Matched automatically'), findsNothing);
+      expect(find.text('Probably Netflix. Merge?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(SureButton, 'Merge'));
+      await tester.pumpAndSettle();
+      expect(answers.single.url.path, '/api/v1/merchant_suggestions/merge');
+      expect(page, findsNothing);
+      expect(find.text('Merchants merged'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a declined question leaves the page as it is', (tester) async {
+    onRead = () => jsonResponse(_suggestion);
+    await onPage(tester, () async {
+      await tester.tap(find.widgetWithText(SureButton, 'Not the same'));
+      await tester.pumpAndSettle();
+
+      expect(answers.single.url.path, '/api/v1/merchant_suggestions/reject');
+      expect(find.text('Probably Netflix. Merge?'), findsNothing);
+      expect(page, findsOneWidget);
+    });
+  });
+
+  testWidgets('does not merge over unsaved edits', (tester) async {
+    onRead = () => jsonResponse(_suggestion);
+    await onPage(tester, () async {
+      await tester.enterText(nameField, 'Typed');
+      await tester.tap(find.widgetWithText(SureButton, 'Merge'));
+      await tester.pumpAndSettle();
+
+      expect(answers, isEmpty);
+      expect(find.textContaining('You have unsaved changes'), findsOneWidget);
     });
   });
 

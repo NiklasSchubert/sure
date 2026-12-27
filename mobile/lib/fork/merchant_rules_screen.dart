@@ -150,6 +150,11 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
     }
   }
 
+  Future<void> _setRecognizesBrands(bool enabled) => _run((token) async {
+        await _service.setRecognizesBrands(accessToken: token, enabled: enabled);
+        await _load(token);
+      });
+
   Future<void> _delete(MerchantRule rule) async {
     final strings = MerchantRuleStrings.of(context);
     int? matchedCount;
@@ -193,7 +198,7 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
           : null,
       slivers: loaded == null
           ? [PageFill(child: _buildMissing(strings))]
-          : _buildList(strings, loaded.rules, canChange),
+          : _buildList(strings, loaded, canChange),
     );
   }
 
@@ -207,7 +212,8 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
     );
   }
 
-  List<Widget> _buildList(MerchantRuleStrings strings, List<MerchantRule> rules, bool canChange) {
+  List<Widget> _buildList(MerchantRuleStrings strings, MerchantRules loaded, bool canChange) {
+    final (:rules, canChange: _, :recognizesBrands) = loaded;
     final error = _loadError;
     return [
       PageList(
@@ -222,6 +228,14 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
             padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
             child: Text(strings.info),
           ),
+          if (recognizesBrands != null)
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: SureSpacing.xl),
+              title: Text(strings.recognizeBrands),
+              subtitle: Text(strings.recognizeBrandsHint),
+              value: recognizesBrands,
+              onChanged: canChange ? _setRecognizesBrands : null,
+            ),
           if (rules.isEmpty) PageMessage(icon: Icons.rule, title: strings.empty),
         ],
       ),
@@ -233,7 +247,7 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
   }
 
   Widget _buildRow(MerchantRuleStrings strings, MerchantRule rule, bool canChange) {
-    final details = [strings.description(rule), if (rule.isFromMerge) strings.fromMerge];
+    final details = [strings.description(rule), strings.origin(rule.origin)].nonNulls;
     return ListTile(
       contentPadding: const EdgeInsets.only(left: SureSpacing.xl, right: SureSpacing.xs),
       leading: MerchantAvatar(merchant: rule.merchant),

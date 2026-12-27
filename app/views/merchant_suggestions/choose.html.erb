@@ -1,0 +1,15 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: @merchant.name) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with url: merge_merchant_suggestions_path, class: "space-y-4" do |f| %>
+      <%= f.hidden_field :merchant_id, value: @merchant.id %>
+      <%= f.hidden_field :suggested_id, value: @suggested.id %>
+      <%= f.hidden_field :return_to, value: params[:return_to] %>
+      <%= f.collection_select :target_id, @merchants, :id, :name,
+            { prompt: t("merchant_aliases.form.select_merchant"), label: t(".merchant_label"), searchable: true, variant: :logo },
+            { required: true } %>
+      <p class="text-xs text-subdued"><%= t(".hint", merchant: @merchant.name) %> <%= t("merchant_suggestions.final") %></p>
+      <%= f.submit t(".submit") %>
+    <% end %>
+  <% end %>
+<% end %>
