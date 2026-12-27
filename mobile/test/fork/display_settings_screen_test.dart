@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_order.dart';
 import 'package:sure_mobile/fork/busy.dart';
 import 'package:sure_mobile/fork/category_change_publisher.dart';
 import 'package:sure_mobile/fork/display_settings_screen.dart';
@@ -16,6 +17,7 @@ import 'package:sure_mobile/fork/strings/account_settings_strings.dart';
 import '../support/feedback.dart';
 import '../support/messages.dart';
 import 'support/account_settings_server.dart';
+import 'support/transfer_fixtures.dart' show account;
 
 void main() {
   const strings = AccountSettingsStrings(Locale('en'));
@@ -127,6 +129,24 @@ void main() {
 
     await flip(tester, strings.previewFeatures);
     expect((insightLoads, categoryRevision.value), (1, budgets + 1));
+  });
+
+  testWidgets('the order of the accounts takes effect in the app too', (tester) async {
+    await AccountOrder.instance.replace((isManual: true, accountIds: ['b', 'a']));
+    final paths = <String>[];
+    final answers = MockClient((request) async {
+      paths.add(request.url.path);
+      return jsonResponse({'manual': false, 'account_ids': <String, Object>{}});
+    });
+    await pump(tester);
+    await http.runWithClient(() async {
+      await flip(tester, strings.splitGrouped);
+      expect(paths, isEmpty);
+      await choose(tester, strings.accountOrder, 'Balance (high to low)');
+    }, () => answers);
+
+    expect(paths, ['/api/v1/account_order']);
+    expect(AccountOrder.instance.compare(account('a'), account('b')), isNull);
   });
 
   testWidgets('shows what is being saved and takes nothing else meanwhile', (tester) async {

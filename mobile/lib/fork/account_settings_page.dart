@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../models/user.dart';
 import '../providers/auth_provider.dart';
+import 'account_manage_service.dart';
+import 'account_order.dart';
 import 'account_settings.dart';
 import 'account_settings_store.dart';
 import 'api/fork_api_client.dart';
@@ -95,6 +97,7 @@ mixin AccountSettingsPage<T extends StatefulWidget> on ServerScreen<T> {
       await _showUser(auth);
       if (_budgetFields.contains(field)) categoryRevision.value++;
       if (field == 'preview_features_enabled') unawaited(_reloadInsights(token));
+      if (field == 'default_account_order') unawaited(_reloadAccountOrder(token));
     } on ForkApiException catch (e) {
       if (e.mayHaveSucceeded && mounted) unawaited(reload());
       rethrow;
@@ -110,6 +113,9 @@ mixin AccountSettingsPage<T extends StatefulWidget> on ServerScreen<T> {
       // Without preview features the server refuses, which empties the list
     }
   }
+
+  static Future<void> _reloadAccountOrder(String token) => AccountOrder.instance
+      .refresh(() => AccountManageService().fetchOrder(accessToken: token));
 
   /// Like [send], but tells the user what went wrong.
   Future<void> save(
