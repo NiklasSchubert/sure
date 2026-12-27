@@ -26,6 +26,12 @@ class Merchant::LogoableTest < ActiveSupport::TestCase
     merchant.update_columns(logo_url: BRANDFETCH_URL)
     assert_equal stored.url, merchant.display_logo_url
 
+    merchant.update_columns(website_url: "netflix.com", website_domain: "netflix.com")
+    assert_match %r{/brand_logos/netflix(-\h+)?\.svg\z}, merchant.reload.display_logo_url
+
+    stored = create_website_logo("netflix.com")
+    assert_equal stored.url, merchant.reload.display_logo_url
+
     merchant.update_columns(website_url: "other.example", website_domain: "other.example")
     assert_equal BRANDFETCH_URL, merchant.reload.display_logo_url
 
