@@ -31,11 +31,11 @@ class RecurringTransaction
       eligible = candidate_scope
         .not_excluded_or_split_parent
         .where.not(id: RecurringMatchRejection.where(recurring_transaction: series).select(:entry_id))
-        .preload(:entryable)
+        .preload(entryable: :merchant_match_enrichment)
       scope = eligible.where(date: candidate_window).limit(scan_limit)
 
       identity_scope = if series.merchant_id.present?
-        scope.where(transactions: { merchant_id: series.merchant_id })
+        scope.where(Transaction.reported_under_sql(series.merchant_id))
       else
         patterns = matcher_name_patterns(series)
         patterns.empty? ? scope.none : scope.where("entries.name ILIKE ANY (ARRAY[?])", patterns)

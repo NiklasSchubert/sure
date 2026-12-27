@@ -1,0 +1,20 @@
+<%# locals: (merchant_alias:) %>
+
+<%= styled_form_with model: merchant_alias, class: "space-y-4" do |f| %>
+  <% if merchant_alias.errors.any? %>
+    <%= render "shared/form_errors", model: merchant_alias %>
+  <% end %>
+
+  <%= f.select :match_kind,
+        MerchantAlias::MATCH_KINDS.map { |kind| [ t("merchant_aliases.match_kinds.#{kind}"), kind ] },
+        { label: t(".match_kind_label") } %>
+  <%= f.text_field :name, label: t(".name_label"), placeholder: t(".name_placeholder"), required: true, maxlength: MerchantAlias::MAX_NAME_LENGTH %>
+  <%= f.collection_select :merchant_id,
+        merchant_alias.selectable_merchants(Current.user).with_attached_logo.alphabetically,
+        :id, :name,
+        { prompt: t(".select_merchant"), label: t(".merchant_label"), searchable: true, variant: :logo },
+        { required: true } %>
+  <p class="text-xs text-subdued"><%= t(".hint") %></p>
+
+  <%= f.submit t(".submit") %>
+<% end %>

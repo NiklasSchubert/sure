@@ -37,6 +37,10 @@ class FamilyMerchantsController < ApplicationController
     @pagy_family_merchants, @family_merchants = pagy(family_scope.with_attached_logo, page_param: :family_page, limit: safe_per_page)
     @pagy_provider_merchants, @provider_merchants = pagy(provider_scope, page_param: :provider_page, limit: safe_per_page)
 
+    @pagy_merchant_aliases, @merchant_aliases = pagy(
+      Current.family.merchant_aliases.visible_to(Current.user).in_list_order, page_param: :alias_page, limit: safe_per_page
+    )
+
     render layout: "settings"
   end
 

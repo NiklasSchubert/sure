@@ -236,6 +236,11 @@ class TransactionsController < ApplicationController
               locals: { entry: @entry }
             ),
             turbo_stream.replace(
+              dom_id(@entry, :merchant_match),
+              partial: "transactions/merchant_match",
+              locals: { entry: @entry, can_annotate: can_annotate_entry? }
+            ),
+            turbo_stream.replace(
               dom_id(@entry),
               partial: "entries/entry",
               locals: { entry: @entry, in_split_group: in_split_group }

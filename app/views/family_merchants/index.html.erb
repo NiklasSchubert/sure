@@ -179,6 +179,8 @@
     <% end %>
   </section>
 
+  <%= render "merchant_aliases/section", merchant_aliases: @merchant_aliases, pagy: @pagy_merchant_aliases %>
+
   <% if @unlinked_merchants.any? %>
     <section class="space-y-3">
       <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">

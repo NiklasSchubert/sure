@@ -74,6 +74,8 @@ class ProviderMerchant::Enhancer
         # Reassign family's transactions from duplicate to target
         @family.transactions.where(merchant_id: duplicate.id)
                .update_all(merchant_id: target_merchant.id)
+        Transaction::MerchantMatch.follow_merchant!(@family, from: duplicate, to: target_merchant)
+        @family.merchant_aliases.where(merchant: duplicate).update_all(merchant_id: target_merchant.id, updated_at: Time.current)
         count += 1
       end
       count

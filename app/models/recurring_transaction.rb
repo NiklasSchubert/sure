@@ -792,13 +792,13 @@ class RecurringTransaction < ApplicationRecord
            # Any bill's reference in the note identifies its payment too, unless
            # the bill is bound to a different merchant than the payment's.
            if same_sign && series.reference_effective? && series.note_carries_reference?(entry.notes) &&
-              !(series.merchant_id.present? && merchant&.id.present? && merchant.id != series.merchant_id)
+              !(series.merchant_id.present? && merchant.present? && !entry.entryable.reported_under?(series.merchant_id))
              next true
            end
            next false unless amount_within_variance_band?(entry.amount, series.amount)
 
            if series.merchant_id.present?
-             series.merchant_id == merchant&.id
+             merchant.present? && entry.entryable.reported_under?(series.merchant_id)
            else
              series.known_names.intersect?(names)
            end
@@ -973,8 +973,8 @@ class RecurringTransaction < ApplicationRecord
     # Filter by merchant or name
     candidates = if merchant_id.present?
       # Match by merchant through the entryable (Transaction)
-      entries.includes(:entryable).select do |entry|
-        entry.entryable.is_a?(Transaction) && entry.entryable.merchant_id == merchant_id
+      entries.includes(entryable: :merchant_match_enrichment).select do |entry|
+        entry.entryable.is_a?(Transaction) && entry.entryable.reported_under?(merchant_id)
       end
     else
       # Match by entry name

@@ -162,6 +162,7 @@
             <% end %>
           <% end %>
         <% end %>
+        <%= render "transactions/merchant_match", entry: @entry, can_annotate: can_annotate_entry? %>
         <% unless @entry.transaction.transfer? %>
           <%= styled_form_with model: @entry,
                 url: transaction_path(@entry),

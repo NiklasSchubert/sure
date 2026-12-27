@@ -117,7 +117,13 @@ class ProviderMerchant < Merchant
 
       # Update only this family's transactions to point to new merchant
       scope.update_all(merchant_id: family_merchant.id)
+      Transaction::MerchantMatch.follow_merchant!(family, from: self, to: family_merchant)
       Rule.replace_merchant_references!(family, from: id, to: family_merchant.id)
+      if created
+        family.merchant_aliases.where(merchant: self).update_all(merchant_id: family_merchant.id, updated_at: Time.current)
+      else
+        MerchantAlias.remember_merge!(family, sources: [ self ], target: family_merchant)
+      end
 
       family_merchant
     end
@@ -148,6 +154,7 @@ class ProviderMerchant < Merchant
     Entry.mark_user_modified_for_transactions!(scope)
 
     scope.update_all(merchant_id: nil)
+    family.merchant_aliases.where(merchant: self).delete_all
 
     # Track that this merchant was unlinked from this family
     association = FamilyMerchantAssociation.find_or_initialize_by(family: family, merchant: self)

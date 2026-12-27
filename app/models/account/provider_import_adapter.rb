@@ -205,7 +205,8 @@ class Account::ProviderImportAdapter
       end
 
       # Track if this is a new posted transaction (for fuzzy suggestion after save)
-      is_new_posted = entry.new_record? && !incoming_pending
+      is_new = entry.new_record?
+      is_new_posted = is_new && !incoming_pending
 
       # Preserve the original pending date across all syncs:
       # - First claim: pending_entry_date is captured from the pending match above
@@ -239,10 +240,6 @@ class Account::ProviderImportAdapter
       # Enrich transaction-specific attributes
       if category_id
         entry.transaction.enrich_attribute(:category_id, category_id, source: source)
-      end
-
-      if merchant
-        entry.transaction.enrich_attribute(:merchant_id, merchant.id, source: source)
       end
 
       if notes.present? && entry.respond_to?(:enrich_attribute)
@@ -306,6 +303,11 @@ class Account::ProviderImportAdapter
         end
       end
 
+      # After the kind, as transfers get no merchant from their name
+      entry.transaction.assign_found_merchant(
+        merchant, source: source, resolver: merchant_name_resolver, transaction_name: (entry.name if is_new)
+      )
+
       entry.save!
       entry.transaction.save! if entry.transaction.changed?
 
@@ -325,13 +327,16 @@ class Account::ProviderImportAdapter
       # AFTER save: For NEW posted transactions, check for fuzzy matches to SUGGEST (not auto-claim)
       # This handles tip adjustments where auto-matching is too risky
       if is_new_posted && allow_heuristic_matching
+        # The pending one may have the merchant from before or after a match
+        possible_merchant_ids = [ merchant&.id, entry.transaction.merchant_id ].compact.uniq
+
         # PRIORITY 1: Try medium-confidence fuzzy match (≤30% amount difference)
         fuzzy_suggestion = find_pending_transaction_fuzzy(
           date: date,
           amount: amount,
           currency: currency,
           source: source,
-          merchant_id: merchant&.id,
+          merchant_id: possible_merchant_ids,
           name: name
         )
         if fuzzy_suggestion
@@ -355,7 +360,7 @@ class Account::ProviderImportAdapter
             amount: amount,
             currency: currency,
             source: source,
-            merchant_id: merchant&.id,
+            merchant_id: possible_merchant_ids,
             name: name
           )
           if low_confidence_suggestion
@@ -947,7 +952,7 @@ class Account::ProviderImportAdapter
   # @param amount [BigDecimal, Numeric] Posted transaction amount (typically higher due to tip)
   # @param currency [String] Currency code
   # @param source [String] Provider name (e.g., "simplefin")
-  # @param merchant_id [Integer, nil] Merchant ID for more accurate matching
+  # @param merchant_id [String, Array<String>, nil] Merchant ID or IDs for more accurate matching
   # @param name [String, nil] Transaction name for fuzzy name matching
   # @param date_window [Integer] Days to search backward from posted date (default: 3 for fuzzy)
   # @param amount_tolerance [Float] Maximum percentage difference allowed (default: 0.30 = 30%)
@@ -977,7 +982,7 @@ class Account::ProviderImportAdapter
 
     # If merchant_id is provided, prioritize matching by merchant
     if merchant_id.present?
-      merchant_matches = candidates.where("transactions.merchant_id = ?", merchant_id).to_a
+      merchant_matches = candidates.where(Transaction.reported_under_sql(merchant_id)).to_a
       # Only match if exactly ONE candidate to avoid false positives
       return merchant_matches.first if merchant_matches.size == 1
       if merchant_matches.size > 1
@@ -1015,7 +1020,7 @@ class Account::ProviderImportAdapter
   # @param amount [BigDecimal, Numeric] Posted transaction amount
   # @param currency [String] Currency code
   # @param source [String] Provider name
-  # @param merchant_id [Integer, nil] Merchant ID for matching
+  # @param merchant_id [String, Array<String>, nil] Merchant ID or IDs for matching
   # @param name [String, nil] Transaction name for matching
   # @param date_window [Integer] Days to search backward (default: 3)
   # @return [Entry, nil] The pending entry or nil if not found/ambiguous
@@ -1045,7 +1050,7 @@ class Account::ProviderImportAdapter
       name_words = name.downcase.gsub(/[^a-z0-9\s]/, "").split.first(3).join(" ")
       return nil if name_words.blank?
 
-      merchant_matches = candidates.where("transactions.merchant_id = ?", merchant_id).to_a
+      merchant_matches = candidates.where(Transaction.reported_under_sql(merchant_id)).to_a
       name_matches = merchant_matches.select do |c|
         c_name_words = c.name.downcase.gsub(/[^a-z0-9\s]/, "").split.first(3).join(" ")
         name_words == c_name_words
@@ -1279,6 +1284,10 @@ class Account::ProviderImportAdapter
 
     # Memoized per adapter instance (which is per-account). Membership in
     # goal_accounts is stable across a sync batch.
+    def merchant_name_resolver
+      @merchant_name_resolver ||= Merchant::NameResolver.new(account.family)
+    end
+
     def account_linked_to_any_goal?
       return @account_linked_to_any_goal if defined?(@account_linked_to_any_goal)
 

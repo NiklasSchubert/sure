@@ -939,6 +939,26 @@ class Family::DataImporterTest < ActiveSupport::TestCase
     assert_equal(-89.99, recurring_transaction.expected_amount_avg.to_f)
   end
 
+  test "round trips names of merchants, and which merchants the user chose" do
+    source_family = Family.create!(name: "Merchant Source", currency: "USD")
+    account = source_family.accounts.create!(name: "Merchant Checking", accountable: Depository.new, balance: 0, currency: "USD")
+    shop = source_family.merchants.create!(name: "Corner Shop")
+    source_family.merchant_aliases.create!(match_kind: "contains", name: "shop", merchant: shop, origin: "user")
+    { "Chosen" => nil, "By AI" => "ai", "Open" => "simplefin" }.each do |name, source|
+      entry = account.entries.create!(name: name, date: Date.current, amount: 1, currency: "USD", entryable: Transaction.new)
+      source ? entry.transaction.enrich_attribute(:merchant_id, shop.id, source: source) : entry.transaction.update!(merchant: shop)
+      entry.transaction.lock_attr!(:merchant_id) unless name == "Open"
+    end
+
+    Family::DataImporter.new(@family, full_export_ndjson(source_family)).import!
+
+    rule = @family.merchant_aliases.sole
+    assert_equal [ "contains", "shop", "user", "Corner Shop" ], [ rule.match_kind, rule.name, rule.origin, rule.merchant.name ]
+    imported = @family.accounts.find_by!(name: "Merchant Checking").entries.where(entryable_type: "Transaction").to_h { |entry| [ entry.name, entry.transaction ] }
+    assert_equal [ "Corner Shop" ], imported.values.map { |transaction| transaction.merchant.name }.uniq
+    assert_equal({ "Chosen" => true, "By AI" => false, "Open" => false }, imported.transform_values { |transaction| transaction.locked?(:merchant_id) })
+  end
+
   test "round trips recurring transaction export semantics" do
     source_family = Family.create!(name: "Recurring Source", currency: "USD")
     source_account = source_family.accounts.create!(

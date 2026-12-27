@@ -29,8 +29,9 @@ class Family::SimilarMerchantFiller
         next false unless merchant_id
 
         metadata = settings.lock_similar_merchants ? { locked_by_similar: true } : {}
-        filled = transaction.enrich_attribute(:merchant_id, merchant_id, source: "similar", metadata: metadata)
-        transaction.lock_attr!(:merchant_id) if filled && settings.lock_similar_merchants
+        filled = transaction.assign_found_merchant(copied_merchant(merchant_id), source: "similar", resolver: name_resolver, metadata: metadata)
+        is_copy = transaction.merchant_id == merchant_id
+        transaction.lock_attr!(:merchant_id) if filled && is_copy && settings.lock_similar_merchants
         filled
       end
   end
@@ -56,6 +57,15 @@ class Family::SimilarMerchantFiller
 
   private
     attr_reader :family, :settings, :as_of
+
+    def copied_merchant(id)
+      @copied_merchants ||= {}
+      @copied_merchants[id] ||= Merchant.find(id)
+    end
+
+    def name_resolver
+      @name_resolver ||= Merchant::NameResolver.new(family)
+    end
 
     # The merchant is still the matcher's recent copy, unlocked or locked by
     # the matcher itself.

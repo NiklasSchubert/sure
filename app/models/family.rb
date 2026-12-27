@@ -59,6 +59,7 @@ class Family < ApplicationRecord
   has_many :categories, dependent: :destroy
   has_many :categorization_comparisons, dependent: :destroy
   has_many :merchants, dependent: :destroy, class_name: "FamilyMerchant"
+  has_many :merchant_aliases, dependent: :delete_all
 
   has_many :budgets, dependent: :destroy
   has_many :budget_categories, through: :budgets
@@ -375,10 +376,11 @@ class Family < ApplicationRecord
   # Merchant names already associated with this family (via any provider, or a
   # manually created FamilyMerchant) -- used to recognize a merchant embedded in
   # noisy provider text (e.g. Enable Banking's remittance lines) without
-  # inventing a new one from scratch. Deliberately excludes recently-unlinked
+  # inventing a new one from scratch. Merged names stay known, as the bank keeps
+  # using them. Deliberately excludes recently-unlinked
   # merchants (unlike available_merchants), since those were explicitly removed.
   def known_merchant_names
-    (assigned_merchants.pluck(:name) + merchants.pluck(:name)).uniq
+    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(match_kind: "exact").pluck(:name)).uniq
   end
 
   def assigned_merchants_for(user)
