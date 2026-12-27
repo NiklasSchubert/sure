@@ -9,7 +9,7 @@ class MerchantSuggestionsController < ApplicationController
   end
 
   def choose
-    @merchants = suggestions.answerable_merchants.where.not(id: @merchant.id).with_attached_logo.alphabetically
+    @merchants = suggestions.answerable_merchants.where.not(id: @merchant.id).with_logos.alphabetically
   end
 
   def merge

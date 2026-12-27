@@ -16,6 +16,10 @@ class Api::V1::MerchantSuggestionsController < Api::V1::BaseController
     @can_change = !current_resource_owner.guest?
     @total_count = suggestions.size
     @merchant_suggestions = suggestions.first(MAX_LISTED)
+    ActiveRecord::Associations::Preloader.new(
+      records: @merchant_suggestions.flat_map { |suggestion| [ suggestion.merchant, suggestion.target ] },
+      associations: [ :website_logo, { logo_attachment: :blob } ]
+    ).call
     render :index
   end
 

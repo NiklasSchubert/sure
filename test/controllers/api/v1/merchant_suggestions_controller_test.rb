@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Api::V1::MerchantSuggestionsControllerTest < ActionDispatch::IntegrationTest
-  include ActiveJob::TestHelper, EntriesTestHelper, MerchantAliasTestHelper
+  include ActiveJob::TestHelper, EntriesTestHelper, LogoTestHelper, MerchantAliasTestHelper
 
   setup do
     @user = users(:family_admin)
@@ -29,6 +29,20 @@ class Api::V1::MerchantSuggestionsControllerTest < ActionDispatch::IntegrationTe
     assert_equal [ "Rewe", 1, @branch.id, @rewe.id ],
                  [ suggestion["brand"], suggestion["transactions_count"], suggestion.dig("merchant", "id"), suggestion.dig("target", "id") ]
     assert_equal %w[color id logo_url name source type website_url], suggestion["merchant"].keys.sort
+  end
+
+  test "stored logos show and are loaded at once" do
+    create_website_logo("rewe.de")
+    @rewe.update!(website_url: "rewe.de")
+    import_from_bank("2", merchant: bank_merchant("REWE Hamburg Altona"))
+    suggestions = nil
+
+    assert_queries_match(/FROM "website_logos"/, count: 1) do
+      assert_queries_match(/FROM "active_storage_attachments"/, count: 1) { suggestions = open_suggestions }
+    end
+
+    logo_urls = suggestions.map { |suggestion| suggestion.dig("target", "logo_url") }
+    assert_equal [ logo_api_v1_merchant_url(@rewe, v: "v1") ] * 2, logo_urls
   end
 
   test "merge answers with the merchant that stays" do

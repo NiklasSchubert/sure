@@ -48,6 +48,12 @@ class MerchantSuggestionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal bakery, @transaction.reload.merchant
   end
 
+  test "the merchants to choose from load their logos at once" do
+    %w[one two].each { |name| @family.merchants.create!(name:, website_url: "#{name}.example.com") }
+
+    assert_queries_match(/FROM "website_logos"/, count: 1) { get choose_merchant_suggestions_path(@answer) }
+  end
+
   test "asks first when merging deletes a merchant of the family" do
     get merchant_suggestions_path
     assert_select "[data-turbo-confirm]", count: 0
