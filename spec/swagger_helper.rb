@@ -1074,7 +1074,8 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               action_type: { type: :string },
-              value: { type: :string, nullable: true },
+              value: { type: :string, nullable: true, description: 'Ids of tags are separated by commas. A split is JSON with its rows under `splits`.' },
+              value_label: { type: :string, nullable: true, description: 'Names of the choices. Null without a value, or when the user cannot see the choice.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1087,6 +1088,7 @@ RSpec.configure do |config|
               condition_type: { type: :string },
               operator: { type: :string },
               value: { type: :string, nullable: true },
+              value_label: { type: :string, nullable: true, description: 'Name of the choice. Null without a value, or when the user cannot see the choice.' },
               sub_conditions: {
                 type: :array,
                 items: { '$ref' => '#/components/schemas/RuleCondition' }
@@ -1097,7 +1099,7 @@ RSpec.configure do |config|
           },
           Rule: {
             type: :object,
-            required: %w[id resource_type active position stop_processing apply_immediately conditions actions created_at updated_at],
+            required: %w[id resource_type active position stop_processing apply_immediately conditions actions definition_version created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string, nullable: true },
@@ -1105,6 +1107,7 @@ RSpec.configure do |config|
               active: { type: :boolean },
               effective_date: { type: :string, format: :date, nullable: true },
               position: { type: :integer, description: 'Run order within the family; rules run from the lowest position up and the top rule wins per attribute' },
+              rule_group_id: { type: :string, format: :uuid, nullable: true },
               stop_processing: { type: :boolean, description: 'When true, rules further down do not change transactions this rule matches' },
               apply_immediately: { type: :boolean, description: 'When true, the rule also runs right after a transaction is created or edited by hand, in a bulk edit, in Categorize, via the API or by the assistant (splits, transfers and conversions to trades wait for the nightly run); otherwise it only runs on the nightly and sync runs' },
               conditions: {
@@ -1115,6 +1118,7 @@ RSpec.configure do |config|
                 type: :array,
                 items: { '$ref' => '#/components/schemas/RuleAction' }
               },
+              definition_version: { type: :string, description: 'Differs once any condition or action does. Send it back to change them.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1146,6 +1150,239 @@ RSpec.configure do |config|
                   per_page: { type: :integer }
                 }
               }
+            }
+          },
+          RuleDefinition: {
+            type: :object,
+            description: 'A list replaces the one the rule has. An entry with the id of a current one changes that one and may leave out what stays as it is.',
+            properties: {
+              name: { type: :string, nullable: true },
+              active: { type: :boolean, description: 'New rules are off unless this is true.' },
+              effective_date: { type: :string, format: :date, nullable: true, description: 'Only transactions from this day on are touched.' },
+              stop_processing: { type: :boolean },
+              apply_immediately: { type: :boolean },
+              rule_group_id: { type: :string, format: :uuid, nullable: true },
+              new_rule_group_name: { type: :string, description: 'Puts the rule into the group with this name, which is created if missing.' },
+              definition_version: {
+                type: :string,
+                description: 'Of the rule the new conditions or actions were made from. Needed to change either of them; 409 rule_changed when the rule has others by now.'
+              },
+              conditions: {
+                type: :array,
+                description: 'All of them have to match.',
+                items: {
+                  type: :object,
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    condition_type: { type: :string, description: 'One of rule_options, or compound for a group of sub_conditions.' },
+                    operator: { type: :string, description: 'One of rule_options. For compound: and, or.' },
+                    value: { type: :string, nullable: true },
+                    sub_conditions: {
+                      type: :array,
+                      description: 'Only for compound. They cannot be nested further.',
+                      items: {
+                        type: :object,
+                        properties: {
+                          id: { type: :string, format: :uuid },
+                          condition_type: { type: :string },
+                          operator: { type: :string },
+                          value: { type: :string, nullable: true }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              actions: {
+                type: :array,
+                items: {
+                  type: :object,
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    action_type: { type: :string },
+                    value: {
+                      nullable: true,
+                      description: 'An array of ids for tags.',
+                      oneOf: [ { type: :string }, { type: :array, items: { type: :string } } ]
+                    },
+                    split_rows: {
+                      type: :array,
+                      description: 'Only for split_transaction, in place of a value.',
+                      items: {
+                        type: :object,
+                        properties: {
+                          type: { type: :string, enum: %w[fixed percentage] },
+                          name: { type: :string },
+                          share: { type: :string, description: 'An amount, or percent of what the fixed amounts leave.' },
+                          category_id: { type: :string, format: :uuid, nullable: true },
+                          merchant_id: { type: :string, format: :uuid, nullable: true },
+                          tag_ids: { type: :array, items: { type: :string, format: :uuid } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          RuleSaved: {
+            type: :object,
+            required: %w[data notification_baseline_timed_out],
+            properties: {
+              data: { '$ref' => '#/components/schemas/Rule' },
+              notification_baseline_timed_out: {
+                type: :boolean,
+                description: 'The rule was left off, because checking which transactions it already matches took too long. Its email action would report all of them.'
+              }
+            }
+          },
+          RuleLayout: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[can_edit items],
+                properties: {
+                  can_edit: { type: :boolean, description: 'False for guests.' },
+                  items: {
+                    type: :array,
+                    description: 'Groups, and rules without one, in the order they run in.',
+                    items: {
+                      type: :object,
+                      required: %w[key group rules],
+                      properties: {
+                        key: { type: :string, description: 'For changing the order.' },
+                        group: {
+                          type: :object,
+                          nullable: true,
+                          required: %w[id name],
+                          properties: {
+                            id: { type: :string, format: :uuid },
+                            name: { type: :string }
+                          }
+                        },
+                        rules: { type: :array, items: { '$ref' => '#/components/schemas/Rule' } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          RuleChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: {
+              value: { type: :string },
+              label: { type: :string }
+            }
+          },
+          RuleOptions: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[conditions compound_operators actions split rule_groups],
+                properties: {
+                  conditions: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[condition_type label value_type operators choices],
+                      properties: {
+                        condition_type: { type: :string },
+                        label: { type: :string },
+                        value_type: { type: :string, enum: %w[text number select] },
+                        operators: {
+                          type: :array,
+                          items: {
+                            type: :object,
+                            required: %w[value label needs_value],
+                            properties: {
+                              value: { type: :string },
+                              label: { type: :string },
+                              needs_value: { type: :boolean }
+                            }
+                          }
+                        },
+                        choices: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                      }
+                    }
+                  },
+                  compound_operators: { type: :array, items: { type: :string, enum: %w[and or] } },
+                  actions: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[action_type label value_type choices],
+                      properties: {
+                        action_type: { type: :string },
+                        label: { type: :string },
+                        value_type: { type: :string, enum: %w[select multi_select function text split] },
+                        choices: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                      }
+                    }
+                  },
+                  split: {
+                    type: :object,
+                    required: %w[types min_rows max_rows merchants],
+                    properties: {
+                      types: { type: :array, items: { type: :string, enum: %w[fixed percentage] } },
+                      min_rows: { type: :integer },
+                      max_rows: { type: :integer },
+                      merchants: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                    }
+                  },
+                  rule_groups: {
+                    type: :array,
+                    items: { '$ref' => '#/components/schemas/RuleGroup' }
+                  }
+                }
+              }
+            }
+          },
+          RuleGroup: {
+            type: :object,
+            required: %w[id name],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string }
+            }
+          },
+          RuleMatch: {
+            type: :object,
+            required: %w[id date name amount amount_decimal currency account_name],
+            properties: {
+              id: { type: :string, format: :uuid },
+              date: { type: :string, format: :date },
+              name: { type: :string },
+              amount: { type: :string },
+              amount_decimal: { type: :string, description: 'Exact amount. Negative for income.' },
+              currency: { type: :string },
+              account_name: { type: :string },
+              category_name: { type: :string, nullable: true },
+              merchant_name: { type: :string, nullable: true }
+            }
+          },
+          RulePreview: {
+            type: :object,
+            required: %w[match_count visible_match_count sample],
+            properties: {
+              match_count: { type: :integer, nullable: true, description: 'Matches in the whole family. Null when checking a pattern took too long.' },
+              visible_match_count: { type: :integer, nullable: true, description: 'Matches in accounts the user can see.' },
+              sample: { type: :array, description: 'The newest visible matches, at most 25.', items: { '$ref' => '#/components/schemas/RuleMatch' } }
+            }
+          },
+          RuleAiEstimate: {
+            type: :object,
+            nullable: true,
+            description: 'Null when no AI is involved.',
+            required: %w[model cost_usd],
+            properties: {
+              model: { type: :string, nullable: true, description: 'Null when no provider is set up.' },
+              cost_usd: { type: :string, nullable: true, description: 'Null when the price is unknown.' }
             }
           },
           RuleRun: {

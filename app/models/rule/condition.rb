@@ -51,6 +51,11 @@ class Rule::Condition < ApplicationRecord
     association(:sub_conditions).target.any?(&:match_criteria_changing?)
   end
 
+  # Everything it matches by, for Rule#definition_version.
+  def definition
+    slice(:id, :condition_type, :operator, :value).values + [ sub_conditions.map(&:definition).sort_by(&:first) ]
+  end
+
   def regex?
     Rule::ConditionFilter::REGEX_OPERATORS.include?(operator)
   end

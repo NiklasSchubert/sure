@@ -99,3 +99,31 @@ end
 resources :automatic_imports, only: [ :show, :create, :destroy ] do
   post :publish, on: :member
 end
+
+resource :rule_layout, only: [ :show, :update ]
+resource :rule_options, only: :show, controller: "rule_options"
+
+resources :rules, only: [ :create, :update, :destroy ], controller: "rule_changes" do
+  delete :destroy_all, on: :collection
+end
+
+resources :rules, only: [], controller: "rule_applications" do
+  collection do
+    post :preview
+    get :confirm_all
+    post :apply_all
+    post :clear_ai_cache
+  end
+  member do
+    post :preview
+    get :confirm
+    post :apply
+  end
+end
+
+resources :rule_groups, only: [ :create, :update, :destroy ] do
+  member do
+    patch :reorder
+    patch :activation
+  end
+end

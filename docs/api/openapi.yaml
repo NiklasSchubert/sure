@@ -1890,6 +1890,13 @@ components:
         value:
           type: string
           nullable: true
+          description: Ids of tags are separated by commas. A split is JSON with its
+            rows under `splits`.
+        value_label:
+          type: string
+          nullable: true
+          description: Names of the choices. Null without a value, or when the user
+            cannot see the choice.
         created_at:
           type: string
           format: date-time
@@ -1916,6 +1923,11 @@ components:
         value:
           type: string
           nullable: true
+        value_label:
+          type: string
+          nullable: true
+          description: Name of the choice. Null without a value, or when the user
+            cannot see the choice.
         sub_conditions:
           type: array
           items:
@@ -1937,6 +1949,7 @@ components:
       - apply_immediately
       - conditions
       - actions
+      - definition_version
       - created_at
       - updated_at
       properties:
@@ -1960,6 +1973,10 @@ components:
           type: integer
           description: Run order within the family; rules run from the lowest position
             up and the top rule wins per attribute
+        rule_group_id:
+          type: string
+          format: uuid
+          nullable: true
         stop_processing:
           type: boolean
           description: When true, rules further down do not change transactions this
@@ -1978,6 +1995,10 @@ components:
           type: array
           items:
             "$ref": "#/components/schemas/RuleAction"
+        definition_version:
+          type: string
+          description: Differs once any condition or action does. Send it back to
+            change them.
         created_at:
           type: string
           format: date-time
@@ -2023,6 +2044,383 @@ components:
               type: integer
             per_page:
               type: integer
+    RuleDefinition:
+      type: object
+      description: A list replaces the one the rule has. An entry with the id of a
+        current one changes that one and may leave out what stays as it is.
+      properties:
+        name:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+          description: New rules are off unless this is true.
+        effective_date:
+          type: string
+          format: date
+          nullable: true
+          description: Only transactions from this day on are touched.
+        stop_processing:
+          type: boolean
+        apply_immediately:
+          type: boolean
+        rule_group_id:
+          type: string
+          format: uuid
+          nullable: true
+        new_rule_group_name:
+          type: string
+          description: Puts the rule into the group with this name, which is created
+            if missing.
+        definition_version:
+          type: string
+          description: Of the rule the new conditions or actions were made from. Needed
+            to change either of them; 409 rule_changed when the rule has others by
+            now.
+        conditions:
+          type: array
+          description: All of them have to match.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              condition_type:
+                type: string
+                description: One of rule_options, or compound for a group of sub_conditions.
+              operator:
+                type: string
+                description: 'One of rule_options. For compound: and, or.'
+              value:
+                type: string
+                nullable: true
+              sub_conditions:
+                type: array
+                description: Only for compound. They cannot be nested further.
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    condition_type:
+                      type: string
+                    operator:
+                      type: string
+                    value:
+                      type: string
+                      nullable: true
+        actions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              action_type:
+                type: string
+              value:
+                nullable: true
+                description: An array of ids for tags.
+                oneOf:
+                - type: string
+                - type: array
+                  items:
+                    type: string
+              split_rows:
+                type: array
+                description: Only for split_transaction, in place of a value.
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                      - fixed
+                      - percentage
+                    name:
+                      type: string
+                    share:
+                      type: string
+                      description: An amount, or percent of what the fixed amounts
+                        leave.
+                    category_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                    merchant_id:
+                      type: string
+                      format: uuid
+                      nullable: true
+                    tag_ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+    RuleSaved:
+      type: object
+      required:
+      - data
+      - notification_baseline_timed_out
+      properties:
+        data:
+          "$ref": "#/components/schemas/Rule"
+        notification_baseline_timed_out:
+          type: boolean
+          description: The rule was left off, because checking which transactions
+            it already matches took too long. Its email action would report all of
+            them.
+    RuleLayout:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: object
+          required:
+          - can_edit
+          - items
+          properties:
+            can_edit:
+              type: boolean
+              description: False for guests.
+            items:
+              type: array
+              description: Groups, and rules without one, in the order they run in.
+              items:
+                type: object
+                required:
+                - key
+                - group
+                - rules
+                properties:
+                  key:
+                    type: string
+                    description: For changing the order.
+                  group:
+                    type: object
+                    nullable: true
+                    required:
+                    - id
+                    - name
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                      name:
+                        type: string
+                  rules:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/Rule"
+    RuleChoice:
+      type: object
+      required:
+      - value
+      - label
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    RuleOptions:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: object
+          required:
+          - conditions
+          - compound_operators
+          - actions
+          - split
+          - rule_groups
+          properties:
+            conditions:
+              type: array
+              items:
+                type: object
+                required:
+                - condition_type
+                - label
+                - value_type
+                - operators
+                - choices
+                properties:
+                  condition_type:
+                    type: string
+                  label:
+                    type: string
+                  value_type:
+                    type: string
+                    enum:
+                    - text
+                    - number
+                    - select
+                  operators:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - value
+                      - label
+                      - needs_value
+                      properties:
+                        value:
+                          type: string
+                        label:
+                          type: string
+                        needs_value:
+                          type: boolean
+                  choices:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/RuleChoice"
+            compound_operators:
+              type: array
+              items:
+                type: string
+                enum:
+                - and
+                - or
+            actions:
+              type: array
+              items:
+                type: object
+                required:
+                - action_type
+                - label
+                - value_type
+                - choices
+                properties:
+                  action_type:
+                    type: string
+                  label:
+                    type: string
+                  value_type:
+                    type: string
+                    enum:
+                    - select
+                    - multi_select
+                    - function
+                    - text
+                    - split
+                  choices:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/RuleChoice"
+            split:
+              type: object
+              required:
+              - types
+              - min_rows
+              - max_rows
+              - merchants
+              properties:
+                types:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                    - fixed
+                    - percentage
+                min_rows:
+                  type: integer
+                max_rows:
+                  type: integer
+                merchants:
+                  type: array
+                  items:
+                    "$ref": "#/components/schemas/RuleChoice"
+            rule_groups:
+              type: array
+              items:
+                "$ref": "#/components/schemas/RuleGroup"
+    RuleGroup:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    RuleMatch:
+      type: object
+      required:
+      - id
+      - date
+      - name
+      - amount
+      - amount_decimal
+      - currency
+      - account_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        name:
+          type: string
+        amount:
+          type: string
+        amount_decimal:
+          type: string
+          description: Exact amount. Negative for income.
+        currency:
+          type: string
+        account_name:
+          type: string
+        category_name:
+          type: string
+          nullable: true
+        merchant_name:
+          type: string
+          nullable: true
+    RulePreview:
+      type: object
+      required:
+      - match_count
+      - visible_match_count
+      - sample
+      properties:
+        match_count:
+          type: integer
+          nullable: true
+          description: Matches in the whole family. Null when checking a pattern took
+            too long.
+        visible_match_count:
+          type: integer
+          nullable: true
+          description: Matches in accounts the user can see.
+        sample:
+          type: array
+          description: The newest visible matches, at most 25.
+          items:
+            "$ref": "#/components/schemas/RuleMatch"
+    RuleAiEstimate:
+      type: object
+      nullable: true
+      description: Null when no AI is involved.
+      required:
+      - model
+      - cost_usd
+      properties:
+        model:
+          type: string
+          nullable: true
+          description: Null when no provider is set up.
+        cost_usd:
+          type: string
+          nullable: true
+          description: Null when the price is unknown.
     RuleRun:
       type: object
       required:
@@ -13904,6 +14302,911 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/preview":
+    post:
+      summary: Preview what an unsaved rule matches
+      tags:
+      - Rules
+      description: Changes nothing. Actions are ignored.
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: matches shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/RulePreview"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid conditions
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule
+              properties:
+                rule:
+                  "$ref": "#/components/schemas/RuleDefinition"
+        required: true
+  "/api/v1/rules/{id}/preview":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule ID
+      schema:
+        type: string
+    post:
+      summary: Preview what a rule would match with unsaved changes
+      tags:
+      - Rules
+      description: Changes nothing. Actions are ignored.
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: matches shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/RulePreview"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid conditions
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule
+              properties:
+                rule:
+                  "$ref": "#/components/schemas/RuleDefinition"
+        required: true
+  "/api/v1/rules/{id}/confirm":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule ID
+      schema:
+        type: string
+    get:
+      summary: Preview what running a rule would touch
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: run previewed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    allOf:
+                    - "$ref": "#/components/schemas/RulePreview"
+                    - type: object
+                      required:
+                      - active_rules_above_count
+                      - ai_estimate
+                      properties:
+                        active_rules_above_count:
+                          type: integer
+                          description: Active rules that run before this one
+                        ai_estimate:
+                          "$ref": "#/components/schemas/RuleAiEstimate"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/{id}/apply":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule ID
+      schema:
+        type: string
+    post:
+      summary: Switch a rule on and run it
+      tags:
+      - Rules
+      description: The active rules above it run first. The rule also changes values
+        that were set by hand. See rule_runs for the result.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: run queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/confirm_all":
+    get:
+      summary: Preview what running all rules would touch
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: run previewed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - rules_count
+                    - match_count
+                    - ai_estimate
+                    properties:
+                      rules_count:
+                        type: integer
+                      match_count:
+                        type: integer
+                        description: Transactions that at least one rule matches
+                      ai_estimate:
+                        "$ref": "#/components/schemas/RuleAiEstimate"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/apply_all":
+    post:
+      summary: Run all rules
+      tags:
+      - Rules
+      description: Includes rules that are off. They also change values that were
+        set by hand.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: run queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/clear_ai_cache":
+    post:
+      summary: Let AI rules process all transactions again
+      tags:
+      - Rules
+      description: May cause costs at the AI provider.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: reset queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules":
+    post:
+      summary: Create a rule
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: rule created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleSaved"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid rule
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule
+              properties:
+                rule:
+                  "$ref": "#/components/schemas/RuleDefinition"
+        required: true
+    get:
+      summary: List rules
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      - name: resource_type
+        in: query
+        required: false
+        description: Filter by rule resource type
+        schema:
+          type: string
+          enum:
+          - transaction
+      - name: active
+        in: query
+        required: false
+        description: Filter by active status
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: rules listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: forbidden - requires read scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unsupported resource type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule ID
+      schema:
+        type: string
+    patch:
+      summary: Update a rule
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: rule updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleSaved"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: conditions or actions changed meanwhile
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid rule
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule
+              properties:
+                rule:
+                  "$ref": "#/components/schemas/RuleDefinition"
+        required: true
+    delete:
+      summary: Delete a rule
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: rule deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Retrieve a rule
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: rule retrieved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: forbidden - requires read scope
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: rule not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rules/destroy_all":
+    delete:
+      summary: Delete all rules and their groups
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: rules deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rule_groups":
+    post:
+      summary: Create a rule group
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: group created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleGroup"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: name missing or taken
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule_group
+              properties:
+                rule_group:
+                  type: object
+                  required:
+                  - name
+                  properties:
+                    name:
+                      type: string
+        required: true
+  "/api/v1/rule_groups/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule group ID
+      schema:
+        type: string
+    patch:
+      summary: Rename a rule group
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: group renamed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleGroup"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: group not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: name missing or taken
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule_group
+              properties:
+                rule_group:
+                  type: object
+                  required:
+                  - name
+                  properties:
+                    name:
+                      type: string
+        required: true
+    delete:
+      summary: Delete a rule group and keep its rules
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '204':
+          description: group deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: group not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/rule_groups/{id}/reorder":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule group ID
+      schema:
+        type: string
+    patch:
+      summary: Change the order of the rules in a group
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '204':
+          description: order changed
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: group not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the rules changed meanwhile
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - rule_ids
+              properties:
+                rule_ids:
+                  type: array
+                  description: Every rule of the group, in the new order
+                  items:
+                    type: string
+                    format: uuid
+        required: true
+  "/api/v1/rule_groups/{id}/activation":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Rule group ID
+      schema:
+        type: string
+    patch:
+      summary: Switch all rules of a group on or off
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: rules switched
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - unchanged_rule_ids
+                properties:
+                  unchanged_rule_ids:
+                    type: array
+                    description: Rules that could not be switched
+                    items:
+                      type: string
+                      format: uuid
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: group not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: active is missing
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - active
+              properties:
+                active:
+                  type: boolean
+        required: true
+  "/api/v1/rule_layout":
+    get:
+      summary: List rules with their groups in run order
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: rules listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleLayout"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Change the order of groups and rules without a group
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: order changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleLayout"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot change rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the rules changed meanwhile
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - items
+              properties:
+                items:
+                  type: array
+                  description: The key of every item, in the new order
+                  items:
+                    type: string
+        required: true
+  "/api/v1/rule_options":
+    get:
+      summary: List what a rule can contain
+      tags:
+      - Rules
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: options listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RuleOptions"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use rules
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/rule_runs":
     get:
       summary: List rule runs
@@ -14028,104 +15331,6 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: rule run not found
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-  "/api/v1/rules":
-    get:
-      summary: List rules
-      tags:
-      - Rules
-      security:
-      - apiKeyAuth: []
-      parameters:
-      - name: page
-        in: query
-        required: false
-        description: 'Page number (default: 1)'
-        schema:
-          type: integer
-      - name: per_page
-        in: query
-        required: false
-        description: 'Items per page (default: 25, max: 100)'
-        schema:
-          type: integer
-      - name: resource_type
-        in: query
-        required: false
-        description: Filter by rule resource type
-        schema:
-          type: string
-          enum:
-          - transaction
-      - name: active
-        in: query
-        required: false
-        description: Filter by active status
-        schema:
-          type: boolean
-      responses:
-        '200':
-          description: rules listed
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/RuleCollection"
-        '401':
-          description: unauthorized
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: forbidden - requires read scope
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '422':
-          description: unsupported resource type
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-  "/api/v1/rules/{id}":
-    parameters:
-    - name: id
-      in: path
-      required: true
-      description: Rule ID
-      schema:
-        type: string
-    get:
-      summary: Retrieve a rule
-      tags:
-      - Rules
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: rule retrieved
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/RuleResponse"
-        '401':
-          description: unauthorized
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '403':
-          description: forbidden - requires read scope
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
-        '404':
-          description: rule not found
           content:
             application/json:
               schema:

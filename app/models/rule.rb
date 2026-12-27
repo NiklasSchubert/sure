@@ -364,11 +364,20 @@ class Rule < ApplicationRecord
   # Another request may create the group named by new_rule_group_name at the same
   # moment; the save then rolls back, and saving again finds it.
   def save_joining_group
-    save
+    # A savepoint where a transaction is open already: PostgreSQL would refuse
+    # the second save otherwise.
+    transaction(requires_new: true) { save }
   rescue ActiveRecord::RecordNotUnique
     raise unless rule_group&.new_record?
 
     save
+  end
+
+  # Differs once any condition or action does. updated_at would not do: it also
+  # moves with the rule's switch, and stays when a merchant is replaced in SQL.
+  def definition_version
+    parts = [ conditions.map(&:definition).sort_by(&:first), actions.map { |action| action.slice(:id, :action_type, :value).values }.sort_by(&:first) ]
+    Digest::SHA256.hexdigest(parts.to_json)
   end
 
   # Switches the rule on and runs it over what it matches now, also where a value
