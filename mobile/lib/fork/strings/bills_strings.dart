@@ -110,8 +110,8 @@ class BillsStrings extends FeatureStrings {
       );
 
   String get previewFeaturesOff => text(
-        en: 'Bills are a preview feature. Turn on preview features on the web under Settings → Preferences.',
-        de: 'Rechnungen sind eine Vorschau. Schalte Vorschaufunktionen im Web unter Einstellungen → Einstellungen frei.',
+        en: 'Bills are a preview feature. Turn on preview features in the settings under Display and preferences.',
+        de: 'Rechnungen sind eine Vorschau. Schalte Vorschaufunktionen in den Einstellungen unter „Anzeige und Funktionen“ ein.',
       );
   String get recurringOff => text(
         en: 'Recurring transactions are switched off for your family. Switch them on in the web app to see bills.',

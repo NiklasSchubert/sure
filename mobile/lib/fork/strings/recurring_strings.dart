@@ -324,8 +324,8 @@ class RecurringStrings extends FeatureStrings {
         de: 'Der Server kann Rechnungen noch nicht anlegen oder bearbeiten',
       );
   String get previewFeaturesOff => text(
-        en: 'Bills are a preview feature. Turn on preview features in the preferences of the web app.',
-        de: 'Rechnungen sind eine Vorschaufunktion. Aktiviere Vorschaufunktionen in den Einstellungen der Web-App.',
+        en: 'Bills are a preview feature. Turn on preview features in the settings under Display and preferences.',
+        de: 'Rechnungen sind eine Vorschaufunktion. Schalte Vorschaufunktionen in den Einstellungen unter „Anzeige und Funktionen“ ein.',
       );
   String get recurringSwitchedOff => text(
         en: 'Recurring transactions are switched off for your family',

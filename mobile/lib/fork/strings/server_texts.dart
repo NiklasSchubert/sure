@@ -13,8 +13,13 @@ String serverCategoryName(BuildContext context, String name) {
 String? serverMessage(Locale locale, String? message) {
   if (message == null || locale.languageCode != 'de') return message;
   if (message.startsWith(_missingPermission)) return 'Für diese Änderung fehlt dir die Berechtigung';
+  // Behind the name of the field, in the language of the answer
+  if (message.endsWith(wrongPictureType)) return 'Wähl ein Bild im Format JPEG oder PNG';
   return findText(serverMessagesInGerman, message) ?? message;
 }
+
+@visibleForTesting
+const wrongPictureType = 'must be a JPEG or PNG';
 
 const _missingPermission = 'You do not have permission to ';
 
@@ -32,6 +37,9 @@ const serverMessagesInGerman = {
   'Account not found': 'Dieses Konto gibt es nicht mehr',
   'You do not have write access to this account': 'Du hast keinen Schreibzugriff auf dieses Konto',
   'Guests cannot modify family configuration': 'Gäste können Familieneinstellungen nicht ändern',
+
+  // Settings
+  'This is your address already': 'Das ist bereits deine Adresse',
 
   // Imports
   'File is too large. Maximum size is #MB.': 'Die Datei ist zu groß. Erlaubt sind höchstens # MB.',

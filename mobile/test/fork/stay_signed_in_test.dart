@@ -13,6 +13,7 @@ import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/background_access_token.dart';
 import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/user.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/screens/dashboard_screen.dart';
@@ -158,6 +159,20 @@ void main() {
       await tester.pump();
       expect(auth.tokens?.accessToken, 'access-new');
     }, () => client);
+  });
+
+  test('what the user changed about themselves survives a restart', () async {
+    User named(String id) =>
+        User(id: id, email: 'new@example.com', uiLayout: 'dashboard', aiEnabled: true);
+
+    await whileSignedIn((auth) async {
+      await auth.showChangedUser(named('someone else'));
+      expect(auth.user?.email, 'anna@example.com');
+
+      await auth.showChangedUser(named('anna'));
+      expect(auth.user?.email, 'new@example.com');
+    });
+    await whileSignedIn((auth) async => expect(auth.user?.email, 'new@example.com'));
   });
 
   group('after a 401', () {

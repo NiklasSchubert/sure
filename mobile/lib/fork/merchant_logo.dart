@@ -42,6 +42,16 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
 
   const MerchantLogoImage._(this.uri, this._loadAccessToken, this._client, {required this.isUploaded});
 
+  /// Any picture of the user's own server. [uri] must be on it, as it gets the
+  /// access token, and has to change with the picture.
+  const MerchantLogoImage.uploaded(
+    this.uri, {
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
+  })  : _loadAccessToken = loadAccessToken,
+        _client = client,
+        isUploaded = true;
+
   /// Null when the merchant has no usable logo.
   static MerchantLogoImage? of(
     ManagedMerchant merchant, {

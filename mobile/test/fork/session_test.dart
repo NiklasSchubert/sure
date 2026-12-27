@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_settings_store.dart';
 import 'package:sure_mobile/fork/bills_cache.dart';
 import 'package:sure_mobile/fork/category_cache.dart';
 import 'package:sure_mobile/fork/insights_feed.dart';
@@ -29,6 +30,7 @@ import 'package:sure_mobile/services/sync_service.dart';
 import '../support/fake_sqflite.dart';
 import '../support/insight_fixtures.dart';
 import '../support/transaction_edit_fixtures.dart';
+import 'support/account_settings_server.dart' show AccountSettingsServer;
 
 const _filesWithStorageOfTheirOwn = {
   'session.dart',
@@ -151,6 +153,8 @@ void main() {
     await MerchantCache.instance.replace([const ManagedMerchant(id: 'shop', name: 'Shop')]);
     TransactionMetaStore.instance.record({'id': 'tx', 'excluded': true});
     rememberMerge(removedId: 'gone', survivor: null);
+    final settings = AccountSettingsServer();
+    await Session.current.keep<AccountSettingsStore>(() => settings.store).load('token');
     await pumpEventQueue();
   }
 
@@ -166,6 +170,8 @@ void main() {
     await TransactionMetaStore.instance.load();
     expect(TransactionMetaStore.instance.get('tx').excluded, isFalse);
     expect(wasRemovedHere('gone'), isFalse);
+    await AccountSettingsStore.instance.open();
+    expect(AccountSettingsStore.instance.user, isNull);
   }
 
   group('every fork cache takes part:', () {
