@@ -43,17 +43,12 @@ class Merchant::BrandMatcher
 
     def match_for(merchant)
       brand = roster.certain_brand(merchant)
-      return if brand.nil? || merchant.is_a?(FamilyMerchant) || kept_by_user?(merchant)
+      return if brand.nil? || merchant.is_a?(FamilyMerchant) || roster.kept_by_user?(merchant)
 
       target = target_for(brand)
       return if target.nil? || target.id == merchant.id || roster.rejected?(merchant, target, [ brand ])
 
       Match.new(merchant: merchant, target: target)
-    end
-
-    # The user decided about its name, or merged others into it.
-    def kept_by_user?(merchant)
-      roster.decided_by_user?(merchant) || user_aliases.any? { |merchant_alias| merchant_alias.merchant_id == merchant.id }
     end
 
     # Several merchants the family has for one brand are kept apart on purpose, for
@@ -116,8 +111,7 @@ class Merchant::BrandMatcher
       return false unless family.auto_merge_merchants?
 
       now = Merchant::Roster.new(family)
-      merchants_led_to_by_user = family.merchant_aliases.where.not(origin: "brand").where(merchant: match.merchant)
-      !now.decided_by_user?(match.merchant) && merchants_led_to_by_user.none? && !now.led_elsewhere?(match.target) &&
+      !now.kept_by_user?(match.merchant) && !now.led_elsewhere?(match.target) &&
         !now.rejected?(match.merchant, match.target, [ roster.certain_brand(match.merchant) ])
     end
 
