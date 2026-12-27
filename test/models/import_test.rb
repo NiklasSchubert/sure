@@ -65,6 +65,17 @@ class ImportTest < ActiveSupport::TestCase
     assert_nil import.mappings.categories.mappable_for("Food")
   end
 
+  test "an undone import that created accounts can be published again" do
+    import = families(:dylan_family).imports.create!(type: "MintImport", raw_file_str: MintImport.new.csv_template.to_csv)
+    import.configure!({})
+
+    assert_difference("Account.count", 2) { import.publish }
+    assert_difference("Account.count", -2) { import.revert }
+    import = Import.find(import.id)
+    assert_difference("Account.count", 2) { import.publish }
+    assert_equal [ "complete", 2 ], [ import.status, import.entries.count ]
+  end
+
   test "the dry run counts the accounts to create" do
     { "TransactionImport" => { transactions: 1, categories: 0, tags: 0 }, "TradeImport" => { transactions: 1 } }.each do |type, others|
       import = families(:dylan_family).imports.create!(type: type)

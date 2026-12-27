@@ -363,6 +363,8 @@ class Import < ApplicationRecord
       # Split parts carry the import too (Entry#split! copies it), but may
       # only be destroyed through their parent, which takes them along.
       entries.where(parent_entry_id: nil).destroy_all
+      # The accounts took their mappings along
+      sync_mappings
       revert_derived_state!
     end
 
