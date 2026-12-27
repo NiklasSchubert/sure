@@ -15,6 +15,7 @@ import 'merchant_cache.dart';
 import 'merchant_change_publisher.dart';
 import 'merchant_delete_dialog.dart';
 import 'merchant_edit_service.dart';
+import 'merchant_enhancement_card.dart';
 import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
@@ -372,6 +373,8 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                   hint: strings.search,
                   onChanged: (query) => setState(() => _query = query),
                 ),
+                if (_selectedIds == null && !_isOffline)
+                  MerchantEnhancementCard(merchants: _merchants, accessToken: _loadAccessToken),
                 if (visible.isEmpty)
                   PageMessage(icon: Icons.storefront_outlined, title: strings.empty),
               ],
