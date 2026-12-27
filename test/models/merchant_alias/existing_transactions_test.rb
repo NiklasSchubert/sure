@@ -51,14 +51,27 @@ class MerchantAlias::ExistingTransactionsTest < ActiveSupport::TestCase
   end
 
   test "an edit of something else does not keep a bank's merchant" do
-    @by_merchant.entry.update!(user_modified: true)
+    [ @by_merchant, @by_name ].each do |transaction|
+      transaction.update!(category: categories(:income))
+      transaction.lock_saved_attributes!
+      transaction.entry.mark_user_modified!
+    end
 
     assert_equal 2, existing.apply!
   end
 
-  test "an edited transaction without a merchant may be so on purpose" do
-    @by_name.entry.update!(user_modified: true)
-    assert_equal [ @by_merchant ], existing.matching.to_a
+  test "a merchant that was cleared or unlinked on purpose stays away" do
+    @by_merchant.entry.update!(entryable_attributes: { id: @by_merchant.id, merchant_id: nil })
+    @by_merchant.entry.lock_saved_attributes!
+    @by_merchant.entry.mark_user_modified!
+    gone = bank_merchant("Gone")
+    from_bank = import_from_bank("from_bank", name: "Netflix 1", merchant: gone)
+    from_file = create_transaction(name: "Netflix 2", merchant: gone).transaction
+    assert_empty from_file.data_enrichments
+    gone.unlink_from_family(@family)
+
+    assert_equal [ nil ], [ @by_merchant, from_bank, from_file ].map { |transaction| transaction.reload.merchant }.uniq
+    assert_equal [ @by_name ], existing.matching.to_a
   end
 
   test "a lock of the AI or of similar transactions does not keep the merchant, and is back after undoing" do

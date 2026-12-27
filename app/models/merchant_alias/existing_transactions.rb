@@ -44,14 +44,14 @@ class MerchantAlias::ExistingTransactions
 
   private
     # The merchant is as the last automatic source left it. Merging, converting and
-    # unlinking merchants change it without locking it. Without any such source,
-    # nobody but the user can have decided.
+    # unlinking merchants change it without locking it. Without a merchant and any such
+    # source nobody has decided yet: clearing one locks it, unlinking leaves a source.
     MERCHANT_SET_AUTOMATICALLY_SQL = <<~SQL.squish.freeze
-      COALESCE(transactions.merchant_id::text, '') = (
+      COALESCE(transactions.merchant_id::text, '') = COALESCE((
         SELECT COALESCE(de.value #>> '{}', '') FROM data_enrichments de
         WHERE de.enrichable_type = 'Transaction' AND de.enrichable_id = transactions.id AND de.attribute_name = 'merchant_id'
         ORDER BY de.updated_at DESC LIMIT 1
-      )
+      ), '')
     SQL
     private_constant :MERCHANT_SET_AUTOMATICALLY_SQL
 
