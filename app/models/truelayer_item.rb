@@ -43,6 +43,10 @@ class TruelayerItem < ApplicationRecord
     refresh_token.present?
   end
 
+  def ready_for_sync_on_request?
+    connected?
+  end
+
   def needs_authorization?
     !connected? || requires_update?
   end

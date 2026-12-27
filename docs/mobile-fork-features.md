@@ -49,6 +49,8 @@ Add one `_SettingsEntry` to the list in `settings_entries.dart` for a page with 
 - What is too sensitive to cache, like security or members, uses `ServerDetailsPage` instead: it loads the page each time it opens and after every change.
 - Guests with the intro layout see only entries with `isInIntroLayout`, those the web links for them.
 - What depends on a setting is brought up to date in `AccountSettingsPage.send`.
+- What concerns the AI or the server goes into `server_pages_screen.dart`. `GET settings_pages` tells which pages this user may open, and those without a screen here open in the browser. Such a page mixes in `AdministrationPage`, which keeps nothing on the phone.
+- The self-hosting settings need no change here: the server describes them in `app/models/instance_settings.rb`, with labels from its locale files. A setting added to the web's form goes there too, or `instance_settings_controller_test.rb` fails. A group of its own also needs a title in `GROUP_TITLES`.
 
 ## Pages
 

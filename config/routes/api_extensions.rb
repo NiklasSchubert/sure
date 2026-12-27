@@ -164,6 +164,23 @@ resources :family_invitations, only: [ :index, :create, :destroy ]
 resources :budget_shares, only: [ :index, :update ]
 resource :family_settings, only: :update, controller: "family_setting_changes"
 resource :setting_choices, only: :show
+resources :settings_pages, only: :index
+
+# The connection is given as ?provider_type=, as every provider has its own table
+resources :provider_connections, only: [] do
+  resource :sync, only: :create, controller: "provider_connection_syncs"
+  resource :sync_schedule, only: :update, controller: "provider_connection_schedules"
+end
+post "syncs/:id/cancel", to: "sync_cancellations#create"
+
+resources :ai_prompts, only: [ :index, :update ], param: :key
+resources :classifier_rules, only: [ :index, :update ]
+resource :ai_usage, only: :show
+
+resources :instance_settings, only: [ :index, :show, :update ], param: :group
+delete "instance_settings/:group/secrets/:key", to: "instance_settings#remove_secret"
+post "instance_settings/:group/actions/:key", to: "instance_settings#run_action"
+resources :invite_codes, only: [ :index, :create, :destroy ]
 
 resource :rule_layout, only: [ :show, :update ]
 resource :rule_options, only: :show, controller: "rule_options"

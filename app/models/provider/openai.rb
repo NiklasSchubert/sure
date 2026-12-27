@@ -146,7 +146,7 @@ class Provider::Openai < Provider
   end
 
   def provider_name
-    custom_provider? ? "Custom OpenAI-compatible (#{@uri_base})" : "OpenAI"
+    custom_provider? ? "Custom OpenAI-compatible (#{Provider::Jev.redacted_endpoint(@uri_base)})" : "OpenAI"
   end
 
   def supported_models_description

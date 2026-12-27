@@ -80,7 +80,7 @@ class ProviderConnectionStatusTest < ActiveSupport::TestCase
   end
 
   test "kraken provider status is included without credential fields" do
-    statuses = ProviderConnectionStatus.for_family(families(:dylan_family))
+    statuses = ProviderConnectionStatus.for_family(families(:dylan_family), user: users(:family_admin))
     kraken_status = statuses.find { |status| status[:provider] == "kraken" }
 
     assert kraken_status

@@ -85,6 +85,10 @@ class SophtronItem < ApplicationRecord
     manual_sync? || sophtron_accounts.requires_manual_sync.exists?
   end
 
+  def ready_for_sync_on_request?
+    !manual_sync_required?
+  end
+
   def manual_sync_sophtron_accounts
     linked_accounts = sophtron_accounts.joins(:account_provider).order(:created_at, :id)
     manual_accounts = linked_accounts.requires_manual_sync

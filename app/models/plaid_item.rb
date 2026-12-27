@@ -111,6 +111,10 @@ class PlaidItem < ApplicationRecord
     sync_later_with_follow_up
   end
 
+  def sync_on_request
+    sync_later_with_provider_refresh
+  end
+
   def import_latest_plaid_data
     PlaidItem::Importer.new(self, plaid_provider: plaid_provider).import
   end

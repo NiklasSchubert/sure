@@ -32,6 +32,13 @@ class Assistant::External::ModelCatalogTest < ActiveSupport::TestCase
     assert_includes error.message, "endpoint must end in /chat/completions"
   end
 
+  test "does not repeat a URL it cannot read" do
+    catalog = Assistant::External::ModelCatalog.new(url: "https://user:pass word@agent.example.com", token: "secret") # pipelock:ignore Credential in URL
+
+    error = assert_raises(Assistant::External::ModelCatalog::Error) { catalog.models }
+    assert_equal "The endpoint is not a valid URL.", error.message
+  end
+
   test "labels default agents through locale keys" do
     stub_request(:get, "https://agent.example.com/v1/models")
       .to_return(status: 200, body: { data: [ { id: "openclaw" } ] }.to_json)

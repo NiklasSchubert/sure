@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
+import 'bank_connections_screen.dart';
 import 'bank_sync_scope.dart';
 import 'display_settings_screen.dart';
 import 'household_settings_screen.dart';
 import 'profile_settings_screen.dart';
 import 'security_settings_screen.dart';
+import 'server_pages_screen.dart';
 import 'strings/account_settings_strings.dart';
+import 'strings/administration_strings.dart';
 import 'strings/security_strings.dart';
 
 class _SettingsEntry {
@@ -54,6 +57,18 @@ List<_SettingsEntry> _entries(BuildContext context) => [
         title: AccountSettingsStrings.of(context).display,
         subtitle: AccountSettingsStrings.of(context).displaySubtitle,
         screen: (_) => const DisplaySettingsScreen(),
+      ),
+      _SettingsEntry(
+        icon: Icons.account_balance_outlined,
+        title: AdministrationStrings.of(context).connections,
+        subtitle: AdministrationStrings.of(context).connectionsSubtitle,
+        screen: (_) => const BankConnectionsScreen(),
+      ),
+      _SettingsEntry(
+        icon: Icons.dns_outlined,
+        title: AdministrationStrings.of(context).server,
+        subtitle: AdministrationStrings.of(context).serverSubtitle,
+        screen: (_) => const ServerPagesScreen(),
       ),
     ];
 

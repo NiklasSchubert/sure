@@ -33,14 +33,19 @@ class ProviderConnectionStatus
   ].freeze
 
   class << self
-    def for_family(family)
+    # @param user [User] whose rights decide what can be done with a connection
+    def for_family(family, user:)
+      visibility = ProviderConnectionVisibility.new(user)
       PROVIDERS.flat_map do |provider|
         relation = family.public_send(provider[:association])
-        items = relation.includes(association_includes_for(relation, provider)).ordered.to_a
+        items = relation.includes(:sync_schedule, association_includes_for(relation, provider)).ordered.to_a
         sync_contexts = sync_contexts_for(provider[:type], items)
 
         items.map do |item|
-          new(provider, item, sync_contexts.fetch(item.id, {})).to_h
+          context = sync_contexts.fetch(item.id, {})
+          running_sync = context[:latest_sync] if context[:syncing]
+          controls = ProviderConnectionControl.new(item, user).to_h(running_sync: running_sync)
+          new(provider, item, context).to_h.merge(visible: visibility.visible?(item), controls: controls)
         end
       end
     end
@@ -263,6 +268,7 @@ class ProviderConnectionStatus
 
     def sync_error_payload(sync)
       return unless sync.failed? || sync.stale?
+      return if sync.cancelled?
 
       # Provider health treats stale connections as actionable even when the
       # generic sync API suppresses stale-without-error payloads.

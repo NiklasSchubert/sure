@@ -167,6 +167,15 @@ class Sync < ApplicationRecord
     completed? || failed? || stale?
   end
 
+  # Also when only a sync above it was cancelled, which ends the pending ones below
+  def cancelled?
+    stale? && cancel_requested_in_tree?
+  end
+
+  def cancel_requested_in_tree?
+    cancel_requested_at? || (parent&.cancel_requested_in_tree? || false)
+  end
+
   def api_error_payload
     return unless failed? || stale?
     return if stale? && error.blank?
@@ -225,6 +234,15 @@ class Sync < ApplicationRecord
         end
       end
     end
+  end
+
+  # Of a sync that for_family finds for `user`. Its resource_owner only scopes
+  # account syncs: provider item syncs match for every member, including
+  # accounts a restricted member cannot see. Provider connections are
+  # admin-managed surfaces, so cancelling their syncs requires admin too.
+  # Family- and account-level syncs stay member-cancellable.
+  def cancellable_by?(user)
+    syncable.is_a?(Account) || syncable.is_a?(Family) || user.admin?
   end
 
   # Requests cooperative cancellation of this sync tree. Only this sync

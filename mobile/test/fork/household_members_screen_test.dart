@@ -121,7 +121,7 @@ void main() {
     await tap(tester, find.widgetWithText(FilledButton, strings.cancelInvitation));
 
     expect(server.writes, [['DELETE', 'family_invitations/i1', null]]);
-    expectErrorMessage(tester, 'It no longer exists');
+    expectErrorMessage(tester, 'This entry no longer exists, or you may not see it any more');
     expect(find.text(strings.pendingInvitations), findsNothing);
   });
 

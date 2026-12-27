@@ -1111,6 +1111,16 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "keeps the Brandfetch client ID when its mask is submitted" do
+    with_self_hosting do
+      Setting.brand_fetch_client_id = "client"
+      patch settings_hosting_url, params: { setting: { brand_fetch_client_id: "********" } }
+      assert_equal "client", Setting.brand_fetch_client_id
+    end
+  ensure
+    Setting.brand_fetch_client_id = nil
+  end
+
   test "can update external assistant settings" do
     with_self_hosting do
       Assistant::External::ModelCatalog.any_instance.stubs(:models).returns([

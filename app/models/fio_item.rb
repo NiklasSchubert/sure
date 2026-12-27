@@ -37,6 +37,12 @@ class FioItem < ApplicationRecord
   scope :ordered, -> { order(created_at: :desc) }
   scope :needs_update, -> { where(status: :requires_update) }
 
+  # For a sync a person asks for, who may have unlocked the older history before.
+  def sync_on_request
+    update!(history_unlock_required_at: nil) if history_unlock_required_at.present?
+    sync_later unless syncing?
+  end
+
   # Run the importer to fetch the latest statement from Fio.
   def import_latest_fio_data
     provider = fio_provider

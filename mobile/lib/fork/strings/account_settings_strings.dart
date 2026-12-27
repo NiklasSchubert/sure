@@ -198,6 +198,10 @@ class AccountSettingsStrings extends FeatureStrings {
         de: 'Dein Server kann Einstellungen noch nicht über die App ändern. Aktualisiere ihn '
             'oder nutz die Web-App.',
       );
+  String get _gone => text(
+        en: 'This entry no longer exists, or you may not see it any more',
+        de: 'Diesen Eintrag gibt es nicht mehr, oder du darfst ihn nicht mehr sehen',
+      );
   String get _loadFailed => text(
         en: 'Could not load the settings',
         de: 'Die Einstellungen konnten nicht geladen werden',
@@ -210,7 +214,6 @@ class AccountSettingsStrings extends FeatureStrings {
         en: 'You may not change this setting',
         de: 'Du darfst diese Einstellung nicht ändern',
       );
-  String get _gone => text(en: 'It no longer exists', de: 'Das gibt es nicht mehr');
   String get _tooManyTries => text(
         en: 'Too many tries. Wait a minute, then try again.',
         de: 'Zu viele Versuche. Warte eine Minute und versuch es dann noch einmal.',
