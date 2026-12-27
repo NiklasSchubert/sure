@@ -100,7 +100,7 @@ class MerchantAliasTest < ActiveSupport::TestCase
 
   test "converting or deduplicating the matched merchant keeps the reason and the way back" do
     streaming = bank_merchant("Streaming")
-    add_rule("contains", "netflix", streaming, family: @family)
+    known_spelling = @family.merchant_aliases.create!(match_kind: "exact", name: @bank_netflix.name, merchant: streaming, origin: "brand")
     transaction = import_from_bank("new", merchant: @bank_netflix)
 
     duplicate = bank_merchant("Streaming Inc")
@@ -108,7 +108,7 @@ class MerchantAliasTest < ActiveSupport::TestCase
     streaming.update!(website_url: "streaming.example")
     create_transaction(merchant: duplicate)
     ProviderMerchant::Enhancer.new(@family).send(:deduplicate_by_website, duplicate, "streaming.example")
-    assert_equal duplicate, transaction.reload.merchant
+    assert_equal [ duplicate, duplicate ], [ transaction.reload.merchant, known_spelling.reload.merchant ]
     assert transaction.merchant_match.current?
 
     copy = duplicate.convert_to_family_merchant_for(@family, name: "Streaming DE")

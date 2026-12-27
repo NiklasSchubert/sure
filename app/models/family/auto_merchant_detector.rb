@@ -79,6 +79,10 @@ class Family::AutoMerchantDetector
       @name_resolver ||= Merchant::NameResolver.new(family)
     end
 
+    def roster
+      @roster ||= Merchant::Roster.new(family)
+    end
+
     # Honors Setting.llm_provider (issue #2113) — Provider::Anthropic implements
     # auto_detect_merchants (PR #1984), so batch merchant detection routes to the
     # configured provider, with fallback handled by
@@ -126,7 +130,8 @@ class Family::AutoMerchantDetector
       # they're only reused when already assigned to this family — otherwise
       # another family's crafted name/logo would surface here.
       if auto_detection.business_url.present?
-        existing = reusable_provider_merchants.find_by(website_url: auto_detection.business_url)
+        existing = reusable_provider_merchants.where(website_url: auto_detection.business_url)
+          .find { |merchant| !roster.kept_apart?(auto_detection.business_name, merchant.name) }
         return existing if existing
       end
 

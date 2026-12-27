@@ -48,10 +48,19 @@ class Merchant::Roster
     resolver.decided_by_user?(merchant.name)
   end
 
+  # The user decided about its name, or merged others into it.
+  def kept_by_user?(merchant)
+    decided_by_user?(merchant) || user_alias_target_ids.include?(merchant.id)
+  end
+
   def rejected?(merchant, target, brands = [])
-    names = brands.map(&:name)
-    pairs = [ [ merchant.name, target.name ], *names.product([ merchant.name, target.name ]) ]
-    pairs.any? { |pair| rejected_pairs.include?(RejectedMerchantMerge.pair(*pair)) }
+    rejected_names?(merchant.name, target.name, brands)
+  end
+
+  # Whether the family said that two names, or the brands they stand for, differ.
+  def kept_apart?(name, other_name)
+    identities = [ name, other_name ].filter_map { |one| Merchant::BrandCatalogue.identify(one) }
+    rejected_names?(name, other_name, identities.select(&:certain?).map(&:brand))
   end
 
   private
@@ -68,6 +77,15 @@ class Merchant::Roster
 
     def alias_target_ids
       @alias_target_ids ||= family.merchant_aliases.distinct.pluck(:merchant_id).to_set
+    end
+
+    def user_alias_target_ids
+      @user_alias_target_ids ||= family.merchant_aliases.where.not(origin: "brand").distinct.pluck(:merchant_id).to_set
+    end
+
+    def rejected_names?(name, other_name, brands)
+      pairs = [ [ name, other_name ], *brands.map(&:name).product([ name, other_name ]) ]
+      pairs.any? { |pair| rejected_pairs.include?(RejectedMerchantMerge.pair(*pair)) }
     end
 
     def rejected_pairs
