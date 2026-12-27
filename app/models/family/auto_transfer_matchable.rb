@@ -171,7 +171,41 @@ module Family::AutoTransferMatchable
     sync_principal_only_loan_accounts(created_transfers)
   end
 
+  # Switching it off removes the matches nobody has answered yet. Switching it
+  # on looks for matches right away, in the background as the scan can be slow,
+  # instead of waiting for the next sync.
+  def switch_auto_match_transfers!(enabled:)
+    was_enabled = !auto_match_transfers_disabled?
+
+    # One transaction, so a failed cleanup doesn't leave auto match off with
+    # some suggestions still pending.
+    Family.transaction do
+      update!(auto_match_transfers_disabled: !enabled)
+      remove_pending_auto_matches! if was_enabled && !enabled
+    end
+    AutoMatchTransfersJob.perform_later(self) if enabled && !was_enabled
+  end
+
   private
+    # Destroy rather than reject!: reject! writes a RejectedTransfer row that
+    # permanently excludes the pair from future auto-matching
+    # (auto_match_transfers! runs with include_rejected: false), which would
+    # surprise a user who re-enables the toggle later expecting the same pairs
+    # to resurface.
+    def remove_pending_auto_matches!
+      family_transaction_ids = transactions.select(:id)
+      # Only clean up genuine auto-match suggestions -- both legs still
+      # kind == "standard". A pending transfer imported with a kind already
+      # set (Family::DataImporter, Demo::Generator) isn't an auto-match
+      # suggestion, so the toggle leaves it in place.
+      Transfer.pending
+        .where(inflow_transaction_id: family_transaction_ids)
+        .where(outflow_transaction_id: family_transaction_ids)
+        .joins(:inflow_transaction, :outflow_transaction)
+        .where(inflow_transaction: { kind: "standard" }, outflow_transaction: { kind: "standard" })
+        .find_each(&:destroy!)
+    end
+
     # A principal-only loan replays a linked transfer as principal. The balance
     # was materialized before this match existed, so re-sync from the transfer's
     # entry dates.
