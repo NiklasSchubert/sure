@@ -48,6 +48,7 @@ Map<String, dynamic> transferDetailsJson({
   bool canUpdate = true,
   bool canUpdateTags = true,
   bool canRemove = true,
+  bool canMarkAsRecurring = false,
 }) =>
     {
       'id': id,
@@ -65,6 +66,7 @@ Map<String, dynamic> transferDetailsJson({
       'can_update': canUpdate,
       'can_update_tags': canUpdateTags,
       'can_remove': canRemove,
+      'can_mark_as_recurring': canMarkAsRecurring,
       'transactions': [
         transactionJson('$id-out', transferId: id, kind: 'funds_movement'),
         transactionJson('$id-in', transferId: id, kind: 'funds_movement'),
