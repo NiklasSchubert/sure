@@ -16,6 +16,7 @@ import '../fork/strings/transfer_strings.dart';
 import '../fork/subcategory_chips.dart';
 import '../fork/system_bar_inset.dart';
 import '../fork/transaction_deletion.dart';
+import '../fork/transaction_details_section.dart';
 import '../fork/transaction_duplicate_section.dart';
 import '../fork/transaction_edit_saver.dart';
 import '../fork/transaction_figures.dart';
@@ -427,6 +428,16 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                   onSavingChanged: (isSaving) => setState(() => _isSaving = isSaving),
                 ),
               ),
+              if (isSynced)
+                Padding(
+                  key: const ValueKey('details-section'),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TransactionDetailsSection(
+                    transaction: widget.transaction,
+                    isSaving: _isSaving,
+                    onSavingChanged: (isSaving) => setState(() => _isSaving = isSaving),
+                  ),
+                ),
               ...sectionsAt(_Place.details),
               if (moreActions.isNotEmpty)
                 Padding(

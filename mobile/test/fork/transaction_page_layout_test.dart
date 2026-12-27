@@ -94,6 +94,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final client = MockClient((request) async {
+      // Asked for whenever the page opens, and tested with its section
+      if (request.url.path.endsWith('/transactions/tx/details')) return http.Response('', 404);
       requests.add(request);
       return respond(request);
     });
