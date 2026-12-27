@@ -73,6 +73,16 @@ void main() {
     expect(cache.tags.map((tag) => tag.id), ['work']);
   });
 
+  test('no transaction keeps a tag when all are deleted, uploaded or not', () async {
+    serverTags = [];
+    await publish({'trip': null, 'work': null});
+
+    expect(database.rows['1'], row('1', '[]', '[]'));
+    expect(database.rows['2'], row('2', '[]', '[]', status: 'pending'));
+    expect(database.rows['3'], row('3', '[]', '[]'));
+    expect(cache.tags, isEmpty);
+  });
+
   test('a replaced tag becomes the other one, once, and the server is asked again', () async {
     serverTags = [work];
     await publish({'trip': work});

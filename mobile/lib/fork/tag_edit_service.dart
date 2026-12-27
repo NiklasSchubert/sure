@@ -50,6 +50,13 @@ class TagEditService {
     await _api.delete(_pathOf(id), accessToken: accessToken);
   }
 
+  /// Deletes nothing unless there are exactly [count] tags.
+  ///
+  /// @throws [ForkApiException]
+  Future<void> deleteAll({required String accessToken, required int count}) async {
+    await _api.delete('$_path/all', accessToken: accessToken, query: {'count': '$count'});
+  }
+
   /// Deletes the tag and gives everything that carries it the other one.
   ///
   /// @throws [ForkApiException]
