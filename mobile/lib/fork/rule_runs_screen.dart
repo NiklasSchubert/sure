@@ -98,6 +98,7 @@ class _RuleRunsScreenState extends State<RuleRunsScreen> {
         rowCount: runs.length,
         rowBuilder: (_, index) => _RunRow(run: runs[index]),
       ),
+      const PageEndGap(),
     ];
   }
 }

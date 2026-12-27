@@ -123,6 +123,7 @@ class _EnabledCurrenciesScreenState extends State<EnabledCurrenciesScreen> {
             rowCount: visible.length,
             rowBuilder: (_, index) => _buildRow(strings, visible[index]),
           ),
+          const PageEndGap(),
         ],
       ),
     );

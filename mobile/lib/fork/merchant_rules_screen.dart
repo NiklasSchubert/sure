@@ -243,6 +243,7 @@ class _MerchantRulesScreenState extends State<MerchantRulesScreen> with ServerSc
         rowCount: rules.length,
         rowBuilder: (_, index) => _buildRow(strings, rules[index], canChange),
       ),
+      if (!canChange) const PageEndGap(),
     ];
   }
 

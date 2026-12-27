@@ -7,6 +7,7 @@ import 'package:sure_mobile/fork/account_pages.dart';
 import 'package:sure_mobile/fork/account_sharing_screen.dart';
 import 'package:sure_mobile/fork/accounts_manage_screen.dart';
 import 'package:sure_mobile/fork/managed_account.dart';
+import 'package:sure_mobile/theme/sure_spacing.dart';
 
 import 'support/account_entries_harness.dart';
 import 'support/fake_phone_files.dart';
@@ -81,6 +82,27 @@ void main() {
       await tester.fling(scrollable, const Offset(0, -5000), 5000);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final lastRow in ['Konto löschen', 'Eigenes Bild hochladen', 'Konto hinzufügen']) {
+    testWidgets('the page with "$lastRow" ends clear of the edge', (tester) async {
+      const size = Size(320, 568);
+      final backend = AccountManageServer(loan)
+        ..override = (request) => request.url.path == '$accountPath/logo/candidates'
+            ? jsonResponse({
+                'candidates': [
+                  for (var i = 0; i < 10; i++)
+                    {'choice': 'google-$i', 'label': 'Google $i', 'image': null, 'current': false},
+                ],
+              })
+            : null;
+      await backend.pump(tester, screens[lastRow]!(backend), size: size, texts: const Locale('de'));
+
+      await tester.fling(find.byType(Scrollable).first, const Offset(0, -5000), 5000);
+      await tester.pumpAndSettle();
+      final end = tester.getRect(find.byType(ListTile).last).bottom;
+      expect(end, size.height - SureSpacing.huge);
     });
   }
 }

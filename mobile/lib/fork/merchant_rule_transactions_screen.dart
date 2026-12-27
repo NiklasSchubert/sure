@@ -204,6 +204,7 @@ class _MerchantRuleTransactionsScreenState extends State<MerchantRuleTransaction
           );
         },
       ),
+      const PageEndGap(),
     ];
   }
 }

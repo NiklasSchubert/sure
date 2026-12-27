@@ -111,6 +111,7 @@ class _MerchantSuggestionsScreenState extends State<MerchantSuggestionsScreen> w
               ),
           ],
         ),
+        const PageEndGap(),
       ],
     );
   }

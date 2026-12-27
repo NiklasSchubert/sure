@@ -244,6 +244,7 @@ class _FamilyExportsScreenState extends State<FamilyExportsScreen>
         rowCount: exports.length,
         rowBuilder: (_, index) => _buildRow(strings, exports[index], canChange),
       ),
+      if (!canChange) const PageEndGap(),
     ];
   }
 

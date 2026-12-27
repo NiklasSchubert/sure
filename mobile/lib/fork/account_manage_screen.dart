@@ -228,6 +228,7 @@ class _AccountActionsState extends State<_AccountActions> with ServerScreen {
             ],
           ),
         RowSection(rows: _buildEndings(strings)),
+        const PageEndGap(),
       ],
     );
   }

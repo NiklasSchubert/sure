@@ -316,6 +316,7 @@ class _TagsScreenState extends State<TagsScreen> {
           );
         },
       ),
+      if (!canChange) const PageEndGap(),
     ];
   }
 }

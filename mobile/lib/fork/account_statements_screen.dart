@@ -388,6 +388,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen>
       ),
       _buildGroup(strings.unassignedTitle, unassigned, strings, canChange),
       _buildGroup(strings.linkedTitle, linked, strings, canChange),
+      if (!canChange) const PageEndGap(),
     ];
   }
 

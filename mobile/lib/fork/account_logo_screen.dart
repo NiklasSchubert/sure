@@ -196,6 +196,7 @@ class _LogoChoiceState extends State<_LogoChoice> with ServerScreen {
               ),
           ],
         ),
+        const PageEndGap(),
       ],
     );
   }

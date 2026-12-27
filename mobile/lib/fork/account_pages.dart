@@ -47,6 +47,7 @@ class AccountTypesScreen extends StatelessWidget {
         slivers: [
           _buildGroup(context, strings.assets, options, service, areLiabilities: false),
           _buildGroup(context, strings.debts, options, service, areLiabilities: true),
+          const PageEndGap(),
         ],
       ),
     );
