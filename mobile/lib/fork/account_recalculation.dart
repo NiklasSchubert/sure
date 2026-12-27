@@ -83,13 +83,30 @@ enum RecalculationState {
   overdue,
 }
 
+const _maxLoadingWait = Duration(seconds: 30);
+
+/// Waits for a load of the accounts that is running, if there is one.
+Future<void> untilAccountsAreLoaded(AccountsProvider accounts) async {
+  // Again, as another account's recalculation may have begun a load meanwhile
+  while (accounts.isLoading) {
+    final loaded = Completer<bool>();
+    void check() {
+      if (!accounts.isLoading && !loaded.isCompleted) loaded.complete(true);
+    }
+
+    accounts.addListener(check);
+    final hasLoaded = await loaded.future.timeout(_maxLoadingWait, onTimeout: () => false);
+    accounts.removeListener(check);
+    if (!hasLoaded) return;
+  }
+}
+
 /// Follows what the server recalculates after a change to an account's entries,
 /// and loads the accounts once it is done. Works on after the screen that made
 /// the change is gone.
 class AccountRecalculations extends ChangeNotifier {
   static const _maxWait = Duration(seconds: 90);
   static const _longestPause = 5;
-  static const _maxLoadingWait = Duration(seconds: 30);
 
   final AccountsProvider _accounts;
   final RecalculationService _service;
@@ -311,7 +328,7 @@ class AccountRecalculations extends ChangeNotifier {
     bool Function() isWanted,
   ) async {
     // A load that began earlier would put the old balance back
-    await _untilAccountsAreLoaded();
+    await untilAccountsAreLoaded(_accounts);
     if (!isWanted()) return false;
     await _accounts.fetchAccounts(accessToken: accessToken, forceSync: true);
 
@@ -322,21 +339,6 @@ class AccountRecalculations extends ChangeNotifier {
           .every((account) => account.balance == balance);
     } on ForkApiException {
       return false;
-    }
-  }
-
-  Future<void> _untilAccountsAreLoaded() async {
-    // Again, as another account's recalculation may have begun a load meanwhile
-    while (_accounts.isLoading) {
-      final loaded = Completer<bool>();
-      void check() {
-        if (!_accounts.isLoading && !loaded.isCompleted) loaded.complete(true);
-      }
-
-      _accounts.addListener(check);
-      final hasLoaded = await loaded.future.timeout(_maxLoadingWait, onTimeout: () => false);
-      _accounts.removeListener(check);
-      if (!hasLoaded) return;
     }
   }
 }
