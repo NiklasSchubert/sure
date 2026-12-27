@@ -227,6 +227,15 @@ class Sync < ApplicationRecord
     end
   end
 
+  # Of a sync that for_family finds for `user`. Its resource_owner only scopes
+  # account syncs: provider item syncs match for every member, including
+  # accounts a restricted member cannot see. Provider connections are
+  # admin-managed surfaces, so cancelling their syncs requires admin too.
+  # Family- and account-level syncs stay member-cancellable.
+  def cancellable_by?(user)
+    syncable.is_a?(Account) || syncable.is_a?(Family) || user.admin?
+  end
+
   # Requests cooperative cancellation of this sync tree. Only this sync
   # carries the flag: pending descendants are marked stale immediately (their
   # queued jobs no-op via the may_start? guard), while descendants whose jobs

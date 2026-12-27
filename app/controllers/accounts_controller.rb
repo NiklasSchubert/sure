@@ -537,23 +537,8 @@ class AccountsController < ApplicationController
     end
 
     def visible_provider_items(items)
-      accessible_ids = @accessible_account_ids.to_a
-
-      items.select do |item|
-        next true if Current.user.admin?
-
-        account_ids = item.respond_to?(:accounts) ? item.accounts.map(&:id) : []
-
-        # Ownership shows a member their own connection, importantly including
-        # one just created that has not synced any accounts yet. It must not
-        # widen what they can see, so an owner is shown the card only while
-        # every account on it is already accessible to them.
-        if item.respond_to?(:owned_by?) && item.owned_by?(Current.user)
-          next true if (account_ids - accessible_ids).empty?
-        end
-
-        (account_ids & accessible_ids).any?
-      end
+      @provider_connection_visibility ||= ProviderConnectionVisibility.new(Current.user, accessible_account_ids: @accessible_account_ids)
+      items.select { |item| @provider_connection_visibility.visible?(item) }
     end
 
     def preload_latest_sync_metadata_for_index!
