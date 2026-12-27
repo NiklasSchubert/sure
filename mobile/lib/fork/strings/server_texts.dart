@@ -41,6 +41,10 @@ const serverMessagesInGerman = {
   'Marked as failed after the background job was presumed lost. The imported data was rolled back — you can safely try again.':
       'Als fehlgeschlagen markiert, nachdem der Hintergrundjob als verloren galt. Die importierten Daten wurden zurückgenommen, du kannst es gefahrlos erneut versuchen.',
 
+  // Rules
+  'Conditions or actions include one the rule does not have':
+      'Die Regel wurde inzwischen geändert. Öffne sie neu.',
+
   // Transfers
   'The two transactions cannot form a transfer: they need opposite, matching amounts in different accounts of the same family, at most # days apart.':
       'Die beiden Transaktionen ergeben keine Überweisung: Sie brauchen passende, entgegengesetzte Beträge in verschiedenen Konten derselben Familie und dürfen höchstens # Tage auseinanderliegen.',
