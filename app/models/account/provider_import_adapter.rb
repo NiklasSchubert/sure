@@ -1282,12 +1282,12 @@ class Account::ProviderImportAdapter
       transfers.where(inflow_transaction_id: transaction_id).or(transfers.where(outflow_transaction_id: transaction_id)).first
     end
 
-    # Memoized per adapter instance (which is per-account). Membership in
-    # goal_accounts is stable across a sync batch.
     def merchant_name_resolver
       @merchant_name_resolver ||= Merchant::NameResolver.new(account.family)
     end
 
+    # Memoized per adapter instance (which is per-account). Membership in
+    # goal_accounts is stable across a sync batch.
     def account_linked_to_any_goal?
       return @account_linked_to_any_goal if defined?(@account_linked_to_any_goal)
 
