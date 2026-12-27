@@ -443,11 +443,17 @@ class Import < ApplicationRecord
 
   # Reads the rows from the file again with these columns and formats.
   def configure!(attributes)
-    update!(attributes)
+    assign_attributes(attributes)
+    settings_changed = changed?
+    save!
     generate_rows_from_csv
-    reload.sync_mappings
+    reload
+    # An account type has no default to go back to
+    mappings.where.not(type: "Import::AccountTypeMapping").destroy_all if settings_changed
+    sync_mappings
   end
 
+  # Keeps where the values already go, and gives new ones a default.
   def sync_mappings
     transaction do
       mapping_steps.each do |mapping_class|
@@ -455,8 +461,10 @@ class Import < ApplicationRecord
 
         updated_mappings = mappables_by_key.map do |key, mappable|
           mapping = mappings.find_or_initialize_by(key: key, import: self, type: mapping_class.name)
-          mapping.mappable = mappable
-          mapping.create_when_empty = key.present? && mappable.nil?
+          if mapping.new_record?
+            mapping.mappable = mappable
+            mapping.create_when_empty = key.present? && mappable.nil?
+          end
           mapping
         end
 

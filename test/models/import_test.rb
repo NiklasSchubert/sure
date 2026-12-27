@@ -41,6 +41,30 @@ class ImportTest < ActiveSupport::TestCase
     assert_equal [ "Sibling's" ], sibling.mappings.categories.pluck(:key)
   end
 
+  test "correcting a row keeps where the other values go" do
+    import = configured_import
+    import.mappings.categories.find_by!(key: "Food").choose!(mappable_id: categories(:income).id)
+    import.mappings.categories.find_by!(key: "Fun").choose!(mappable_id: nil)
+
+    import.reload.rows.ordered.last.update_and_sync(category: "New")
+
+    assert_equal(
+      { "Food" => [ categories(:income).id, false ], "Fun" => [ nil, false ], "New" => [ nil, true ] },
+      import.mappings.categories.to_h { |mapping| [ mapping.key, [ mapping.mappable_id, mapping.create_when_empty ] ] }
+    )
+  end
+
+  test "only other columns or formats reset where the values go" do
+    import = configured_import
+    import.mappings.categories.find_by!(key: "Food").choose!(mappable_id: categories(:income).id)
+
+    import.configure!(category_col_label: "category")
+    assert_equal categories(:income), import.mappings.categories.mappable_for("Food")
+
+    import.configure!(signage_convention: "inflows_negative")
+    assert_nil import.mappings.categories.mappable_for("Food")
+  end
+
   test "publish skips imports in terminal statuses" do
     import = imports(:transaction)
     import.update_columns(status: "complete")
@@ -329,6 +353,14 @@ class ImportTest < ActiveSupport::TestCase
   end
 
   private
+    def configured_import
+      import = families(:dylan_family).imports.create!(
+        type: "TransactionImport", raw_file_str: "date,amount,category\n01/02/2024,1,Food\n01/03/2024,2,Fun\n01/04/2024,3,Other\n"
+      )
+      import.configure!(date_col_label: "date", amount_col_label: "amount", category_col_label: "category", date_format: "%m/%d/%Y")
+      import
+    end
+
     def statement_on(account)
       AccountStatement.create_from_upload!(
         family: families(:dylan_family),
