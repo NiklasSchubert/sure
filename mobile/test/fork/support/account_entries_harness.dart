@@ -16,8 +16,11 @@ import 'package:sure_mobile/models/account.dart';
 import 'package:sure_mobile/providers/accounts_provider.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/providers/privacy_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
+
+import '../../support/category_fakes.dart';
 
 Account testAccount({String type = 'depository', String balance = '1.000,00 €'}) => Account(
       id: 'acc',
@@ -38,6 +41,8 @@ class FakeAccounts extends ChangeNotifier implements AccountsProvider {
   /// Keeps the cached accounts and says nothing, as the real one does.
   bool failsToLoad = false;
 
+  int loads = 0;
+
   FakeAccounts(this.accounts);
 
   @override
@@ -45,6 +50,7 @@ class FakeAccounts extends ChangeNotifier implements AccountsProvider {
 
   @override
   Future<bool> fetchAccounts({required String accessToken, bool forceSync = false}) async {
+    loads++;
     if (!failsToLoad) accounts = recalculated ?? accounts;
     notifyListeners();
     return true;
@@ -57,9 +63,13 @@ class FakeAccounts extends ChangeNotifier implements AccountsProvider {
 class CountingAuth extends ChangeNotifier implements AuthProvider {
   int tokenRequests = 0;
 
+  /// What a slow renewal of the token waits for.
+  Future<void>? renewal;
+
   @override
   Future<String?> getValidAccessToken() async {
     tokenRequests++;
+    await renewal;
     return 'token';
   }
 
@@ -81,6 +91,7 @@ class AccountServer {
   final requests = <http.Request>[];
   final auth = CountingAuth();
   final accounts = FakeAccounts([testAccount()]);
+  final transactionCalls = <String>[];
   Respond respond;
   String recalculationStatus = 'completed';
   int _writes = 0;
@@ -103,7 +114,7 @@ class AccountServer {
         'in_progress': status == 'pending' || status == 'syncing',
       });
     }
-    if (request.url.path == '/api/v1/accounts/acc') {
+    if (request.method == 'GET' && request.url.path == '/api/v1/accounts/acc') {
       final account = (accounts.recalculated ?? accounts.accounts).single;
       return jsonResponse({'balance': account.balance});
     }
@@ -131,8 +142,10 @@ class AccountServer {
     Widget screen, {
     bool hideAmounts = false,
     bool settles = true,
+    Size size = const Size(540, 1600),
+    Locale texts = const Locale('en'),
   }) async {
-    tester.view.physicalSize = const Size(1080, 3200);
+    tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     const germany = Locale('de', 'DE');
@@ -157,6 +170,9 @@ class AccountServer {
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
           ChangeNotifierProvider<AccountsProvider>.value(value: accounts),
+          ChangeNotifierProvider<TransactionsProvider>.value(
+            value: FakeTransactionsProvider(transactionCalls),
+          ),
           ChangeNotifierProvider(create: (_) => PrivacyProvider(initialHidden: hideAmounts)),
           ChangeNotifierProvider.value(value: bankSync),
           ChangeNotifierProvider.value(value: surePull),
@@ -165,8 +181,8 @@ class AccountServer {
           theme: SureTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          // English texts with the German formats of the phone
-          locale: const Locale('en'),
+          // The formats are the German ones of the phone, whatever the texts
+          locale: texts,
           home: screen,
         ),
       ),

@@ -72,10 +72,10 @@ class _LogoRefused implements Exception {
   const _LogoRefused();
 }
 
-/// A merchant's logo from the net. An uploaded one, or one the user's own
-/// server stored, comes from there and needs the access token; no other host
-/// ever gets it. Only those are kept on the phone: Brandfetch does not allow
-/// that for its logos.
+/// The logo of a merchant or an account from the net. An uploaded one, or one
+/// the user's own server stored, comes from there and needs the access token; no
+/// other host ever gets it. Of those, the ones of merchants are kept on the
+/// phone: Brandfetch does not allow that for its logos.
 class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
   static const _timeout = Duration(seconds: 30);
   static final _sharedClient = http.Client();
@@ -97,8 +97,13 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
   final AccessTokenLoader _loadAccessToken;
   final http.Client? _client;
 
-  const MerchantLogoImage._(this.uri, this._loadAccessToken, this._client, {required this.isFromServer})
-      : _isMerchantLogo = true;
+  const MerchantLogoImage._(
+    this.uri,
+    this._loadAccessToken,
+    this._client, {
+    required this.isFromServer,
+    required bool isMerchantLogo,
+  }) : _isMerchantLogo = isMerchantLogo;
 
   /// Any picture of the user's own server, not kept on the phone. [uri] must be
   /// on it, as it gets the access token, and has to change with the picture.
@@ -116,18 +121,53 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
     ManagedMerchant merchant, {
     required AccessTokenLoader loadAccessToken,
     http.Client? client,
+  }) =>
+      _from(
+        merchant.logoUrl,
+        ownPath: '/api/v1/merchants/${Uri.encodeComponent(merchant.id)}/logo',
+        isMerchantLogo: true,
+        loadAccessToken: loadAccessToken,
+        client: client,
+      );
+
+  /// Null when the account has no usable logo.
+  static MerchantLogoImage? ofAccount(
+    String accountId,
+    String? logoUrl, {
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
+  }) =>
+      _from(
+        logoUrl,
+        ownPath: '/api/v1/accounts/${Uri.encodeComponent(accountId)}/logo',
+        isMerchantLogo: false,
+        loadAccessToken: loadAccessToken,
+        client: client,
+      );
+
+  static MerchantLogoImage? _from(
+    String? logoUrl, {
+    required String ownPath,
+    required bool isMerchantLogo,
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
   }) {
-    final given = Uri.tryParse(merchant.logoUrl ?? '');
+    final given = Uri.tryParse(logoUrl ?? '');
     if (given == null || !(given.isScheme('https') || given.isScheme('http'))) return null;
 
-    final ownPath = '/api/v1/merchants/${Uri.encodeComponent(merchant.id)}/logo';
     final isFromServer = given.path.endsWith(ownPath);
     // Never the host from the answer: behind a proxy the server may not know its
     // own address, and the token must not go anywhere else
     final uri = isFromServer
         ? Uri.parse('${ApiConfig.baseUrl}$ownPath').replace(query: given.query)
         : given;
-    return MerchantLogoImage._(uri, loadAccessToken, client, isFromServer: isFromServer);
+    return MerchantLogoImage._(
+      uri,
+      loadAccessToken,
+      client,
+      isFromServer: isFromServer,
+      isMerchantLogo: isMerchantLogo,
+    );
   }
 
   bool get isGenerated => uri.host == _generatedLogoHost;

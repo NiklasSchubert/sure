@@ -2287,6 +2287,261 @@ RSpec.configure do |config|
               pagination: { '$ref' => '#/components/schemas/Pagination' }
             }
           },
+          AccountChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: { value: { type: :string }, label: { type: :string } }
+          },
+          AccountForm: {
+            type: :object,
+            required: %w[default_currency default_opening_balance_date earliest_date currencies account_types rate_types
+                         day_count_conventions insurance_rate_types tax_treatments cost_basis_methods area_units
+                         mileage_units max_term_months tags],
+            properties: {
+              default_currency: { type: :string },
+              default_opening_balance_date: { type: :string, format: :date },
+              earliest_date: { type: :string, format: :date },
+              currencies: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[code name],
+                  properties: { code: { type: :string }, name: { type: :string } }
+                }
+              },
+              account_types: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[account_type label classification subtype_groups],
+                  properties: {
+                    account_type: { type: :string },
+                    label: { type: :string },
+                    classification: { type: :string, enum: %w[asset liability] },
+                    subtype_groups: {
+                      type: :array,
+                      items: {
+                        type: :object,
+                        required: %w[label subtypes],
+                        properties: {
+                          label: { type: :string, nullable: true },
+                          subtypes: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              rate_types: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              day_count_conventions: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              insurance_rate_types: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              tax_treatments: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              cost_basis_methods: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              area_units: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              mileage_units: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              max_term_months: { type: :integer },
+              tags: {
+                type: :array,
+                description: 'For the purchase costs of a property',
+                items: {
+                  type: :object,
+                  required: %w[id name],
+                  properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+                }
+              }
+            }
+          },
+          AccountDetails: {
+            type: :object,
+            required: %w[id name account_type status currency balance balance_decimal linked permission is_default logo
+                         abilities type_details],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              account_type: { type: :string },
+              subtype: { type: :string, nullable: true },
+              classification: { type: :string },
+              status: { type: :string },
+              currency: { type: :string },
+              balance: { type: :string },
+              balance_decimal: { type: :string },
+              exclude_from_reports: { type: :boolean },
+              institution_name: { type: :string, nullable: true },
+              institution_domain: { type: :string, nullable: true },
+              notes: { type: :string, nullable: true },
+              linked: { type: :boolean, description: 'Whether a provider keeps the account up to date' },
+              provider_name: { type: :string, nullable: true },
+              enable_category_matcher: { type: :boolean, nullable: true, description: 'Null when the provider does not support it' },
+              cost_basis_method: { type: :string, enum: %w[average fifo], nullable: true, description: 'Null for accounts without trades' },
+              is_default: { type: :boolean, description: 'Whether the user has new transactions go here by default' },
+              permission: { type: :string, enum: %w[owner full_control read_write read_only] },
+              logo: {
+                type: :object,
+                required: %w[url removable],
+                properties: {
+                  url: { type: :string, nullable: true, description: 'A logo the server stores uses GET /api/v1/accounts/{account_id}/logo with normal API authentication. Other URLs require no Sure credentials.' },
+                  removable: { type: :boolean }
+                }
+              },
+              abilities: {
+                type: :object,
+                description: 'What the user may do with the account',
+                required: %w[edit delete unlink set_default reconcile],
+                properties: {
+                  edit: { type: :boolean },
+                  delete: { type: :boolean },
+                  unlink: { type: :boolean },
+                  set_default: { type: :boolean },
+                  reconcile: { type: :boolean }
+                }
+              },
+              type_details: { type: :object, description: 'The fields of the account type, named as in AccountWriteRequest. The purchase_date of a property whose setup is not finished is sent as opening_balance_date.', additionalProperties: true },
+              warning: { type: :string, nullable: true, description: 'What could not be applied although the account was saved' },
+              card_settings: {
+                type: :object,
+                nullable: true,
+                description: 'Only for credit cards',
+                properties: {
+                  treat_balance_as_available_credit: { type: :boolean, nullable: true, description: 'Null when the provider does not support it' },
+                  has_balance_sign: { type: :boolean },
+                  balance_sign_override: { type: :string, enum: %w[credit debt], nullable: true }
+                }
+              }
+            }
+          },
+          AccountWriteRequest: {
+            type: :object,
+            required: %w[account],
+            properties: {
+              account: {
+                type: :object,
+                properties: {
+                  account_type: { type: :string, description: 'Required on create, ignored afterwards' },
+                  name: { type: :string, description: 'Required on create' },
+                  balance: { type: :string, description: 'Plain decimal, such as "1234.56". Required on create. For a property its purchase price then, its market value later.' },
+                  currency: { type: :string, description: 'Defaults to the currency of the family' },
+                  opening_balance_date: { type: :string, format: :date, description: 'On create, and with the balance that finishes the setup of a property. Defaults to two years ago; for a property it is the purchase date and defaults to today.' },
+                  subtype: { type: :string, nullable: true },
+                  institution_name: { type: :string, nullable: true },
+                  institution_domain: { type: :string, nullable: true },
+                  notes: { type: :string, nullable: true },
+                  exclude_from_reports: { type: :boolean },
+                  enable_category_matcher: { type: :boolean, description: 'Only on update, where the provider supports it' },
+                  cost_basis_method: { type: :string, enum: %w[average fifo], description: 'Only on update, for accounts with trades' },
+                  type_details: {
+                    type: :object,
+                    additionalProperties: true,
+                    description: 'Loan: initial_balance, interest_rate, rate_type, down_payment, start_date, term_months, day_count_convention, insurance_rate, insurance_rate_type, principal_only_transfers, rate_changes (effective_date and rate; an update also needs the rate_schedule_snapshot they were read with). Credit card: available_credit, minimum_payment, apr, annual_fee, expiration_date, statement_close_day, due_day. Vehicle: make, model, year, mileage_value, mileage_unit, initial_balance, and on update initial_balance_shown and purchase_date. Property: year_built, area_value, area_unit, cost_tag_id, address (line1, line2, locality, region, country, postal_code). Crypto: tax_treatment.'
+                  },
+                  card_settings: {
+                    type: :object,
+                    description: 'Only on update of a connected credit card',
+                    properties: {
+                      treat_balance_as_available_credit: { type: :boolean },
+                      balance_sign_override: { type: :string, enum: %w[credit debt], nullable: true }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          AccountReconciliationRequest: {
+            type: :object,
+            required: %w[reconciled_status],
+            properties: { reconciled_status: { type: :string, enum: %w[unreconciled cleared reconciled] } }
+          },
+          AccountReconciliationResult: {
+            type: :object,
+            required: %w[updated],
+            properties: { updated: { type: :integer, description: 'Number of transactions' } }
+          },
+          AccountOrder: {
+            type: :object,
+            required: %w[manual account_ids],
+            properties: {
+              manual: { type: :boolean },
+              account_ids: {
+                type: :object,
+                description: 'Account IDs in order, by account type',
+                additionalProperties: { type: :array, items: { type: :string, format: :uuid } }
+              }
+            }
+          },
+          AccountOrderRequest: {
+            type: :object,
+            required: %w[account_type account_ids],
+            properties: {
+              account_type: { type: :string },
+              account_ids: { type: :array, items: { type: :string, format: :uuid } }
+            }
+          },
+          AccountSharing: {
+            type: :object,
+            required: %w[owner_name can_manage permission include_in_finances permissions members],
+            properties: {
+              owner_name: { type: :string, nullable: true },
+              can_manage: { type: :boolean },
+              permission: { type: :string, enum: %w[owner full_control read_write read_only] },
+              include_in_finances: { type: :boolean, nullable: true, description: 'Null for the owner' },
+              permissions: { type: :array, items: { type: :string } },
+              members: {
+                type: :array,
+                description: 'The other members of the family. Empty unless the user owns the account.',
+                items: {
+                  type: :object,
+                  required: %w[user_id name shared permission],
+                  properties: {
+                    user_id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    shared: { type: :boolean },
+                    permission: { type: :string, enum: %w[full_control read_write read_only], nullable: true }
+                  }
+                }
+              }
+            }
+          },
+          AccountSharingRequest: {
+            type: :object,
+            required: %w[members],
+            properties: {
+              members: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[user_id shared],
+                  properties: {
+                    user_id: { type: :string, format: :uuid },
+                    shared: { type: :boolean },
+                    permission: { type: :string, enum: %w[full_control read_write read_only], description: 'Defaults to the present one, or read_only' }
+                  }
+                }
+              }
+            }
+          },
+          AccountFinanceInclusionRequest: {
+            type: :object,
+            required: %w[include_in_finances],
+            properties: { include_in_finances: { type: :boolean } }
+          },
+          AccountLogoCandidates: {
+            type: :object,
+            required: %w[candidates],
+            properties: {
+              candidates: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[choice label image current],
+                  properties: {
+                    choice: { type: :string },
+                    label: { type: :string },
+                    image: { type: :string, description: 'A data URL or the URL of the image' },
+                    current: { type: :boolean }
+                  }
+                }
+              }
+            }
+          },
           AccountRecalculation: {
             type: :object,
             required: %w[id status in_progress],

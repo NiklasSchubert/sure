@@ -479,7 +479,7 @@ class CreditCardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal original_balance, @account.reload.balance
     assert_equal original_cash_balance, @account.cash_balance
     assert_equal original_anchor, @account.current_anchor_balance
-    diagnostic = DebugLogEntry.find_by!(source: "CreditCardsController#update_sophtron_settings")
+    diagnostic = DebugLogEntry.find_by!(source: "CreditCard::ProviderSettings#update_sophtron")
     assert_equal @account.family, diagnostic.family
     assert_equal sophtron_account.account_provider, diagnostic.account_provider
     assert_equal "sophtron", diagnostic.provider_key

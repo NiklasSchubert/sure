@@ -344,35 +344,7 @@ class AccountsController < ApplicationController
 
   def unlink
     begin
-      Account.transaction do
-        @account.provider_account_for("FinancekitAccountLineage")&.disconnect!
-
-        # Detach holdings from provider links before destroying them
-        provider_link_ids = @account.account_providers.pluck(:id)
-        if provider_link_ids.any?
-          Holding.where(account_provider_id: provider_link_ids).update_all(account_provider_id: nil)
-        end
-
-        # Capture provider accounts before clearing links (so we can destroy them)
-        simplefin_account_to_destroy = @account.simplefin_account
-
-        # Remove new system links (account_providers join table)
-        # SnaptradeAccount records are preserved (not destroyed) so users can relink later.
-        # This follows the Plaid pattern where the provider account survives as "unlinked".
-        # SnapTrade has limited connection slots (5 free), so preserving the record avoids
-        # wasting a slot on reconnect.
-        @account.account_providers.reload.destroy_all
-
-        # Remove legacy system links (foreign keys)
-        @account.update!(plaid_account_id: nil, simplefin_account_id: nil)
-
-        # Destroy the SimplefinAccount record so it doesn't cause stale account issues
-        # This is safe because:
-        # - Account data (transactions, holdings, balances) lives on the Account, not SimplefinAccount
-        # - SimplefinAccount only caches API data which is regenerated on reconnect
-        # - If user reconnects SimpleFin later, a new SimplefinAccount will be created
-        simplefin_account_to_destroy&.destroy!
-      end
+      @account.unlink_provider!
 
       redirect_to accounts_path, notice: t("accounts.unlink.success")
     rescue ActiveRecord::RecordInvalid => e

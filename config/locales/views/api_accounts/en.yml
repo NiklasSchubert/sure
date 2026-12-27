@@ -1,0 +1,20 @@
+---
+en:
+  api:
+    accounts:
+      invalid_amount: "Enter the balance as a number"
+      invalid_cost_basis_method: "Choose average or first in, first out"
+      invalid_currency: "This currency is not supported"
+      invalid_detail: "%{name} is not valid"
+      invalid_members: "The sharing settings are not valid"
+      invalid_opening_date: "The opening date must be valid and not in the future"
+      invalid_order: "The order could not be saved"
+      invalid_subtype: "This account type has no such subtype"
+      invalid_type: "Choose what kind of account this is"
+      linked_balance: "The balance and currency of a connected account come from its provider"
+      logo_missing: "Choose an image"
+      name_missing: "Enter a name"
+      no_logo: "Properties have no logo"
+      number_too_large: "One of the numbers is too large"
+      own_account: "Your own accounts always count in your finances"
+      reconciliation_disabled: "Manual reconciliation is turned off"

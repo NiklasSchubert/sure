@@ -4217,6 +4217,502 @@ components:
             "$ref": "#/components/schemas/RejectedTransfer"
         pagination:
           "$ref": "#/components/schemas/Pagination"
+    AccountChoice:
+      type: object
+      required:
+      - value
+      - label
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+    AccountForm:
+      type: object
+      required:
+      - default_currency
+      - default_opening_balance_date
+      - earliest_date
+      - currencies
+      - account_types
+      - rate_types
+      - day_count_conventions
+      - insurance_rate_types
+      - tax_treatments
+      - cost_basis_methods
+      - area_units
+      - mileage_units
+      - max_term_months
+      - tags
+      properties:
+        default_currency:
+          type: string
+        default_opening_balance_date:
+          type: string
+          format: date
+        earliest_date:
+          type: string
+          format: date
+        currencies:
+          type: array
+          items:
+            type: object
+            required:
+            - code
+            - name
+            properties:
+              code:
+                type: string
+              name:
+                type: string
+        account_types:
+          type: array
+          items:
+            type: object
+            required:
+            - account_type
+            - label
+            - classification
+            - subtype_groups
+            properties:
+              account_type:
+                type: string
+              label:
+                type: string
+              classification:
+                type: string
+                enum:
+                - asset
+                - liability
+              subtype_groups:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - label
+                  - subtypes
+                  properties:
+                    label:
+                      type: string
+                      nullable: true
+                    subtypes:
+                      type: array
+                      items:
+                        "$ref": "#/components/schemas/AccountChoice"
+        rate_types:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        day_count_conventions:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        insurance_rate_types:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        tax_treatments:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        cost_basis_methods:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        area_units:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        mileage_units:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AccountChoice"
+        max_term_months:
+          type: integer
+        tags:
+          type: array
+          description: For the purchase costs of a property
+          items:
+            type: object
+            required:
+            - id
+            - name
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+    AccountDetails:
+      type: object
+      required:
+      - id
+      - name
+      - account_type
+      - status
+      - currency
+      - balance
+      - balance_decimal
+      - linked
+      - permission
+      - is_default
+      - logo
+      - abilities
+      - type_details
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        account_type:
+          type: string
+        subtype:
+          type: string
+          nullable: true
+        classification:
+          type: string
+        status:
+          type: string
+        currency:
+          type: string
+        balance:
+          type: string
+        balance_decimal:
+          type: string
+        exclude_from_reports:
+          type: boolean
+        institution_name:
+          type: string
+          nullable: true
+        institution_domain:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        linked:
+          type: boolean
+          description: Whether a provider keeps the account up to date
+        provider_name:
+          type: string
+          nullable: true
+        enable_category_matcher:
+          type: boolean
+          nullable: true
+          description: Null when the provider does not support it
+        cost_basis_method:
+          type: string
+          enum:
+          - average
+          - fifo
+          nullable: true
+          description: Null for accounts without trades
+        is_default:
+          type: boolean
+          description: Whether the user has new transactions go here by default
+        permission:
+          type: string
+          enum:
+          - owner
+          - full_control
+          - read_write
+          - read_only
+        logo:
+          type: object
+          required:
+          - url
+          - removable
+          properties:
+            url:
+              type: string
+              nullable: true
+              description: A logo the server stores uses GET /api/v1/accounts/{account_id}/logo
+                with normal API authentication. Other URLs require no Sure credentials.
+            removable:
+              type: boolean
+        abilities:
+          type: object
+          description: What the user may do with the account
+          required:
+          - edit
+          - delete
+          - unlink
+          - set_default
+          - reconcile
+          properties:
+            edit:
+              type: boolean
+            delete:
+              type: boolean
+            unlink:
+              type: boolean
+            set_default:
+              type: boolean
+            reconcile:
+              type: boolean
+        type_details:
+          type: object
+          description: The fields of the account type, named as in AccountWriteRequest.
+            The purchase_date of a property whose setup is not finished is sent as
+            opening_balance_date.
+          additionalProperties: true
+        warning:
+          type: string
+          nullable: true
+          description: What could not be applied although the account was saved
+        card_settings:
+          type: object
+          nullable: true
+          description: Only for credit cards
+          properties:
+            treat_balance_as_available_credit:
+              type: boolean
+              nullable: true
+              description: Null when the provider does not support it
+            has_balance_sign:
+              type: boolean
+            balance_sign_override:
+              type: string
+              enum:
+              - credit
+              - debt
+              nullable: true
+    AccountWriteRequest:
+      type: object
+      required:
+      - account
+      properties:
+        account:
+          type: object
+          properties:
+            account_type:
+              type: string
+              description: Required on create, ignored afterwards
+            name:
+              type: string
+              description: Required on create
+            balance:
+              type: string
+              description: Plain decimal, such as "1234.56". Required on create. For
+                a property its purchase price then, its market value later.
+            currency:
+              type: string
+              description: Defaults to the currency of the family
+            opening_balance_date:
+              type: string
+              format: date
+              description: On create, and with the balance that finishes the setup
+                of a property. Defaults to two years ago; for a property it is the
+                purchase date and defaults to today.
+            subtype:
+              type: string
+              nullable: true
+            institution_name:
+              type: string
+              nullable: true
+            institution_domain:
+              type: string
+              nullable: true
+            notes:
+              type: string
+              nullable: true
+            exclude_from_reports:
+              type: boolean
+            enable_category_matcher:
+              type: boolean
+              description: Only on update, where the provider supports it
+            cost_basis_method:
+              type: string
+              enum:
+              - average
+              - fifo
+              description: Only on update, for accounts with trades
+            type_details:
+              type: object
+              additionalProperties: true
+              description: 'Loan: initial_balance, interest_rate, rate_type, down_payment,
+                start_date, term_months, day_count_convention, insurance_rate, insurance_rate_type,
+                principal_only_transfers, rate_changes (effective_date and rate; an
+                update also needs the rate_schedule_snapshot they were read with).
+                Credit card: available_credit, minimum_payment, apr, annual_fee, expiration_date,
+                statement_close_day, due_day. Vehicle: make, model, year, mileage_value,
+                mileage_unit, initial_balance, and on update initial_balance_shown
+                and purchase_date. Property: year_built, area_value, area_unit, cost_tag_id,
+                address (line1, line2, locality, region, country, postal_code). Crypto:
+                tax_treatment.'
+            card_settings:
+              type: object
+              description: Only on update of a connected credit card
+              properties:
+                treat_balance_as_available_credit:
+                  type: boolean
+                balance_sign_override:
+                  type: string
+                  enum:
+                  - credit
+                  - debt
+                  nullable: true
+    AccountReconciliationRequest:
+      type: object
+      required:
+      - reconciled_status
+      properties:
+        reconciled_status:
+          type: string
+          enum:
+          - unreconciled
+          - cleared
+          - reconciled
+    AccountReconciliationResult:
+      type: object
+      required:
+      - updated
+      properties:
+        updated:
+          type: integer
+          description: Number of transactions
+    AccountOrder:
+      type: object
+      required:
+      - manual
+      - account_ids
+      properties:
+        manual:
+          type: boolean
+        account_ids:
+          type: object
+          description: Account IDs in order, by account type
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              format: uuid
+    AccountOrderRequest:
+      type: object
+      required:
+      - account_type
+      - account_ids
+      properties:
+        account_type:
+          type: string
+        account_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+    AccountSharing:
+      type: object
+      required:
+      - owner_name
+      - can_manage
+      - permission
+      - include_in_finances
+      - permissions
+      - members
+      properties:
+        owner_name:
+          type: string
+          nullable: true
+        can_manage:
+          type: boolean
+        permission:
+          type: string
+          enum:
+          - owner
+          - full_control
+          - read_write
+          - read_only
+        include_in_finances:
+          type: boolean
+          nullable: true
+          description: Null for the owner
+        permissions:
+          type: array
+          items:
+            type: string
+        members:
+          type: array
+          description: The other members of the family. Empty unless the user owns
+            the account.
+          items:
+            type: object
+            required:
+            - user_id
+            - name
+            - shared
+            - permission
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              shared:
+                type: boolean
+              permission:
+                type: string
+                enum:
+                - full_control
+                - read_write
+                - read_only
+                nullable: true
+    AccountSharingRequest:
+      type: object
+      required:
+      - members
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            required:
+            - user_id
+            - shared
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              shared:
+                type: boolean
+              permission:
+                type: string
+                enum:
+                - full_control
+                - read_write
+                - read_only
+                description: Defaults to the present one, or read_only
+    AccountFinanceInclusionRequest:
+      type: object
+      required:
+      - include_in_finances
+      properties:
+        include_in_finances:
+          type: boolean
+    AccountLogoCandidates:
+      type: object
+      required:
+      - candidates
+      properties:
+        candidates:
+          type: array
+          items:
+            type: object
+            required:
+            - choice
+            - label
+            - image
+            - current
+            properties:
+              choice:
+                type: string
+              label:
+                type: string
+              image:
+                type: string
+                description: A data URL or the URL of the image
+              current:
+                type: boolean
     AccountRecalculation:
       type: object
       required:
@@ -7472,6 +7968,627 @@ components:
         error:
           type: string
 paths:
+  "/api/v1/accounts/{account_id}/enable":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Enable a disabled account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: For the owner and shares with full control.
+      responses:
+        '200':
+          description: account returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/disable":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Disable an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: A disabled account is left out of lists and totals and keeps its
+        history. For the owner and shares with full control.
+      responses:
+        '200':
+          description: account returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/set_default":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Make an account the default for new transactions
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Applies to the user of the credentials only. The account must be
+        an active, unconnected cash or credit card account.
+      responses:
+        '200':
+          description: account returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/remove_default":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Stop using an account as the default
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Applies to the user of the credentials only.
+      responses:
+        '200':
+          description: account returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/unlink":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Unlink an account from its provider
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: The account becomes a manual one and keeps its history. For admins
+        who own the account or have full control.
+      responses:
+        '200':
+          description: account unlinked
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '422':
+          description: account not linked
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/reconcile_all":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Set the reconciliation status of all transactions
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: For the owner and shares with full control of an unconnected account,
+        while manual reconciliation is turned on.
+      parameters: []
+      responses:
+        '200':
+          description: transactions updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountReconciliationResult"
+        '422':
+          description: unknown status
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountReconciliationRequest"
+        required: true
+  "/api/v1/accounts":
+    post:
+      summary: Create an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: The new account belongs to the user of the credentials. The choices
+        for the fields come from GET /api/v1/account_form.
+      parameters: []
+      responses:
+        '201':
+          description: account created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '422':
+          description: invalid account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountWriteRequest"
+        required: true
+    get:
+      summary: List accounts
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: 'Page number (default: 1)'
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: 'Items per page (default: 25, max: 100)'
+        schema:
+          type: integer
+      - name: include_disabled
+        in: query
+        required: false
+        description: Include disabled accounts in the response. Defaults to false.
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: accounts paginated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountCollection"
+  "/api/v1/accounts/{account_id}":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Change an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: For the owner and shares with full control. Fields that are left
+        out keep their value. The balance and currency of a connected account come
+        from its provider and cannot be changed.
+      parameters: []
+      responses:
+        '200':
+          description: account changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '422':
+          description: invalid account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountWriteRequest"
+        required: true
+    delete:
+      summary: Delete an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Deletes the account and its transactions in the background. For
+        the owner only. A connected account has to be unlinked first.
+      responses:
+        '204':
+          description: deletion started
+        '503':
+          description: deletion could not be started, or already was
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/details":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show an account with everything its form edits
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Also tells what the user may do with the account.
+      responses:
+        '200':
+          description: account returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_form":
+    get:
+      summary: List the choices of the account forms
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: The account types with their subtypes, the currencies and the other
+        choices for creating and changing accounts.
+      parameters:
+      - name: locale
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Language of the labels, such as de. Without it Accept-Language
+          decides.
+      responses:
+        '200':
+          description: choices returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountForm"
+  "/api/v1/accounts/{account_id}/logo":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show the uploaded or picked logo of an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: The image itself. The logo url of an account points here when the
+        server stores the logo.
+      responses:
+        '200':
+          description: image returned
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: no logo
+    post:
+      summary: Upload or pick the logo of an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Send an image as file, or the choice of one of the candidates.
+        For the owner and shares with full control. Properties have no logo.
+      parameters: []
+      responses:
+        '200':
+          description: logo changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '422':
+          description: no image
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: string
+              format: binary
+        description: PNG, JPEG, GIF, WebP or ICO of at most 1 MB
+    delete:
+      summary: Remove the logo of an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Goes back to the automatic logo.
+      responses:
+        '200':
+          description: logo removed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountDetails"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/accounts/{account_id}/logo/candidates":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Find logos for an account
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Searches the icon services and app stores for the institution domain
+        of the account, which can take some seconds. For the owner and shares with
+        full control.
+      responses:
+        '200':
+          description: candidates returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountLogoCandidates"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_order":
+    get:
+      summary: Show the order of the accounts
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: The order in which the user dragged the accounts of each type.
+        It applies while manual is true.
+      responses:
+        '200':
+          description: order returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountOrder"
+    patch:
+      summary: Save the order of the accounts of one type
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Also switches the account order of the user to manual.
+      parameters: []
+      responses:
+        '200':
+          description: order saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountOrder"
+        '422':
+          description: unknown account type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountOrderRequest"
+        required: true
+  "/api/v1/accounts/{account_id}/sharing":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show who an account is shared with
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: Only the owner sees the members.
+      responses:
+        '200':
+          description: sharing returned
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountSharing"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Change who an account is shared with
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: For the owner only. Members who are left out keep what they have.
+      parameters: []
+      responses:
+        '200':
+          description: sharing changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountSharing"
+        '422':
+          description: invalid permission
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountSharingRequest"
+        required: true
+  "/api/v1/accounts/{account_id}/sharing/finance_inclusion":
+    parameters:
+    - name: account_id
+      in: path
+      description: Account ID
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Decide whether a shared account counts in the own finances
+      tags:
+      - Accounts
+      security:
+      - apiKeyAuth: []
+      description: For members the account is shared with. The accounts of an owner
+        always count.
+      parameters: []
+      responses:
+        '200':
+          description: choice saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountSharing"
+        '422':
+          description: own account
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: account not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AccountFinanceInclusionRequest"
+        required: true
   "/api/v1/account_statements/{id}/link":
     parameters:
     - name: id
@@ -7989,39 +9106,6 @@ paths:
           application/json:
             schema:
               "$ref": "#/components/schemas/ValuationPreviewRequest"
-  "/api/v1/accounts":
-    get:
-      summary: List accounts
-      tags:
-      - Accounts
-      security:
-      - apiKeyAuth: []
-      parameters:
-      - name: page
-        in: query
-        required: false
-        description: 'Page number (default: 1)'
-        schema:
-          type: integer
-      - name: per_page
-        in: query
-        required: false
-        description: 'Items per page (default: 25, max: 100)'
-        schema:
-          type: integer
-      - name: include_disabled
-        in: query
-        required: false
-        description: Include disabled accounts in the response. Defaults to false.
-        schema:
-          type: boolean
-      responses:
-        '200':
-          description: accounts paginated
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/AccountCollection"
   "/api/v1/accounts/{id}":
     parameters:
     - name: id

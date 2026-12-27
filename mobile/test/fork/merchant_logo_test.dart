@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_logo.dart';
+import 'package:sure_mobile/fork/managed_account.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_logo.dart';
@@ -16,6 +18,7 @@ import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/services/api_config.dart';
 
 import '../support/fake_sqflite.dart';
+import 'support/managed_account_fixtures.dart';
 
 class _SignedInAuthProvider extends ChangeNotifier implements AuthProvider {
   String? token = 'secret';
@@ -92,6 +95,7 @@ void main() {
   }
 
   Finder logo() => find.byType(RawImage);
+  Iterable<File> storedFiles() => databases.listSync(recursive: true).whereType<File>();
 
   testWidgets('an uploaded logo is asked of the own server with the token', (tester) async {
     await pump(tester, MerchantAvatar(merchant: uploaded, client: client));
@@ -101,6 +105,18 @@ void main() {
     expect(requests.single.followRedirects, isFalse);
     expect(logo(), findsOneWidget);
     expect(find.text('S'), findsNothing);
+  });
+
+  testWidgets('so is the uploaded icon of an account', (tester) async {
+    final account = ManagedAccount.fromJson(accountDetails(changes: {
+      'logo': {'url': 'http://internal:3000/api/v1/accounts/acc/logo?v=1', 'removable': true},
+    }));
+    await pump(tester, AccountLogo(account: account, client: client));
+
+    expect(requests.single.url, Uri.parse('https://sure.example/api/v1/accounts/acc/logo?v=1'));
+    expect(requests.single.headers['Authorization'], 'Bearer secret');
+    expect(logo(), findsOneWidget);
+    expect(storedFiles(), isEmpty);
   });
 
   testWidgets('no other host gets the token', (tester) async {
@@ -173,8 +189,6 @@ void main() {
       });
     }
   });
-
-  Iterable<File> storedFiles() => databases.listSync(recursive: true).whereType<File>();
 
   testWidgets('a logo of the own server shows from the phone without a connection', (tester) async {
     await pump(tester, MerchantAvatar(merchant: uploaded, client: client));

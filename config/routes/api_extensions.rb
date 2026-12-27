@@ -74,7 +74,20 @@ end
 
 resources :valuations, only: :destroy, controller: "valuation_deletions"
 
+resource :account_form, only: :show
+resource :account_order, only: [ :show, :update ]
+resources :accounts, only: [ :create, :update, :destroy ], controller: "account_changes", param: :account_id
 resources :accounts, only: [] do
+  resource :details, only: :show, controller: "account_details"
+  resource :logo, only: [ :show, :create, :destroy ], controller: "account_logos" do
+    get :candidates
+  end
+  resource :sharing, only: [ :show, :update ], controller: "account_sharings" do
+    patch :finance_inclusion
+  end
+  %i[enable disable set_default remove_default unlink reconcile_all].each do |action|
+    post action, to: "account_actions##{action}"
+  end
   resource :recalculation, only: [ :show, :create ]
   resources :valuations, only: :index, controller: "account_valuations" do
     post :preview, on: :collection

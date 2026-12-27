@@ -15,6 +15,7 @@ import '../providers/tags_provider.dart';
 import '../providers/transactions_provider.dart';
 import '../screens/transaction_edit_screen.dart';
 import '../services/offline_storage_service.dart';
+import 'account_manage_screen.dart';
 import 'account_overview.dart';
 import 'bank_sync_controller.dart';
 import 'bank_sync_scope.dart';
@@ -34,6 +35,7 @@ import 'new_transaction_sheet.dart';
 import 'not_downloaded_view.dart';
 import 'quick_categorize_screen.dart';
 import 'strings/category_strings.dart';
+import 'strings/managed_account_strings.dart';
 import 'strings/quick_categorize_strings.dart';
 import 'strings/transaction_strings.dart';
 import 'strings/upstream_texts.dart';
@@ -425,6 +427,13 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     );
   }
 
+  Future<void> _manageAccount(Account account) async {
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    final isDeleted = await openAccountManagement(context, account.id);
+    if (isDeleted && (route?.isCurrent ?? false)) navigator.pop();
+  }
+
   bool get _isFiltering => _query.trim().isNotEmpty || !_filter.isEmpty;
 
   FilterOptions _currentFilterOptions(List<models.Category> categories) {
@@ -530,7 +539,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
 
     // Search results span all months, so the month tabs give way to one list
     final list = _isFiltering ? listOf(listed.rows, strings.noMatchingTransactions) : monthPages;
-    final account = widget.account;
+    final account = _currentAccount();
 
     final page = DefaultTabController(
       // Rebuilt only when the month range grows, so a sync keeps the selected tab
@@ -538,7 +547,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
       length: months.length,
       initialIndex: months.indexOf(currentMonth),
       child: Scaffold(
-        appBar: _buildAppBar(monthTabs, categories),
+        appBar: _buildAppBar(monthTabs, categories, account),
         body: SafeArea(
           top: false,
           bottom: false,
@@ -570,6 +579,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
   PreferredSizeWidget _buildAppBar(
     PreferredSizeWidget monthTabs,
     List<models.Category> categories,
+    Account? account,
   ) {
     final activeFilterCount = _filter.activeCount;
     final filterBar = _filter.isEmpty
@@ -594,7 +604,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     }
 
     return TransactionsAppBar(
-      title: widget.account?.name,
+      title: account?.name,
       syncStatus: watchSyncStatusText(context),
       isSearching: _isSearching,
       searchController: _searchController,
@@ -611,6 +621,12 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
             label: QuickCategorizeStrings.of(context).title,
             onSelected: _openQuickCategorize,
           ),
+        if (account != null)
+          (
+            icon: Icons.tune,
+            label: ManagedAccountStrings.of(context).manageAccount,
+            onSelected: () => _manageAccount(account),
+          ),
       ],
       actions: [
         IconButton(
@@ -624,6 +640,14 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
         ),
       ],
     );
+  }
+
+  /// The account as it was loaded last, as its name and currency can change.
+  Account? _currentAccount() {
+    final opened = widget.account;
+    if (opened == null) return null;
+    final accounts = context.watch<AccountsProvider>().accounts;
+    return accounts.where((account) => account.id == opened.id).firstOrNull ?? opened;
   }
 
   String _monthLabel(DateTime month) {

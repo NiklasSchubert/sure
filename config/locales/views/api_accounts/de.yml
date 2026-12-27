@@ -1,0 +1,20 @@
+---
+de:
+  api:
+    accounts:
+      invalid_amount: "Gib den Kontostand als Zahl ein"
+      invalid_cost_basis_method: "Wähl Durchschnitt oder First in, first out"
+      invalid_currency: "Diese Währung wird nicht unterstützt"
+      invalid_detail: "%{name} ist nicht gültig"
+      invalid_members: "Die Freigabeeinstellungen sind nicht gültig"
+      invalid_opening_date: "Das Eröffnungsdatum muss gültig sein und darf nicht in der Zukunft liegen"
+      invalid_order: "Die Reihenfolge konnte nicht gespeichert werden"
+      invalid_subtype: "Diesen Untertyp gibt es für die Kontoart nicht"
+      invalid_type: "Wähl aus, was für ein Konto das ist"
+      linked_balance: "Kontostand und Währung eines verbundenen Kontos kommen vom Anbieter"
+      logo_missing: "Wähl ein Bild aus"
+      name_missing: "Gib einen Namen ein"
+      no_logo: "Immobilien haben kein Logo"
+      number_too_large: "Eine der Zahlen ist zu groß"
+      own_account: "Deine eigenen Konten zählen immer zu deinen Finanzen"
+      reconciliation_disabled: "Der manuelle Abgleich ist ausgeschaltet"
