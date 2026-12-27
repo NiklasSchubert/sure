@@ -210,6 +210,11 @@ class AccountSettingsStrings extends FeatureStrings {
         en: 'You may not change this setting',
         de: 'Du darfst diese Einstellung nicht ändern',
       );
+  String get _gone => text(en: 'It no longer exists', de: 'Das gibt es nicht mehr');
+  String get _tooManyTries => text(
+        en: 'Too many tries. Wait a minute, then try again.',
+        de: 'Zu viele Versuche. Warte eine Minute und versuch es dann noch einmal.',
+      );
   String get _offlineHint => text(
         en: 'Offline, showing the last loaded settings. You can change them once you are '
             'connected again.',
@@ -244,8 +249,7 @@ class AccountSettingsStrings extends FeatureStrings {
       );
 
   String failure(ForkApiException error) {
-    if (error.errorCode == 'app_sign_in_required') return _appSignInRequired;
-    if (error.statusCode == 403) return _notAllowed;
+    if (error.statusCode == 403) return _failure(error) ?? _notAllowed;
     final isServerFault = (error.statusCode ?? 0) >= 500;
     return _failure(error) ?? (isServerFault ? _saveFailed : error.message ?? _saveFailed);
   }
@@ -254,6 +258,12 @@ class AccountSettingsStrings extends FeatureStrings {
     if (error.isUnsentWrite) return neverSent;
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return _noConnection;
-    return error.statusCode == 404 ? _unsupported : null;
+    if (error.errorCode == 'app_sign_in_required') return _appSignInRequired;
+    if (error.errorCode == 'record_not_found') return _gone;
+    return switch (error.statusCode) {
+      404 => _unsupported,
+      429 => _tooManyTries,
+      _ => null,
+    };
   }
 }

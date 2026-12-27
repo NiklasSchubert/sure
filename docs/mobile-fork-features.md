@@ -46,6 +46,7 @@ Add one `_SettingsEntry` to the list in `settings_entries.dart` for a page with 
 
 - `AccountSettingsStore.instance` has the signed-in user, the household and the choices of the web's forms. `canChange(field)` tells what this user may change: leave out the rest.
 - A page mixes in `ServerScreen` and `AccountSettingsPage` and passes its sections to `buildPage`, as `display_settings_screen.dart` does. That covers loading, offline, an older server and saving one setting at a time.
+- What is too sensitive to cache, like security or members, uses `ServerDetailsPage` instead: it loads the page each time it opens and after every change.
 - Guests with the intro layout see only entries with `isInIntroLayout`, those the web links for them.
 - What depends on a setting is brought up to date in `AccountSettingsPage.send`.
 

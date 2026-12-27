@@ -5,6 +5,7 @@ import 'package:sure_mobile/fork/account_settings_store.dart';
 import 'package:sure_mobile/fork/display_settings_screen.dart';
 import 'package:sure_mobile/fork/household_settings_screen.dart';
 import 'package:sure_mobile/fork/profile_settings_screen.dart';
+import 'package:sure_mobile/fork/security_settings_screen.dart';
 import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/settings_entries.dart';
 import 'package:sure_mobile/models/user.dart';
@@ -39,6 +40,19 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
     });
   }
+
+  testWidgets('leads to the security page', (tester) async {
+    final server = AccountSettingsServer();
+    await server.pump(
+      tester,
+      Scaffold(body: Builder(builder: (context) => ListView(children: forkSettingsRows(context)))),
+    );
+
+    await tester.tap(find.text('Sign-in and security'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SecuritySettingsScreen), findsOneWidget);
+  });
 
   testWidgets('the intro layout has the profile only, like the web', (tester) async {
     final server = AccountSettingsServer();

@@ -18,7 +18,7 @@ class Family < ApplicationRecord
   include SharesightConnectable
   include AiPromptable
   include AiSettings
-  include SettingsAccess
+  include SettingsAccess, Members
 
   DATE_FORMATS = [
     [ "MM-DD-YYYY", "%m-%d-%Y" ],

@@ -7,6 +7,7 @@ import '../fork/busy.dart';
 import '../fork/collapsing_page.dart';
 import '../fork/guided_create_setting.dart';
 import '../fork/open_link.dart';
+import '../fork/sample_data_reset_tile.dart';
 import '../fork/session_scope.dart';
 import '../fork/settings_entries.dart';
 import '../fork/snack_bars.dart';
@@ -861,6 +862,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? null
                 : () => _handleResetAccount(context),
           ),
+          SampleDataResetTile(isEnabled: _activeDestructiveAction == null), // fork
 
           ListTile(
             leading: Icon(Icons.delete_forever, color: colorScheme.error),

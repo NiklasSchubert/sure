@@ -6,7 +6,9 @@ import 'bank_sync_scope.dart';
 import 'display_settings_screen.dart';
 import 'household_settings_screen.dart';
 import 'profile_settings_screen.dart';
+import 'security_settings_screen.dart';
 import 'strings/account_settings_strings.dart';
+import 'strings/security_strings.dart';
 
 class _SettingsEntry {
   final IconData icon;
@@ -40,6 +42,12 @@ List<_SettingsEntry> _entries(BuildContext context) => [
         title: AccountSettingsStrings.of(context).household,
         subtitle: AccountSettingsStrings.of(context).householdSubtitle,
         screen: (_) => const HouseholdSettingsScreen(),
+      ),
+      _SettingsEntry(
+        icon: Icons.shield_outlined,
+        title: SecurityStrings.of(context).title,
+        subtitle: SecurityStrings.of(context).subtitle,
+        screen: (_) => const SecuritySettingsScreen(),
       ),
       _SettingsEntry(
         icon: Icons.tune,

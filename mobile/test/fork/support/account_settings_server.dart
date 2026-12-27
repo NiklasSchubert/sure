@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:sure_mobile/fork/account_settings_service.dart';
 import 'package:sure_mobile/fork/account_settings_store.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/auth_tokens.dart';
 import 'package:sure_mobile/models/user.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
@@ -70,12 +71,21 @@ class SettingsAuth extends FakeAuthProvider {
     user = changed;
     notifyListeners();
   }
+
+  @override
+  AuthTokens? tokens;
+
+  @override
+  Future<void> replaceTokens(Future<AuthTokens> Function(String accessToken) request) async =>
+      tokens = await request('token');
 }
 
 /// Keeps what it is sent, like the real one.
 class AccountSettingsServer {
   final requests = <http.Request>[];
-  final auth = SettingsAuth();
+  final SettingsAuth auth;
+
+  AccountSettingsServer({SettingsAuth? auth}) : auth = auth ?? SettingsAuth();
 
   /// Answers in place of the server while it returns something.
   FutureOr<http.Response?> Function(http.Request request) intercept = (_) => null;

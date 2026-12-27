@@ -6,6 +6,11 @@
 class BulkInvitation
   Result = Struct.new(:email, :status, :detail, keyword_init: true)
 
+  # Bulk invites deliberately exclude the admin role: granting admin to many
+  # accounts at once is a privilege-escalation risk, so admins are invited one
+  # at a time.
+  ROLES = %w[member guest].freeze
+
   # Splits the raw textarea on commas, semicolons and any whitespace (incl.
   # newlines), downcases/strips, drops blanks, and de-duplicates the batch.
   EMAIL_SEPARATORS = /[,;\s]+/

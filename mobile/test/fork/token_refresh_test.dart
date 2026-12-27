@@ -8,10 +8,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/background_access_token.dart';
 import 'package:sure_mobile/fork/budget_widget_background.dart';
 import 'package:sure_mobile/fork/budget_widget_refresh.dart';
 import 'package:sure_mobile/fork/session.dart';
+import 'package:sure_mobile/models/auth_tokens.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/services/auth_service.dart';
 import 'package:sure_mobile/services/budgets_service.dart';
@@ -170,6 +172,99 @@ void main() {
 
       expect((await storage.getStoredTokens())?.refreshToken, 'refresh-ben');
       expect((await storage.getStoredUser())?.id, 'ben');
+    });
+  });
+
+  group('replacing the tokens', () {
+    AuthTokens tokens(String name) => AuthTokens.fromJson(_tokensJson(name, age: Duration.zero));
+
+    setUp(() => FlutterSecureStorage.setMockInitialValues({
+          'auth_tokens': jsonEncode(_tokensJson('old', age: Duration.zero)),
+          'user_data': jsonEncode({'id': 'anna', 'email': 'anna@example.com'}),
+        }));
+
+    test('has whoever is refused meanwhile wait, instead of signing out', () async {
+      await withServer(() async {
+        final auth = await startApp();
+        final asked = <String>[];
+        final answer = Completer<AuthTokens>();
+        final replacing = auth.replaceTokens((accessToken) {
+          asked.add(accessToken);
+          return answer.future;
+        });
+        await until(() => asked.isNotEmpty);
+        final refused = auth.signOutIfRefused();
+        await pumpEventQueue();
+        answer.complete(tokens('replaced'));
+        await Future.wait([replacing, refused]);
+
+        expect(asked, ['access-old']);
+        expect(server.spent, isEmpty);
+        expect(await auth.getValidAccessToken(), 'access-replaced');
+        expect((await AuthService().getStoredTokens())?.refreshToken, 'refresh-replaced');
+      });
+    });
+
+    test('keeps the tokens when the server refuses, and can refresh later', () async {
+      release.complete();
+      await withServer(() async {
+        final auth = await startApp();
+        await expectLater(
+          auth.replaceTokens((_) async => throw const ForkApiException(422)),
+          throwsA(isA<ForkApiException>()),
+        );
+        expect(await auth.getValidAccessToken(), 'access-old');
+        expect((await AuthService().getStoredTokens())?.accessToken, 'access-old');
+
+        await auth.signOutIfRefused();
+        expect(await auth.getValidAccessToken(), 'access-new');
+      });
+    });
+
+    test('sends nothing for someone who signed in while it waited', () async {
+      await withServer(() async {
+        final auth = await startApp();
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt(tokenRefreshSinceKey, DateTime.now().millisecondsSinceEpoch);
+        final asked = <String>[];
+        final replacing = expectLater(
+          auth.replaceTokens((accessToken) async {
+            asked.add(accessToken);
+            return tokens('replaced');
+          }),
+          throwsA(isA<ForkApiException>()),
+        );
+        await pumpEventQueue();
+        await auth.logout();
+        await const FlutterSecureStorage().write(
+          key: 'auth_tokens',
+          value: jsonEncode(_tokensJson('ben', age: Duration.zero)),
+        );
+        await prefs.remove(tokenRefreshSinceKey);
+        await replacing;
+
+        expect(asked, isEmpty);
+        expect((await AuthService().getStoredTokens())?.accessToken, 'access-ben');
+      });
+    });
+
+    test('stores nothing after a sign-out', () async {
+      await withServer(() async {
+        final auth = await startApp();
+        final answer = Completer<AuthTokens>();
+        var hasAsked = false;
+        final replacing = auth.replaceTokens((_) {
+          hasAsked = true;
+          return answer.future;
+        });
+        await until(() => hasAsked);
+        await auth.logout();
+        answer.complete(tokens('replaced'));
+        await replacing;
+
+        expect(auth.tokens, isNull);
+        expect(await AuthService().getStoredTokens(), isNull);
+      });
     });
   });
 

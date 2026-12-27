@@ -1,6 +1,8 @@
 class Invitation < ApplicationRecord
   include Encryptable
 
+  ROLES = %w[admin member guest].freeze
+
   belongs_to :family
   belongs_to :inviter, class_name: "User"
 
@@ -11,7 +13,7 @@ class Invitation < ApplicationRecord
   end
 
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
-  validates :role, presence: true, inclusion: { in: %w[admin member guest] }
+  validates :role, presence: true, inclusion: { in: ROLES }
   validates :token, presence: true, uniqueness: true
   validate :no_duplicate_pending_invitation_in_family
   validate :inviter_is_admin
@@ -80,7 +82,7 @@ class Invitation < ApplicationRecord
       end
 
       if existing
-        errors.add(:email, "already has a pending invitation from another family")
+        errors.add(:email, :pending_elsewhere)
       end
     end
 
@@ -96,7 +98,7 @@ class Invitation < ApplicationRecord
         scope.where("LOWER(email) = ?", email.to_s.strip.downcase).exists?
       end
 
-      errors.add(:email, "has already been invited to this family") if exists
+      errors.add(:email, :already_invited) if exists
     end
 
     # The inviter already has an account, and an invitation never moves one.

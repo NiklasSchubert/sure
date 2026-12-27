@@ -147,8 +147,20 @@ resource :current_user, path: "users/me", only: [ :show, :update ] do
   resource :email_change, only: :create do
     post :resend, on: :collection
   end
+  resource :security, only: :show, controller: "user_security"
+  resource :password, only: :update, controller: "user_passwords"
+  resource :two_factor, only: [], controller: "user_two_factor" do
+    post :setup
+    post :confirm
+    post :disable
+  end
+  resources :sso_identities, only: :destroy, controller: "user_sso_identities"
 end
 
+post "users/reset/sample_data", to: "sample_data_resets#create"
+
+resources :family_members, only: [ :index, :destroy ]
+resources :family_invitations, only: [ :index, :create, :destroy ]
 resources :budget_shares, only: [ :index, :update ]
 resource :family_settings, only: :update, controller: "family_setting_changes"
 resource :setting_choices, only: :show
