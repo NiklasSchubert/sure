@@ -26,7 +26,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Sign up | yes | open, the link leads to the demo server's web page | | | – | |
 | Reset password, confirm email address | no | open | | | – | |
 | Introduction for new users (onboarding) | no | open | | | – | |
-| Reset account data | yes, without the sample data variant | native | | upstream | – | |
+| Reset account data | yes | native, also with sample data | P56 | upstream, fork | no | maybe |
 | Delete own user | yes | native | | upstream | – | |
 
 ## Dashboard
@@ -49,12 +49,12 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | List with balances | yes | native | | upstream | – | |
 | Detail with recent balances and top holdings | yes | native | | upstream | – | |
 | Transactions of one account | yes | native | | fork | no | maybe |
-| Create, edit, delete, reorder | no | open | P22 | | – | |
-| Share with household members | no | open | P22 | | – | |
-| Property value and address, vehicle, loan and card details | no | open | P22 | | – | |
-| Disable, exclude from reports, set as default | no, status and exclusion can be read | open | | | – | |
-| Confirm all transactions up to a balance (reconcile all) | no | open | | | – | |
-| Unlink from its provider | no | open | | | – | |
+| Create, edit, delete, reorder | yes | native, linking to a bank in the browser | P60 | fork | no | maybe |
+| Share with household members | yes | native | P60 | fork | no | maybe |
+| Property value and address, vehicle, loan and card details | yes | native, without automatic property valuation and Sharesight | P60 | fork | no | maybe |
+| Disable, exclude from reports, set as default | yes | native | P60 | fork | no | maybe |
+| Confirm all transactions up to a balance (reconcile all) | yes | native | P60 | fork | no | maybe |
+| Unlink from its provider | yes | native | P60 | fork | no | maybe |
 | Update the balance (valuations) | yes | native | P10 | fork | no | maybe |
 | Sync bank data | yes | native, on opening the app and pulling down | | fork | no | maybe |
 | Statement vault: list and upload | yes | native | P13 | fork | no | maybe |
@@ -70,11 +70,10 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Create income or expense | yes | native, as a form or step by step | P27 | upstream, fork | no | maybe |
 | Edit name, notes, category, merchant, tags | yes | native | | upstream | – | |
 | Edit date, amount and type | yes | native | P27 | fork | no | maybe |
-| Edit date, amount and type | yes | open | | | – | |
 | Clear category or merchant | yes | native | | fork | no | maybe |
 | Delete | yes | native | | fork | no | maybe |
 | Bulk delete, set category, set tags | partly, one request per transaction | native | | fork | no | maybe |
-| Bulk edit of date, merchant, notes and more | partly, one request per transaction | open | | | – | |
+| Bulk edit of date, merchant, notes and more | partly, date, merchant and notes | native for date, merchant and notes | P58 | fork | no | maybe |
 | Split | yes | native | | upstream | – | |
 | Pending badge | yes | native | | fork | no | maybe |
 | Quick categorise | yes | native | P8 | fork | no | maybe |
@@ -83,10 +82,10 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Convert to a trade | no, the web counts the cash twice in manual accounts | open | | | – | |
 | Mark as recurring | yes | native | | fork | no | maybe |
 | Exclude, mark as one-time | yes | native | P29 | fork | no | maybe |
-| Set the investment activity | no | open | | | – | |
+| Set the investment activity | yes | native | P58 | fork | no | maybe |
 | Reconcile status | no | open | | | – | |
-| Lift the protection from sync (unlock) | no | open | | | – | |
-| Duplicate | yes, by creating a copy | open | | | – | |
+| Lift the protection from sync (unlock) | yes | native | P58 | fork | no | maybe |
+| Duplicate | yes, by creating a copy | native | P58 | fork | no | maybe |
 | Name suggestions while typing | no | open | | | – | |
 
 ## Transfers
@@ -95,10 +94,10 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | Match a transaction, dismiss the "Transfer?" hint | yes | native | | fork | no | maybe |
 | Confirm or reject one automatic match | yes | native | | fork | no | maybe |
-| Review automatic matches as a list, switch matching off | partly, one at a time, no setting | open | | | – | |
+| Review automatic matches as a list, switch matching off | yes | native | P58 | fork | no | maybe |
 | Create | yes | native | P11 | fork | no | maybe |
 | Edit notes, category and tags, or remove a transfer | yes | native | P11 | fork | no | maybe |
-| Mark a transfer as recurring | no | open | | | – | |
+| Mark a transfer as recurring | yes | native | P58 | fork | no | maybe |
 
 ## Bills and recurring transactions
 
@@ -111,7 +110,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Confirm or dismiss suggestions | yes | native | P3 | fork | no | maybe |
 | Match payments, confirm or reject a match | yes | native | P3 | fork | no | maybe |
 | Calendar, paycheck plan and history | no | open | | | – | |
-| Detect patterns, clean up, switch the feature off | no | open | | | – | |
+| Detect patterns, clean up, switch the feature off | yes | native | P58 | fork | no | maybe |
 | AI review and smart fill | no | open | | | – | |
 | Calendar feed link | no | open | | | – | |
 
@@ -124,7 +123,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Move money between categories, copy last month | yes | native | P7 | fork | no | maybe |
 | Create a budget for a month | partly, by copying an earlier month | partly, by copying an earlier month | | fork | no | |
 | Carry over what is left, per category (rollover) | yes | native | P28 | fork | no | maybe |
-| Budget sharing, personal and household budgets | no, shared budgets can be read | open | | | – | |
+| Budget sharing, personal and household budgets | yes | native | P55 | fork | no | maybe |
 | Goals: list, detail, create, edit, pause, complete, archive | no | open | P15 | | – | |
 | Goals: pledges, spending from a goal | no | open | P16 | | – | |
 
@@ -134,14 +133,15 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | Categories: create | yes | native | P4 | fork | no | maybe |
 | Categories: edit, delete with replacement, merge | yes | native | P4 | fork | no | maybe |
-| Categories: add defaults, lock, delete all | no | open | | | – | |
-| Tags: create, edit, delete | yes | native | P6 | fork | no | maybe |
-| Merchants: edit, delete, merge, logos | yes | native | P5 | fork | no | maybe |
+| Categories: add defaults, lock, delete all | yes | native | P58 | fork | no | maybe |
+| Tags: create, edit, delete, delete all | yes | native | P6, P58 | fork | no | maybe |
+| Merchants: edit, delete, merge, logos | yes | native, logos also offline, upload on Android only | P5, P54 | fork | no | maybe |
 | Merchants: create one by hand | yes | native | P5 | fork | no | maybe |
-| Merchants: improve with AI | no | open | | | – | |
-| Rules: list, switch on and off, reorder, run with preview | partly, read only | open | P17 | | – | |
-| Rules: create and edit | no | open | P18 | | – | |
-| Rules: delete, groups, reset the AI cache | no | open | | | – | |
+| Merchants: keep merged ones merged, own rules, undo | yes | native | P52 | fork | no | maybe |
+| Merchants: improve with AI | yes | native | P58 | fork | no | maybe |
+| Rules: list, switch on and off, reorder, run with preview | yes | native, with a search instead of the other filters | P57 | fork | no | maybe |
+| Rules: create and edit | yes | native, without creating a category on the way | P57 | fork | no | maybe |
+| Rules: delete, groups, reset the AI cache | yes | native | P57 | fork | no | maybe |
 
 ## Investments
 
@@ -180,29 +180,29 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Theme | no, the app keeps its own | native, with a choice of accent color | | upstream, fork | no | maybe |
 | Hide amounts | no, the app keeps its own | native | | upstream | – | |
 | Switch AI on | yes | native | | upstream | – | |
-| Language, currencies, time zone, date format, month start | partly, read only | open, the month start is used | | | – | |
-| Preview features, dashboard and transaction display | no | open | | | – | |
-| Profile, household name, picture | no | open | | | – | |
-| Members, invitations and invite codes | no | open | P24 | | – | |
-| Password, two-factor sign-in, SSO identities | no | open | | | – | |
-| Passkeys | no | left out, set up in the browser | | | – | |
+| Language, currencies, time zone, date format, month start | yes, the base currency read only | native | P55 | fork | no | maybe |
+| Preview features, dashboard and transaction display | yes, except the account groups the web always expands | native, most of it changes the web only | P55 | fork | no | maybe |
+| Profile, household name, picture | yes | native, picture upload on Android only | P55 | fork | no | maybe |
+| Members, invitations and invite codes | yes | native | P56, P61 | fork | no | maybe |
+| Password, two-factor sign-in, SSO identities | yes | native, needs the app's own sign-in | P56 | fork | no | maybe |
+| Passkeys | no | left out, a link opens the browser | P56 | fork | no | |
 | Push notifications on Android | no, the API registers iOS devices only | left out | P26 | | – | |
 | Browser push notifications | no | left out, browsers only | | | – | |
-| Subscription and payment (hosted version) | no | open | | | – | |
-| Guides, what's new, feedback | no | open | | | – | |
+| Subscription and payment (hosted version) | no | left out, a link opens the browser | P61 | fork | no | |
+| Guides, what's new, feedback | no | left out, links open the browser | P61 | fork | no | |
 
 ## Connections and administration
 
 | Feature | API | App | Package | Source | Reviewed by user | Upstream candidate |
 |---|---|---|---|---|---|---|
-| Connect a bank, broker, exchange or wallet; map its accounts | partly, connection status only | open | P24 | | – | |
-| Renew bank consent (Enable Banking) | no | open | P25 | | – | |
-| Sync schedule per connection, cancel a sync | no, syncs can be read | open | P24 | | – | |
-| API keys and MCP access | no | open | P24 | | – | |
-| AI prompts, classifier, AI usage | no | open | P24 | | – | |
-| Self-hosting settings | no | open | P24 | | – | |
-| Users, SSO providers, system health | no | open | P24 | | – | |
-| Background jobs and debug log | no | open | P24 | | – | |
+| Connect a bank, broker, exchange or wallet; map its accounts | partly, connection status only | open, a link opens the browser | P24 | fork | no | |
+| Renew bank consent (Enable Banking) | no | open, a link opens the browser | P25 | fork | no | |
+| Sync one connection now, its schedule, cancel a sync | yes | native | P61 | fork | no | maybe |
+| API keys and MCP access | no | left out, links open the browser | P61 | fork | no | |
+| AI prompts, classifier, AI usage | yes, except the tuning of the classifier | native, the tuning in the browser | P61 | fork | no | maybe |
+| Self-hosting settings | yes | native, needs the app's own sign-in | P61 | fork | no | maybe |
+| Users, SSO providers, system health | no | left out, links open the browser | P61 | fork | no | |
+| Background jobs and debug log | no | left out, links open the browser | P61 | fork | no | |
 | Impersonation for support | no | open | | | – | |
 
 ## Not planned yet
@@ -211,16 +211,13 @@ No package covers these. Some fit an existing package, named in brackets.
 
 - **Sign-in:** sign-up screen, password reset, email confirmation, onboarding
 - **Dashboard:** money flow, spending trend, period choice, hiding and reordering sections
-- **Accounts:** disable, exclude from reports, set as default (P22), reconcile all, unlink from the provider (P24)
-- **Transactions:** bulk edit of the other fields; investment activity; reconcile status; unlock; duplicate; name suggestions
-- **Transfers:** list and setting for automatic matches; mark a transfer as recurring
-- **Bills:** calendar, paycheck plan, history; detection, clean-up and the setting; AI review and smart fill; calendar feed
-- **Budgets:** create an empty budget for a month, sharing, personal and household budgets
-- **Categories:** add defaults, lock, delete all
-- **Merchants:** improve with AI
-- **Rules:** delete (P17), groups, reset the AI cache
+- **Accounts:** automatic property valuation, Sharesight settings
+- **Transactions:** bulk edit of the name; reconcile status; name suggestions
+- **Bills:** calendar, paycheck plan, history; AI review and smart fill; calendar feed
+- **Budgets:** create an empty budget for a month
+- **Rules:** filters of the list, create a category inside a rule
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)
 - **Reports and insights:** print, CSV export, Google Sheets
 - **Assistant:** retry a failed answer
-- **Settings:** language, currencies and formats, preview features, display options, profile, password, two-factor sign-in, SSO identities (all could open through P24)
-- **Other:** subscription and payment, guides, what's new, feedback, impersonation
+- **Settings:** the account groups the web always expands
+- **Other:** impersonation
