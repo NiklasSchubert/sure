@@ -34,6 +34,10 @@ class CategoryImport < Import
     committed_by_named_records?(family.categories)
   end
 
+  def repeatable?
+    true
+  end
+
   def column_keys
     %i[name category_color category_parent category_icon]
   end

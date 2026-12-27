@@ -291,6 +291,22 @@ class Import < ApplicationRecord
     entries.exists? || accounts.exists?
   end
 
+  # Whether another run after a failed one finds what that has saved instead of
+  # adding it again.
+  def repeatable?
+    false
+  end
+
+  # What undoing the import removes. An account goes with all its entries,
+  # whoever added them.
+  def revert_counts
+    {
+      transactions: entries.where(parent_entry_id: nil).where.not(account_id: accounts.select(:id)).count,
+      accounts: accounts.count,
+      entries_in_accounts: Entry.where(account_id: accounts.select(:id), parent_entry_id: nil).count
+    }
+  end
+
   # Reaper guard: still wedged in a job-owned status and untouched since the
   # sweep's cutoff. Called under the record's row lock (fresh read).
   def reapable_since?(cutoff)

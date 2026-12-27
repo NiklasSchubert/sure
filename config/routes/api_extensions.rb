@@ -101,3 +101,21 @@ end
 resources :automatic_imports, only: [ :show, :create, :destroy ] do
   post :publish, on: :member
 end
+
+resources :import_setups, only: %i[index create]
+
+resources :imports, only: :destroy, controller: "import_changes" do
+  member do
+    get :overview, to: "import_changes#overview"
+    post :publish, to: "import_changes#publish"
+    post :revert, to: "import_changes#revert"
+    post :cancel, to: "import_changes#cancel"
+  end
+
+  resource :setup, only: [ :show, :update ], controller: "import_setups" do
+    patch :file
+    post :template
+    resources :rows, only: [ :index, :update, :destroy ], controller: "import_setup_rows"
+    resources :mappings, only: [ :index, :update ], controller: "import_setup_mappings"
+  end
+end

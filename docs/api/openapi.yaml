@@ -439,15 +439,22 @@ components:
             required:
             - id
             - name
+            - hidden
             - transactions_count
             properties:
               id:
                 type: string
                 format: uuid
                 nullable: true
-                description: Null for an account the import creates
+                description: Null for an account the import creates and for a hidden
+                  one
               name:
                 type: string
+                nullable: true
+              hidden:
+                type: boolean
+                description: Whether the caller has no access to the account. It is
+                  named as in the file, and its transactions are not compared
               transactions_count:
                 type: integer
                 minimum: 1
@@ -500,15 +507,71 @@ components:
       type: object
       required:
       - id
+      - type
       - status
       - created_at
       - transactions_count
       - publishable
       - data_committed
+      - supported
+      - permissions
       properties:
         id:
           type: string
           format: uuid
+        type:
+          type: string
+        supported:
+          type: boolean
+          description: Whether the API can set up and publish this kind of import
+        permissions:
+          type: object
+          description: What the caller can do with the import now
+          required:
+          - change
+          - publish
+          - revert
+          - delete
+          - cancel
+          properties:
+            change:
+              type: boolean
+            publish:
+              type: boolean
+            revert:
+              type: boolean
+            delete:
+              type: boolean
+            cancel:
+              type: boolean
+        counts:
+          type: object
+          nullable: true
+          description: How many records of each kind publishing creates. Only while
+            the import can be published
+          additionalProperties:
+            type: integer
+        revert_counts:
+          type: object
+          nullable: true
+          description: What undoing the import removes. Null until something was saved
+          required:
+          - transactions
+          - accounts
+          - entries_in_accounts
+          properties:
+            transactions:
+              type: integer
+              minimum: 0
+              description: In accounts that stay
+            accounts:
+              type: integer
+              minimum: 0
+              description: Accounts the import created
+            entries_in_accounts:
+              type: integer
+              minimum: 0
+              description: All entries of these accounts, also those added later
         status:
           type: string
           enum:
@@ -527,6 +590,7 @@ components:
         transactions_count:
           type: integer
           minimum: 0
+          description: Rows of the file
         publishable:
           type: boolean
         data_committed:
@@ -537,7 +601,7 @@ components:
           allOf:
           - "$ref": "#/components/schemas/AutomaticImportPreview"
           nullable: true
-          description: Only while the import can be published
+          description: Only for transactions, while the import can be published
         result:
           type: object
           nullable: true
@@ -566,6 +630,272 @@ components:
       properties:
         data:
           "$ref": "#/components/schemas/AutomaticImport"
+    ImportSetupResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: object
+          required:
+          - id
+          - type
+          - status
+          - changeable
+          - file
+          - columns
+          - formats
+          - date_formats
+          - number_formats
+          - configuration
+          - row_fields
+          - rows_count
+          - invalid_rows_count
+          - mapping_steps
+          properties:
+            id:
+              type: string
+              format: uuid
+            type:
+              type: string
+              enum:
+              - TransactionImport
+              - TradeImport
+              - AccountImport
+              - MintImport
+              - ActualImport
+              - YnabImport
+              - CategoryImport
+              - RuleImport
+              - MerchantImport
+            status:
+              type: string
+              enum:
+              - pending
+              - importing
+              - complete
+              - failed
+              - reverting
+              - revert_failed
+            changeable:
+              type: boolean
+            account:
+              type: object
+              nullable: true
+              description: Account all rows go into. Left out when the caller has
+                no access to it
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+            file:
+              type: object
+              required:
+              - col_sep
+              - rows_to_skip
+              - rows_count
+              - max_rows_count
+              - columns
+              properties:
+                col_sep:
+                  type: string
+                  enum:
+                  - ","
+                  - ";"
+                rows_to_skip:
+                  type: integer
+                  minimum: 0
+                  description: Lines above the header
+                rows_count:
+                  type: integer
+                  minimum: 0
+                max_rows_count:
+                  type: integer
+                  minimum: 1
+                columns:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - name
+                    - samples
+                    - date_formats
+                    properties:
+                      name:
+                        type: string
+                      samples:
+                        type: array
+                        items:
+                          type: string
+                      date_formats:
+                        type: array
+                        items:
+                          type: string
+                        description: Formats that can read the samples as dates
+                      distinct_values:
+                        type: array
+                        items:
+                          type: string
+                        nullable: true
+                        description: Every value of the column, null when there are
+                          more than 50
+            columns:
+              type: array
+              description: What a column of the file has to be chosen for. The choice
+                is named <name>_col_label
+              items:
+                type: object
+                required:
+                - name
+                - required
+                properties:
+                  name:
+                    type: string
+                  required:
+                    type: boolean
+            formats:
+              type: array
+              items:
+                type: string
+              description: Further choices this kind of import has
+            date_formats:
+              type: array
+              items:
+                type: object
+                required:
+                - format
+                - label
+                properties:
+                  format:
+                    type: string
+                  label:
+                    type: string
+            number_formats:
+              type: array
+              items:
+                type: string
+            configuration:
+              type: object
+              additionalProperties: true
+              description: The choices so far
+            template:
+              type: object
+              nullable: true
+              description: The last finished import of this kind, whose choices can
+                be taken over
+              properties:
+                created_at:
+                  type: string
+                  format: date-time
+            row_fields:
+              type: array
+              items:
+                type: object
+                required:
+                - name
+                - editable
+                properties:
+                  name:
+                    type: string
+                  editable:
+                    type: boolean
+            rows_count:
+              type: integer
+              minimum: 0
+              description: Rows read with the choices. 0 before the first time
+            invalid_rows_count:
+              type: integer
+              minimum: 0
+            mapping_steps:
+              type: array
+              items:
+                type: object
+                required:
+                - name
+                - values_count
+                - open_values_count
+                properties:
+                  name:
+                    type: string
+                    enum:
+                    - categories
+                    - tags
+                    - accounts
+                    - account_types
+                  values_count:
+                    type: integer
+                    minimum: 0
+                  open_values_count:
+                    type: integer
+                    minimum: 0
+                    description: Values that keep the import from being published
+    ImportSetupRow:
+      type: object
+      required:
+      - id
+      - row_number
+      - values
+      - invalid_fields
+      - extra_values
+      - errors
+      properties:
+        id:
+          type: string
+          format: uuid
+        row_number:
+          type: integer
+          minimum: 1
+        values:
+          type: object
+          additionalProperties:
+            type: string
+        invalid_fields:
+          type: array
+          items:
+            type: string
+        extra_values:
+          type: boolean
+          description: Whether it is invalid because the file has more values in this
+            row than columns
+        errors:
+          type: array
+          items:
+            type: string
+    ImportSetupMapping:
+      type: object
+      required:
+      - id
+      - value
+      - rows_count
+      - create
+      - open
+      properties:
+        id:
+          type: string
+          format: uuid
+        value:
+          type: string
+          description: As the file writes it. Empty for rows without one
+        rows_count:
+          type: integer
+          minimum: 0
+        create:
+          type: boolean
+          description: Whether publishing creates a record of this name
+        target:
+          type: object
+          nullable: true
+          description: Null also for an account the caller cannot see
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        open:
+          type: boolean
+          description: Whether it keeps the import from being published
     ErrorResponse:
       type: object
       required:
@@ -11294,6 +11624,236 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{id}/overview":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show an import of any kind with what the caller can do
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      description: Its state, what publishing will create, and the result.
+      responses:
+        '200':
+          description: import shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AutomaticImportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{id}/publish":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Publish an import that was set up
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      description: Runs in the background. Repeating the request does not import anything
+        twice.
+      responses:
+        '202':
+          description: import queued, or already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AutomaticImportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: no write access to an account of the import, or a guest whose
+            import brings new categories or tags
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: choices are open. error is one of not_publishable, too_many_rows,
+            unsupported_type
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{id}/revert":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Undo a finished import
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      description: Removes what it added, in the background. The rows stay, to be
+        published again or deleted.
+      responses:
+        '202':
+          description: undoing it was queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AutomaticImportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: no write access to an account of the import
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: the import is not finished
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{id}/cancel":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Give up on an import whose background job got lost
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      description: Only once nothing has happened for an hour. It can be tried again
+        then.
+      responses:
+        '200':
+          description: import marked as failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AutomaticImportResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: the import is still running
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Import ID
+      schema:
+        type: string
+    delete:
+      summary: Delete an import that is not finished
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      description: Also deletes what an import that failed late had added.
+      responses:
+        '204':
+          description: import deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: the import is finished or running
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    get:
+      summary: Retrieve an import
+      description: Retrieve detailed information about a specific import, including
+        configuration, row statistics, and SureImport readback verification when available.
+        An import made from an account statement the user cannot view returns 404.
+      tags:
+      - Imports
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: import retrieved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportResponse"
+        '404':
+          description: import not found, or made from a statement the user cannot
+            view
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/import_sessions":
     post:
       summary: Create import session
@@ -11550,6 +12110,751 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: import session not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{import_id}/setup/mappings":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List the values of a column and where they go
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: With everything a value can go to. Accounts are those the caller
+        can write to.
+      parameters:
+      - name: step
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - categories
+          - tags
+          - accounts
+          - account_types
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: At most 100
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: page shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    maxItems: 100
+                    items:
+                      "$ref": "#/components/schemas/ImportSetupMapping"
+                  meta:
+                    allOf:
+                    - "$ref": "#/components/schemas/Pagination"
+                    type: object
+                    required:
+                    - creates_records
+                    - options
+                    properties:
+                      creates_records:
+                        type: boolean
+                        description: Whether the caller may have the import create
+                          new records
+                      options:
+                        type: array
+                        items:
+                          type: object
+                          required:
+                          - id
+                          - name
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            parent_name:
+                              type: string
+                              nullable: true
+                              description: Of a subcategory
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the import has no such step
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{import_id}/setup/mappings/{id}":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Choose where a value goes
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Without target_id and create it goes nowhere, which accounts and
+        account types do not allow.
+      parameters: []
+      responses:
+        '200':
+          description: choice stored
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ImportSetupMapping"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the value cannot go there
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                target_id:
+                  type: string
+                  nullable: true
+                  description: Id of one of the options
+                create:
+                  type: boolean
+                  description: Create a record of this name when the import is published
+        required: true
+  "/api/v1/imports/{import_id}/setup/rows":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: List the rows of an import
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: In the order of the file.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: At most 100
+        schema:
+          type: integer
+      - name: invalid
+        in: query
+        required: false
+        description: Only rows with problems
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: page shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    maxItems: 100
+                    items:
+                      "$ref": "#/components/schemas/ImportSetupRow"
+                  meta:
+                    "$ref": "#/components/schemas/Pagination"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/imports/{import_id}/setup/rows/{id}":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Correct a row
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Values left out stay as they are. The values of the rows are assigned
+        anew.
+      parameters: []
+      responses:
+        '200':
+          description: row changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    "$ref": "#/components/schemas/ImportSetupRow"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                account:
+                  type: string
+                date:
+                  type: string
+                qty:
+                  type: string
+                ticker:
+                  type: string
+                price:
+                  type: string
+                amount:
+                  type: string
+                currency:
+                  type: string
+                name:
+                  type: string
+                category:
+                  type: string
+                tags:
+                  type: string
+                entity_type:
+                  type: string
+                notes:
+                  type: string
+                category_color:
+                  type: string
+                category_parent:
+                  type: string
+                category_icon:
+                  type: string
+        required: true
+    delete:
+      summary: Leave a row out
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Until the rows are read from the file again.
+      responses:
+        '204':
+          description: row left out
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/import_setups":
+    get:
+      summary: List the kinds of import that can be set up
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Other kinds need the web app. Guests cannot import categories,
+        merchants or rules.
+      responses:
+        '200':
+          description: kinds listed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - type
+                      - allowed
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                          - TransactionImport
+                          - TradeImport
+                          - AccountImport
+                          - MintImport
+                          - ActualImport
+                          - YnabImport
+                          - CategoryImport
+                          - RuleImport
+                          - MerchantImport
+                        allowed:
+                          type: boolean
+                          description: Whether the caller can set up an import of
+                            this kind
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Upload a CSV file to set up its import
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Stores the file (max 10 MB) without importing anything. The answer
+        says which choices to make. Guests cannot import categories, merchants or
+        rules.
+      parameters: []
+      responses:
+        '201':
+          description: file stored
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportSetupResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: a guest who imports family configuration, or an account the
+            caller cannot write to
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unsuitable file or type. error is one of unsupported_type,
+            file_too_large, invalid_file_type, unreadable_file, validation_failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              - type
+              properties:
+                file:
+                  type: string
+                  format: binary
+                type:
+                  type: string
+                  enum:
+                  - TransactionImport
+                  - TradeImport
+                  - AccountImport
+                  - MintImport
+                  - ActualImport
+                  - YnabImport
+                  - CategoryImport
+                  - RuleImport
+                  - MerchantImport
+                account_id:
+                  type: string
+                  format: uuid
+                  description: Account all rows go into. Only for transactions and
+                    trades
+                col_sep:
+                  type: string
+                  enum:
+                  - ","
+                  - ";"
+                  description: Recognized from the header when left out
+        required: true
+        description: CSV file
+  "/api/v1/imports/{import_id}/setup":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Show the choices of an import
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: The columns of the file with samples, the choices made and what
+        is still open.
+      responses:
+        '200':
+          description: setup shown
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportSetupResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: a kind of import that is set up in the web app
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Read the rows with the chosen columns and formats
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: Replaces rows that were read before. Choices left out stay as they
+        are.
+      parameters: []
+      responses:
+        '200':
+          description: rows read
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportSetupResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: choices that do not fit the file. error is one of validation_failed,
+            too_many_rows
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                amount_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                name_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                currency_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                account_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                category_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                tags_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                notes_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                ticker_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                qty_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                price_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                exchange_operating_mic_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                entity_type_col_label:
+                  type: string
+                  description: Name of a column of the file, empty for none
+                date_format:
+                  type: string
+                  description: One of date_formats
+                number_format:
+                  type: string
+                  enum:
+                  - '1,234.56'
+                  - 1.234,56
+                  - 1 234,56
+                  - '1,234'
+                signage_convention:
+                  type: string
+                  enum:
+                  - inflows_positive
+                  - inflows_negative
+                amount_type_strategy:
+                  type: string
+                  enum:
+                  - signed_amount
+                  - custom_column
+                amount_type_identifier_value:
+                  type: string
+                  description: 'For custom_column: the value of entity_type_col_label
+                    to go by'
+                amount_type_inflow_value:
+                  type: string
+                  enum:
+                  - inflows_positive
+                  - inflows_negative
+                  description: 'For custom_column: inflows_positive when that value
+                    means income'
+        required: true
+  "/api/v1/imports/{import_id}/setup/file":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    patch:
+      summary: Read the columns of the file in another way
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: For a file with another separator or, for transactions, with lines
+        above its header.
+      parameters: []
+      responses:
+        '200':
+          description: columns read
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportSetupResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the file cannot be read like this
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rows_to_skip:
+                  type: integer
+                  minimum: 0
+                col_sep:
+                  type: string
+                  enum:
+                  - ","
+                  - ";"
+        required: true
+  "/api/v1/imports/{import_id}/setup/template":
+    parameters:
+    - name: import_id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    post:
+      summary: Take over the choices of the last import of this kind
+      tags:
+      - Import Setup
+      security:
+      - apiKeyAuth: []
+      description: The rows are read once the choices are sent.
+      responses:
+        '200':
+          description: choices taken over
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ImportSetupResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already published
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: there is no earlier import
           content:
             application/json:
               schema:
@@ -11886,37 +13191,6 @@ paths:
                   type: string
                   description: CSV imports only. Column value that marks an amount
                     as an inflow when using custom_column strategy
-  "/api/v1/imports/{id}":
-    parameters:
-    - name: id
-      in: path
-      required: true
-      description: Import ID
-      schema:
-        type: string
-    get:
-      summary: Retrieve an import
-      description: Retrieve detailed information about a specific import, including
-        configuration, row statistics, and SureImport readback verification when available.
-        An import made from an account statement the user cannot view returns 404.
-      tags:
-      - Imports
-      security:
-      - apiKeyAuth: []
-      responses:
-        '200':
-          description: import retrieved
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ImportResponse"
-        '404':
-          description: import not found, or made from a statement the user cannot
-            view
-          content:
-            application/json:
-              schema:
-                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/imports/{id}/rows":
     parameters:
     - name: id

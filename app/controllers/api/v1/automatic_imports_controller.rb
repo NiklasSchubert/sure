@@ -4,7 +4,7 @@
 # holds, publish it. A file that leaves something to choose is refused, for the
 # import flow in the web app.
 class Api::V1::AutomaticImportsController < Api::V1::BaseController
-  helper_method :current_resource_owner
+  include Api::V1::ImportLookup
 
   before_action -> { authorize_scope!(:read) }, only: :show
   before_action -> { authorize_scope!(:write) }, except: :show
@@ -13,24 +13,19 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
 
   # GET /api/v1/automatic_imports/:id
   def show
-    render_import
+    render_overview
   end
 
   # POST /api/v1/automatic_imports
   def create
-    file = params[:file]
-    return render_validation_error("file is required (multipart/form-data)") unless file.respond_to?(:read) && file.respond_to?(:original_filename)
-    return render_file_too_large if file.size > Import.max_csv_size
-    return render_invalid_file_type unless Import::ALLOWED_CSV_MIME_TYPES.include?(file.content_type)
+    file = file_from_upload
+    return unless file
 
-    if params[:account_id].present?
-      account = find_account
-      return render_json({ error: "not_found", message: "Account not found" }, status: :not_found) unless account
-      return unless require_api_account_permission!(account)
-    end
+    account = writable_account_param
+    return if performed?
 
     @import = TransactionImport::AutoConfiguration.new(user: current_resource_owner, account: account).create!(file.read)
-    render_import status: :created
+    render_overview status: :created
   rescue TransactionImport::AutoConfiguration::ChoiceRequired => e
     render_refused(e.code, e.message)
   end
@@ -40,13 +35,11 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
   # Repeating it does not import anything twice.
   def publish
     return render_refused("not_publishable", "The import needs choices only the web app offers") if @import.awaiting_publish? && !@import.publishable?
-    if current_resource_owner.guest? && @import.creates_categories_or_tags?
-      return render_json({ error: "forbidden", message: "Guests cannot create categories or tags" }, status: :forbidden)
-    end
+    return render_import_forbidden("Guests cannot create categories or tags") if import_policy.adds_forbidden_labels?
 
-    return render_already_importing unless @import.publish_once
+    return render_import_conflict("already_importing", "The same file is being imported right now") unless @import.publish_once
 
-    render_import status: :accepted
+    render_overview status: :accepted
   rescue Import::MaxRowCountExceededError
     render_refused("too_many_rows", "The file has more than #{@import.max_row_count} rows")
   end
@@ -59,7 +52,7 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
     deleted = @import.with_lock { @import.awaiting_publish? && !@import.data_committed? && @import.destroy }
     return head :no_content if deleted
 
-    render_json({ error: "already_published", message: "The import has already been published" }, status: :conflict)
+    render_import_conflict("already_published", "The import has already been published")
   end
 
   private
@@ -73,40 +66,7 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
         .find(params[:id])
     end
 
-    def find_account
-      return unless valid_uuid?(params[:account_id])
-
-      current_resource_owner.accessible_accounts.find_by(id: params[:account_id])
-    end
-
     def ensure_accounts_writable
-      return if @import.accounts_writable_by?(current_resource_owner)
-
-      render_json({ error: "forbidden", message: "You do not have write access to all accounts of this import" }, status: :forbidden)
-    end
-
-    def render_already_importing
-      render_json({ error: "already_importing", message: "The same file is being imported right now" }, status: :conflict)
-    end
-
-    def render_import(status: :ok)
-      @publishable = @import.awaiting_publish? && @import.publishable?
-      @preview = TransactionImport::Preview.new(@import) if @publishable
-      # The job can fail after its transactions were saved
-      @data_committed = @import.complete? || (@import.failed? && @import.data_committed?)
-      @imported_entries = @import.entries.where(parent_entry_id: nil) if @data_committed
-      render :show, status: status
-    end
-
-    def render_file_too_large
-      render_refused("file_too_large", "File is too large. Maximum size is #{Import.max_csv_size / 1.megabyte}MB.")
-    end
-
-    def render_invalid_file_type
-      render_refused("invalid_file_type", "Invalid file type. Please upload a CSV file.")
-    end
-
-    def render_refused(code, message)
-      render_json({ error: code, message: message, errors: [ message ] }, status: :unprocessable_entity)
+      render_import_forbidden unless @import.accounts_writable_by?(current_resource_owner)
     end
 end

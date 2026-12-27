@@ -27,7 +27,7 @@ class Api::V1::AutomaticImportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "2024-05-15", "2024-05-17" ], preview.values_at("start_date", "end_date")
     assert_equal({ "amount" => "1500.0", "currency" => "USD", "formatted" => "$1,500.00" }, preview["totals"].sole["income"])
     assert_equal "45.99", preview["totals"].sole.dig("expenses", "amount")
-    assert_equal [ { "id" => @account.id, "name" => @account.name, "transactions_count" => 2 } ], preview["accounts"]
+    assert_equal [ { "id" => @account.id, "name" => @account.name, "hidden" => false, "transactions_count" => 2 } ], preview["accounts"]
     assert_equal [ [ "Brand new" ], [ "first", "second" ] ], preview.values_at("new_categories", "new_tags")
     groceries, salary = preview["sample_transactions"]
     assert_equal [ false, "Grocery Store", "Brand new" ], groceries.values_at("income", "name", "category_name")

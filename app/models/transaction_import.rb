@@ -97,6 +97,10 @@ class TransactionImport < Import
     end
   end
 
+  def repeatable?
+    true
+  end
+
   def required_column_keys
     %i[date amount]
   end

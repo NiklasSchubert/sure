@@ -307,10 +307,11 @@ RSpec.configure do |config|
                 type: :array,
                 items: {
                   type: :object,
-                  required: %w[id name transactions_count],
+                  required: %w[id name hidden transactions_count],
                   properties: {
-                    id: { type: :string, format: :uuid, nullable: true, description: 'Null for an account the import creates' },
-                    name: { type: :string },
+                    id: { type: :string, format: :uuid, nullable: true, description: 'Null for an account the import creates and for a hidden one' },
+                    name: { type: :string, nullable: true },
+                    hidden: { type: :boolean, description: 'Whether the caller has no access to the account. It is named as in the file, and its transactions are not compared' },
                     transactions_count: { type: :integer, minimum: 1 }
                   }
                 }
@@ -343,19 +344,44 @@ RSpec.configure do |config|
           },
           AutomaticImport: {
             type: :object,
-            required: %w[id status created_at transactions_count publishable data_committed],
+            required: %w[id type status created_at transactions_count publishable data_committed supported permissions],
             properties: {
               id: { type: :string, format: :uuid },
+              type: { type: :string },
+              supported: { type: :boolean, description: 'Whether the API can set up and publish this kind of import' },
+              permissions: {
+                type: :object,
+                description: 'What the caller can do with the import now',
+                required: %w[change publish revert delete cancel],
+                properties: %w[change publish revert delete cancel].index_with { { type: :boolean } }
+              },
+              counts: {
+                type: :object,
+                nullable: true,
+                description: 'How many records of each kind publishing creates. Only while the import can be published',
+                additionalProperties: { type: :integer }
+              },
+              revert_counts: {
+                type: :object,
+                nullable: true,
+                description: 'What undoing the import removes. Null until something was saved',
+                required: %w[transactions accounts entries_in_accounts],
+                properties: {
+                  transactions: { type: :integer, minimum: 0, description: 'In accounts that stay' },
+                  accounts: { type: :integer, minimum: 0, description: 'Accounts the import created' },
+                  entries_in_accounts: { type: :integer, minimum: 0, description: 'All entries of these accounts, also those added later' }
+                }
+              },
               status: { type: :string, enum: %w[pending importing complete failed reverting revert_failed] },
               error: { type: :string, nullable: true },
               created_at: { type: :string, format: :'date-time' },
-              transactions_count: { type: :integer, minimum: 0 },
+              transactions_count: { type: :integer, minimum: 0, description: 'Rows of the file' },
               publishable: { type: :boolean },
               data_committed: { type: :boolean, description: 'Whether transactions were saved. Can be true for a failed import, when only a later step failed' },
               preview: {
                 allOf: [ { '$ref' => '#/components/schemas/AutomaticImportPreview' } ],
                 nullable: true,
-                description: 'Only while the import can be published'
+                description: 'Only for transactions, while the import can be published'
               },
               result: {
                 type: :object,
@@ -375,6 +401,131 @@ RSpec.configure do |config|
             required: %w[data],
             properties: {
               data: { '$ref' => '#/components/schemas/AutomaticImport' }
+            }
+          },
+          ImportSetupResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[id type status changeable file columns formats date_formats number_formats configuration row_fields rows_count invalid_rows_count mapping_steps],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  type: { type: :string, enum: Import::Setup::TYPES },
+                  status: { type: :string, enum: %w[pending importing complete failed reverting revert_failed] },
+                  changeable: { type: :boolean },
+                  account: {
+                    type: :object,
+                    nullable: true,
+                    description: 'Account all rows go into. Left out when the caller has no access to it',
+                    properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+                  },
+                  file: {
+                    type: :object,
+                    required: %w[col_sep rows_to_skip rows_count max_rows_count columns],
+                    properties: {
+                      col_sep: { type: :string, enum: [ ',', ';' ] },
+                      rows_to_skip: { type: :integer, minimum: 0, description: 'Lines above the header' },
+                      rows_count: { type: :integer, minimum: 0 },
+                      max_rows_count: { type: :integer, minimum: 1 },
+                      columns: {
+                        type: :array,
+                        items: {
+                          type: :object,
+                          required: %w[name samples date_formats],
+                          properties: {
+                            name: { type: :string },
+                            samples: { type: :array, items: { type: :string } },
+                            date_formats: { type: :array, items: { type: :string }, description: 'Formats that can read the samples as dates' },
+                            distinct_values: {
+                              type: :array, items: { type: :string }, nullable: true,
+                              description: "Every value of the column, null when there are more than #{Import::Setup::MAX_DISTINCT_VALUES}"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  columns: {
+                    type: :array,
+                    description: 'What a column of the file has to be chosen for. The choice is named <name>_col_label',
+                    items: {
+                      type: :object,
+                      required: %w[name required],
+                      properties: { name: { type: :string }, required: { type: :boolean } }
+                    }
+                  },
+                  formats: { type: :array, items: { type: :string }, description: 'Further choices this kind of import has' },
+                  date_formats: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[format label],
+                      properties: { format: { type: :string }, label: { type: :string } }
+                    }
+                  },
+                  number_formats: { type: :array, items: { type: :string } },
+                  configuration: { type: :object, additionalProperties: true, description: 'The choices so far' },
+                  template: {
+                    type: :object,
+                    nullable: true,
+                    description: 'The last finished import of this kind, whose choices can be taken over',
+                    properties: { created_at: { type: :string, format: :'date-time' } }
+                  },
+                  row_fields: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[name editable],
+                      properties: { name: { type: :string }, editable: { type: :boolean } }
+                    }
+                  },
+                  rows_count: { type: :integer, minimum: 0, description: 'Rows read with the choices. 0 before the first time' },
+                  invalid_rows_count: { type: :integer, minimum: 0 },
+                  mapping_steps: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[name values_count open_values_count],
+                      properties: {
+                        name: { type: :string, enum: %w[categories tags accounts account_types] },
+                        values_count: { type: :integer, minimum: 0 },
+                        open_values_count: { type: :integer, minimum: 0, description: 'Values that keep the import from being published' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          ImportSetupRow: {
+            type: :object,
+            required: %w[id row_number values invalid_fields extra_values errors],
+            properties: {
+              id: { type: :string, format: :uuid },
+              row_number: { type: :integer, minimum: 1 },
+              values: { type: :object, additionalProperties: { type: :string } },
+              invalid_fields: { type: :array, items: { type: :string } },
+              extra_values: { type: :boolean, description: 'Whether it is invalid because the file has more values in this row than columns' },
+              errors: { type: :array, items: { type: :string } }
+            }
+          },
+          ImportSetupMapping: {
+            type: :object,
+            required: %w[id value rows_count create open],
+            properties: {
+              id: { type: :string, format: :uuid },
+              value: { type: :string, description: 'As the file writes it. Empty for rows without one' },
+              rows_count: { type: :integer, minimum: 0 },
+              create: { type: :boolean, description: 'Whether publishing creates a record of this name' },
+              target: {
+                type: :object,
+                nullable: true,
+                description: 'Null also for an account the caller cannot see',
+                properties: { id: { type: :string }, name: { type: :string } }
+              },
+              open: { type: :boolean, description: 'Whether it keeps the import from being published' }
             }
           },
           ErrorResponse: {
