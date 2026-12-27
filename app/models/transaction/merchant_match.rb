@@ -87,9 +87,13 @@ class Transaction::MerchantMatch
     undone? && transaction.merchant_id.present? && enrichment.value == transaction.merchant_id
   end
 
-  # The matched merchant was deleted, which left the transaction without one.
+  # The merchant that was assigned last, by the match or by a rule since, was
+  # deleted. That leaves its record as it was, unlike clearing the merchant.
   def orphaned?
-    !undone? && transaction.merchant_id.nil? && !Merchant.exists?(enrichment.value)
+    return false if undone? || transaction.merchant_id.present?
+
+    last = transaction.data_enrichments.where(attribute_name: "merchant_id").order(updated_at: :desc).first
+    last.metadata&.dig("superseded") != true && !Merchant.exists?(last.value)
   end
 
   def match_kind = metadata["match_kind"]

@@ -54,6 +54,20 @@ class Transaction::MerchantMatchableTest < ActiveSupport::TestCase
     assert_nil matched.merchant_match
   end
 
+  test "so does deleting the merchant a rule replaced the match with, but not clearing it" do
+    target = @family.merchants.create!(name: "Films")
+    add_rule("contains", "netflix", @netflix)
+    deleted, cleared, locked = %w[deleted cleared locked].map do |id|
+      import_from_bank(id, merchant: @bank_netflix).tap { |transaction| transaction.enrich_attribute(:merchant_id, target.id, source: "rule") }
+    end
+    [ cleared, locked ].each { |transaction| transaction.update!(merchant: nil) }
+    locked.lock_attr!(:merchant_id)
+    target.destroy!
+
+    %w[deleted cleared locked].each { |id| import_from_bank(id, merchant: @bank_netflix) }
+    assert_equal [ @netflix, nil, nil ], [ deleted, cleared, locked ].map { |transaction| transaction.reload.merchant }
+  end
+
   test "without names nothing extra is read, and with them they are read once" do
     adapter = Account::ProviderImportAdapter.new(accounts(:depository))
     import = ->(id) do

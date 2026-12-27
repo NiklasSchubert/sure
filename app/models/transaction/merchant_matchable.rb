@@ -3,7 +3,7 @@
 module Transaction::MerchantMatchable
   extend ActiveSupport::Concern
 
-  AUTOMATIC_MERCHANT_SOURCES = %w[merchant_alias ai similar].freeze
+  AUTOMATIC_MERCHANT_SOURCES = %w[merchant_alias ai similar rule].freeze
 
   included do
     # For preloading; stale once the merchant changes, unlike #merchant_match
