@@ -22,6 +22,10 @@ import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
+import 'package:sure_mobile/fork/merchant_rule.dart';
+import 'package:sure_mobile/fork/merchant_rule_form_screen.dart';
+import 'package:sure_mobile/fork/merchant_rule_transactions_screen.dart';
+import 'package:sure_mobile/fork/merchant_rules_screen.dart';
 import 'package:sure_mobile/fork/new_transaction_form.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_banner_controller.dart';
@@ -687,6 +691,72 @@ void main() {
     );
     expect(find.text('Einmalige Ausgabe'), findsOneWidget);
     await scrollThrough(tester);
+  });
+
+  testWidgets('rules that merge merchants, with their form and preview', (tester) async {
+    const rule = {
+      'id': 'rule',
+      'match_kind': 'starts_with',
+      'name': 'Stadtwerke Musterhausen Abschlagszahlung',
+      'origin': 'merge',
+      'merchant': {'id': 'works', 'name': 'Stadtwerke Musterhausen GmbH & Co. KG'},
+    };
+    final service = MerchantRuleService(
+      client: MockClient((request) async {
+        final isPreview = request.url.path.endsWith('/existing_transactions');
+        return http.Response(
+          jsonEncode(
+            isPreview
+                ? {
+                    'matching_count': 120,
+                    'matched_count': 12,
+                    'transactions': [
+                      {
+                        'id': 'tx',
+                        'name': 'Stadtwerke Musterhausen Abschlagszahlung November',
+                        'date': '2026-11-15',
+                        'amount_cents': 12345678,
+                        'currency': 'EUR',
+                        'merchant_name': null,
+                      },
+                    ],
+                  }
+                : {
+                    'can_change': true,
+                    'merchant_aliases': [rule],
+                  },
+          ),
+          200,
+        );
+      }),
+    );
+    await pump(tester, MerchantRulesScreen(merchants: const [], service: service));
+    expect(find.text('Automatisch zusammenführen'), findsWidgets);
+    await scrollThrough(tester);
+
+    for (final (screen, text) in <(Widget, String)>[
+      (
+        MerchantRuleFormScreen(
+          rule: MerchantRule.fromJson(rule),
+          merchants: const [],
+          onSave: (_) async => MerchantRule.fromJson(rule),
+        ),
+        'Regel bearbeiten',
+      ),
+      (
+        MerchantRuleTransactionsScreen(
+          rule: MerchantRule.fromJson(rule),
+          service: service,
+          onTransactionsChanged: (_) {},
+        ),
+        '120 Transaktionen ändern',
+      ),
+    ]) {
+      await pump(tester, screen);
+      await settleABit(tester);
+      expect(find.text(text), findsWidgets);
+      await scrollThrough(tester);
+    }
   });
 
   testWidgets('signing in, with an error', (tester) async {
