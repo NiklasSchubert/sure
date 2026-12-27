@@ -10,6 +10,7 @@ import 'package:sure_mobile/fork/insights_screen.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
 import 'package:sure_mobile/fork/spending_comparison_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/fork/transfer_review_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/user.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
@@ -124,6 +125,7 @@ void main() {
   });
 
   for (final (title, screen) in [
+    ('Auto matches', TransferReviewScreen),
     ('Insights', InsightsScreen),
     ('Spending vs normal', SpendingComparisonScreen),
     ('Import and export', ImportExportScreen),

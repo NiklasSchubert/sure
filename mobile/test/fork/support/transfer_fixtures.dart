@@ -159,6 +159,13 @@ class RecordingTransferPublisher implements TransferPublisher {
       calls.add('$accessToken: removed $transferId${removal == null ? ' without an answer' : ''}');
 
   @override
+  Future<void> publishReview({
+    required String accessToken,
+    Iterable<String> endedIds = const [],
+  }) async =>
+      calls.add('$accessToken: reviewed, ended ${endedIds.join(', ')}');
+
+  @override
   Future<void> publishUnanswered({required String accessToken}) async =>
       calls.add('$accessToken: unanswered');
 }
