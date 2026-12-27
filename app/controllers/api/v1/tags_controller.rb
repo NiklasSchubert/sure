@@ -122,6 +122,7 @@ module Api
             id: tag.id,
             name: tag.name,
             color: tag.color,
+            can_edit: !current_resource_owner.guest?,
             created_at: tag.created_at,
             updated_at: tag.updated_at
           }

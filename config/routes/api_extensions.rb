@@ -54,6 +54,7 @@ resources :categories, only: [ :update, :destroy ], controller: "category_change
 end
 
 resources :tags, only: [] do
+  delete :all, on: :collection, to: "tag_sets#destroy"
   resource :replacement, only: :create, controller: "tag_replacements"
 end
 

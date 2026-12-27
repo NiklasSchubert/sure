@@ -1048,11 +1048,12 @@ RSpec.configure do |config|
           },
           TagDetail: {
             type: :object,
-            required: %w[id name color created_at updated_at],
+            required: %w[id name color can_edit created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
               color: { type: :string },
+              can_edit: { type: :boolean, description: 'Whether the user may change the tags. False for guests.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }

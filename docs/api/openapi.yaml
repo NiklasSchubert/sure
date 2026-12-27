@@ -1845,6 +1845,7 @@ components:
       - id
       - name
       - color
+      - can_edit
       - created_at
       - updated_at
       properties:
@@ -1855,6 +1856,9 @@ components:
           type: string
         color:
           type: string
+        can_edit:
+          type: boolean
+          description: Whether the user may change the tags. False for guests.
         created_at:
           type: string
           format: date-time
@@ -14959,6 +14963,51 @@ paths:
             schema:
               "$ref": "#/components/schemas/TagReplacementRequest"
         required: true
+  "/api/v1/tags/all":
+    delete:
+      summary: Delete all tags
+      tags:
+      - Tags
+      security:
+      - apiKeyAuth: []
+      description: Deletes every tag of the family. The transactions and securities
+        stay and lose their tags. Deletes nothing unless there are exactly count of
+        them.
+      parameters:
+      - name: count
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+        description: How many the user agreed to delete.
+      responses:
+        '204':
+          description: tags deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: there are more or fewer by now (error is count_changed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: count is missing or no number
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/tags":
     get:
       summary: List tags
