@@ -76,7 +76,11 @@ resource :transaction_categorization, path: "transactions/categorize", only: [ :
   post :undo
 end
 
+resource :transaction_bulk_update, path: "transactions/bulk_update", only: :create
 resources :transactions, only: [] do
+  resource :details, only: [ :show, :update ], controller: "transaction_details" do
+    post :unlock
+  end
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
   resource :pending_duplicate, only: [ :show, :create, :destroy ]
