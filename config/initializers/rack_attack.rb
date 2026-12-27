@@ -143,6 +143,23 @@ class Rack::Attack
     credential_guess_email.call(request) if request.post? && credential_guess_path.call(request, "/api/v1/auth/sso_link")
   end
 
+  # Each accepted request may send a mail to an address the client chooses, and
+  # tells whether the address is taken.
+  email_change_request = ->(request) do
+    request.post? && %w[/api/v1/users/me/email_change /api/v1/users/me/email_change/resend].any? do |path|
+      credential_guess_path.call(request, path)
+    end
+  end
+
+  throttle("api_email_change/ip", limit: 10, period: 1.minute) do |request|
+    request.ip if email_change_request.call(request)
+  end
+
+  throttle("api_email_change/token", limit: 10, period: 1.minute) do |request|
+    token = request.get_header("HTTP_AUTHORIZATION").presence if email_change_request.call(request)
+    Digest::SHA256.hexdigest(token) if token
+  end
+
   # Self-service password change checks the current password
   # (password_challenge) for a signed-in user, so there's no email param. The
   # signed session cookie leads to the user whose password is being checked

@@ -242,13 +242,14 @@ void main() {
   test('the server still has the English texts the app translates for it', () {
     final sources = [
       File('../app/models/import.rb').readAsStringSync(),
+      File('../app/models/user.rb').readAsStringSync(),
       for (final folder in ['../app/controllers', '../app/models/transfer'])
         for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
           file.readAsStringSync(),
       File('../config/locales/models/category/en.yml').readAsStringSync(),
     ].join();
 
-    final obsolete = [...serverCategoriesInGerman.keys, ...serverMessagesInGerman.keys]
+    final obsolete = [...serverCategoriesInGerman.keys, ...serverMessagesInGerman.keys, wrongPictureType]
         .where((text) => !text.split('#').every(sources.contains));
     expect(obsolete, isEmpty, reason: 'Remove these from server_texts.dart');
   });
@@ -263,6 +264,14 @@ void main() {
     expect(
       serverMessage(german, 'You do not have permission to delete this transfer'),
       'Für diese Änderung fehlt dir die Berechtigung',
+    );
+    expect(
+      serverMessage(german, 'Profilbild must be a JPEG or PNG'),
+      'Wähl ein Bild im Format JPEG oder PNG',
+    );
+    expect(
+      serverMessage(german, 'This is your address already'),
+      'Das ist bereits deine Adresse',
     );
     expect(serverMessage(german, 'Etwas anderes'), 'Etwas anderes');
     expect(serverMessage(const Locale('en'), 'Unknown tag id'), 'Unknown tag id');

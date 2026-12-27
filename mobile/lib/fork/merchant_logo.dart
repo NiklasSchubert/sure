@@ -93,10 +93,23 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
 
   final Uri uri;
   final bool isFromServer;
+  final bool _isMerchantLogo;
   final AccessTokenLoader _loadAccessToken;
   final http.Client? _client;
 
-  const MerchantLogoImage._(this.uri, this._loadAccessToken, this._client, {required this.isFromServer});
+  const MerchantLogoImage._(this.uri, this._loadAccessToken, this._client, {required this.isFromServer})
+      : _isMerchantLogo = true;
+
+  /// Any picture of the user's own server, not kept on the phone. [uri] must be
+  /// on it, as it gets the access token, and has to change with the picture.
+  const MerchantLogoImage.uploaded(
+    this.uri, {
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
+  })  : _loadAccessToken = loadAccessToken,
+        _client = client,
+        isFromServer = true,
+        _isMerchantLogo = false;
 
   /// Null when the merchant has no usable logo.
   static MerchantLogoImage? of(
@@ -136,7 +149,8 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
       }
       failed.remove(uri);
 
-      final logo = isFromServer
+      final isKept = isFromServer && _isMerchantLogo;
+      final logo = isKept
           ? await MerchantLogoFiles.instance.load(uri, _download)
           : await _download();
       retryAfter = _retryAfterRefusal;

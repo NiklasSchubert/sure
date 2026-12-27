@@ -600,7 +600,7 @@ RSpec.configure do |config|
           },
           FamilySettings: {
             type: :object,
-            required: %w[id currency locale date_format month_start_day moniker default_account_sharing custom_enabled_currencies enabled_currencies created_at updated_at],
+            required: %w[id currency locale date_format month_start_day moniker default_account_sharing custom_enabled_currencies enabled_currencies personal_budgets household_budget_enabled investment_contributions_as_spending manual_reconciliation auto_generate_transaction_names role changeable_fields created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string, nullable: true },
@@ -617,8 +617,74 @@ RSpec.configure do |config|
                 type: :array,
                 items: { type: :string }
               },
+              personal_budgets: { type: :boolean },
+              household_budget_enabled: { type: :boolean },
+              investment_contributions_as_spending: { type: :boolean },
+              manual_reconciliation: { type: :boolean },
+              auto_generate_transaction_names: { type: :boolean },
+              role: { type: :string, enum: User.roles.keys, description: 'Role of the signed-in user' },
+              changeable_fields: {
+                type: :array,
+                items: { type: :string },
+                description: 'Fields the signed-in user may change'
+              },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          CurrentUser: {
+            type: :object,
+            required: %w[id email unconfirmed_email first_name last_name display_name role ui_layout picture_id locale default_account_order show_split_grouped show_balance_updates rule_prompts_disabled preview_features_enabled ai_available ai_enabled changeable_fields],
+            properties: {
+              id: { type: :string, format: :uuid },
+              email: { type: :string },
+              unconfirmed_email: { type: :string, nullable: true, description: 'New address that waits for its confirmation' },
+              first_name: { type: :string, nullable: true },
+              last_name: { type: :string, nullable: true },
+              display_name: { type: :string },
+              role: { type: :string, enum: User.roles.keys },
+              ui_layout: { type: :string, enum: User.ui_layouts.keys },
+              picture_id: { type: :string, nullable: true, description: 'Changes with the picture, null without one' },
+              locale: { type: :string, nullable: true, description: 'Language of the web app, null for the language of the browser' },
+              default_account_order: { type: :string },
+              show_split_grouped: { type: :boolean },
+              show_balance_updates: { type: :boolean },
+              rule_prompts_disabled: { type: :boolean },
+              preview_features_enabled: { type: :boolean },
+              ai_available: { type: :boolean, description: 'Whether the server offers AI to this user' },
+              ai_enabled: { type: :boolean, description: 'Whether AI is on and available' },
+              changeable_fields: { type: :array, items: { type: :string } }
+            }
+          },
+          SettingChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: {
+              value: { type: :string },
+              label: { type: :string }
+            }
+          },
+          SettingChoices: {
+            type: :object,
+            required: %w[languages timezones countries date_formats currencies account_orders],
+            properties: %i[languages timezones countries date_formats currencies account_orders].index_with do
+              { type: :array, items: { '$ref' => '#/components/schemas/SettingChoice' } }
+            end
+          },
+          BudgetSharePermission: {
+            type: :object,
+            required: %w[id name permission],
+            properties: {
+              id: { type: :string, format: :uuid, description: 'The other member' },
+              name: { type: :string },
+              permission: { type: :string, enum: BudgetShare::PERMISSIONS, nullable: true, description: 'Null without access' }
+            }
+          },
+          BudgetSharePermissions: {
+            type: :object,
+            required: %w[budget_shares],
+            properties: {
+              budget_shares: { type: :array, items: { '$ref' => '#/components/schemas/BudgetSharePermission' } }
             }
           },
           BudgetSummary: {

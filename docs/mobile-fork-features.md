@@ -1,6 +1,6 @@
 # Adding a feature to the app
 
-For work in `mobile/lib/fork/`. Several features are built at the same time, so each keeps to its own files. The only shared list is More.
+For work in `mobile/lib/fork/`. Several features are built at the same time, so each keeps to its own files. The only shared lists are More and the settings.
 
 ## Files
 
@@ -39,6 +39,15 @@ class TagStrings extends FeatureStrings {
 ## More
 
 Add one `_MoreEntry` to the list in `more_entries.dart`. When two features add one, the merge conflict is keeping both.
+
+## Settings
+
+Add one `_SettingsEntry` to the list in `settings_entries.dart` for a page with settings the server keeps. What only this phone knows stays in upstream's settings screen.
+
+- `AccountSettingsStore.instance` has the signed-in user, the household and the choices of the web's forms. `canChange(field)` tells what this user may change: leave out the rest.
+- A page mixes in `ServerScreen` and `AccountSettingsPage` and passes its sections to `buildPage`, as `display_settings_screen.dart` does. That covers loading, offline, an older server and saving one setting at a time.
+- Guests with the intro layout see only entries with `isInIntroLayout`, those the web links for them.
+- What depends on a setting is brought up to date in `AccountSettingsPage.send`.
 
 ## Pages
 

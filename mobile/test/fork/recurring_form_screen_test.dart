@@ -426,7 +426,7 @@ void main() {
       ),
       'preview off': (
         json({'error': 'feature_disabled', 'message': 'x'}, 403),
-        'Bills are a preview feature. Turn on preview features in the preferences of the web app.',
+        'Bills are a preview feature. Turn on preview features in the settings under Display and preferences.',
       ),
       'switched off': (
         json({'error': 'recurring_disabled', 'message': 'x'}, 403),

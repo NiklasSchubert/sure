@@ -242,6 +242,28 @@ class User < ApplicationRecord
     User.where(id: budget_shares_received.select(:owner_id))
   end
 
+  SETTINGS = %i[
+    first_name last_name email picture locale default_account_order show_split_grouped
+    show_balance_updates rule_prompts_disabled preview_features_enabled ai_enabled
+  ].freeze
+
+  # Guests always have AI on, see apply_role_based_ui_defaults.
+  def changeable_settings
+    guest? ? SETTINGS - [ :ai_enabled ] : SETTINGS
+  end
+
+  def budget_share_candidates
+    family.users.where.not(id: id).where(active: true)
+  end
+
+  # Any other permission than BudgetShare::PERMISSIONS takes the access away.
+  def share_budget_with(viewer, permission:)
+    share = budget_shares_given.find_by(viewer: viewer)
+    return share&.destroy! unless permission.in?(BudgetShare::PERMISSIONS)
+
+    share ? share.update!(permission: permission) : budget_shares_given.create!(viewer: viewer, permission: permission)
+  end
+
   def display_name
     [ first_name, last_name ].compact.join(" ").presence || email
   end
@@ -771,6 +793,20 @@ class User < ApplicationRecord
   def update_show_balance_updates(value)
     shown = ActiveModel::Type::Boolean.new.cast(value) == true
     with_locked_preferences { |prefs| prefs["show_balance_updates"] = shown }
+  end
+
+  # The loan replay is gated on the family flag, and its result is stored in
+  # the shared balance rows. Re-sync the manual loans so the change takes
+  # effect now rather than at the next scheduled sync.
+  # @param value [Boolean, String] a form value such as "1" or "0"
+  def update_preview_features_enabled(value)
+    enabled = ActiveModel::Type::Boolean.new.cast(value)
+    changed = false
+    with_locked_preferences do |prefs|
+      changed = prefs["preview_features_enabled"] != enabled
+      prefs["preview_features_enabled"] = enabled
+    end
+    family.accounts.manual.where(accountable_type: "Loan").find_each(&:sync_later) if changed
   end
 
   MANUAL_ACCOUNT_ORDER_LIMIT = 500

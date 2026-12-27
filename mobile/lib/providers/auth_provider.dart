@@ -705,6 +705,18 @@ class AuthProvider with ChangeNotifier {
     return _tokens?.accessToken;
   }
 
+  /// fork: shows what [changed] about the signed-in user in the settings
+  Future<void> showChangedUser(User changed) async {
+    if (_user?.id != changed.id) return;
+    _user = changed;
+    notifyListeners();
+    try {
+      await _authService.storeUser(changed);
+    } catch (e) {
+      _logAuthException('Storing the changed user', e);
+    }
+  }
+
   Future<bool> enableAi() async {
     final accessToken = await getValidAccessToken();
     if (accessToken == null) {
