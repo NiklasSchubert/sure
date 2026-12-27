@@ -21,8 +21,8 @@ class _FailedLogos implements LocalData {
   void clear() => retryAt.clear();
 }
 
-/// A merchant's logo. An uploaded one comes from the user's own server and
-/// needs the access token; no other host ever gets it.
+/// The logo of a merchant or an account. An uploaded one comes from the user's
+/// own server and needs the access token; no other host ever gets it.
 class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
   static const _timeout = Duration(seconds: 30);
   static final _sharedClient = http.Client();
@@ -47,11 +47,37 @@ class MerchantLogoImage extends ImageProvider<MerchantLogoImage> {
     ManagedMerchant merchant, {
     required AccessTokenLoader loadAccessToken,
     http.Client? client,
+  }) =>
+      _from(
+        merchant.logoUrl,
+        uploadPath: '/api/v1/merchants/${Uri.encodeComponent(merchant.id)}/logo',
+        loadAccessToken: loadAccessToken,
+        client: client,
+      );
+
+  /// Null when the account has no usable logo.
+  static MerchantLogoImage? ofAccount(
+    String accountId,
+    String? logoUrl, {
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
+  }) =>
+      _from(
+        logoUrl,
+        uploadPath: '/api/v1/accounts/${Uri.encodeComponent(accountId)}/logo',
+        loadAccessToken: loadAccessToken,
+        client: client,
+      );
+
+  static MerchantLogoImage? _from(
+    String? logoUrl, {
+    required String uploadPath,
+    required AccessTokenLoader loadAccessToken,
+    http.Client? client,
   }) {
-    final given = Uri.tryParse(merchant.logoUrl ?? '');
+    final given = Uri.tryParse(logoUrl ?? '');
     if (given == null || !(given.isScheme('https') || given.isScheme('http'))) return null;
 
-    final uploadPath = '/api/v1/merchants/${Uri.encodeComponent(merchant.id)}/logo';
     final isUploaded = given.path.endsWith(uploadPath);
     // Never the host from the answer: behind a proxy the server may not know its
     // own address, and the token must not go anywhere else

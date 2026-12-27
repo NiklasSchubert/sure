@@ -223,37 +223,46 @@ InputDecoration _fieldDecoration(
 }
 
 class RecurringDateField extends StatelessWidget {
-  static final _firstDate = DateTime(1990);
-  static final _lastDate = DateTime(2100);
-
   final String label;
   final DateTime? date;
+
+  /// 1990 when missing.
+  final DateTime? firstDate;
+
+  /// 2100 when missing.
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onPicked;
 
   /// Null when the date is required.
   final VoidCallback? onCleared;
+  final String? error;
 
   const RecurringDateField({
     super.key,
     required this.label,
     required this.date,
+    this.firstDate,
+    this.lastDate,
     required this.onPicked,
     this.onCleared,
+    this.error,
   });
 
   Future<void> _pick(BuildContext context) async {
+    final earliest = firstDate ?? DateTime(1990);
+    final latest = lastDate ?? DateTime(2100);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _pickable(date ?? DateTime.now()),
-      firstDate: _firstDate,
-      lastDate: _lastDate,
+      initialDate: _pickable(date ?? DateTime.now(), earliest, latest),
+      firstDate: earliest,
+      lastDate: latest,
     );
     if (picked != null && context.mounted) onPicked(picked);
   }
 
-  static DateTime _pickable(DateTime date) {
-    if (date.isBefore(_firstDate)) return _firstDate;
-    return date.isAfter(_lastDate) ? _lastDate : date;
+  static DateTime _pickable(DateTime date, DateTime earliest, DateTime latest) {
+    if (date.isBefore(earliest)) return earliest;
+    return date.isAfter(latest) ? latest : date;
   }
 
   @override
@@ -266,6 +275,7 @@ class RecurringDateField extends StatelessWidget {
       label: label,
       text: shownDate == null ? strings.noDate : DateFormat.yMMMd(deviceLocale).format(shownDate),
       icon: Icons.calendar_today,
+      error: error,
       onTap: () => _pick(context),
       trailing: canClear
           ? IconButton(
