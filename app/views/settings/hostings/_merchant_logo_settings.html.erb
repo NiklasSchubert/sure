@@ -1,0 +1,16 @@
+<div class="flex items-center justify-between gap-4">
+  <div class="space-y-1">
+    <p class="text-sm"><%= t(".label") %></p>
+    <p class="text-secondary text-sm"><%= t(".description") %></p>
+  </div>
+
+  <%= styled_form_with model: Setting.new,
+                       url: settings_hosting_path,
+                       method: :patch,
+                       data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do |form| %>
+    <%= form.toggle :merchant_logo_fetch_enabled,
+                    checked: Setting.fetches_merchant_logos?,
+                    disabled: ENV["MERCHANT_LOGO_FETCH_ENABLED"].present?,
+                    data: { auto_submit_form_target: "auto" } %>
+  <% end %>
+</div>

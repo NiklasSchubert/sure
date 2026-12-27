@@ -1,4 +1,5 @@
 import '../api/fork_api_client.dart';
+import '../merchant_edit_service.dart';
 import 'feature_strings.dart';
 
 class MerchantStrings extends FeatureStrings {
@@ -35,6 +36,30 @@ class MerchantStrings extends FeatureStrings {
         de: 'Gib die Website des Händlers ein, um dessen Logo automatisch anzuzeigen',
       );
   String get color => text(en: 'Color', de: 'Farbe');
+  String get chooseLogo => text(en: 'Choose logo', de: 'Logo wählen');
+  String get removeLogo => text(en: 'Remove logo', de: 'Logo entfernen');
+  String get keepLogo => text(en: 'Undo', de: 'Rückgängig');
+  String logoHint(int maxMegabytes) => text(
+        en: 'JPEG, PNG or WebP, up to $maxMegabytes MB. Without one, the logo of the website is shown.',
+        de: 'JPEG, PNG oder WebP bis $maxMegabytes MB. Ohne eigenes Logo wird das der Website '
+            'angezeigt.',
+      );
+  String get logoWrongType => text(
+        en: 'Choose a JPEG, PNG or WebP image',
+        de: 'Wähl ein Bild als JPEG, PNG oder WebP',
+      );
+  String logoNotSaved(ForkApiException error) => text(
+        en: 'The merchant was saved, but not its logo. ${failure(error)}',
+        de: 'Der Händler wurde gespeichert, aber nicht sein Logo. ${failure(error)}',
+      );
+  String get _logosUnsupported => text(
+        en: 'Your server cannot change logos from the app yet',
+        de: 'Dein Server kann Logos noch nicht über die App ändern',
+      );
+  String get _unreadableFile => text(
+        en: 'The image could not be read. Choose it again.',
+        de: 'Das Bild konnte nicht gelesen werden. Wähl es noch einmal.',
+      );
   String get providerHint => text(
         en: 'Your bank connections or the AI detected this merchant. A new name or website creates '
             'your own copy and moves your transactions to it. The color only applies to that copy.',
@@ -113,6 +138,9 @@ class MerchantStrings extends FeatureStrings {
     if (error.isUnauthorized) return signInAgain;
     if (error.isNetworkError) return _noConnection;
     if (error.errorCode == 'not_found') return _notFound;
+
+    if (error.errorCode == MerchantEditService.logosUnsupported) return _logosUnsupported;
+    if (error.errorCode == MerchantEditService.unreadableFile) return _unreadableFile;
 
     // A server without the endpoints has no such route, or takes the new
     // merchant for a CSV import that lacks its file

@@ -106,6 +106,7 @@ Keep the server's last answer as raw JSON, under a versioned key such as `fork.r
 Nothing of a user may stay for the next one, so all of it belongs to the `Session` (`session.dart`), which deletes it on sign-out and on "Clear local data":
 
 - On the phone: `Session.current.read` and `write`, never `SharedPreferences`. Take the session when the cache is created, as `recurring_cache.dart` does, so that a load still running after the sign-out stores nothing.
+- Files: `merchant_logo_files.dart` is the only cache of files. `Session` deletes its folder, and what was still loading then is not stored.
 - In memory: an `instance` getter with `Session.current.keep`, never a `static final` or a top-level variable. Implement `LocalData`.
 - Between several requests: take `Session.current` at the start, and after each `await` stop when it `isOver`. Otherwise the next request goes on with the old token while someone else is signed in. `signed_out_loads_test.dart` has an example for each publisher.
 - `session_test.dart` fails for a cache that does not take part. It searches the source for variables outside a class instance, `SharedPreferences` and the usual ways to write files, so it relies on the usual formatting and only looks into `lib/fork`. It cannot see what a plugin or the Android side keeps, or an object held on to by one of upstream's providers. Those need a line in `Session.end` and a test of their own.

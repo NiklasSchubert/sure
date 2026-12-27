@@ -51,6 +51,8 @@ end
 
 resources :merchants, only: [ :index, :create, :update, :destroy ], controller: "merchant_changes" do
   post :merge, on: :collection
+  post :logo, on: :member, to: "merchant_logos#create"
+  delete :logo, on: :member, to: "merchant_logos#destroy"
 end
 
 resource :transaction_categorization, path: "transactions/categorize", only: [ :show, :create ] do

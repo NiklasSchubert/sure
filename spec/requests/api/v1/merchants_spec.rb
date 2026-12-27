@@ -142,16 +142,16 @@ RSpec.describe 'API V1 Merchants', type: :request do
 
   path '/api/v1/merchants/{id}/logo' do
     parameter name: :id, in: :path, type: :string, required: true, description: 'Visible merchant ID'
-    parameter name: :v, in: :query, type: :string, required: false, description: 'Blob checksum for stable cache identity'
+    parameter name: :v, in: :query, type: :string, required: false, description: 'Version for stable cache identity'
     let(:id) { family_merchant.id }
 
-    get 'Download the uploaded merchant logo' do
+    get 'Download the uploaded merchant logo, or the stored one of its website' do
       tags 'Merchants'
       security [ { apiKeyAuth: [] } ]
       produces 'image/webp'
       description 'Requires read scope and merchant visibility. Returns the small WebP directly, never a storage redirect. Cache privately; third-party logos remain external URLs.'
 
-      response '200', 'uploaded logo image' do
+      response '200', 'logo image' do
         # Binary responses must not be passed to rswag's JSON body validator.
         metadata[:response][:content] = {
           'image/webp' => { schema: { type: :string, format: :binary } }
@@ -169,11 +169,69 @@ RSpec.describe 'API V1 Merchants', type: :request do
         before { api_key.update_column(:scopes, []) }
         run_test!
       end
-      response '404', 'merchant not visible or uploaded logo absent' do
+      response '404', 'merchant not visible, or no uploaded or stored logo' do
         run_test!
       end
       response '429', 'API rate limit exceeded' do
         run_test! skip: 'Documentation only; rate limiting covered by Minitest'
+      end
+    end
+
+    post 'Upload a logo for one of the family\'s own merchants' do
+      tags 'Merchants'
+      security [ { apiKeyAuth: [] } ]
+      consumes 'multipart/form-data'
+      produces 'application/json'
+      description 'Requires write scope. Replaces the merchant\'s uploaded logo. Takes JPEG, PNG and WebP up to 5 MB.'
+      parameter name: :file, in: :formData, required: true,
+                schema: { type: :object, required: [ 'file' ], properties: { file: { type: :string, format: :binary } } }
+      let(:file) { Rack::Test::UploadedFile.new(Rails.root.join('test/fixtures/files/profile_image.png'), 'image/png') }
+
+      response '200', 'logo uploaded' do
+        schema '$ref' => '#/components/schemas/MerchantDetail'
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:'X-Api-Key') { nil }
+        run_test!
+      end
+
+      response '403', 'write scope or a role above guest required' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        before { api_key.update_column(:scopes, %w[read]) }
+        run_test!
+      end
+
+      response '404', 'merchant not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:id) { SecureRandom.uuid }
+        run_test!
+      end
+
+      response '422', 'no usable image, or a merchant from a provider' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:file) { nil }
+        run_test!
+      end
+    end
+
+    delete 'Remove the uploaded logo of one of the family\'s own merchants' do
+      tags 'Merchants'
+      security [ { apiKeyAuth: [] } ]
+      produces 'application/json'
+      description 'Requires write scope. The merchant shows the logo of its website again.'
+
+      response '200', 'logo removed' do
+        schema '$ref' => '#/components/schemas/MerchantDetail'
+        run_test!
+      end
+
+      response '404', 'merchant not found' do
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        let(:id) { SecureRandom.uuid }
+        run_test!
       end
     end
   end

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:sure_mobile/fork/insights_feed.dart';
 import 'package:sure_mobile/fork/insights_service.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
+import 'package:sure_mobile/fork/merchant_logo_files.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/recurring_cache.dart';
 import 'package:sure_mobile/fork/session.dart';
@@ -51,6 +53,8 @@ const _harmlessState = {
   'transaction_cache_prune.dart': {'_changeCount'},
   // Emptied when each retry ends
   'failed_upload.dart': {'_localIdsAtWork'},
+  // What ships with the app
+  'brand_logo.dart': {'_loaded', '_loading'},
   'merchant_logo.dart': {'_sharedClient', 'clock'},
   'session.dart': {'_current', '_changes', '_cleaning', 'lastShown'},
   'account_statement.dart': {'contentTypes'},
@@ -60,6 +64,8 @@ const _harmlessState = {
 const _filesThatWriteElsewhere = {
   // PhoneFiles.deleteAll
   'fork_api_client.dart': 'exports',
+  // Session._deleteStored
+  'merchant_logo_files.dart': 'logos',
   // showBudgetWidgetsLoggedOut
   'budget_widget_refresh.dart': 'the snapshot of the widgets',
 };
@@ -228,7 +234,7 @@ class Feed extends Object {
 
     test('none writes files, databases or secrets of its own', () {
       final storage = RegExp(
-        r'\b(?:writeAs(?:String|Bytes)|openWrite|FileMode|createTemp|getTemporaryDirectory|'
+        r'\b(?:writeAs(?:String|Bytes)(?:Sync)?|openWrite|FileMode|createTemp|getTemporaryDirectory|'
         r'getApplication\w+Directory|FlutterSecureStorage|openDatabase|saveWidgetData)\b',
       );
       final writing = {
@@ -264,6 +270,54 @@ class Feed extends Object {
     _signIn('ben');
     await _untilReady();
     await expectNothingKept();
+  });
+
+  group('stored merchant logos', () {
+    late Directory databases;
+    final logo = Uri.parse('https://sure.example/api/v1/merchants/shop/logo?v=1');
+
+    setUp(() {
+      databases = Directory.systemTemp.createTempSync('databases');
+      FakeSqflite.instance.databasesPath = databases.path;
+    });
+
+    tearDown(() {
+      FakeSqflite.instance.databasesPath = '/databases';
+      databases.deleteSync(recursive: true);
+    });
+
+    Future<void> storeLogo() async {
+      await MerchantLogoFiles.instance.load(logo, () async => Uint8List.fromList([1]));
+      expect(databases.listSync(recursive: true).whereType<File>(), hasLength(1));
+    }
+
+    test('go with the sign-out and with the local data', () async {
+      for (final delete in [Session.clearLocalData, Session.end]) {
+        await storeLogo();
+        await delete();
+        expect(databases.listSync(recursive: true), isEmpty);
+      }
+    });
+
+    test('go when someone else signs in after a sign-out that was cut short', () async {
+      SharedPreferences.setMockInitialValues({'fork.session_owner': 'https://sure.example|anna'});
+      await storeLogo();
+      _signIn('ben');
+      await _untilReady();
+      expect(databases.listSync(recursive: true), isEmpty);
+    });
+
+    test('still loading by then are not stored', () async {
+      for (final delete in [Session.clearLocalData, Session.end]) {
+        final answer = Completer<Uint8List>();
+        final loading = MerchantLogoFiles.instance.load(logo, () => answer.future);
+        await pumpEventQueue();
+        await delete();
+        answer.complete(Uint8List.fromList([1]));
+        expect(await loading, [1]);
+        expect(databases.listSync(recursive: true), isEmpty);
+      }
+    });
   });
 
   test('clearing the local data empties the caches of the same session', () async {

@@ -21,7 +21,7 @@ class MerchantsController < ApplicationController
 
     @pagy, @transactions = pagy(
       @search.transactions_scope.reverse_chronological.includes(
-        { entry: :account }, :category, :merchant, :tags,
+        { entry: :account }, :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] }, :tags,
         { transfer_as_outflow: { inflow_transaction: { entry: :account } } },
         { transfer_as_inflow: { inflow_transaction: { entry: :account }, outflow_transaction: [ :category, { entry: :account } ] } }
       ),
@@ -66,6 +66,6 @@ class MerchantsController < ApplicationController
       parent_ids = @transactions.filter_map { |t| t.entry.parent_entry_id }.uniq
       return {} if parent_ids.empty?
 
-      Entry.where(id: parent_ids).includes(:account, entryable: [ :category, :merchant ]).index_by(&:id)
+      Entry.where(id: parent_ids).includes(:account, entryable: [ :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] } ]).index_by(&:id)
     end
 end

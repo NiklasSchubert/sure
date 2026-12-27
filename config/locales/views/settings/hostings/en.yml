@@ -127,6 +127,9 @@ en:
         title: Brandfetch Settings
         high_res_label: Enable high-resolution logos
         high_res_description: When enabled, logos will be retrieved at 120x120 resolution instead of 40x40. This provides sharper images on high-DPI displays.
+      merchant_logo_settings:
+        label: Store merchant logos on this server
+        description: Looks up the logo of a merchant's website on the website itself, DuckDuckGo, Google and app stores, and keeps a copy. They only learn the domain of the website.
       llm_provider_selector:
         title: AI Provider
         description: Choose which LLM powers AI chat, merchant detection and PDF processing. Transaction categorization is configured separately below.

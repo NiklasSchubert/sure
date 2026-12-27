@@ -56,6 +56,8 @@ class Setting < RailsSettings::Base
   field :brand_fetch_client_id, type: :string, default: ENV["BRAND_FETCH_CLIENT_ID"]
   field :brand_fetch_high_res_logos, type: :boolean, default: ENV.fetch("BRAND_FETCH_HIGH_RES_LOGOS", "false") == "true"
 
+  field :merchant_logo_fetch_enabled, type: :boolean, default: true
+
   # Set by `bin/rails security:backfill_encryption` once every model/field it
   # covers has been re-encrypted with zero failures. Read at boot (see
   # ActiveRecordEncryptionConfig.backfill_completed?) to decide whether the
@@ -73,6 +75,12 @@ class Setting < RailsSettings::Base
   # `/domain/apple.com/icon/...`). `[^?]+` reaches across the extra slash
   # so transform_brand_fetch_url can rewrite the size params on both shapes.
   BRAND_FETCH_URL_PATTERN = %r{(https://cdn\.brandfetch\.io/[^?]+/icon/fallback/lettermark/)w/\d+/h/\d+(\?c=.+)}
+
+  # Whether the server may look for the logos of merchants' websites.
+  def self.fetches_merchant_logos?
+    from_env = ENV["MERCHANT_LOGO_FETCH_ENABLED"]
+    from_env.present? ? from_env == "true" : merchant_logo_fetch_enabled
+  end
 
   def self.brand_fetch_logo_size
     brand_fetch_high_res_logos ? BRAND_FETCH_LOGO_SIZE_HIGH_RES : BRAND_FETCH_LOGO_SIZE_STANDARD

@@ -18,6 +18,7 @@ import 'merchant_edit_service.dart';
 import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
+import 'phone_files.dart';
 import 'strings/merchant_strings.dart';
 import 'snack_bars.dart';
 import 'sync_status.dart';
@@ -28,6 +29,7 @@ class MerchantsScreen extends StatefulWidget {
   final MerchantCache? cache;
   final MerchantChangePublisher? publisher;
   final Future<String?> Function()? accessTokenLoader;
+  final PhoneFiles files;
 
   const MerchantsScreen({
     super.key,
@@ -35,6 +37,7 @@ class MerchantsScreen extends StatefulWidget {
     this.cache,
     this.publisher,
     this.accessTokenLoader,
+    this.files = const PhoneFiles(),
   });
 
   @override
@@ -112,6 +115,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         });
       }
       await _publisher.catchUp(accessToken: token, merchants: fetched);
+      unawaited(storeMerchantLogos(fetched, accessToken: token));
     } on ForkApiException catch (e) {
       if (!mounted || load != _latestLoad) return;
       setState(() {
@@ -189,22 +193,47 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         context,
         (_) => MerchantFormScreen(
           merchant: merchant,
+          files: widget.files,
           onSave: (draft) => merchant == null ? _create(draft) : _update(merchant, draft),
         ),
       ),
     );
   }
 
+  /// The rest of [merchant] is saved already, so a failure does not undo that.
+  Future<ManagedMerchant> _saveLogo(
+    String token,
+    ManagedMerchant merchant,
+    MerchantDraft draft,
+  ) async {
+    final logo = draft.logo;
+    if (logo == null) return merchant;
+    try {
+      return await _service.changeLogo(accessToken: token, id: merchant.id, edit: logo);
+    } on ForkApiException catch (e) {
+      if (mounted) _showError(MerchantStrings.of(context).logoNotSaved(e));
+      return merchant;
+    }
+  }
+
   Future<bool> _create(MerchantDraft draft) {
     return _change((token) async {
       final created = await _service.create(accessToken: token, draft: draft);
-      return {created.id: MerchantReplacement.saved(created)};
+      final saved = await _saveLogo(token, created, draft);
+      return {created.id: MerchantReplacement.saved(saved)};
     });
   }
 
   Future<bool> _update(ManagedMerchant merchant, MerchantDraft draft) async {
     final changes = draft.changesTo(merchant);
-    if (changes.isEmpty) return true;
+    final logo = draft.logo;
+    if (changes.isEmpty) {
+      if (logo == null) return true;
+      return _change((token) async {
+        final saved = await _service.changeLogo(accessToken: token, id: merchant.id, edit: logo);
+        return {merchant.id: MerchantReplacement.saved(saved)};
+      });
+    }
 
     // Changing it gives the family a copy, whose id only the answer tells
     final expected = {
@@ -212,7 +241,8 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         merchant.id: MerchantReplacement.saved(ManagedMerchant(id: '', name: draft.name)),
     };
     return _change(expected: expected, (token) async {
-      final saved = await _service.update(accessToken: token, id: merchant.id, changes: changes);
+      final updated = await _service.update(accessToken: token, id: merchant.id, changes: changes);
+      final saved = await _saveLogo(token, updated, draft);
       return {merchant.id: MerchantReplacement.saved(saved)};
     });
   }

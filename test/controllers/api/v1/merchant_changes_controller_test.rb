@@ -5,7 +5,7 @@ require "test_helper"
 class Api::V1::MerchantChangesControllerTest < ActionDispatch::IntegrationTest
   include EntriesTestHelper
 
-  JSON_KEYS = %w[color created_at id logo_url name source type updated_at website_url].freeze
+  JSON_KEYS = %w[color created_at has_uploaded_logo id logo_url name source type updated_at website_url].freeze
 
   setup do
     @user = users(:family_admin)

@@ -29,6 +29,7 @@ import 'listed_transactions.dart';
 import 'memo.dart';
 import 'merchant_cache.dart';
 import 'merchant_edit_service.dart';
+import 'merchant_logo.dart';
 import 'new_transaction_sheet.dart';
 import 'not_downloaded_view.dart';
 import 'quick_categorize_screen.dart';
@@ -210,6 +211,7 @@ class _TransactionsTabScreenState extends State<TransactionsTabScreen> {
     final token = await context.read<AuthProvider>().getValidAccessToken();
     if (token == null) return;
     await _merchantCache.refresh(() => _merchantService.fetchAll(accessToken: token));
+    await storeMerchantLogos(_merchantCache.merchants, accessToken: token);
   }
 
   Future<void> _refresh() => SyncBannerController.followIn(context, _refreshFromBank);

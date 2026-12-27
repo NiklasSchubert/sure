@@ -89,6 +89,9 @@ de:
         setup_step_2_html: Geh auf die Seite <a href="https://developers.brandfetch.com/dashboard/logo-api" target="_blank" rel="noopener noreferrer" class="underline">Logo API</a>.
         setup_step_3: Klick auf das Auge-Symbol unter „Your Client ID“, um die ID sichtbar zu machen, und füg sie unten ein.
         show_details: "(Details anzeigen)"
+      merchant_logo_settings:
+        label: Händlerlogos auf diesem Server speichern
+        description: Sucht das Logo zur Website eines Händlers auf der Website selbst, bei DuckDuckGo, Google und in App-Stores und behält eine Kopie. Sie erfahren nur die Domain der Website.
       openai_settings:
         description: Gib dein Zugriffstoken ein und konfiguriere optional einen benutzerdefinierten, OpenAI-kompatiblen Anbieter.
         env_configured_message: Erfolgreich über Umgebungsvariablen konfiguriert.

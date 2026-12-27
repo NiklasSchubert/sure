@@ -135,6 +135,7 @@ class Api::V1::MerchantChangesController < Api::V1::MerchantsController
 
     def merchant_json(merchant)
       super.merge(
+        has_uploaded_logo: merchant.logo.attached?,
         color: merchant.color,
         website_url: merchant.website_url,
         source: merchant.source
