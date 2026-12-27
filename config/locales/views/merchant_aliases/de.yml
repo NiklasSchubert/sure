@@ -1,0 +1,107 @@
+---
+de:
+  merchant_aliases:
+    match_kinds:
+      exact: Name ist
+      starts_with: Name beginnt mit
+      contains: Name enthält
+    descriptions:
+      exact: Name ist „%{name}“
+      starts_with: Name beginnt mit „%{name}“
+      contains: Name enthält „%{name}“
+    origins:
+      merge: Zusammenführen
+      user: Eigene Regel
+    saved: Regel gespeichert
+    section:
+      title: Automatisch zusammenführen
+      info: Neue Transaktionen deiner Bank bekommen den Händler, dessen Regel passt. Wenn du Händler von Hand zusammenführst, kommt hier eine Regel dazu. Ein Händler, den du selbst gewählt hast, wird nie geändert.
+      new: Neue Regel
+      table:
+        rule: Regel
+        merchant: Händler
+        origin: Entstanden durch
+    merchant_alias:
+      existing_transactions: Vorhandene Transaktionen
+      edit: Bearbeiten
+      delete: Löschen
+    new:
+      title: Neue Regel
+      description: Bevor sich vorhandene Transaktionen ändern, siehst du, welche es sind.
+    edit:
+      title: Regel bearbeiten
+    form:
+      match_kind_label: Wenn der
+      name_label: Text
+      name_placeholder: z. B. netflix
+      merchant_label: Diesen Händler nehmen
+      select_merchant: Händler auswählen …
+      hint: Verglichen wird mit dem Händler, den deine Bank meldet, oder ohne Händler mit dem Namen der Transaktion. Groß- und Kleinschreibung ist egal.
+      submit: Regel speichern
+    destroy:
+      success: Regel gelöscht
+      success_undone:
+        one: Regel gelöscht, %{count} Transaktion zurückgesetzt
+        other: Regel gelöscht, %{count} Transaktionen zurückgesetzt
+  merchant_alias:
+    deletions:
+      new:
+        title: Regel löschen?
+        explanation: Neue Transaktionen werden nicht mehr zugeordnet. Bereits geänderte Transaktionen bleiben, wie sie sind.
+        undo:
+          one: Auch %{count} Transaktion auf ihren vorherigen Händler zurücksetzen
+          other: Auch %{count} Transaktionen auf ihre vorherigen Händler zurücksetzen
+        submit: Regel löschen
+    existing_transactions:
+      show:
+        title: Vorhandene Transaktionen
+        none: Die Regel ändert keine vorhandene Transaktion.
+        matching:
+          one: "%{count} vorhandene Transaktion würde den Händler %{merchant} bekommen."
+          other: "%{count} vorhandene Transaktionen würden den Händler %{merchant} bekommen."
+        table:
+          date: Datum
+          transaction: Transaktion
+          merchant: Aktueller Händler
+          amount: Betrag
+        no_merchant: Keiner
+        shown:
+          one: Zu sehen ist die neueste.
+          other: Zu sehen sind die neuesten %{count}.
+        apply:
+          one: "%{count} Transaktion ändern"
+          other: "%{count} Transaktionen ändern"
+        leave: So lassen
+        matched:
+          one: "%{count} Transaktion hat ihren Händler durch diese Regel."
+          other: "%{count} Transaktionen haben ihren Händler durch diese Regel."
+        undo:
+          one: "%{count} Transaktion zurücksetzen"
+          other: "%{count} Transaktionen zurücksetzen"
+        undo_confirm_title: Zurücksetzen?
+        undo_confirm_body: Diese Transaktionen bekommen ihre vorherigen Händler zurück. Für neue Transaktionen gilt die Regel weiter.
+      create:
+        success:
+          one: "%{count} Transaktion geändert"
+          other: "%{count} Transaktionen geändert"
+      destroy:
+        success:
+          one: "%{count} Transaktion zurückgesetzt"
+          other: "%{count} Transaktionen zurückgesetzt"
+  transaction_merchant_matches:
+    destroy:
+      success: Die Transaktion hat wieder ihren vorherigen Händler
+      nothing_to_undo: Der Händler wurde inzwischen geändert, es gibt nichts rückgängig zu machen
+  transactions:
+    merchant_match:
+      title: Automatisch zugeordnet
+      undo: Rückgängig machen
+      via: Ersetzt „%{original}“, das mit „%{via}“ zusammengeführt wurde.
+      merchant_name:
+        exact: Ersetzt „%{original}“.
+        starts_with: Ersetzt „%{original}“, das mit „%{name}“ beginnt.
+        contains: Ersetzt „%{original}“, das „%{name}“ enthält.
+      transaction_name:
+        exact: Die Transaktion heißt „%{name}“.
+        starts_with: Der Name der Transaktion beginnt mit „%{name}“.
+        contains: Der Name der Transaktion enthält „%{name}“.

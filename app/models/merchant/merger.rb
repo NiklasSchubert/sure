@@ -89,6 +89,7 @@ class Merchant::Merger
 
     Merchant.transaction do
       move_recurring_series!
+      MerchantAlias.remember_merge!(family, sources: source_merchants, target: target_merchant)
 
       source_merchants.each do |source|
         scope = family.transactions.where(merchant_id: source.id)

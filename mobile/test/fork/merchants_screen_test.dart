@@ -15,11 +15,14 @@ import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_change_publisher.dart';
 import 'package:sure_mobile/fork/merchant_edit_service.dart';
 import 'package:sure_mobile/fork/merchant_form_screen.dart';
+import 'package:sure_mobile/fork/merchant_rules_screen.dart';
 import 'package:sure_mobile/fork/merchants_screen.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/merchant.dart';
+import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -28,6 +31,7 @@ import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/messages.dart';
 import '../support/unsaved_edits.dart';
+import 'support/account_entries_harness.dart' show CountingAuth;
 import 'support/fake_phone_files.dart';
 
 class _RecordingPublisher extends MerchantChangePublisher {
@@ -135,16 +139,20 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: SureTheme.light,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: bankSync),
-            ChangeNotifierProvider.value(value: surePull),
-          ],
-          child: MerchantsScreen(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: bankSync),
+          ChangeNotifierProvider.value(value: surePull),
+          ChangeNotifierProvider<AuthProvider>(create: (_) => CountingAuth()),
+          ChangeNotifierProvider<TransactionsProvider>(
+            create: (_) => FakeTransactionsProvider([]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MerchantsScreen(
             service: MerchantEditService(client: client ?? server.client),
             cache: cache,
             publisher: publisher,
@@ -335,6 +343,23 @@ void main() {
       expect(files.calls.last, startsWith('delete '));
       expect(server.writes, isEmpty);
     });
+  });
+
+  testWidgets('leads to the rules, and shows afterwards what they changed', (tester) async {
+    await pumpScreen(tester);
+    final openRules = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.rule));
+    expect(openRules.tooltip, 'Merge automatically');
+    await http.runWithClient(() async {
+      openRules.onPressed?.call();
+      await tester.pumpAndSettle();
+    }, () => MockClient((_) async => _json({'status': 404, 'error': 'Not Found'}, 404)));
+    expect(find.text('The server cannot merge merchants automatically yet'), findsOneWidget);
+    expect(find.byType(MerchantRulesScreen), findsOneWidget);
+
+    server.remove('acme');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Acme'), findsNothing);
   });
 
   testWidgets('creates a merchant', (tester) async {

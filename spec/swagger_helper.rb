@@ -1002,6 +1002,92 @@ RSpec.configure do |config|
               updated_at: { type: :string, format: :'date-time' }
             }
           },
+          MerchantAlias: {
+            type: :object,
+            required: %w[id match_kind name origin merchant created_at updated_at],
+            properties: {
+              id: { type: :string, format: :uuid },
+              match_kind: { type: :string, enum: %w[exact starts_with contains] },
+              name: { type: :string, description: 'Compared without regard to case, full or half width, and repeated spaces' },
+              origin: { type: :string, enum: %w[merge user], description: 'merge when remembered from merged merchants. Only those of the user also look at the transaction name when there is no merchant.' },
+              merchant: { '$ref' => '#/components/schemas/Merchant' },
+              created_at: { type: :string, format: :'date-time' },
+              updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          MerchantAliasCollection: {
+            type: :object,
+            required: %w[can_change merchant_aliases],
+            properties: {
+              can_change: { type: :boolean, description: 'False for guests' },
+              merchant_aliases: { type: :array, items: { '$ref' => '#/components/schemas/MerchantAlias' } }
+            }
+          },
+          MerchantAliasWriteRequest: {
+            type: :object,
+            required: %w[merchant_alias],
+            properties: {
+              merchant_alias: {
+                type: :object,
+                description: 'All three are required on create.',
+                properties: {
+                  match_kind: { type: :string, enum: %w[exact starts_with contains] },
+                  name: { type: :string, maxLength: 255, description: 'Unique within the family per match_kind' },
+                  merchant_id: { type: :string, format: :uuid, description: 'One of the merchants in the list of merchants' }
+                }
+              }
+            }
+          },
+          MerchantAliasPreview: {
+            type: :object,
+            required: %w[matching_count matched_count transactions],
+            properties: {
+              matching_count: { type: :integer, description: 'How many existing transactions applying would change' },
+              matched_count: { type: :integer, description: 'How many transactions have their merchant because of it, which undoing would change' },
+              transactions: {
+                type: :array,
+                description: 'The newest 50 that applying would change',
+                items: {
+                  allOf: [
+                    { '$ref' => '#/components/schemas/TransferTransactionSide' },
+                    {
+                      type: :object,
+                      required: %w[merchant_name],
+                      properties: {
+                        merchant_name: { type: :string, nullable: true, description: 'The current merchant' }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          MerchantAliasChange: {
+            type: :object,
+            required: %w[changed_count],
+            properties: {
+              changed_count: { type: :integer, description: 'How many transactions got another merchant' }
+            }
+          },
+          TransactionMerchantMatch: {
+            type: :object,
+            required: %w[can_undo merchant_match],
+            properties: {
+              can_undo: { type: :boolean, description: 'Whether the user may change the merchant of the transaction' },
+              merchant_match: {
+                type: :object,
+                nullable: true,
+                required: %w[match_kind name matched_on original_merchant_name via_merchant_name],
+                properties: {
+                  match_kind: { type: :string, enum: %w[exact starts_with contains] },
+                  name: { type: :string, description: 'The text of the merchant alias at that time' },
+                  matched_on: { type: :string, enum: %w[merchant_name transaction_name] },
+                  original_merchant_name: { type: :string, nullable: true, description: 'The merchant found by the bank or the AI, null when only the transaction name matched' },
+                  via_merchant_name: { type: :string, nullable: true, description: 'The merchant a remembered merge led to, when the rule matched its name' }
+                }
+              }
+            }
+          },
           MerchantWriteRequest: {
             type: :object,
             required: %w[merchant],

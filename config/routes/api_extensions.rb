@@ -55,6 +55,10 @@ resources :merchants, only: [ :index, :create, :update, :destroy ], controller: 
   delete :logo, on: :member, to: "merchant_logos#destroy"
 end
 
+resources :merchant_aliases, only: [ :index, :create, :update, :destroy ] do
+  resource :existing_transactions, only: [ :show, :create, :destroy ], controller: "merchant_alias_transactions"
+end
+
 resource :transaction_categorization, path: "transactions/categorize", only: [ :show, :create ] do
   get :matches
   post :undo
@@ -64,6 +68,7 @@ resources :transactions, only: [] do
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
   resource :pending_duplicate, only: [ :show, :create, :destroy ]
+  resource :merchant_match, only: [ :show, :destroy ], controller: "transaction_merchant_matches"
   resource :reporting, only: :update, controller: "transaction_reporting"
 end
 

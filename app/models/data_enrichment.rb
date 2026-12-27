@@ -13,6 +13,7 @@ class DataEnrichment < ApplicationRecord
     ibkr: "ibkr",
     indexa_capital: "indexa_capital",
     lunchflow: "lunchflow",
+    merchant_alias: "merchant_alias",
     mercury: "mercury",
     monobank: "monobank",
     plaid: "plaid",

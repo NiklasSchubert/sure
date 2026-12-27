@@ -18,7 +18,9 @@ import 'merchant_edit_service.dart';
 import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
+import 'merchant_rules_screen.dart';
 import 'phone_files.dart';
+import 'strings/merchant_rule_strings.dart';
 import 'strings/merchant_strings.dart';
 import 'snack_bars.dart';
 import 'sync_status.dart';
@@ -216,6 +218,14 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
     }
   }
 
+  Future<void> _openRules() async {
+    await Navigator.of(context).push(
+      BankSyncScope.route<void>(context, (_) => MerchantRulesScreen(merchants: _merchants)),
+    );
+    // Applying or undoing a rule decides which provider merchants are in use
+    if (mounted) await _refresh();
+  }
+
   Future<bool> _create(MerchantDraft draft) {
     return _change((token) async {
       final created = await _service.create(accessToken: token, draft: draft);
@@ -328,6 +338,11 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                 backgroundColor: barColor,
                 title: SyncStatusTitle(title: strings.title),
                 actions: [
+                  IconButton(
+                    tooltip: MerchantRuleStrings.of(context).title,
+                    icon: const Icon(Icons.rule),
+                    onPressed: canChange ? _openRules : null,
+                  ),
                   IconButton(
                     tooltip: strings.mergeMerchants,
                     icon: const Icon(Icons.merge),

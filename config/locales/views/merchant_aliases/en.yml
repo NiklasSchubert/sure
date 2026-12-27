@@ -1,0 +1,107 @@
+---
+en:
+  merchant_aliases:
+    match_kinds:
+      exact: Name is
+      starts_with: Name starts with
+      contains: Name contains
+    descriptions:
+      exact: Name is "%{name}"
+      starts_with: Name starts with "%{name}"
+      contains: Name contains "%{name}"
+    origins:
+      merge: Merge
+      user: Own rule
+    saved: Rule saved
+    section:
+      title: Merge automatically
+      info: New transactions from your bank get the merchant whose rule matches. Merging merchants by hand adds a rule here. A merchant you chose yourself is never changed.
+      new: New rule
+      table:
+        rule: Rule
+        merchant: Merchant
+        origin: Added by
+    merchant_alias:
+      existing_transactions: Existing transactions
+      edit: Edit
+      delete: Delete
+    new:
+      title: New rule
+      description: Before existing transactions change, you see which ones.
+    edit:
+      title: Edit rule
+    form:
+      match_kind_label: When the
+      name_label: Text
+      name_placeholder: e.g. netflix
+      merchant_label: Use this merchant
+      select_merchant: Select merchant...
+      hint: Compares with the merchant your bank reports, or with the name of the transaction when there is none. Upper and lower case do not matter.
+      submit: Save rule
+    destroy:
+      success: Rule deleted
+      success_undone:
+        one: Rule deleted, %{count} transaction changed back
+        other: Rule deleted, %{count} transactions changed back
+  merchant_alias:
+    deletions:
+      new:
+        title: Delete rule?
+        explanation: New transactions are no longer matched by it. Transactions it already changed stay as they are.
+        undo:
+          one: Also change %{count} transaction back to its previous merchant
+          other: Also change %{count} transactions back to their previous merchants
+        submit: Delete rule
+    existing_transactions:
+      show:
+        title: Existing transactions
+        none: The rule changes no existing transaction.
+        matching:
+          one: "%{count} existing transaction would get the merchant %{merchant}."
+          other: "%{count} existing transactions would get the merchant %{merchant}."
+        table:
+          date: Date
+          transaction: Transaction
+          merchant: Current merchant
+          amount: Amount
+        no_merchant: None
+        shown:
+          one: Shows the latest one.
+          other: Shows the latest %{count}.
+        apply:
+          one: Change %{count} transaction
+          other: Change %{count} transactions
+        leave: Leave as they are
+        matched:
+          one: "%{count} transaction has its merchant because of this rule."
+          other: "%{count} transactions have their merchant because of this rule."
+        undo:
+          one: Change %{count} transaction back
+          other: Change %{count} transactions back
+        undo_confirm_title: Change back?
+        undo_confirm_body: These transactions get their previous merchants back. The rule stays for new transactions.
+      create:
+        success:
+          one: "%{count} transaction changed"
+          other: "%{count} transactions changed"
+      destroy:
+        success:
+          one: "%{count} transaction changed back"
+          other: "%{count} transactions changed back"
+  transaction_merchant_matches:
+    destroy:
+      success: The transaction has its previous merchant again
+      nothing_to_undo: The merchant was changed meanwhile, so there is nothing to undo
+  transactions:
+    merchant_match:
+      title: Matched automatically
+      undo: Undo
+      via: Replaces "%{original}", which was merged into "%{via}".
+      merchant_name:
+        exact: Replaces "%{original}".
+        starts_with: Replaces "%{original}", which starts with "%{name}".
+        contains: Replaces "%{original}", which contains "%{name}".
+      transaction_name:
+        exact: The transaction is named "%{name}".
+        starts_with: The name of the transaction starts with "%{name}".
+        contains: The name of the transaction contains "%{name}".

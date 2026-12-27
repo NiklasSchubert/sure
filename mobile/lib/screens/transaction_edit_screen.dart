@@ -22,6 +22,7 @@ import '../fork/transaction_figures.dart';
 import '../fork/transaction_figures_section.dart';
 import '../fork/transaction_label_fields.dart';
 import '../fork/transaction_meta_store.dart';
+import '../fork/transaction_merchant_match_section.dart';
 import '../fork/transaction_recurring_section.dart';
 import '../fork/transaction_reporting_section.dart';
 import '../fork/transaction_transfer_section.dart';
@@ -417,6 +418,15 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                 key: const ValueKey('fields'),
                 child: _buildFields(canEdit: canEdit),
               ),
+              if (isSynced && widget.transaction.merchantId != null)
+                TransactionMerchantMatchSection(
+                  key: const ValueKey('merchant-match-section'),
+                  transaction: widget.transaction,
+                  hasUnsavedEdits: () => _hasUnsavedEdits,
+                  isSaving: _isSaving,
+                  onWorkingChanged: (isWorking) => setState(() => _isSaving = isWorking),
+                  onUndone: () => Navigator.pop(context, true),
+                ),
               Padding(
                 key: const ValueKey('reporting-section'),
                 padding: const EdgeInsets.symmetric(horizontal: 16),

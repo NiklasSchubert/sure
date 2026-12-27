@@ -1677,6 +1677,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_120100) do
     t.index ["status"], name: "index_lunchflow_items_on_status"
   end
 
+  create_table "merchant_aliases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.uuid "family_id", null: false
+    t.string "match_kind", null: false
+    t.uuid "merchant_id", null: false
+    t.string "name", null: false
+    t.string "normalized_name", null: false
+    t.string "origin", null: false
+    t.datetime "updated_at", null: false
+    t.index ["family_id", "match_kind", "normalized_name"], name: "idx_on_family_id_match_kind_normalized_name_dd773b0f37", unique: true
+    t.index ["merchant_id"], name: "index_merchant_aliases_on_merchant_id"
+  end
+
   create_table "merchants", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "color"
     t.datetime "created_at", null: false
@@ -3298,6 +3311,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_27_120100) do
   add_foreign_key "llm_usages", "families"
   add_foreign_key "lunchflow_accounts", "lunchflow_items"
   add_foreign_key "lunchflow_items", "families"
+  add_foreign_key "merchant_aliases", "families", on_delete: :cascade
+  add_foreign_key "merchant_aliases", "merchants", on_delete: :cascade
   add_foreign_key "merchants", "families"
   add_foreign_key "mercury_accounts", "mercury_items"
   add_foreign_key "mercury_items", "families"

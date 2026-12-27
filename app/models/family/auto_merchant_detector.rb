@@ -36,19 +36,27 @@ class Family::AutoMerchantDetector
 
       if existing_merchant.nil?
         # Case 1: No merchant - create/find AI merchant and assign
-        merchant_id = find_matching_user_merchant(auto_detection)
-        merchant_id ||= find_or_create_ai_merchant(auto_detection)&.id
+        # A name the family gave to a merchant must not create another one
+        decision = name_resolver.resolve(merchant_name: auto_detection.business_name)
+        if decision
+          if transaction.assign_matched_merchant(decision, original_name: auto_detection.business_name)
+            lock_merchant!(transaction)
+            modified_count += 1
+          end
+          next
+        end
 
-        if merchant_id.present?
-          was_modified = transaction.enrich_attribute(:merchant_id, merchant_id, source: "ai")
-          transaction.lock_attr!(:merchant_id)
-          modified_count += 1 if was_modified
+        merchant = find_matching_user_merchant(auto_detection) || find_or_create_ai_merchant(auto_detection)
+
+        if merchant && transaction.assign_found_merchant(merchant, source: "ai", resolver: name_resolver)
+          lock_merchant!(transaction)
+          modified_count += 1
         end
 
       elsif existing_merchant.is_a?(ProviderMerchant) && existing_merchant.source != "ai"
         # Case 2: Has provider merchant (non-AI) - enhance it with AI data
         if enhance_provider_merchant(existing_merchant, auto_detection)
-          transaction.lock_attr!(:merchant_id)
+          lock_merchant!(transaction)
           modified_count += 1
         end
       end
@@ -60,6 +68,16 @@ class Family::AutoMerchantDetector
 
   private
     attr_reader :family, :transaction_ids
+
+    def lock_merchant!(transaction)
+      transaction.lock_attr!(:merchant_id)
+      match = transaction.merchant_match
+      match.record_automatic_lock! if match&.current?
+    end
+
+    def name_resolver
+      @name_resolver ||= Merchant::NameResolver.new(family)
+    end
 
     # Honors Setting.llm_provider (issue #2113) — Provider::Anthropic implements
     # auto_detect_merchants (PR #1984), so batch merchant detection routes to the
@@ -97,7 +115,7 @@ class Family::AutoMerchantDetector
     end
 
     def find_matching_user_merchant(auto_detection)
-      user_merchants_input.find { |m| m[:name] == auto_detection.business_name }&.dig(:id)
+      family.merchants.find_by(name: auto_detection.business_name)
     end
 
     def find_or_create_ai_merchant(auto_detection)

@@ -1,0 +1,8 @@
+---
+de:
+  activerecord:
+    attributes:
+      merchant_alias:
+        match_kind: Bedingung
+        merchant: Händler
+        name: Text

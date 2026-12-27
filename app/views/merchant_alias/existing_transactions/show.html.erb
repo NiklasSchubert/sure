@@ -1,0 +1,62 @@
+<%= content_for :page_title, t(".title") %>
+
+<div class="bg-container rounded-xl shadow-border-xs p-4 space-y-6">
+  <p class="text-sm text-primary"><%= @merchant_alias.description %> &rarr; <strong><%= @merchant_alias.merchant.name %></strong></p>
+
+  <section class="space-y-3">
+    <% if @matching_count.zero? %>
+      <p class="text-sm text-secondary"><%= t(".none") %></p>
+    <% else %>
+      <p class="text-sm text-secondary"><%= t(".matching", count: @matching_count, merchant: @merchant_alias.merchant.name) %></p>
+
+      <div class="rounded-xl bg-container-inset p-1">
+        <div class="bg-container rounded-lg shadow-border-xs overflow-x-auto">
+          <table class="w-full">
+            <thead>
+              <tr class="text-xs uppercase font-medium text-secondary border-b border-divider">
+                <th scope="col" class="text-left py-3 px-4"><%= t(".table.date") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".table.transaction") %></th>
+                <th scope="col" class="text-left py-3 px-4"><%= t(".table.merchant") %></th>
+                <th scope="col" class="text-right py-3 px-4"><%= t(".table.amount") %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @preview.each do |transaction| %>
+                <tr class="border-b border-subdued last:border-0 text-sm text-primary">
+                  <td class="py-3 px-4 whitespace-nowrap"><%= l(transaction.entry.date, format: :long) %></td>
+                  <td class="py-3 px-4">
+                    <p><%= transaction.entry.name %></p>
+                    <p class="text-xs text-secondary"><%= transaction.entry.account.name %></p>
+                  </td>
+                  <td class="py-3 px-4"><%= transaction.merchant&.name || t(".no_merchant") %></td>
+                  <td class="py-3 px-4 text-right whitespace-nowrap privacy-sensitive"><%= format_money(-transaction.entry.amount_money) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <% if @matching_count > @preview.size %>
+        <p class="text-xs text-secondary"><%= t(".shown", count: @preview.size) %></p>
+      <% end %>
+
+      <div class="flex flex-wrap gap-2">
+        <%= render DS::Button.new(text: t(".apply", count: @matching_count), href: merchant_alias_existing_transactions_path(@merchant_alias), method: :post) %>
+        <%= render DS::Link.new(text: t(".leave"), variant: "outline", href: family_merchants_path) %>
+      </div>
+    <% end %>
+  </section>
+
+  <% if @matched_count.positive? %>
+    <section class="space-y-3">
+      <p class="text-sm text-secondary"><%= t(".matched", count: @matched_count) %></p>
+      <%= render DS::Button.new(
+        text: t(".undo", count: @matched_count),
+        variant: "outline",
+        href: merchant_alias_existing_transactions_path(@merchant_alias),
+        method: :delete,
+        confirm: CustomConfirm.new(title: t(".undo_confirm_title"), body: t(".undo_confirm_body"), btn_text: t(".undo", count: @matched_count))
+      ) %>
+    </section>
+  <% end %>
+</div>

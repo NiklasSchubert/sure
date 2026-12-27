@@ -1777,6 +1777,160 @@ components:
         updated_at:
           type: string
           format: date-time
+    MerchantAlias:
+      type: object
+      required:
+      - id
+      - match_kind
+      - name
+      - origin
+      - merchant
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        match_kind:
+          type: string
+          enum:
+          - exact
+          - starts_with
+          - contains
+        name:
+          type: string
+          description: Compared without regard to case, full or half width, and repeated
+            spaces
+        origin:
+          type: string
+          enum:
+          - merge
+          - user
+          description: merge when remembered from merged merchants. Only those of
+            the user also look at the transaction name when there is no merchant.
+        merchant:
+          "$ref": "#/components/schemas/Merchant"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    MerchantAliasCollection:
+      type: object
+      required:
+      - can_change
+      - merchant_aliases
+      properties:
+        can_change:
+          type: boolean
+          description: False for guests
+        merchant_aliases:
+          type: array
+          items:
+            "$ref": "#/components/schemas/MerchantAlias"
+    MerchantAliasWriteRequest:
+      type: object
+      required:
+      - merchant_alias
+      properties:
+        merchant_alias:
+          type: object
+          description: All three are required on create.
+          properties:
+            match_kind:
+              type: string
+              enum:
+              - exact
+              - starts_with
+              - contains
+            name:
+              type: string
+              maxLength: 255
+              description: Unique within the family per match_kind
+            merchant_id:
+              type: string
+              format: uuid
+              description: One of the merchants in the list of merchants
+    MerchantAliasPreview:
+      type: object
+      required:
+      - matching_count
+      - matched_count
+      - transactions
+      properties:
+        matching_count:
+          type: integer
+          description: How many existing transactions applying would change
+        matched_count:
+          type: integer
+          description: How many transactions have their merchant because of it, which
+            undoing would change
+        transactions:
+          type: array
+          description: The newest 50 that applying would change
+          items:
+            allOf:
+            - "$ref": "#/components/schemas/TransferTransactionSide"
+            - type: object
+              required:
+              - merchant_name
+              properties:
+                merchant_name:
+                  type: string
+                  nullable: true
+                  description: The current merchant
+    MerchantAliasChange:
+      type: object
+      required:
+      - changed_count
+      properties:
+        changed_count:
+          type: integer
+          description: How many transactions got another merchant
+    TransactionMerchantMatch:
+      type: object
+      required:
+      - can_undo
+      - merchant_match
+      properties:
+        can_undo:
+          type: boolean
+          description: Whether the user may change the merchant of the transaction
+        merchant_match:
+          type: object
+          nullable: true
+          required:
+          - match_kind
+          - name
+          - matched_on
+          - original_merchant_name
+          - via_merchant_name
+          properties:
+            match_kind:
+              type: string
+              enum:
+              - exact
+              - starts_with
+              - contains
+            name:
+              type: string
+              description: The text of the merchant alias at that time
+            matched_on:
+              type: string
+              enum:
+              - merchant_name
+              - transaction_name
+            original_merchant_name:
+              type: string
+              nullable: true
+              description: The merchant found by the bank or the AI, null when only
+                the transaction name matched
+            via_merchant_name:
+              type: string
+              nullable: true
+              description: The merchant a remembered merge led to, when the rule matched
+                its name
     MerchantWriteRequest:
       type: object
       required:
@@ -5788,6 +5942,7 @@ components:
           - taggings
           - merchants
           - family_merchant_associations
+          - merchant_aliases
           - provider_items
           - active_storage_attachments
           - plaid_items
@@ -5886,6 +6041,9 @@ components:
               type: integer
               minimum: 0
             family_merchant_associations:
+              type: integer
+              minimum: 0
+            merchant_aliases:
               type: integer
               minimum: 0
             provider_items:
@@ -12185,6 +12343,344 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: insight not found or not visible to the family
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/merchant_aliases":
+    get:
+      summary: List merchant aliases
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Names that stand for a merchant of the family, by merchant. A sync,
+        or the AI, that reports such a name assigns that merchant instead. An exact
+        name wins over the start of one, that over a part, and the longer text over
+        the shorter; two as good for different merchants assign none. Every merge
+        of merchants adds one per source.
+      responses:
+        '200':
+          description: merchant aliases listed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAliasCollection"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Create a merchant alias
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Applies to new transactions only. See existing_transactions for
+        the others. Recurring transactions stay with their merchant and still find
+        the payments.
+      parameters: []
+      responses:
+        '201':
+          description: merchant alias created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAlias"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: name missing, too short or taken, unknown match_kind or merchant;
+            nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MerchantAliasWriteRequest"
+        required: true
+  "/api/v1/merchant_aliases/{id}":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Merchant alias ID
+      schema:
+        type: string
+    patch:
+      summary: Update a merchant alias
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Changes the attributes that are sent. Its origin becomes user.
+      parameters: []
+      responses:
+        '200':
+          description: merchant alias updated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAlias"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant alias not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: name missing, too short or taken, unknown match_kind or merchant;
+            nothing is changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/MerchantAliasWriteRequest"
+        required: true
+    delete:
+      summary: Delete a merchant alias
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Stops future matches. Transactions it matched keep their merchant
+        unless undo is true.
+      parameters:
+      - name: undo
+        in: query
+        required: false
+        description: Also gives matched transactions their previous merchants back
+        schema:
+          type: boolean
+      responses:
+        '204':
+          description: merchant alias deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant alias not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/merchant_aliases/{merchant_alias_id}/existing_transactions":
+    parameters:
+    - name: merchant_alias_id
+      in: path
+      required: true
+      description: Merchant alias ID
+      schema:
+        type: string
+    get:
+      summary: Preview what a merchant alias changes
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Only transactions whose merchant the user may change, without those
+        whose merchant a person or a rule set.
+      responses:
+        '200':
+          description: preview
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAliasPreview"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant alias not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Apply a merchant alias to existing transactions
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Changes the transactions of the preview.
+      responses:
+        '200':
+          description: applied
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAliasChange"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant alias not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Undo the matches of a merchant alias
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Gives transactions that still have the matched merchant their original
+        one back, or none when it no longer exists. They are not matched again on
+        their own.
+      responses:
+        '200':
+          description: undone
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantAliasChange"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant alias not found (error is not_found)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/transactions/{transaction_id}/merchant_match":
+    parameters:
+    - name: transaction_id
+      in: path
+      required: true
+      description: Transaction ID
+      schema:
+        type: string
+    get:
+      summary: Tell why a transaction has its merchant
+      tags:
+      - Transactions
+      security:
+      - apiKeyAuth: []
+      description: merchant_match is null unless the merchant was matched automatically
+        and is still the same.
+      responses:
+        '200':
+          description: merchant match
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TransactionMerchantMatch"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transaction not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    delete:
+      summary: Undo the automatic match of a transaction
+      tags:
+      - Transactions
+      security:
+      - apiKeyAuth: []
+      description: Gives the previous merchant back, or none when it no longer exists,
+        and keeps syncs, rules and the AI from changing it again.
+      responses:
+        '200':
+          description: undone, answers with the transaction
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Transaction"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or an account the user may not annotate
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transaction not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no automatic match to undo (error is no_match)
           content:
             application/json:
               schema:
