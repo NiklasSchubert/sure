@@ -12887,6 +12887,155 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_detection":
+    get:
+      summary: Show whether recurring transactions are on
+      tags:
+      - Recurring Transactions
+      security:
+      - apiKeyAuth: []
+      description: The switch applies to the whole family.
+      responses:
+        '200':
+          description: switch shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - enabled
+                properties:
+                  enabled:
+                    type: boolean
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Switch recurring transactions
+      tags:
+      - Recurring Transactions
+      security:
+      - apiKeyAuth: []
+      description: Switches detection and bills for the whole family. Nothing is deleted.
+      parameters: []
+      responses:
+        '200':
+          description: recurring transactions switched
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - enabled
+                properties:
+                  enabled:
+                    type: boolean
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: enabled is neither true nor false
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - enabled
+              properties:
+                enabled:
+                  type: boolean
+        required: true
+  "/api/v1/recurring_detection/identify":
+    post:
+      summary: Detect recurring transactions now
+      tags:
+      - Recurring Transactions
+      security:
+      - apiKeyAuth: []
+      description: Looks for patterns in the transactions of the family and answers
+        when it is done.
+      responses:
+        '200':
+          description: patterns detected
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - identified_count
+                properties:
+                  identified_count:
+                    type: integer
+                    minimum: 0
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: a detection is already running (error is already_running)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/recurring_detection/cleanup":
+    post:
+      summary: Pause stale recurring transactions
+      tags:
+      - Recurring Transactions
+      security:
+      - apiKeyAuth: []
+      description: Marks recurring transactions as inactive that have not come for
+        a long time.
+      responses:
+        '200':
+          description: stale ones paused
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - cleaned_up_count
+                properties:
+                  cleaned_up_count:
+                    type: integer
+                    minimum: 0
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/transactions/{id}/mark_as_recurring":
     parameters:
     - name: id

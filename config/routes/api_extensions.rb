@@ -37,6 +37,11 @@ resources :recurring_payments, only: :destroy do
   end
 end
 
+resource :recurring_detection, only: [ :show, :update ] do
+  post :identify
+  post :cleanup
+end
+
 resources :recurring_suggestions, only: :index do
   member do
     post :confirm
