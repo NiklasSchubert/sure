@@ -614,6 +614,7 @@ class Import < ApplicationRecord
       "entity_type_col_label", "notes_col_label", "currency_col_label",
       "date_format", "signage_convention", "number_format",
       "exchange_operating_mic_col_label",
+      "amount_type_strategy", "amount_type_identifier_value", "amount_type_inflow_value",
       "rows_to_skip"
     )
   end

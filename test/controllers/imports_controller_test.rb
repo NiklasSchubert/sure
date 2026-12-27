@@ -8,6 +8,25 @@ class ImportsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
+  test "a template brings the column that tells income from expenses" do
+    file = "date,amount,kind\n01/02/2024,5,Credit\n01/03/2024,7,Debit\n"
+    template, import = Array.new(2) { @user.family.imports.create!(type: "TransactionImport", raw_file_str: file) }
+    template.configure!(
+      date_col_label: "date", amount_col_label: "amount", date_format: "%m/%d/%Y", amount_type_strategy: "custom_column",
+      entity_type_col_label: "kind", amount_type_identifier_value: "Credit", amount_type_inflow_value: "inflows_positive"
+    )
+    template.update!(status: :complete)
+
+    put apply_template_import_url(import)
+    get import_configuration_url(import)
+
+    assert_select "select[name='import[amount_type_strategy]'] option[selected][value=custom_column]"
+    assert_select "select[name='import[amount_type_identifier_value]'] option[selected][value=Credit]"
+    assert_select "select[name='import[amount_type_inflow_value]'] option[selected][value=inflows_positive]"
+    import.reload.configure!({})
+    assert_equal [ -5, 7 ], import.rows.ordered.map(&:signed_amount)
+  end
+
   test "gets index" do
     get imports_url
 
