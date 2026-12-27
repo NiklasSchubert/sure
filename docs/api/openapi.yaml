@@ -1117,6 +1117,206 @@ components:
           type: array
           items:
             type: string
+    UserSecurity:
+      type: object
+      required:
+      - has_password
+      - password_changeable
+      - two_factor_enabled
+      - two_factor_available
+      - sso_identities
+      - sso_disconnectable
+      properties:
+        has_password:
+          type: boolean
+          description: Two-factor sign-in needs a password
+        password_changeable:
+          type: boolean
+          description: False where only SSO signs in
+        two_factor_enabled:
+          type: boolean
+        two_factor_available:
+          type: boolean
+          description: False for the shared demo household
+        sso_identities:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - email
+            - last_used_at
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+                description: Name of the provider
+              email:
+                type: string
+                nullable: true
+              last_used_at:
+                type: string
+                format: date-time
+                nullable: true
+        sso_disconnectable:
+          type: boolean
+          description: False while an SSO account is the only way to sign in
+    TokenPair:
+      type: object
+      required:
+      - access_token
+      - refresh_token
+      - token_type
+      - expires_in
+      - created_at
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        created_at:
+          type: integer
+    TwoFactorSetup:
+      type: object
+      required:
+      - secret
+      - otpauth_url
+      properties:
+        secret:
+          type: string
+        otpauth_url:
+          type: string
+          description: Opens an authenticator app
+    TwoFactorBackupCodes:
+      type: object
+      required:
+      - backup_codes
+      properties:
+        backup_codes:
+          type: array
+          items:
+            type: string
+    FamilyMembers:
+      type: object
+      required:
+      - family_members
+      properties:
+        family_members:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - name
+            - role
+            - removable
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              role:
+                type: string
+                enum:
+                - guest
+                - member
+                - admin
+                - super_admin
+              removable:
+                type: boolean
+                description: Whether the signed-in user may remove this member
+    FamilyInvitations:
+      type: object
+      required:
+      - family_invitations
+      - offered_roles
+      properties:
+        family_invitations:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - role
+            - expires_at
+            - url
+            properties:
+              id:
+                type: string
+                format: uuid
+              email:
+                type: string
+              role:
+                type: string
+                enum:
+                - admin
+                - member
+                - guest
+              expires_at:
+                type: string
+                format: date-time
+              url:
+                type: string
+                nullable: true
+                description: Link to pass on, on a self-hosted server only
+        offered_roles:
+          type: array
+          items:
+            type: string
+            enum:
+            - admin
+            - member
+            - guest
+          description: Roles the signed-in user can invite as, empty when only admins
+            may invite
+    FamilyInvitationResults:
+      type: object
+      required:
+      - results
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required:
+            - email
+            - status
+            - detail
+            properties:
+              email:
+                type: string
+              status:
+                type: string
+                enum:
+                - sent
+                - link_only
+                - invalid
+                description: 'link_only: invited, but no mail was sent'
+              detail:
+                type: string
+                nullable: true
+                description: Why it is invalid
+    SampleDataResetResponse:
+      type: object
+      required:
+      - message
+      - status
+      properties:
+        message:
+          type: string
+        status:
+          type: string
+          enum:
+          - queued
     SettingChoice:
       type: object
       required:
@@ -10616,6 +10816,205 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/family_members":
+    get:
+      summary: List the members of the household
+      tags:
+      - Family
+      description: 'Not for guests. Requires read scope. Only for the sign-in of the
+        mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: members
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilyMembers"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and the mobile app's own sign-in required, API keys
+            are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/family_members/{id}":
+    delete:
+      summary: Remove a member from the household
+      tags:
+      - Family
+      description: 'Deletes the user. Requires write scope and an admin. Only for
+        the sign-in of the mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+        description: The member
+      responses:
+        '204':
+          description: removed
+        '404':
+          description: no member of the household
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: cannot_remove_self, member_owns_other_family_data or member_removal_failed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, an admin and the mobile app's own sign-in required,
+            API keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/family_invitations":
+    get:
+      summary: List pending invitations
+      tags:
+      - Family
+      description: 'Not for guests. Requires read scope. Only for the sign-in of the
+        mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: pending invitations and the roles to offer
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilyInvitations"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and the mobile app's own sign-in required, API keys
+            are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Invite people to the household
+      tags:
+      - Family
+      description: 'Sends a mail to each address, except on a self-hosted server,
+        where the link has to be passed on. Requires write scope and an admin. Only
+        for the sign-in of the mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: what became of each address
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/FamilyInvitationResults"
+        '422':
+          description: no address, too many, or a role that is not possible
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, an admin and the mobile app's own sign-in required,
+            API keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - emails
+              - role
+              properties:
+                emails:
+                  type: string
+                  description: Up to 50 addresses, separated by commas, semicolons
+                    or white space
+                role:
+                  type: string
+                  enum:
+                  - admin
+                  - member
+                  - guest
+                  description: Admins can only be invited one at a time
+        required: true
+  "/api/v1/family_invitations/{id}":
+    delete:
+      summary: Cancel an invitation
+      tags:
+      - Family
+      description: 'Requires write scope and an admin. Only for the sign-in of the
+        mobile app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+        description: The invitation
+      responses:
+        '204':
+          description: cancelled
+        '404':
+          description: no invitation of the household
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope, an admin and the mobile app's own sign-in required,
+            API keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/family_settings":
     patch:
       summary: Change household settings
@@ -14814,6 +15213,35 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/reset/sample_data":
+    post:
+      summary: Reset the household and load sample data
+      tags:
+      - Users
+      description: Deletes all financial data like DELETE /api/v1/users/reset, then
+        fills the household with sample data. Runs in the background. Requires write
+        scope and an admin.
+      security:
+      - apiKeyAuth: []
+      responses:
+        '202':
+          description: reset queued
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SampleDataResetResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and an admin required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/securities":
     get:
       summary: List securities referenced by family investment data
@@ -17099,6 +17527,282 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Transaction"
+  "/api/v1/users/me/security":
+    get:
+      summary: Show how the signed-in user signs in
+      tags:
+      - Users
+      description: 'Password, two-factor sign-in and connected SSO accounts, without
+        any secret. Requires read scope. Only for the sign-in of the mobile app: API
+        keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: ways to sign in
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserSecurity"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read scope and the mobile app's own sign-in required, API keys
+            are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/me/password":
+    patch:
+      summary: Change the password of the signed-in user
+      tags:
+      - Users
+      description: 'Ends every web session and revokes the tokens of every app, also
+        the one in use. The answer has new tokens for the app that asked. API keys
+        stay valid. At most 10 requests per minute. Only for the sign-in of the mobile
+        app: API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: new tokens
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TokenPair"
+        '422':
+          description: wrong current password, or new password too short or not repeated
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '429':
+          description: too many requests
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - current_password
+              - password
+              - password_confirmation
+              properties:
+                current_password:
+                  type: string
+                password:
+                  type: string
+                  minLength: 8
+                password_confirmation:
+                  type: string
+        required: true
+  "/api/v1/users/me/two_factor/setup":
+    post:
+      summary: Prepare two-factor sign-in
+      tags:
+      - Users
+      description: 'Returns the secret for an authenticator app. It takes effect once
+        a code from it is confirmed. Only for the sign-in of the mobile app: API keys
+        and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      responses:
+        '200':
+          description: secret to confirm
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorSetup"
+        '409':
+          description: on already
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/users/me/two_factor/confirm":
+    post:
+      summary: Turn on two-factor sign-in
+      tags:
+      - Users
+      description: 'Returns the backup codes, which cannot be read again. At most
+        10 requests per minute. Only for the sign-in of the mobile app: API keys and
+        other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: backup codes
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TwoFactorBackupCodes"
+        '409':
+          description: on already
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid_password, invalid_code or code_already_used; the secret
+            stays the same
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '429':
+          description: too many requests
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - password
+              - code
+              properties:
+                password:
+                  type: string
+                code:
+                  type: string
+                  description: Current code of the authenticator app
+        required: true
+  "/api/v1/users/me/two_factor/disable":
+    post:
+      summary: Turn off two-factor sign-in
+      tags:
+      - Users
+      description: 'Removes the passkeys and security keys too. At most 10 requests
+        per minute. Only for the sign-in of the mobile app: API keys and other OAuth
+        clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters: []
+      responses:
+        '204':
+          description: turned off
+        '422':
+          description: wrong password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '429':
+          description: too many requests
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - password
+              properties:
+                password:
+                  type: string
+        required: true
+  "/api/v1/users/me/sso_identities/{id}":
+    delete:
+      summary: Disconnect an SSO account
+      tags:
+      - Users
+      description: 'Requires write scope. Only for the sign-in of the mobile app:
+        API keys and other OAuth clients get 403.'
+      security:
+      - apiKeyAuth: []
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+          format: uuid
+        required: true
+        description: Id from the security endpoint
+      responses:
+        '204':
+          description: disconnected
+        '404':
+          description: no SSO account of this user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: last way to sign in of a user without a password
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '401':
+          description: authentication required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope and the mobile app's own sign-in required, API
+            keys are refused
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/users/reset":
     delete:
       summary: Reset account

@@ -656,6 +656,126 @@ RSpec.configure do |config|
               changeable_fields: { type: :array, items: { type: :string } }
             }
           },
+          UserSecurity: {
+            type: :object,
+            required: %w[has_password password_changeable two_factor_enabled two_factor_available sso_identities sso_disconnectable],
+            properties: {
+              has_password: { type: :boolean, description: 'Two-factor sign-in needs a password' },
+              password_changeable: { type: :boolean, description: 'False where only SSO signs in' },
+              two_factor_enabled: { type: :boolean },
+              two_factor_available: { type: :boolean, description: 'False for the shared demo household' },
+              sso_identities: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name email last_used_at],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string, description: 'Name of the provider' },
+                    email: { type: :string, nullable: true },
+                    last_used_at: { type: :string, format: :'date-time', nullable: true }
+                  }
+                }
+              },
+              sso_disconnectable: { type: :boolean, description: 'False while an SSO account is the only way to sign in' }
+            }
+          },
+          TokenPair: {
+            type: :object,
+            required: %w[access_token refresh_token token_type expires_in created_at],
+            properties: {
+              access_token: { type: :string },
+              refresh_token: { type: :string },
+              token_type: { type: :string },
+              expires_in: { type: :integer },
+              created_at: { type: :integer }
+            }
+          },
+          TwoFactorSetup: {
+            type: :object,
+            required: %w[secret otpauth_url],
+            properties: {
+              secret: { type: :string },
+              otpauth_url: { type: :string, description: 'Opens an authenticator app' }
+            }
+          },
+          TwoFactorBackupCodes: {
+            type: :object,
+            required: %w[backup_codes],
+            properties: {
+              backup_codes: { type: :array, items: { type: :string } }
+            }
+          },
+          FamilyMembers: {
+            type: :object,
+            required: %w[family_members],
+            properties: {
+              family_members: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name role removable],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    role: { type: :string, enum: User.roles.keys },
+                    removable: { type: :boolean, description: 'Whether the signed-in user may remove this member' }
+                  }
+                }
+              }
+            }
+          },
+          FamilyInvitations: {
+            type: :object,
+            required: %w[family_invitations offered_roles],
+            properties: {
+              family_invitations: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id email role expires_at url],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    email: { type: :string },
+                    role: { type: :string, enum: Invitation::ROLES },
+                    expires_at: { type: :string, format: :'date-time' },
+                    url: { type: :string, nullable: true, description: 'Link to pass on, on a self-hosted server only' }
+                  }
+                }
+              },
+              offered_roles: {
+                type: :array,
+                items: { type: :string, enum: Invitation::ROLES },
+                description: 'Roles the signed-in user can invite as, empty when only admins may invite'
+              }
+            }
+          },
+          FamilyInvitationResults: {
+            type: :object,
+            required: %w[results],
+            properties: {
+              results: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[email status detail],
+                  properties: {
+                    email: { type: :string },
+                    status: { type: :string, enum: %w[sent link_only invalid], description: 'link_only: invited, but no mail was sent' },
+                    detail: { type: :string, nullable: true, description: 'Why it is invalid' }
+                  }
+                }
+              }
+            }
+          },
+          SampleDataResetResponse: {
+            type: :object,
+            required: %w[message status],
+            properties: {
+              message: { type: :string },
+              status: { type: :string, enum: %w[queued] }
+            }
+          },
           SettingChoice: {
             type: :object,
             required: %w[value label],
