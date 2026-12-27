@@ -59,13 +59,13 @@ module Transaction::MerchantMatchable
     match if match&.current?
   end
 
-  # The merchant and, after a match, those it was reported under: what bills know
-  # the payment by.
+  # The merchant and, before it, those it was reported under before a match: what
+  # bills know the payment by.
   def reported_merchant_ids
     return [] if merchant_id.nil?
 
     match = current_merchant_match
-    [ merchant_id, match&.original_merchant_id, match&.via_merchant_id ].compact.uniq
+    [ match&.original_merchant_id, match&.via_merchant_id, merchant_id ].compact.uniq
   end
 
   def reported_under?(id)

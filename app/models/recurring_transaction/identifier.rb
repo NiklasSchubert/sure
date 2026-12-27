@@ -236,8 +236,8 @@ class RecurringTransaction
         grouped_transactions = entries_with_transactions
           .select { |entry| entry.entryable.is_a?(Transaction) }
           .group_by do |entry|
-            transaction = entry.entryable
-            identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, entry.name ]
+            merchant_id = reported_merchant.of(entry)
+            identifier = merchant_id.present? ? [ :merchant, merchant_id ] : [ :name, entry.name ]
             [ identifier, entry.currency, entry.account_id ]
           end
 
@@ -314,6 +314,10 @@ class RecurringTransaction
 
       def within_tolerance?(reference, amount)
         (amount - reference).abs <= reference.abs * (DEFAULT_TOLERANCE_PCT / 100.0)
+      end
+
+      def reported_merchant
+        @reported_merchant ||= ReportedMerchant.new(family)
       end
 
       def reported_merchant_ids(entries)
@@ -554,7 +558,7 @@ class RecurringTransaction
         return false unless recurring.schedule.matches_day?(entry.date)
 
         if recurring.merchant_id.present?
-          entry.entryable.reported_under?(recurring.merchant_id)
+          reported_merchant.counts_for?(entry, recurring.merchant_id)
         else
           entry.name == recurring.matcher_name
         end

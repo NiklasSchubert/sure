@@ -780,10 +780,10 @@ class RecurringTransaction < ApplicationRecord
     merchant = entry.entryable.try(:merchant)
     names = [ entry.name, merchant&.name ].compact_blank.map { |name| Matcher.normalize_name(name) }
 
-    scope.where(currency: entry.currency, account_id: [ entry.account_id, nil ], destination_account_id: nil)
+    covering = scope.where(currency: entry.currency, account_id: [ entry.account_id, nil ], destination_account_id: nil)
          .where.not(id: RecurringMatchRejection.where(entry_id: entry.id).select(:recurring_transaction_id))
          .order(:created_at)
-         .find do |series|
+         .select do |series|
            # A reference-only bill is identified by the note alone, whatever the
            # amount, but never across signs: a refund is not its payment.
            same_sign = series.amount.positive? == entry.amount.positive?
@@ -803,6 +803,9 @@ class RecurringTransaction < ApplicationRecord
              series.known_names.intersect?(names)
            end
          end
+    reported_merchant = ReportedMerchant.new(entry.account.family)
+    covering.find { |series| series.merchant_id.nil? || merchant.nil? || reported_merchant.counts_for?(entry, series.merchant_id) } ||
+      covering.first
   end
 
   # The row create_from_transaction would collide with, whatever its status.
@@ -973,8 +976,9 @@ class RecurringTransaction < ApplicationRecord
     # Filter by merchant or name
     candidates = if merchant_id.present?
       # Match by merchant through the entryable (Transaction)
+      reported_merchant = ReportedMerchant.new(family)
       entries.includes(entryable: :merchant_match_enrichment).select do |entry|
-        entry.entryable.is_a?(Transaction) && entry.entryable.reported_under?(merchant_id)
+        entry.entryable.is_a?(Transaction) && reported_merchant.counts_for?(entry, merchant_id)
       end
     else
       # Match by entry name

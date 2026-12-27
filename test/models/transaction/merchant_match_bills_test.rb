@@ -72,6 +72,60 @@ class Transaction::MerchantMatchBillsTest < ActiveSupport::TestCase
     assert_equal [ 3, dates.last ], [ @bill.reload.occurrence_count, @bill.last_occurrence_date ]
   end
 
+  [ true, false ].product([ true, false ]).each do |reported_first, at_once|
+    order = "#{reported_first ? "its" : "the other"} payment first, #{at_once ? "at once" : "one by one"}"
+    test "of equal bills the one of the reported merchant gets the payment, #{order}" do
+      twin = create_bill(merchants(:netflix))
+      add_rule("contains", "netflix", merchants(:netflix))
+      bills = [ [ @bill, @bank_netflix ], [ twin, merchants(:netflix) ] ]
+      bills.reverse! unless reported_first
+
+      payments = bills.to_h do |bill, merchant|
+        payment = import_from_bank("paid #{bill.id}", merchant: merchant, amount: 15)
+        assert_equal merchants(:netflix), payment.merchant
+        assert_equal bill, @family.recurring_transactions.covering(payment.entry)
+        RecurringTransaction::Matcher.new(@family).run! unless at_once
+        [ bill, payment.entry ]
+      end
+      RecurringTransaction::Matcher.new(@family).run! if at_once
+
+      payments.each do |bill, entry|
+        allocation = RecurringAllocation.where(entry: entry).sole
+        assert_equal [ bill, "confirmed" ], [ allocation.recurring_occurrence.recurring_transaction, allocation.state ]
+        assert_equal [ entry ], bill.matching_transactions.to_a
+      end
+    end
+  end
+
+  test "a bill of the current merchant that fits better still gets the payment" do
+    @bill.destroy!
+    create_bill(@bank_netflix, amount: 29)
+    fitting = create_bill(merchants(:netflix))
+    add_rule("contains", "netflix", merchants(:netflix))
+    payment = import_from_bank("new", merchant: @bank_netflix, amount: 15)
+    assert_equal merchants(:netflix), payment.merchant
+
+    RecurringTransaction::Matcher.new(@family).run!
+    allocation = RecurringAllocation.where(entry: payment.entry).sole
+    assert_equal fitting, allocation.recurring_occurrence.recurring_transaction
+    assert_equal [ payment.entry ], fitting.matching_transactions.to_a
+    assert_equal fitting, @family.recurring_transactions.covering(payment.entry)
+  end
+
+  test "detection refreshes each of two equal bills from its own payments" do
+    twin = create_bill(merchants(:netflix))
+    @family.recurring_transactions.update_all(manual: false)
+    add_rule("contains", "netflix", merchants(:netflix))
+    dates = [ 2, 1, 0 ].map { |months| Date.current - months.months }
+    dates.each do |date|
+      import_from_bank("bank #{date}", merchant: @bank_netflix, amount: 15, date: date)
+      import_from_bank("own #{date}", merchant: merchants(:netflix), amount: 15, date: date)
+    end
+
+    assert_no_difference("RecurringTransaction.count") { RecurringTransaction::Identifier.new(@family).identify_recurring_patterns }
+    assert_equal [ 3, 3 ], [ @bill, twin ].map { |bill| bill.reload.occurrence_count }
+  end
+
   test "matching looks the reported merchants up at once, not per payment" do
     add_rule("contains", "netflix", merchants(:netflix))
     count = -> do
@@ -86,9 +140,9 @@ class Transaction::MerchantMatchBillsTest < ActiveSupport::TestCase
   end
 
   private
-    def create_bill(merchant)
+    def create_bill(merchant, amount: 15)
       @family.recurring_transactions.create!(
-        account: accounts(:depository), merchant: merchant, amount: 15, currency: "USD", bill_type: "bill",
+        account: accounts(:depository), merchant: merchant, amount: amount, currency: "USD", bill_type: "bill",
         expected_day_of_month: Date.current.day, anchor_date: Date.current, last_occurrence_date: Date.current,
         next_expected_date: Date.current, status: "active", manual: true
       )

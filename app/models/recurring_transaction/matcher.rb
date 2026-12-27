@@ -342,7 +342,7 @@ class RecurringTransaction
         # bill's own note on a second payment in one cycle makes it an extra
         # payment, not a rival. The id tiebreak only makes equally confident
         # candidates resolve deterministically, since sort_by is not stable.
-        pruned = prune_to_nearest_per_series(candidates)
+        pruned = prefer_reported_merchants(prune_to_nearest_per_series(candidates))
         candidate_entry_ids = pruned.to_set { |candidate| candidate.entry.id }
         ordered = pruned.sort_by do |candidate|
           parent_competes = candidate_entry_ids.include?(candidate.entry.parent_entry_id)
@@ -365,6 +365,22 @@ class RecurringTransaction
         end
 
         written
+      end
+
+      # A payment that a name of the family led to another merchant fits the bills of
+      # both. Where they fit equally well, the merchant it was reported under decides.
+      def prefer_reported_merchants(candidates)
+        candidates.group_by { |candidate| candidate.entry.id }.values.flat_map do |rivals|
+          merchant_ids = rivals.first.entry.entryable.reported_merchant_ids
+          by_merchant = rivals.select { |rival| rival.signals.key?(:merchant) && !rival.reference_matched? }
+                              .group_by { |rival| rival.occurrence.recurring_transaction.merchant_id }
+          next rivals if by_merchant.size < 2
+
+          preferred_id = merchant_ids.find { |id| by_merchant.key?(id) }
+          confidence = by_merchant.fetch(preferred_id).map(&:confidence).max
+          others = by_merchant.except(preferred_id).values.flatten
+          rivals - others.select { |other| other.confidence - confidence < AMBIGUITY_MARGIN }
+        end
       end
 
       def tier_for(candidate, ordered)
