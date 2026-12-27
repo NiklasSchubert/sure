@@ -26,8 +26,10 @@ class Api::V1::TransactionMerchantMatchesControllerTest < ActionDispatch::Integr
         "can_undo" => true,
         "merchant_match" => {
           "match_kind" => "contains", "name" => "netflix", "matched_on" => "merchant_name",
-          "original_merchant_name" => "NETFLIX.COM 8812", "via_merchant_name" => nil
-        }
+          "original_merchant_name" => "NETFLIX.COM 8812", "via_merchant_name" => nil,
+          "origin" => nil, "confidence" => nil
+        },
+        "merchant_suggestion" => nil
       },
       response.parsed_body
     )

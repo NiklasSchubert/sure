@@ -14,6 +14,7 @@ class Api::V1::MerchantAliasesController < Api::V1::BaseController
   def index
     @merchant_aliases = family.merchant_aliases.visible_to(current_resource_owner).in_list_order
     @can_change = !current_resource_owner.guest?
+    @auto_merge = family.auto_merge_merchants?
     render :index
   end
 

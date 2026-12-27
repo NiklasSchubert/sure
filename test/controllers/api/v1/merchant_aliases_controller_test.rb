@@ -24,7 +24,7 @@ class Api::V1::MerchantAliasesControllerTest < ActionDispatch::IntegrationTest
       get api_v1_merchant_aliases_url, headers: headers
 
       assert_response :success
-      assert_equal can_change, response.parsed_body["can_change"]
+      assert_equal [ can_change, true ], response.parsed_body.values_at("can_change", "auto_merge")
       listed = response.parsed_body.fetch("merchant_aliases").sole
       assert_equal %w[created_at id match_kind merchant name origin updated_at], listed.keys.sort
       assert_equal [ @rule.id, "contains", "netflix", "user" ], listed.values_at("id", "match_kind", "name", "origin")

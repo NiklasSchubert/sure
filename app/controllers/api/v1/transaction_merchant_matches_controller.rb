@@ -14,6 +14,7 @@ class Api::V1::TransactionMerchantMatchesController < Api::V1::BaseController
     match = @transaction.merchant_match
     @merchant_match = match if match&.current?
     @can_undo = AccountPolicy.new(current_resource_owner, @entry.account).permits?(:annotate)
+    @merchant_suggestion = suggestion_for(@transaction.merchant)
     render :show
   end
 
@@ -26,6 +27,12 @@ class Api::V1::TransactionMerchantMatchesController < Api::V1::BaseController
   end
 
   private
+
+    def suggestion_for(merchant)
+      return if merchant.nil?
+
+      Merchant::Suggestions.new(current_resource_owner.family, user: current_resource_owner).for_merchant(merchant)
+    end
 
     def ensure_write_scope
       authorize_scope!(:write)
