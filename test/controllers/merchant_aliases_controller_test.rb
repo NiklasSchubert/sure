@@ -117,6 +117,17 @@ class MerchantAliasesControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a remembered merge only becomes a rule when something changes" do
+    MerchantAlias.remember_merge!(@family, sources: [ bank_merchant("Movie Service") ], target: @netflix)
+    merged = @family.merchant_aliases.find_by!(origin: "merge")
+    unchanged = { match_kind: "exact", name: "Movie Service", merchant_id: @netflix.id }
+
+    { unchanged => "merge", unchanged.merge(match_kind: "contains") => "user" }.each do |attributes, origin|
+      patch merchant_alias_url(merged), params: { merchant_alias: attributes }
+      assert_equal origin, merged.reload.origin
+    end
+  end
+
   test "the transaction names the merge a rule went on from" do
     MerchantAlias.remember_merge!(@family, sources: [ bank_merchant("Movie Service") ], target: merchants(:netflix))
     add_rule("exact", merchants(:netflix).name, merchants(:amazon))

@@ -37,7 +37,7 @@ class MerchantAliasesController < ApplicationController
 
     # Goes on to the transactions that are already there, if the rule applies to any
     def save_rule(form:)
-      @merchant_alias.assign_attributes(rule_attributes)
+      @merchant_alias.assign_by_user(rule_attributes)
       return render(form, status: :unprocessable_entity) unless @merchant_alias.save_if_free
 
       has_existing = @merchant_alias.existing_transactions(Current.user).matching.exists?
@@ -48,7 +48,7 @@ class MerchantAliasesController < ApplicationController
     def rule_attributes
       submitted = params.expect(merchant_alias: %i[match_kind name merchant_id])
       {
-        match_kind: submitted[:match_kind], name: submitted[:name], origin: "user",
+        match_kind: submitted[:match_kind], name: submitted[:name],
         merchant: @merchant_alias.selectable_merchants(Current.user).find_by(id: submitted[:merchant_id])
       }
     end

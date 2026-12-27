@@ -47,6 +47,18 @@ class Api::V1::MerchantAliasesControllerTest < ActionDispatch::IntegrationTest
     assert_not MerchantAlias.exists?(created.id)
   end
 
+  test "a remembered merge only becomes a rule when something changes" do
+    MerchantAlias.remember_merge!(@family, sources: [ bank_merchant("Movie Service") ], target: @netflix)
+    merged = @family.merchant_aliases.find_by!(origin: "merge")
+    unchanged = { match_kind: "exact", name: "Movie Service", merchant_id: @netflix.id }
+
+    { unchanged => "merge", unchanged.merge(name: "Movie Services") => "user" }.each do |attributes, origin|
+      patch api_v1_merchant_alias_url(merged), params: { merchant_alias: attributes }, headers: @headers, as: :json
+      assert_response :success
+      assert_equal origin, response.parsed_body["origin"]
+    end
+  end
+
   test "refuses names in use, unknown kinds and merchants the user cannot choose" do
     foreign = families(:empty).merchants.create!(name: "Foreign")
     valid = { match_kind: "contains", name: "Shop", merchant_id: @netflix.id }

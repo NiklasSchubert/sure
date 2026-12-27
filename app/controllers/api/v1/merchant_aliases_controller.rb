@@ -57,7 +57,7 @@ class Api::V1::MerchantAliasesController < Api::V1::BaseController
     end
 
     def save_rule(status:)
-      @merchant_alias.assign_attributes(rule_attributes)
+      @merchant_alias.assign_by_user(rule_attributes)
       return render(:show, status: status) if @merchant_alias.save_if_free
 
       messages = @merchant_alias.errors.full_messages
@@ -67,10 +67,10 @@ class Api::V1::MerchantAliasesController < Api::V1::BaseController
     def rule_attributes
       submitted = params.expect(merchant_alias: %i[match_kind name merchant_id])
       attributes = submitted.slice(:match_kind, :name).to_h
-      return attributes.merge(origin: "user") unless submitted.key?(:merchant_id)
+      return attributes unless submitted.key?(:merchant_id)
 
       merchant_id = submitted[:merchant_id]
       merchant = @merchant_alias.selectable_merchants(current_resource_owner).find_by(id: merchant_id) if valid_uuid?(merchant_id)
-      attributes.merge(origin: "user", merchant: merchant)
+      attributes.merge(merchant: merchant)
     end
 end

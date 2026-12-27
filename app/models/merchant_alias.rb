@@ -56,6 +56,13 @@ class MerchantAlias < ApplicationRecord
     end
   end
 
+  # Changing a remembered merge makes it a rule of the user. Saving it as it is does
+  # not, as rules would no longer apply to the merchant it leads to.
+  def assign_by_user(attributes)
+    assign_attributes(attributes)
+    self.origin = "user" if new_record? || changed?
+  end
+
   # @return [Boolean] false with errors, also when another request just took the name
   def save_if_free
     save
