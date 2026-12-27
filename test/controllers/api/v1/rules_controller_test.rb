@@ -71,6 +71,26 @@ class Api::V1::RulesControllerTest < ActionDispatch::IntegrationTest
     api_key_without_read&.destroy
   end
 
+  test "guests do not read the name of a transfer account they cannot see" do
+    account = @family.accounts.first
+    @rule.actions.create!(action_type: "set_as_transfer_or_payment", value: account.id)
+    guest_key = ApiKey.create!(user: family_guest, name: "Guest key", scopes: [ "read" ], source: "web", display_key: "test_guest_#{SecureRandom.hex(8)}")
+    shown_label = ->(key) do
+      labels = [ [ api_v1_rules_url, ->(data) { data.find { |rule| rule["id"] == @rule.id } } ], [ api_v1_rule_url(@rule), :itself.to_proc ] ].map do |url, pick|
+        get url, headers: api_headers(key)
+        assert_response :success
+        pick.call(response.parsed_body["data"])["actions"].find { |action| action["action_type"] == "set_as_transfer_or_payment" }["value_label"]
+      end
+      labels.uniq.sole
+    end
+
+    assert_nil shown_label.call(guest_key)
+    assert_equal account.name, shown_label.call(@api_key)
+
+    account.account_shares.create!(user: family_guest, permission: "read_only")
+    assert_equal account.name, shown_label.call(guest_key)
+  end
+
   test "should filter rules by active status" do
     inactive_rule = @family.rules.build(name: "Inactive", resource_type: "transaction", active: false)
     inactive_rule.conditions.build(condition_type: "transaction_name", operator: "like", value: "ignore")

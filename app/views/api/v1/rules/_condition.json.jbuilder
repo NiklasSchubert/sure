@@ -4,6 +4,7 @@ json.id condition.id
 json.condition_type condition.condition_type
 json.operator condition.operator
 json.value condition.value
+json.value_label (condition.value_display.presence unless condition.compound?)
 
 if condition.compound?
   json.sub_conditions condition.sub_conditions do |sub_condition|

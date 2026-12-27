@@ -3,5 +3,6 @@
 json.id action.id
 json.action_type action.action_type
 json.value action.value
+json.value_label action.value_label_for(Current.user)
 json.created_at action.created_at.iso8601
 json.updated_at action.updated_at.iso8601

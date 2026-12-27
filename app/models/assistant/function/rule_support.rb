@@ -383,22 +383,14 @@ module Assistant::Function::RuleSupport
     # the rule does; the sample only lists transactions in accounts the user
     # can see.
     def preview(rule, sample_size: DEFAULT_SAMPLE_SIZE)
-      scope = rule.matching_resources
-      match_count = scope.count
-
-      visible = scope.where(entries: { account_id: accessible_accounts.select(:id) })
-      sample = visible
-        .includes(:category, :merchant, entry: :account)
-        .order("entries.date DESC, entries.id DESC")
-        .limit(sample_size)
-        .to_a
+      preview = Rule::Preview.new(rule, user: user, sample_size: sample_size)
 
       {
-        match_count: match_count,
-        visible_match_count: visible.count,
-        sample: sample.map { |txn| serialize_sample(txn) },
+        match_count: preview.match_count,
+        visible_match_count: preview.visible_match_count,
+        sample: preview.sample.map { |txn| serialize_sample(txn) },
         actions: rule.actions.reject(&:marked_for_destruction?).map { |a| describe_action(rule, a) },
-        preview_token: preview_token(rule, match_count, shown: sample.size)
+        preview_token: preview_token(rule, preview.match_count, shown: preview.sample.size)
       }.compact
     end
 
