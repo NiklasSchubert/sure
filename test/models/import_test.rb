@@ -65,6 +65,15 @@ class ImportTest < ActiveSupport::TestCase
     assert_nil import.mappings.categories.mappable_for("Food")
   end
 
+  test "reading the file again does not delete its rows one by one" do
+    import = configured_import
+    Import::Row.any_instance.expects(:destroy).never
+
+    import.configure!({})
+
+    assert_equal [ 3, 3 ], [ import.rows.count, import.reload.rows_count ]
+  end
+
   test "an undone import that created accounts can be published again" do
     import = families(:dylan_family).imports.create!(type: "MintImport", raw_file_str: MintImport.new.csv_template.to_csv)
     import.configure!({})

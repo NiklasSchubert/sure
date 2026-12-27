@@ -446,6 +446,8 @@ class Import < ApplicationRecord
     assign_attributes(attributes)
     settings_changed = changed?
     save!
+    # Thousands of rows take far too long one by one
+    rows.delete_all
     generate_rows_from_csv
     reload
     # An account type has no default to go back to
