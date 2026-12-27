@@ -156,7 +156,7 @@ class MerchantRuleService {
     return MerchantRule.fromJson(_object(updated));
   }
 
-  /// [undoesMatches] also gives the matched transactions their original
+  /// [undoesMatches] also gives the matched transactions their previous
   /// merchants back.
   Future<void> delete({
     required String accessToken,

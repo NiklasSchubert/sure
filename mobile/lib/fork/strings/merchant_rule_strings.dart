@@ -57,11 +57,11 @@ class MerchantRuleStrings extends FeatureStrings {
       );
   String alsoUndo(int count) => text(
         en: count == 1
-            ? 'Also change 1 transaction back to its original merchant'
-            : 'Also change $count transactions back to their original merchants',
+            ? 'Also change 1 transaction back to its previous merchant'
+            : 'Also change $count transactions back to their previous merchants',
         de: count == 1
-            ? 'Auch 1 Transaktion auf ihren ursprünglichen Händler zurücksetzen'
-            : 'Auch $count Transaktionen auf ihre ursprünglichen Händler zurücksetzen',
+            ? 'Auch 1 Transaktion auf ihren vorherigen Händler zurücksetzen'
+            : 'Auch $count Transaktionen auf ihre vorherigen Händler zurücksetzen',
       );
   String get deleted => text(en: 'Rule deleted', de: 'Regel gelöscht');
 
@@ -108,9 +108,9 @@ class MerchantRuleStrings extends FeatureStrings {
       );
   String get changeBackQuestion => text(en: 'Change back?', de: 'Zurücksetzen?');
   String get changeBackExplanation => text(
-        en: 'These transactions get their original merchants back. The rule stays for new '
+        en: 'These transactions get their previous merchants back. The rule stays for new '
             'transactions.',
-        de: 'Diese Transaktionen bekommen ihre ursprünglichen Händler zurück. Für neue '
+        de: 'Diese Transaktionen bekommen ihre vorherigen Händler zurück. Für neue '
             'Transaktionen gilt die Regel weiter.',
       );
   String changedBack(int count) => text(
@@ -163,8 +163,8 @@ class MerchantRuleStrings extends FeatureStrings {
 
   String get undo => text(en: 'Undo', de: 'Rückgängig machen');
   String get undone => text(
-        en: 'The transaction has its original merchant again',
-        de: 'Die Transaktion hat wieder ihren ursprünglichen Händler',
+        en: 'The transaction has its previous merchant again',
+        de: 'Die Transaktion hat wieder ihren vorherigen Händler',
       );
 
   String get _noConnection => text(

@@ -175,7 +175,7 @@ void main() {
 
       expect(matchRequests.last.method, 'DELETE');
       expect(page, findsNothing);
-      expect(find.text('The transaction has its original merchant again'), findsOneWidget);
+      expect(find.text('The transaction has its previous merchant again'), findsOneWidget);
       expect(calls, ['reload transactions', 'sync transactions']);
     });
   });
