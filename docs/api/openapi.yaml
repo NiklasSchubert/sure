@@ -1720,10 +1720,11 @@ components:
           type: string
           format: uri
           nullable: true
-          description: Merchant logo URL, or null when absent. Uploaded logos use
-            GET /api/v1/merchants/{id}/logo with normal API read authentication and
-            a blob-checksum version query. Third-party URLs require no Sure credentials.
-            Brandfetch URLs use the current instance settings.
+          description: Merchant logo URL, or null when absent. Uploaded logos, and
+            the copy the server stored of the website's logo, use GET /api/v1/merchants/{id}/logo
+            with normal API read authentication and a version query that changes with
+            the picture. Third-party URLs require no Sure credentials. Brandfetch
+            URLs use the current instance settings.
     MerchantDetail:
       type: object
       required:
@@ -1742,15 +1743,20 @@ components:
           type: string
           format: uri
           nullable: true
-          description: Merchant logo URL, or null when absent. Uploaded logos use
-            GET /api/v1/merchants/{id}/logo with normal API read authentication and
-            a blob-checksum version query. Third-party URLs require no Sure credentials.
-            Brandfetch URLs use the current instance settings.
+          description: Merchant logo URL, or null when absent. Uploaded logos, and
+            the copy the server stored of the website's logo, use GET /api/v1/merchants/{id}/logo
+            with normal API read authentication and a version query that changes with
+            the picture. Third-party URLs require no Sure credentials. Brandfetch
+            URLs use the current instance settings.
         type:
           type: string
           enum:
           - FamilyMerchant
           - ProviderMerchant
+        has_uploaded_logo:
+          type: boolean
+          description: Whether the family uploaded the logo, so that it can be removed.
+            Only from the list and from create, update, merge and the logo endpoints.
         color:
           type: string
           nullable: true
@@ -12440,11 +12446,11 @@ paths:
     - name: v
       in: query
       required: false
-      description: Blob checksum for stable cache identity
+      description: Version for stable cache identity
       schema:
         type: string
     get:
-      summary: Download the uploaded merchant logo
+      summary: Download the uploaded merchant logo, or the stored one of its website
       tags:
       - Merchants
       security:
@@ -12454,7 +12460,7 @@ paths:
         remain external URLs.
       responses:
         '200':
-          description: uploaded logo image
+          description: logo image
           content:
             image/webp:
               schema:
@@ -12465,9 +12471,82 @@ paths:
         '403':
           description: read scope required
         '404':
-          description: merchant not visible or uploaded logo absent
+          description: merchant not visible, or no uploaded or stored logo
         '429':
           description: API rate limit exceeded
+    post:
+      summary: Upload a logo for one of the family's own merchants
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Requires write scope. Replaces the merchant's uploaded logo. Takes
+        JPEG, PNG and WebP up to 5 MB.
+      parameters: []
+      responses:
+        '200':
+          description: logo uploaded
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantDetail"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: write scope or a role above guest required
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: merchant not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: no usable image, or a merchant from a provider
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+        required: true
+    delete:
+      summary: Remove the uploaded logo of one of the family's own merchants
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Requires write scope. The merchant shows the logo of its website
+        again.
+      responses:
+        '200':
+          description: logo removed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/MerchantDetail"
+        '404':
+          description: merchant not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/transactions/{transaction_id}/pending_duplicate":
     parameters:
     - name: transaction_id

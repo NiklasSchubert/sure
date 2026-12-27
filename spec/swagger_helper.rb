@@ -983,7 +983,7 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
-              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos use GET /api/v1/merchants/{id}/logo with normal API read authentication and a blob-checksum version query. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' }
+              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos, and the copy the server stored of the website\'s logo, use GET /api/v1/merchants/{id}/logo with normal API read authentication and a version query that changes with the picture. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' }
             }
           },
           MerchantDetail: {
@@ -992,8 +992,9 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
-              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos use GET /api/v1/merchants/{id}/logo with normal API read authentication and a blob-checksum version query. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' },
+              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos, and the copy the server stored of the website\'s logo, use GET /api/v1/merchants/{id}/logo with normal API read authentication and a version query that changes with the picture. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' },
               type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant] },
+              has_uploaded_logo: { type: :boolean, description: 'Whether the family uploaded the logo, so that it can be removed. Only from the list and from create, update, merge and the logo endpoints.' },
               color: { type: :string, nullable: true, description: 'Hex color code, null for a ProviderMerchant. Only from the list and from create, update and merge.' },
               website_url: { type: :string, nullable: true, description: 'Only from the list and from create, update and merge' },
               source: { type: :string, nullable: true, description: 'Where a ProviderMerchant comes from (e.g. "plaid"), null for a FamilyMerchant. Only from the list and from create, update and merge.' },
