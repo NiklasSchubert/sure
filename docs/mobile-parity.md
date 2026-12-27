@@ -59,7 +59,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Sync bank data | yes | native, on opening the app and pulling down | | fork | no | maybe |
 | Statement vault: list and upload | yes | native | P13 | fork | no | maybe |
 | Statement vault: link, unlink, reject, delete | yes | native | P13 | fork | no | maybe |
-| Statement vault: edit details, download, check the balance | no | open | | | – | |
+| Statement vault: edit details, download, check the balance | yes | native, opening and saving the file on Android only | P59 | fork | no | maybe |
 
 ## Transactions
 
@@ -138,6 +138,7 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 | Merchants: edit, delete, merge, logos | yes | native, logos also offline, upload on Android only | P5, P54 | fork | no | maybe |
 | Merchants: create one by hand | yes | native | P5 | fork | no | maybe |
 | Merchants: keep merged ones merged, own rules, undo | yes | native | P52 | fork | no | maybe |
+| Merchants: recognize known brands, ask which are the same | yes | native | P53 | fork | no | maybe |
 | Merchants: improve with AI | yes | native | P58 | fork | no | maybe |
 | Rules: list, switch on and off, reorder, run with preview | yes | native, with a search instead of the other filters | P57 | fork | no | maybe |
 | Rules: create and edit | yes | native, without creating a category on the way | P57 | fork | no | maybe |
@@ -170,8 +171,9 @@ What the web app can do, and whether the API and the Flutter app in `mobile/` ca
 |---|---|---|---|---|---|---|
 | Family export: create, list, download | yes | native, Android only | P13 | fork | no | maybe |
 | Family export: cancel, delete | yes | native | P13 | fork | no | maybe |
-| CSV import, naming the columns and formats | yes, except Monarch | native for files that need no choices, otherwise open | P13 | fork | no | maybe |
-| Import steps after the upload: map values, clean up rows, use a template, revert | no | open | P24 | | – | |
+| CSV import, naming the columns and formats | yes, except Monarch | native, Monarch in the browser | P13, P59 | fork | no | maybe |
+| Import steps after the upload: map values, clean up rows, use a template, revert | yes | native | P59 | fork | no | maybe |
+| Import Quicken (QIF), a full Sure export or a PDF | no | open, a link opens the browser | | | – | |
 
 ## Settings
 
@@ -218,6 +220,7 @@ No package covers these. Some fit an existing package, named in brackets.
 - **Rules:** filters of the list, create a category inside a rule
 - **Investments:** change a holding's security, fetch prices, delete a holding (P21)
 - **Reports and insights:** print, CSV export, Google Sheets
+- **Import:** Monarch, Quicken (QIF), a full Sure export or a PDF
 - **Assistant:** retry a failed answer
 - **Settings:** the account groups the web always expands
 - **Other:** impersonation
