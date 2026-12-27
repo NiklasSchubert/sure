@@ -49,8 +49,8 @@ de:
         title: Regel löschen?
         explanation: Neue Transaktionen werden nicht mehr zugeordnet. Bereits geänderte Transaktionen bleiben, wie sie sind.
         undo:
-          one: Auch %{count} Transaktion auf ihren ursprünglichen Händler zurücksetzen
-          other: Auch %{count} Transaktionen auf ihre ursprünglichen Händler zurücksetzen
+          one: Auch %{count} Transaktion auf ihren vorherigen Händler zurücksetzen
+          other: Auch %{count} Transaktionen auf ihre vorherigen Händler zurücksetzen
         submit: Regel löschen
     existing_transactions:
       show:
@@ -79,7 +79,7 @@ de:
           one: "%{count} Transaktion zurücksetzen"
           other: "%{count} Transaktionen zurücksetzen"
         undo_confirm_title: Zurücksetzen?
-        undo_confirm_body: Diese Transaktionen bekommen ihre ursprünglichen Händler zurück. Für neue Transaktionen gilt die Regel weiter.
+        undo_confirm_body: Diese Transaktionen bekommen ihre vorherigen Händler zurück. Für neue Transaktionen gilt die Regel weiter.
       create:
         success:
           one: "%{count} Transaktion geändert"
@@ -90,7 +90,7 @@ de:
           other: "%{count} Transaktionen zurückgesetzt"
   transaction_merchant_matches:
     destroy:
-      success: Die Transaktion hat wieder ihren ursprünglichen Händler
+      success: Die Transaktion hat wieder ihren vorherigen Händler
       nothing_to_undo: Der Händler wurde inzwischen geändert, es gibt nichts rückgängig zu machen
   transactions:
     merchant_match:

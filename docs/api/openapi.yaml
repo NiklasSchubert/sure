@@ -12474,7 +12474,7 @@ paths:
       - name: undo
         in: query
         required: false
-        description: Also gives matched transactions their original merchants back
+        description: Also gives matched transactions their previous merchants back
         schema:
           type: boolean
       responses:
@@ -12646,7 +12646,7 @@ paths:
       - Transactions
       security:
       - apiKeyAuth: []
-      description: Gives the original merchant back, or none when it no longer exists,
+      description: Gives the previous merchant back, or none when it no longer exists,
         and keeps syncs, rules and the AI from changing it again.
       responses:
         '200':

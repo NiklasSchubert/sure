@@ -10,8 +10,9 @@ class Transaction::MerchantMatch
       transactions.where(Transaction.enriched_from_sql("merchant_id", SOURCE, metadata: metadata))
     end
 
-    # Gives matched transactions their original merchant back, or none when there
-    # was none or it is gone. They are not matched again on their own.
+    # Takes the last step of a match back: to the merchant a merge had led to, or else
+    # to the original one. None when there was none or it is gone. The transactions
+    # are not matched again on their own.
     #
     # @param lock also keeps rules, the AI and an explicit "apply" away
     # @return [Integer] how many changed
@@ -34,13 +35,15 @@ class Transaction::MerchantMatch
       # it still counts as set automatically.
       def undo_batch!(family, transaction_ids, lock:)
         enrichments = enrichments_of(transaction_ids)
-        original_ids = enrichments.pluck(:enrichable_id, Arel.sql("metadata->>'original_merchant_id'")).to_h
-        available_ids = Merchant.where(id: original_ids.values.compact.uniq)
+        previous_ids = enrichments
+          .pluck(:enrichable_id, Arel.sql("metadata->>'via_merchant_id'"), Arel.sql("metadata->>'original_merchant_id'"))
+          .to_h { |id, *merchant_ids| [ id, merchant_ids.compact ] }
+        available_ids = Merchant.where(id: previous_ids.values.flatten.uniq)
           .merge(Merchant.where(type: "ProviderMerchant").or(Merchant.where(family_id: family.id))).pluck(:id).to_set
         locked_automatically = enrichments.where("metadata @> ?", { locked_automatically: true }.to_json).pluck(:enrichable_id)
         now = Time.current
 
-        transaction_ids.group_by { |id| original_ids[id].presence_in(available_ids) }.each do |merchant_id, ids|
+        transaction_ids.group_by { |id| previous_ids[id].find { |merchant_id| available_ids.include?(merchant_id) } }.each do |merchant_id, ids|
           Transaction.where(id: ids).update_all(merchant_id: merchant_id, updated_at: now)
           enrichments_of(ids).update_all([
             "value = CAST(? AS jsonb), updated_at = ?, metadata = metadata || CAST(? AS jsonb)",
@@ -77,6 +80,11 @@ class Transaction::MerchantMatch
 
   def undone?
     metadata["undone"] == true
+  end
+
+  # The transaction still has the merchant that undoing gave back.
+  def undone_to_current_merchant?
+    undone? && transaction.merchant_id.present? && enrichment.value == transaction.merchant_id
   end
 
   # The matched merchant was deleted, which left the transaction without one.

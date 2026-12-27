@@ -106,8 +106,31 @@ class MerchantAlias::ExistingTransactionsTest < ActiveSupport::TestCase
     assert_equal [ amazon, amazon ], resync.call
 
     existing.undo!
-    assert_equal merged, before_rule.reload.merchant
-    assert_equal [ merged, merged ], resync.call
+    assert_equal @netflix, before_rule.reload.merchant
+    assert_equal [ @netflix, @netflix ], resync.call
+
+    assert_includes existing.matching, before_rule
+    existing.apply!
+    match = before_rule.reload.merchant_match
+    assert_equal [ merged.id, @netflix.id ], [ match.original_merchant_id, match.via_merchant_id ]
+    @rule.destroy!
+    assert_equal [ amazon, amazon ], resync.call
+
+    assert match.undo!
+    assert_equal @netflix, before_rule.reload.merchant
+  end
+
+  test "undoing goes back to the bank's merchant when the one of the merge is gone" do
+    merged = bank_merchant("Movie Service 17")
+    films = @family.merchants.create!(name: "Films")
+    merge_merchants(merged, into: films)
+    @rule = add_rule("exact", "Films", merchants(:amazon))
+    transaction = import_from_bank("new", merchant: merged)
+    assert_equal merchants(:amazon), transaction.merchant
+    films.destroy!
+
+    existing.undo!
+    assert_equal merged, transaction.reload.merchant
   end
 
   test "lists only what new transactions with the same name would get" do

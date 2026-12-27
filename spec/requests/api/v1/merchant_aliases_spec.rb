@@ -185,7 +185,7 @@ RSpec.describe 'API V1 Merchant Aliases', type: :request do
       description 'Stops future matches. Transactions it matched keep their merchant unless undo is true.'
       produces 'application/json'
       parameter name: :undo, in: :query, type: :boolean, required: false,
-                description: 'Also gives matched transactions their original merchants back'
+                description: 'Also gives matched transactions their previous merchants back'
 
       response '204', 'merchant alias deleted' do
         run_test!
@@ -342,7 +342,7 @@ RSpec.describe 'API V1 Merchant Aliases', type: :request do
     delete 'Undo the automatic match of a transaction' do
       tags 'Transactions'
       security [ { apiKeyAuth: [] } ]
-      description 'Gives the original merchant back, or none when it no longer exists, and keeps syncs, rules and the AI from changing it again.'
+      description 'Gives the previous merchant back, or none when it no longer exists, and keeps syncs, rules and the AI from changing it again.'
       produces 'application/json'
 
       before { bakery_alias.existing_transactions(user).apply! }

@@ -49,8 +49,8 @@ en:
         title: Delete rule?
         explanation: New transactions are no longer matched by it. Transactions it already changed stay as they are.
         undo:
-          one: Also change %{count} transaction back to its original merchant
-          other: Also change %{count} transactions back to their original merchants
+          one: Also change %{count} transaction back to its previous merchant
+          other: Also change %{count} transactions back to their previous merchants
         submit: Delete rule
     existing_transactions:
       show:
@@ -79,7 +79,7 @@ en:
           one: Change %{count} transaction back
           other: Change %{count} transactions back
         undo_confirm_title: Change back?
-        undo_confirm_body: These transactions get their original merchants back. The rule stays for new transactions.
+        undo_confirm_body: These transactions get their previous merchants back. The rule stays for new transactions.
       create:
         success:
           one: "%{count} transaction changed"
@@ -90,7 +90,7 @@ en:
           other: "%{count} transactions changed back"
   transaction_merchant_matches:
     destroy:
-      success: The transaction has its original merchant again
+      success: The transaction has its previous merchant again
       nothing_to_undo: The merchant was changed meanwhile, so there is nothing to undo
   transactions:
     merchant_match:
