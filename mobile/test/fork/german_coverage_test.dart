@@ -273,6 +273,10 @@ void main() {
       serverMessage(german, 'This is your address already'),
       'Das ist bereits deine Adresse',
     );
+    expect(
+      serverMessage(german, 'Unknown merchant id'),
+      'Diesen Händler gibt es nicht mehr',
+    );
     expect(serverMessage(german, 'Etwas anderes'), 'Etwas anderes');
     expect(serverMessage(const Locale('en'), 'Unknown tag id'), 'Unknown tag id');
   });

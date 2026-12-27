@@ -75,6 +75,7 @@ const serverMessagesInGerman = {
   'tag_ids includes a tag that does not exist': 'Einen der Tags gibt es nicht mehr',
   'Unknown tag id': 'Einen der Tags gibt es nicht mehr',
   'Unknown category id': 'Diese Kategorie gibt es nicht mehr',
+  'Unknown merchant id': 'Diesen Händler gibt es nicht mehr',
   'This transfer has no category': 'Diese Überweisung hat keine Kategorie',
   'Only a confirmed transfer into an investment account can be an investment contribution':
       'Nur eine bestätigte Überweisung auf ein Anlagekonto kann als Investition zählen',

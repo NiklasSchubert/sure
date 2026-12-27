@@ -163,6 +163,62 @@ void main() {
     expect(find.text('-€••••'), findsNWidgets(2));
   });
 
+  group('marking as recurring', () {
+    final details = transferDetailsJson(canMarkAsRecurring: true);
+    final markButton = find.text('Mark as recurring');
+
+    testWidgets('is offered only when the server allows it', (tester) async {
+      await openPage(tester, answering(transferDetailsJson()));
+
+      expect(find.text('Remove transfer'), findsOneWidget);
+      expect(markButton, findsNothing);
+    });
+
+    for (final (status, message) in [
+      (201, 'Marked as recurring'),
+      (409, 'Already recurring'),
+    ]) {
+      testWidgets('an answer of $status leaves it recurring', (tester) async {
+        await openPage(
+          tester,
+          answering(details, onWrite: (_) => _json({'error': 'conflict'}, status)),
+        );
+        await tapControl(tester, markButton);
+        await tester.pumpAndSettle();
+
+        expect(writes(), ['POST /api/v1/transfers/transfer/mark_as_recurring']);
+        expect(find.descendant(of: find.byType(SnackBar), matching: find.text(message)), findsOneWidget);
+        expect(markButton, findsNothing);
+        expect(changedCount, 0);
+      });
+    }
+
+    testWidgets('can be tried again after the server refused', (tester) async {
+      await openPage(
+        tester,
+        answering(
+          details,
+          onWrite: (_) => _json({'error': 'recurring_disabled', 'message': 'Switched off'}, 403),
+        ),
+      );
+      await tapControl(tester, markButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Switched off'), findsOneWidget);
+      expect(markButton, findsOneWidget);
+    });
+
+    testWidgets('sends nothing while offline', (tester) async {
+      await openPage(tester, answering(details));
+      connectivity.isOnline = false;
+      await tapControl(tester, markButton);
+      await tester.pumpAndSettle();
+
+      expect(writes(), isEmpty);
+      expect(find.text('No connection to the server'), findsOneWidget);
+    });
+  });
+
   testWidgets('offers only what the user may do', (tester) async {
     await openPage(
       tester,

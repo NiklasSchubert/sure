@@ -1,13 +1,43 @@
-import 'feature_strings.dart';
+import '../api/fork_api_client.dart';
+import 'transaction_edit_strings.dart';
 
-class BulkEditStrings extends FeatureStrings {
+class BulkEditStrings extends TransactionEditStrings {
   const BulkEditStrings(super.locale);
   BulkEditStrings.of(super.context) : super.of();
 
   String get setCategory => text(en: 'Set category', de: 'Kategorie festlegen');
   String get setTags => text(en: 'Set tags', de: 'Tags festlegen');
+  @override
   String get noTags => text(en: 'No tags yet', de: 'Noch keine Tags');
   String get overwriteTagsTitle => text(en: 'Overwrite tags?', de: 'Tags überschreiben?');
+
+  String get editFields => text(
+        en: 'Edit date, merchant and notes',
+        de: 'Datum, Händler und Notizen bearbeiten',
+      );
+  String editCount(int count) => text(
+        en: count == 1 ? 'Edit 1 transaction' : 'Edit $count transactions',
+        de: count == 1 ? '1 Transaktion bearbeiten' : '$count Transaktionen bearbeiten',
+      );
+  String get emptyFieldsHint => text(
+        en: 'What you leave empty stays as it is. Date and merchant of transfers do not change. Split transactions are skipped, and their parts keep their date.',
+        de: 'Was du leer lässt, bleibt unverändert. Bei Überweisungen bleiben Datum und Händler, wie sie sind. Aufgeteilte Transaktionen werden übersprungen, ihre Teile behalten ihr Datum.',
+      );
+  String get noChange => text(en: 'No change', de: 'Keine Änderung');
+  String get notes => text(en: 'Notes', de: 'Notizen');
+  String get nothingEntered => text(
+        en: 'Fill in at least one field',
+        de: 'Füll mindestens ein Feld aus',
+      );
+  String get _unsupported => text(
+        en: "Your server can't do this yet. Update it first.",
+        de: 'Dein Server kann das noch nicht. Aktualisiere ihn zuerst.',
+      );
+
+  String bulkFailure(ForkApiException error) {
+    if (error.statusCode == 404) return _unsupported;
+    return error.mayHaveSucceeded ? saveUnconfirmed : failure(error);
+  }
 
   String selectedCount(int count) => text(en: '$count selected', de: '$count ausgewählt');
 

@@ -10,6 +10,7 @@ class TransactionEditStrings extends FeatureStrings {
   String get changeAmount => text(en: 'Change amount', de: 'Betrag ändern');
   String get expense => text(en: 'Expense', de: 'Ausgabe');
   String get income => text(en: 'Income', de: 'Einnahme');
+  String get duplicate => text(en: 'Duplicate', de: 'Duplizieren');
   String get tryAgain => text(en: 'Try again', de: 'Erneut versuchen');
   String get changeCategory => text(en: 'Change category', de: 'Kategorie ändern');
   String get whyLocked => text(en: 'Why is this locked?', de: 'Warum ist das gesperrt?');

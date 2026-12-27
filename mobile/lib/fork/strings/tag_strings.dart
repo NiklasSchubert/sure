@@ -41,6 +41,31 @@ class TagStrings extends FeatureStrings {
   String get replacement => text(en: 'Replace with', de: 'Ersetzen durch');
   String get noReplacement => text(en: 'No other tag', de: 'Keinen anderen Tag');
 
+  String get moreActions => text(en: 'More actions', de: 'Weitere Aktionen');
+  String get deleteAll => text(en: 'Delete all', de: 'Alle löschen');
+  String deleteAllQuestion(int count) => text(
+        en: count == 1 ? 'Delete 1 tag?' : 'Delete all $count tags?',
+        de: count == 1 ? '1 Tag löschen?' : 'Alle $count Tags löschen?',
+      );
+  String get taggedStay => text(
+        en: 'All transactions and securities stay, but lose their tags.',
+        de: 'Alle Transaktionen und Wertpapiere bleiben, verlieren aber ihre Tags.',
+      );
+  String get cannotBeUndone => text(
+        en: 'This cannot be undone.',
+        de: 'Das lässt sich nicht rückgängig machen.',
+      );
+  String get allDeleted => text(en: 'All tags deleted', de: 'Alle Tags gelöscht');
+  String get _deleteAllUnsupported => text(
+        en: 'The server cannot delete all tags from the app yet',
+        de: 'Der Server kann noch nicht alle Tags über die App löschen',
+      );
+
+  /// A server without the action takes the last part of its address for a tag
+  /// that does not exist.
+  String deleteAllFailure(ForkApiException error) =>
+      error.statusCode == 404 ? _deleteAllUnsupported : failure(error);
+
   String get _actionFailed => text(
         en: 'Could not change the tags',
         de: 'Die Tags konnten nicht geändert werden',

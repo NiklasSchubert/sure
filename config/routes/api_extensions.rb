@@ -7,7 +7,10 @@ resources :budget_copies, only: [ :index, :create ]
 resources :budget_categories, only: :update do
   resource :rollover, only: :update, controller: "budget_rollovers"
 end
-resources :transfers, only: :update
+resource :transfer_review, only: [ :show, :create, :update ]
+resources :transfers, only: :update do
+  post :mark_as_recurring, on: :member, to: "recurring_transfer_marks#create"
+end
 resources :transfers, only: [ :create, :destroy ], controller: "transfer_changes" do
   resource :details, only: [ :show, :update ], controller: "transfer_details"
 end
@@ -34,6 +37,11 @@ resources :recurring_payments, only: :destroy do
   end
 end
 
+resource :recurring_detection, only: [ :show, :update ] do
+  post :identify
+  post :cleanup
+end
+
 resources :recurring_suggestions, only: :index do
   member do
     post :confirm
@@ -41,14 +49,24 @@ resources :recurring_suggestions, only: :index do
   end
 end
 
+# Before the routes with an id, which would take "lock" and "all" for one.
+resources :categories, only: [] do
+  collection do
+    resource :lock, only: [ :show, :update ], controller: "category_locks", as: :category_lock
+    post :defaults, to: "category_sets#create"
+    delete :all, to: "category_sets#destroy"
+  end
+end
 resources :categories, only: [ :update, :destroy ], controller: "category_changes" do
   post :merge, on: :collection
 end
 
 resources :tags, only: [] do
+  delete :all, on: :collection, to: "tag_sets#destroy"
   resource :replacement, only: :create, controller: "tag_replacements"
 end
 
+resource :merchant_enhancement, path: "merchants/enhancement", only: [ :show, :create ]
 resources :merchants, only: [ :index, :create, :update, :destroy ], controller: "merchant_changes" do
   post :merge, on: :collection
   post :logo, on: :member, to: "merchant_logos#create"
@@ -64,7 +82,11 @@ resource :transaction_categorization, path: "transactions/categorize", only: [ :
   post :undo
 end
 
+resource :transaction_bulk_update, path: "transactions/bulk_update", only: :create
 resources :transactions, only: [] do
+  resource :details, only: [ :show, :update ], controller: "transaction_details" do
+    post :unlock
+  end
   post :mark_as_recurring, on: :member, to: "recurring_marks#create"
   resource :transfer_match, only: [ :show, :create, :destroy ]
   resource :pending_duplicate, only: [ :show, :create, :destroy ]

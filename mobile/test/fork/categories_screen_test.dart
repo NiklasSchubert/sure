@@ -89,6 +89,9 @@ class _Server {
   final List<http.Request> writes = [];
   FutureOr<http.Response> Function(http.Request) onWrite = (_) => http.Response('', 204);
 
+  /// Answers with the category list as an older server does when null.
+  Map<String, Object>? lock;
+
   /// Answers instead of the category list when set.
   FutureOr<http.Response> Function()? onList;
 
@@ -104,6 +107,8 @@ class _Server {
       writes.add(request);
       return onWrite(request);
     }
+    final knownLock = lock;
+    if (knownLock != null && request.url.path.endsWith('/lock')) return _json(knownLock);
     if (request.url.path.endsWith('/transactions')) {
       return _json({
         'transactions': <Object>[],
@@ -210,6 +215,180 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nothing like it');
     await tester.pump();
     expect(find.text('No categories found'), findsOneWidget);
+  });
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseFromMenu(WidgetTester tester, String entry) async {
+    await openMenu(tester);
+    await tester.tap(find.text(entry));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('deletes all after saying how many and what becomes of the transactions',
+      (tester) async {
+    server.onWrite = (_) {
+      server.categories = [];
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+
+    await chooseFromMenu(tester, 'Delete all');
+    expect(dialogText('Delete all 3 categories?'), findsOneWidget);
+    expect(dialogText('All transactions stay, but become uncategorized.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
+
+    await openMenu(tester);
+    expect(find.text('Add default categories'), findsNothing);
+    await tester.tap(find.text('Delete all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    final request = server.writes.single;
+    expect('${request.method} ${request.url.path}', 'DELETE /api/v1/categories/all');
+    expect(request.url.queryParameters, {'count': '3'});
+    expect(publisher.published.single, {'food': null, 'groceries': null, 'travel': null});
+    expect(find.text('Food'), findsNothing);
+    expectPlainMessage(tester, 'All categories deleted');
+  });
+
+  testWidgets('asks again with the new number when the list has changed meanwhile',
+      (tester) async {
+    server.onWrite = (request) {
+      final isOutdated = request.url.queryParameters['count'] != '${server.categories.length}';
+      if (isOutdated) return _json({'error': 'count_changed', 'message': 'Changed'}, 409);
+      server.categories = [];
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+    server.categories = [...server.categories, _category('fun', 'Fun')];
+
+    await chooseFromMenu(tester, 'Delete all');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(dialogText('Delete all 4 categories?'), findsOneWidget);
+    expect(publisher.published.expand((replacements) => replacements.keys), isEmpty);
+    expect(find.text('Fun'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(server.writes.map((request) => request.url.queryParameters['count']), ['3', '4']);
+    expect(publisher.published.last.keys, ['food', 'groceries', 'travel', 'fun']);
+    expect(find.text('Fun'), findsNothing);
+  });
+
+  testWidgets('does not ask again when the changed list cannot be loaded', (tester) async {
+    server.onWrite = (_) {
+      server.onList = () => _json({'error': 'internal_server_error'}, 500);
+      return _json({'error': 'count_changed', 'message': 'Changed'}, 409);
+    };
+    await pumpScreen(tester);
+
+    await chooseFromMenu(tester, 'Delete all');
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expectErrorMessage(tester, 'Could not load the categories');
+  });
+
+  testWidgets('a guest only sees the categories', (tester) async {
+    server.lock = {'locked': false, 'can_change': false, 'can_edit': false};
+    await pumpScreen(tester);
+
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.byTooltip('More actions'), findsNothing);
+    expect(find.byTooltip('New category'), findsNothing);
+    expect(tester.widget<IconButton>(
+      find.ancestor(of: find.byIcon(Icons.merge), matching: find.byType(IconButton)),
+    ).onPressed, isNull);
+    await tester.tap(find.text('Travel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoryFormScreen), findsNothing);
+  });
+
+  testWidgets('an older server or missing rights keep all categories', (tester) async {
+    await pumpScreen(tester);
+
+    for (final (answer, message) in [
+      (
+        _json({'error': 'record_not_found', 'message': 'Category not found'}, 404),
+        'The server cannot change categories from the app yet',
+      ),
+      (_json({'error': 'forbidden', 'message': 'Guests cannot do this'}, 403), 'Guests cannot do this'),
+    ]) {
+      server.onWrite = (_) => answer;
+      await chooseFromMenu(tester, 'Delete all');
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expectErrorMessage(tester, message);
+      ScaffoldMessenger.of(tester.element(find.text('Food'))).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Food'), findsOneWidget);
+    expect(publisher.published, isEmpty);
+  });
+
+  testWidgets('adds the default categories to an empty list', (tester) async {
+    server
+      ..categories = []
+      ..onWrite = (_) {
+        server.categories = [_category('fun', 'Entertainment')];
+        return http.Response('', 204);
+      };
+    await pumpScreen(tester);
+
+    await openMenu(tester);
+    final deleteAll = tester.widget<PopupMenuItem<Object?>>(
+      find.ancestor(
+        of: find.text('Delete all'),
+        matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+      ),
+    );
+    expect(deleteAll.enabled, isFalse);
+    await tester.tap(find.text('Add default categories'));
+    await tester.pumpAndSettle();
+
+    final request = server.writes.single;
+    expect('${request.method} ${request.url.path}', 'POST /api/v1/categories/defaults');
+    expect(find.text('Entertainment'), findsOneWidget);
+    expect(cache.categories.map((category) => category.id), ['fun']);
+  });
+
+  testWidgets('an admin locks new categories and allows them again', (tester) async {
+    server
+      ..lock = {'locked': false, 'can_change': true}
+      ..onWrite = (request) => _json({...jsonDecode(request.body) as Map, 'can_change': true});
+    await pumpScreen(tester);
+    expect(find.byTooltip('New category'), findsOneWidget);
+
+    await chooseFromMenu(tester, 'Lock category creation');
+    expect('${server.writes.single.method} ${server.writes.single.url.path}',
+        'PATCH /api/v1/categories/lock');
+    expect(jsonDecode(server.writes.single.body), {'locked': true});
+    expect(find.textContaining('Category creation is locked.'), findsOneWidget);
+    expect(find.byTooltip('New category'), findsNothing);
+
+    await chooseFromMenu(tester, 'Unlock category creation');
+    expect(jsonDecode(server.writes.last.body), {'locked': false});
+    expect(find.textContaining('Category creation is locked.'), findsNothing);
+    expect(find.byTooltip('New category'), findsOneWidget);
+  });
+
+  testWidgets('others see the lock without a way to change it', (tester) async {
+    server.lock = {'locked': true, 'can_change': false};
+    await pumpScreen(tester);
+
+    expect(find.textContaining('Category creation is locked.'), findsOneWidget);
+    await openMenu(tester);
+    expect(find.text('Delete all'), findsOneWidget);
+    expect(find.text('Unlock category creation'), findsNothing);
   });
 
   testWidgets('a form tells above its button that the session ended', (tester) async {

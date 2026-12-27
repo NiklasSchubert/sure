@@ -467,6 +467,19 @@ void main() {
       expect(button('Set category').onPressed, isNotNull);
     });
 
+    testWidgets('its menu edits date, merchant and notes', (tester) async {
+      await pumpTab(tester);
+      await tester.longPress(find.text('Bakery'));
+      await tester.pumpAndSettle();
+      await chooseInMenu(tester, 'Edit date, merchant and notes');
+
+      expect(find.text('Edit 1 transaction'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit 1 transaction'), findsNothing);
+      expect(find.text('1 selected'), findsOneWidget);
+    });
+
     testWidgets('the tags button waits visibly for the tags', (tester) async {
       final tags = Completer<void>();
       tagsProvider.fetching = tags.future;

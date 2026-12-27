@@ -85,6 +85,8 @@ void main() {
     auth = _FakeAuthProvider();
     connectivity = _FakeConnectivity();
     client = MockClient((request) async {
+      // Asked for whenever the page opens, and tested with its section
+      if (request.url.path.endsWith('/transactions/tx/details')) return http.Response('', 404);
       requests.add(request);
       return respond(request);
     });

@@ -117,15 +117,10 @@ class FamilyMerchantsController < ApplicationController
   end
 
   def enhance
-    cache_key = EnhanceProviderMerchantsJob.lock_key(Current.family)
-
-    already_running = !Rails.cache.write(cache_key, true, expires_in: EnhanceProviderMerchantsJob::LOCK_TTL, unless_exist: true)
-
-    if already_running
+    unless EnhanceProviderMerchantsJob.start(Current.family)
       return redirect_to family_merchants_path, alert: t(".already_running")
     end
 
-    EnhanceProviderMerchantsJob.perform_later(Current.family)
     redirect_to family_merchants_path, notice: t(".success")
   end
 

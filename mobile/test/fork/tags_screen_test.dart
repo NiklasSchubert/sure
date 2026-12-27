@@ -17,6 +17,7 @@ import 'package:sure_mobile/fork/tag_edit_service.dart';
 import 'package:sure_mobile/fork/tag_form_screen.dart';
 import 'package:sure_mobile/fork/tags_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
+import 'package:sure_mobile/models/transaction_tag.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -175,6 +176,112 @@ void main() {
     await pumpScreen(tester);
 
     expect(find.text('No tags yet'), findsOneWidget);
+  });
+
+  Future<void> chooseDeleteAll(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete all'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('deletes all after saying how many and what becomes of the transactions',
+      (tester) async {
+    server.onWrite = (_) {
+      server.tags = [];
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+
+    await chooseDeleteAll(tester);
+    expect(dialogText('Delete all 2 tags?'), findsOneWidget);
+    expect(dialogText('All transactions and securities stay, but lose their tags.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(server.writes, isEmpty);
+    expect(cachedTagIds(), '["trip"]');
+
+    await chooseDeleteAll(tester);
+    await confirmDeletion(tester);
+
+    final request = server.writes.single;
+    expect('${request.method} ${request.url.path}', 'DELETE /api/v1/tags/all');
+    expect(request.url.queryParameters, {'count': '2'});
+    expect(find.text('No tags yet'), findsOneWidget);
+    expect(cachedTagIds(), '[]');
+    expectPlainMessage(tester, 'All tags deleted');
+  });
+
+  testWidgets('asks again with the new number when the list has changed meanwhile',
+      (tester) async {
+    server.onWrite = (request) {
+      final isOutdated = request.url.queryParameters['count'] != '${server.tags.length}';
+      if (isOutdated) return _json({'error': 'count_changed', 'message': 'Changed'}, 409);
+      server.tags = [];
+      return http.Response('', 204);
+    };
+    await pumpScreen(tester);
+    server.tags = [...server.tags, _tag('fun', 'Fun')];
+
+    await chooseDeleteAll(tester);
+    await confirmDeletion(tester);
+    expect(dialogText('Delete all 3 tags?'), findsOneWidget);
+    expect(cachedTagIds(), '["trip"]');
+    expect(find.text('Fun'), findsOneWidget);
+
+    await confirmDeletion(tester);
+    expect(server.writes.map((request) => request.url.queryParameters['count']), ['2', '3']);
+    expect(find.text('No tags yet'), findsOneWidget);
+    expect(cachedTagIds(), '[]');
+  });
+
+  testWidgets('does not ask again when the changed list cannot be loaded', (tester) async {
+    server.onWrite = (_) {
+      server.onList = () => _json({'error': 'internal_server_error'}, 500);
+      return _json({'error': 'count_changed', 'message': 'Changed'}, 409);
+    };
+    await pumpScreen(tester);
+
+    await chooseDeleteAll(tester);
+    await confirmDeletion(tester);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expectErrorMessage(tester, 'Could not load the tags');
+  });
+
+  testWidgets('a list kept from before a failed load cannot be deleted', (tester) async {
+    await cache.replace([TransactionTag(id: 'trip', name: 'Trip')]);
+    server.onList = () => _json({'error': 'internal_server_error'}, 500);
+    await pumpScreen(tester);
+
+    expect(find.text('Trip'), findsOneWidget);
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete all'), findsNothing);
+  });
+
+  testWidgets('a guest only sees the tags', (tester) async {
+    server.tags = [for (final tag in server.tags) {...tag, 'can_edit': false}];
+    await pumpScreen(tester);
+
+    expect(find.text('Trip'), findsOneWidget);
+    expect(find.byTooltip('More actions'), findsNothing);
+    expect(find.byTooltip('New tag'), findsNothing);
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TagFormScreen), findsNothing);
+  });
+
+  testWidgets('an older server says that it cannot delete all', (tester) async {
+    server.onWrite = (_) => _json({'error': 'Tag not found'}, 404);
+    await pumpScreen(tester);
+
+    await chooseDeleteAll(tester);
+    await confirmDeletion(tester);
+
+    expectErrorMessage(tester, 'The server cannot delete all tags from the app yet');
+    expect(find.text('Trip'), findsOneWidget);
+    expect(cachedTagIds(), '["trip"]');
   });
 
   testWidgets('creates a tag', (tester) async {

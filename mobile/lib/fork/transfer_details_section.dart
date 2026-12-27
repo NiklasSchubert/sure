@@ -14,6 +14,7 @@ import '../widgets/sure_card.dart';
 import 'account_recalculation.dart';
 import 'api/fork_api_client.dart';
 import 'minor_units.dart';
+import 'strings/recurring_strings.dart';
 import 'strings/tag_strings.dart';
 import 'strings/transfer_strings.dart';
 import 'snack_bars.dart';
@@ -98,6 +99,8 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
   bool _isGone = false;
   bool _isBusy = false;
   bool _isRemoving = false;
+  bool _isMarking = false;
+  bool _isRecurring = false;
 
   /// A removal got no answer, so the transfer being gone means it worked.
   bool _isRemovalUnconfirmed = false;
@@ -244,6 +247,29 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
     }
   }
 
+  Future<void> _markAsRecurring(_Surroundings around) async {
+    if (around.isOffline()) {
+      around.complain(around.strings.offline);
+      return;
+    }
+    final strings = RecurringStrings.of(context);
+    _update(() => _isMarking = true);
+    try {
+      final accessToken = await around.auth.getValidAccessToken();
+      if (accessToken == null) {
+        around.complain(strings.signInAgain);
+        return;
+      }
+      final isNew = await _service.markAsRecurring(accessToken: accessToken, id: widget.transferId);
+      _update(() => _isRecurring = true);
+      around.say(isNew ? strings.markedAsRecurring : strings.alreadyRecurring);
+    } on ForkApiException catch (e) {
+      around.complain(transferFailure(e, around.strings, fallback: strings.markFailed));
+    } finally {
+      _update(() => _isMarking = false);
+    }
+  }
+
   Future<void> _confirmAndRemove(_Surroundings around, TransferDetails details) async {
     if (isBlockedByUnsavedEdits(context, widget.hasUnsavedEdits)) return;
     if (around.isOffline()) {
@@ -322,7 +348,8 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
 
     final notes = details.notes ?? '';
     final tagNames = details.tagNamesById.values.join(', ');
-    final isBlocked = _isRemoving || widget.isSaving;
+    final isBlocked = _isRemoving || _isMarking || widget.isSaving;
+    final recurringStrings = RecurringStrings.of(context);
     final canEdit = details.canUpdate || details.canUpdateTags;
     return [
       _TransferSideTile(label: strings.from, side: details.outflow),
@@ -348,6 +375,17 @@ class _TransferDetailsSectionState extends State<TransferDetailsSection> {
               size: SureButtonSize.sm,
               onPressed:
                   isBlocked ? null : () => _exclusively((around) => _edit(around, details)),
+            ),
+          if (details.canMarkAsRecurring)
+            SureButton(
+              label: _isRecurring
+                  ? recurringStrings.alreadyRecurring
+                  : recurringStrings.markAsRecurring,
+              variant: SureButtonVariant.outline,
+              size: SureButtonSize.sm,
+              loading: _isMarking,
+              onPressed:
+                  isBlocked || _isRecurring ? null : () => _exclusively(_markAsRecurring),
             ),
           if (details.canRemove)
             SureButton(

@@ -63,6 +63,7 @@ class TransferDetails {
   final bool canUpdate;
   final bool canUpdateTags;
   final bool canRemove;
+  final bool canMarkAsRecurring;
 
   /// Both sides and the fees, as the transaction list shows them.
   final List<Transaction> transactions;
@@ -82,6 +83,7 @@ class TransferDetails {
     required this.canUpdate,
     required this.canUpdateTags,
     required this.canRemove,
+    required this.canMarkAsRecurring,
     required this.transactions,
   });
 
@@ -102,6 +104,7 @@ class TransferDetails {
       canUpdate: json['can_update'] == true,
       canUpdateTags: json['can_update_tags'] == true,
       canRemove: json['can_remove'] == true,
+      canMarkAsRecurring: json['can_mark_as_recurring'] == true,
       transactions: _transactions(json),
     );
   }
@@ -185,6 +188,19 @@ class TransferService {
   Future<TransferRemoval> remove({required String accessToken, required String id}) async {
     final body = await _api.delete(_transferPath(id), accessToken: accessToken);
     return TransferRemoval.fromJson(_object(body));
+  }
+
+  /// Returns false when a recurring transfer already stands for it.
+  ///
+  /// @throws [ForkApiException]
+  Future<bool> markAsRecurring({required String accessToken, required String id}) async {
+    try {
+      await _api.post('${_transferPath(id)}/mark_as_recurring', accessToken: accessToken);
+      return true;
+    } on ForkApiException catch (e) {
+      if (e.statusCode == 409) return false;
+      rethrow;
+    }
   }
 
   /// The rate of [date] as an exact decimal, or null when the server knows none.

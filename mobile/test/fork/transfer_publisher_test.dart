@@ -99,6 +99,24 @@ void main() {
     expect(categoryRevision.value, revision + 1);
   });
 
+  test('a review ends the rejected matches and loads everything again', () async {
+    final revision = categoryRevision.value;
+    for (final id in ['rejected', 'confirmed']) {
+      TransactionMetaStore.instance.record({
+        'id': '$id-out',
+        'kind': 'standard',
+        'transfer': {'id': id, 'status': 'pending'},
+      });
+    }
+
+    await publisher.publishReview(accessToken: 't', endedIds: ['rejected']);
+
+    expect(TransactionMetaStore.instance.get('rejected-out').transferId, isNull);
+    expect(TransactionMetaStore.instance.get('confirmed-out').transferId, 'confirmed');
+    expect(calls, ['show transactions', 'sync transactions']);
+    expect(categoryRevision.value, revision + 1);
+  });
+
   test('a broken cache does not stop the rest', () async {
     storage.isBroken = true;
     await publisher.publish(accessToken: 't', details: newTransfer());

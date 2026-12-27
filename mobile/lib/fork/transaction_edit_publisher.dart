@@ -11,6 +11,8 @@ import 'session.dart';
 import 'transaction_cache_prune.dart';
 import 'transaction_figures.dart';
 
+typedef TransactionEdit = ({Transaction before, Transaction saved});
+
 typedef RefreshWidgets = Future<void> Function({
   required String accessToken,
   required DateTime changedMonth,
@@ -52,13 +54,30 @@ class TransactionEditPublisher {
     required Transaction before,
     required Transaction saved,
     bool alwaysChangesBudgets = false,
+  }) =>
+      publishAll(
+        accessToken: accessToken,
+        edits: [(before: before, saved: saved)],
+        alwaysChangesBudgets: alwaysChangesBudgets,
+      );
+
+  /// Like [publish], for several edited at once.
+  Future<void> publishAll({
+    required String accessToken,
+    required List<TransactionEdit> edits,
+    bool alwaysChangesBudgets = false,
   }) async {
     // Its answer took longer than signing out or deleting the transaction did
-    if (_session.isOver || wasRemovedHere(saved.id)) return;
+    final current = edits.where((edit) => !wasRemovedHere(edit.saved.id)).toList();
+    if (_session.isOver || current.isEmpty) return;
 
-    rememberEdit(saved);
+    for (final edit in current) {
+      rememberEdit(edit.saved);
+    }
     try {
-      await _storage.upsertTransactionFromServer(saved, accountId: before.accountId);
+      for (final (:before, :saved) in current) {
+        await _storage.upsertTransactionFromServer(saved, accountId: before.accountId);
+      }
     } catch (e) {
       LogService.instance.warning(
         'TransactionEditPublisher',
@@ -67,11 +86,20 @@ class TransactionEditPublisher {
     }
 
     if (_session.isOver) return;
-    if (alwaysChangesBudgets || _changesBudgets(before, saved)) {
-      refreshBudgets(accessToken: accessToken, changed: [before, saved]);
+    final changingBudgets =
+        alwaysChangesBudgets ? current : current.where(_changesBudgets).toList();
+    if (changingBudgets.isNotEmpty) {
+      refreshBudgets(
+        accessToken: accessToken,
+        changed: [for (final (:before, :saved) in changingBudgets) ...[before, saved]],
+      );
     }
-    if (_changesBalance(before, saved)) {
-      recalculate(accessToken: accessToken, accountId: before.accountId);
+    final accountIds = {
+      for (final edit in current)
+        if (_changesBalance(edit)) edit.before.accountId,
+    };
+    for (final accountId in accountIds) {
+      recalculate(accessToken: accessToken, accountId: accountId);
     }
     unawaited(_reload(accessToken));
   }
@@ -98,13 +126,13 @@ class TransactionEditPublisher {
     unawaited(_transactionsProvider.fetchTransactions(accessToken: accessToken, forceSync: true));
   }
 
-  static bool _changesBalance(Transaction before, Transaction saved) =>
-      before.date != saved.date ||
-      before.nature != saved.nature ||
-      exactAmountOf(before) != exactAmountOf(saved);
+  static bool _changesBalance(TransactionEdit edit) =>
+      edit.before.date != edit.saved.date ||
+      edit.before.nature != edit.saved.nature ||
+      exactAmountOf(edit.before) != exactAmountOf(edit.saved);
 
-  static bool _changesBudgets(Transaction before, Transaction saved) =>
-      before.categoryId != saved.categoryId || _changesBalance(before, saved);
+  static bool _changesBudgets(TransactionEdit edit) =>
+      edit.before.categoryId != edit.saved.categoryId || _changesBalance(edit);
 
   static DateTime _earliestDate(List<Transaction> transactions) {
     final dates = transactions.map((transaction) => DateTime.tryParse(transaction.date)).nonNulls;

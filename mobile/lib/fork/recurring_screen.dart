@@ -23,6 +23,8 @@ import 'recurring_service.dart';
 import 'snack_bars.dart';
 import 'strings/recurring_strings.dart';
 
+enum _DetectionAction { detect, cleanUp, switchOff, switchOn }
+
 class RecurringScreen extends StatefulWidget {
   final RecurringService? service;
   final RecurringCache? cache;
@@ -57,6 +59,10 @@ class _RecurringScreenState extends State<RecurringScreen> {
   bool _isOffline = false;
   bool _isBusy = false;
   String? _changingId;
+
+  /// Whether the family uses recurring transactions. Null until the server has
+  /// told.
+  bool? _isEnabled;
 
   @override
   void initState() {
@@ -95,7 +101,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
     }
 
     try {
-      await _load(token);
+      await Future.wait([_load(token), _loadIsEnabled(token)]);
       if (mounted) setState(() => _isOffline = false);
     } on ForkApiException catch (e) {
       if (!mounted) return;
@@ -104,6 +110,11 @@ class _RecurringScreenState extends State<RecurringScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _loadIsEnabled(String token) async {
+    final isEnabled = await _service.fetchIsEnabled(accessToken: token);
+    if (isEnabled != null && mounted) setState(() => _isEnabled = isEnabled);
   }
 
   Future<void> _load(String token) async {
@@ -129,6 +140,50 @@ class _RecurringScreenState extends State<RecurringScreen> {
     _shownStep = step;
     if (mounted) setState(() {});
     return _cacheWrites = _cacheWrites.then((_) => _cache.save(series));
+  }
+
+  Future<void> _runDetectionAction(_DetectionAction action) async {
+    if (_isBusy) return;
+    final strings = RecurringStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isBusy = true);
+    try {
+      final token = await _accessToken();
+      if (token == null) return;
+      final doneMessage = await _sendDetectionAction(action, token, strings);
+      await _refresh();
+      if (doneMessage == null) return;
+
+      final hasSuggestions = _rawSeries?.any((series) => series['status'] == 'suggested') ?? false;
+      final isAboutSuggestions = action == _DetectionAction.detect && hasSuggestions;
+      final message = [doneMessage, if (isAboutSuggestions) strings.suggestionsOnWeb].join('. ');
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } on ForkApiException catch (e) {
+      messenger.showError(strings.detectionFailure(e));
+      if (e.mayHaveSucceeded) await _refresh();
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  /// Completes with what to tell the user, null when the page shows it.
+  Future<String?> _sendDetectionAction(
+    _DetectionAction action,
+    String token,
+    RecurringStrings strings,
+  ) async {
+    switch (action) {
+      case _DetectionAction.detect:
+        return strings.detectedPatterns(await _service.detectPatterns(accessToken: token));
+      case _DetectionAction.cleanUp:
+        return strings.cleanedUp(await _service.cleanUp(accessToken: token));
+      case _DetectionAction.switchOff:
+        await _service.setEnabled(false, accessToken: token);
+        return null;
+      case _DetectionAction.switchOn:
+        await _service.setEnabled(true, accessToken: token);
+        return null;
+    }
   }
 
   Future<void> _changeSeries(
@@ -262,6 +317,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
     final overview = RecurringOverview.from(series, widget.clock());
     final hasList = rawSeries != null;
     final actionsEnabled = hasList && !_isOffline && !_isBusy;
+    final isEnabled = _isEnabled;
+    final isSwitchedOff = isEnabled == false;
     final hasActive = overview.overdue.isNotEmpty ||
         overview.nextSevenDays.isNotEmpty ||
         overview.later.isNotEmpty;
@@ -281,13 +338,23 @@ class _RecurringScreenState extends State<RecurringScreen> {
         PopupMenuButton<bool>(
           icon: const Icon(Icons.add),
           tooltip: strings.add,
-          enabled: actionsEnabled,
+          enabled: actionsEnabled && !isSwitchedOff,
           onSelected: (isIncome) => _create(isIncome: isIncome),
           itemBuilder: (_) => [
             PopupMenuItem(value: false, child: Text(strings.newBill)),
             PopupMenuItem(value: true, child: Text(strings.newIncome)),
           ],
         ),
+        if (isEnabled != null)
+          PopupMenuButton<_DetectionAction>(
+            tooltip: strings.moreActions,
+            enabled: actionsEnabled,
+            onSelected: _runDetectionAction,
+            itemBuilder: (_) => [
+              for (final (action, label) in _detectionActions(strings, isEnabled: isEnabled))
+                PopupMenuItem(value: action, child: Text(label)),
+            ],
+          ),
       ],
       belowHeader: hasList && (_isBusy || _isLoading) ? const LinearProgressIndicator() : null,
       onRefresh: hasList ? _refresh : null,
@@ -295,6 +362,18 @@ class _RecurringScreenState extends State<RecurringScreen> {
           ? _buildList(strings, overview, row, hasActive: hasActive)
           : [PageFill(child: _buildMissing(strings))],
     );
+  }
+
+  List<(_DetectionAction, String)> _detectionActions(
+    RecurringStrings strings, {
+    required bool isEnabled,
+  }) {
+    if (!isEnabled) return [(_DetectionAction.switchOn, strings.switchOn)];
+    return [
+      (_DetectionAction.detect, strings.detectPatterns),
+      (_DetectionAction.cleanUp, strings.cleanUp),
+      (_DetectionAction.switchOff, strings.switchOff),
+    ];
   }
 
   Widget _buildMissing(RecurringStrings strings) {
@@ -317,6 +396,8 @@ class _RecurringScreenState extends State<RecurringScreen> {
       PageList(
         children: [
           if (_isOffline) PageNotice(icon: Icons.cloud_off, text: strings.offline),
+          if (_isEnabled == false)
+            PageNotice(icon: Icons.pause_circle_outline, text: strings.switchedOff),
           TotalsCard(
             label: strings.dueNext30Days,
             totals: [

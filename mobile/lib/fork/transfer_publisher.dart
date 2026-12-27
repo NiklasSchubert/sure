@@ -50,6 +50,16 @@ class TransferPublisher {
     );
   }
 
+  /// The automatic matches with [endedIds] are no transfers any more.
+  Future<void> publishReview({
+    required String accessToken,
+    Iterable<String> endedIds = const [],
+  }) async {
+    if (_session.isOver) return;
+    endedIds.forEach(TransactionMetaStore.instance.endTransfer);
+    await _publish(accessToken: accessToken, changed: const []);
+  }
+
   /// Loads everything again after a write whose answer got lost.
   Future<void> publishUnanswered({required String accessToken}) =>
       _publish(accessToken: accessToken, changed: const []);

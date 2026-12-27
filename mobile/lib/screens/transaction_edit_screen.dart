@@ -9,6 +9,7 @@ import '../fork/category_source.dart';
 import '../fork/fold_away.dart';
 import '../fork/form_page.dart';
 import '../fork/managed_merchant.dart';
+import '../fork/new_transaction_sheet.dart';
 import '../fork/snack_bars.dart';
 import '../fork/strings/pending_duplicate_strings.dart';
 import '../fork/strings/transaction_edit_strings.dart';
@@ -16,6 +17,8 @@ import '../fork/strings/transfer_strings.dart';
 import '../fork/subcategory_chips.dart';
 import '../fork/system_bar_inset.dart';
 import '../fork/transaction_deletion.dart';
+import '../fork/transaction_details_section.dart';
+import '../fork/transaction_draft.dart';
 import '../fork/transaction_duplicate_section.dart';
 import '../fork/transaction_edit_saver.dart';
 import '../fork/transaction_figures.dart';
@@ -27,6 +30,7 @@ import '../fork/transaction_recurring_section.dart';
 import '../fork/transaction_reporting_section.dart';
 import '../fork/transaction_transfer_section.dart';
 import '../fork/unsaved_edits_guard.dart';
+import '../models/account.dart';
 import '../models/category.dart' as models;
 import '../models/offline_transaction.dart';
 import '../providers/accounts_provider.dart';
@@ -246,6 +250,37 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     if (deleted) saver.leavePage();
   }
 
+  /// Starts from what is saved, like the web.
+  Future<void> _duplicate(Account account) async {
+    final transaction = widget.transaction;
+    final categoryId = transaction.categoryId;
+    final category = _categoriesFrom(context.read<CategoriesProvider>())
+        .where((category) => category.id == categoryId)
+        .firstOrNull;
+    final unlistedCategory = categoryId == null
+        ? null
+        : models.Category(id: categoryId, name: transaction.categoryName ?? '');
+
+    await showDuplicateTransactionSheet(
+      context,
+      account,
+      TransactionTemplate(
+        name: transaction.name,
+        amount: exactAmountOf(transaction),
+        currency: transaction.currency,
+        isIncome: transaction.isIncome,
+        category: category ?? unlistedCategory,
+        labels: _savedLabels(),
+        notes: transaction.notes ?? '',
+      ),
+    );
+  }
+
+  Account? _accountIn(AccountsProvider? provider) {
+    final accounts = provider?.accounts ?? const <Account>[];
+    return accounts.where((account) => account.id == widget.transaction.accountId).firstOrNull;
+  }
+
   String? _validateName(String? value) {
     final l = AppLocalizations.of(context);
     if (value == null || value.trim().isEmpty) {
@@ -364,6 +399,8 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     ];
 
     final l = AppLocalizations.of(context);
+    final account = _accountIn(context.watch<AccountsProvider?>());
+    final isTransfer = _meta.isTransfer || _meta.transferId != null;
     final canSave = canEdit && !_isKeyboardInTheWay;
     final entries = Listenable.merge(_entries);
 
@@ -371,6 +408,12 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
       appBar: AppBar(
         title: Text(l.transactionEditTitle),
         actions: [
+          if (isSynced && !isTransfer && account != null)
+            IconButton(
+              tooltip: TransactionEditStrings.of(context).duplicate,
+              icon: const Icon(Icons.copy_outlined),
+              onPressed: _isSaving ? null : () => _duplicate(account),
+            ),
           if (isSynced)
             IconButton(
               tooltip: l.commonDelete,
@@ -437,6 +480,16 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
                   onSavingChanged: (isSaving) => setState(() => _isSaving = isSaving),
                 ),
               ),
+              if (isSynced)
+                Padding(
+                  key: const ValueKey('details-section'),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TransactionDetailsSection(
+                    transaction: widget.transaction,
+                    isSaving: _isSaving,
+                    onSavingChanged: (isSaving) => setState(() => _isSaving = isSaving),
+                  ),
+                ),
               ...sectionsAt(_Place.details),
               if (moreActions.isNotEmpty)
                 Padding(
@@ -465,9 +518,7 @@ class _TransactionEditScreenState extends State<TransactionEditScreen> {
     final categories = _categoriesFrom(context.watch<CategoriesProvider>());
     final category = _selectedCategoryIn(categories);
     final isTransferWithoutCategory = _selectedCategoryId == null && _meta.isTransfer;
-    final accounts = context.watch<AccountsProvider?>()?.accounts ?? const [];
-    final account =
-        accounts.where((account) => account.id == widget.transaction.accountId).firstOrNull;
+    final account = _accountIn(context.watch<AccountsProvider?>());
 
     return TransactionFiguresSection(
       figures: _figures,

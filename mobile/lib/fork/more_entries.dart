@@ -21,7 +21,9 @@ import 'strings/recurring_strings.dart';
 import 'strings/rule_strings.dart';
 import 'strings/spending_comparison_strings.dart';
 import 'strings/tag_strings.dart';
+import 'strings/transfer_review_strings.dart';
 import 'tags_screen.dart';
+import 'transfer_review_screen.dart';
 
 typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
 
@@ -76,6 +78,12 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: RuleStrings.of(context).title,
         subtitle: RuleStrings.of(context).moreSubtitle,
         screen: (_) => const RulesScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.swap_horiz,
+        title: TransferReviewStrings.of(context).title,
+        subtitle: TransferReviewStrings.of(context).moreSubtitle,
+        screen: (_) => const TransferReviewScreen(),
       ),
       _MoreEntry(
         icon: Icons.lightbulb_outline,
