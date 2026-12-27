@@ -22,6 +22,8 @@ import 'package:sure_mobile/fork/downloaded_accounts.dart';
 import 'package:sure_mobile/fork/family_export.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
+import 'package:sure_mobile/fork/import_setup.dart';
+import 'package:sure_mobile/fork/import_setup_screen.dart';
 import 'package:sure_mobile/fork/new_transaction_form.dart';
 import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_banner_controller.dart';
@@ -74,6 +76,7 @@ import '../support/transaction_page.dart';
 import 'support/app_fonts.dart';
 import 'support/automatic_import_fixtures.dart';
 import 'support/fake_phone_files.dart';
+import 'support/import_setup_fixtures.dart';
 import 'support/transfer_fixtures.dart';
 
 class _FakeAuth extends ChangeNotifier implements AuthProvider {
@@ -654,20 +657,31 @@ void main() {
     final service = _ImportService(client: importServer());
     await pump(
       tester,
-      AutomaticImportsScreen(service: service, files: FakePhoneFiles(picked: pickedFile('a.csv'))),
+      AutomaticImportsScreen(
+        service: service,
+        setupService: ImportSetupService(
+          client: MockClient((_) async => http.Response('', 404)),
+        ),
+        files: FakePhoneFiles(picked: pickedFile('a.csv')),
+      ),
     );
+    Future<void> chooseTransactions() async {
+      await tester.tap(find.text('Neuer Import'));
+      await settleABit(tester);
+      await tester.tap(find.text('Transaktionen'));
+      await settleABit(tester);
+    }
+
     expect(find.textContaining('Rückgängig machen fehlgeschlagen'), findsOneWidget);
 
-    await tester.tap(find.text('CSV-Datei wählen'));
-    await settleABit(tester);
+    await chooseTransactions();
     expect(find.text('Für diese Datei brauchst du den Browser'), findsOneWidget);
     expect(find.textContaining('Ihre Datumsangaben sind mehrdeutig'), findsOneWidget);
     await tester.tap(find.text('Abbrechen'));
     await settleABit(tester);
 
     service.refusal = null;
-    await tester.tap(find.text('CSV-Datei wählen'));
-    await settleABit(tester);
+    await chooseTransactions();
     expect(find.text('2 Transaktionen wird es doppelt geben'), findsOneWidget);
     await tester.tap(find.text('Importieren'));
     await settleABit(tester);
@@ -675,6 +689,58 @@ void main() {
     await tester.tap(find.text('Abbrechen'));
     await settleABit(tester);
     await scrollThrough(tester);
+  });
+
+  testWidgets('setting up an import, from its columns to the categories', (tester) async {
+    Object answerOf(http.Request request) => switch (request.url.path) {
+          '/api/v1/imports/imp/setup/mappings' => {
+              'data': [
+                {'id': 'm', 'value': 'Essen', 'rows_count': 2, 'create': true, 'open': false},
+              ],
+              'meta': {'total_pages': 1, 'creates_records': true, 'options': <Object>[]},
+            },
+          '/api/v1/imports/imp/setup/rows' => {'data': <Object>[], 'meta': {'total_pages': 1}},
+          _ => {
+              'data': setupJson(
+                rowsCount: request.method == 'PATCH' ? 1234 : 0,
+                mappingSteps: [stepJson('categories')],
+              ),
+            },
+        };
+    final client = MockClient(
+      (request) async => http.Response.bytes(utf8.encode(jsonEncode(answerOf(request))), 200),
+    );
+    await pump(
+      tester,
+      ImportSetupScreen(id: 'imp', service: ImportSetupService(client: client)),
+    );
+    await settleABit(tester);
+
+    for (final (question, choice) in [
+      ('Sind das die Spalten deiner Datei?', null),
+      ('In welcher Spalte steht das: Datum?', 'Buchungstag'),
+      ('In welcher Spalte steht das: Betrag?', 'Betrag'),
+      ('Wie sind die Zahlen geschrieben?', '1.234,56'),
+      ('Wie zeigt die Datei Einnahmen und Ausgaben?', 'Das steht in einer anderen Spalte'),
+      ('Welche Spalte unterscheidet Einnahmen und Ausgaben?', 'Art'),
+      ('Wähl einen ihrer Werte', 'H'),
+      ('Wofür steht „H“?', 'Einnahme'),
+      ('Zeilen prüfen', null),
+      ('Welche Kategorien werden daraus?', null),
+    ]) {
+      expect(find.text(question), findsOneWidget);
+      if (choice != null) {
+        await tester.tap(find.text(choice));
+        await settleABit(tester);
+      }
+      await scrollThrough(tester);
+      if (question == 'Welche Kategorien werden daraus?') break;
+      await tester.tap(find.text('Weiter'));
+      await settleABit(tester);
+    }
+    await tester.tap(find.text('Essen'));
+    await settleABit(tester);
+    expect(find.text('Leer lassen'), findsOneWidget);
   });
 
   testWidgets('a transaction with its budget switches', (tester) async {

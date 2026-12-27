@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/app_language.dart';
-import 'package:sure_mobile/fork/strings/automatic_import_strings.dart';
+import 'package:sure_mobile/fork/strings/import_setup_strings.dart';
 import 'package:sure_mobile/fork/strings/server_texts.dart';
 import 'package:sure_mobile/fork/strings/upstream_texts.dart';
 
@@ -145,6 +145,7 @@ void main() {
     const sameWords = {
       'Name', 'Tags', 'Budget', 'Insights', //
       'Bank', 'In Sure', //
+      'Import', 'Investment', 'Ticker', 'Website',
       'April', 'August', 'September', 'November',
       'Indigo', 'Orange', 'Pink',
       'plus', 'minus',
@@ -272,15 +273,23 @@ void main() {
   test('every refusal of an import is worded in German', () {
     final sources = [
       '../app/models/transaction_import/auto_configuration.rb',
+      '../app/models/import/setup.rb',
+      '../app/models/import/setup/mapping_step.rb',
+      '../app/controllers/concerns/api/v1/import_lookup.rb',
+      '../app/controllers/concerns/api/v1/import_setup_steps.rb',
       '../app/controllers/api/v1/automatic_imports_controller.rb',
+      '../app/controllers/api/v1/import_changes_controller.rb',
+      '../app/controllers/api/v1/import_setups_controller.rb',
     ].map((path) => File(path).readAsStringSync()).join();
-    final codes = RegExp(r'refuse\(:(\w+)|render_refused\("(\w+)"|error: "(\w+)"')
-        .allMatches(sources)
-        .map((match) => match[1] ?? match[2] ?? match[3]!)
-        .toSet();
-    expect(codes, containsAll(['date_format_unclear', 'already_importing', 'not_publishable']));
+    final codes = RegExp(
+      r'refuse\(:(\w+)|(?:refuse|render_refused|render_import_conflict|Refused\.new)\("(\w+)"|error: "(\w+)"',
+    ).allMatches(sources).map((match) => match[1] ?? match[2] ?? match[3]!).toSet();
+    expect(
+      codes,
+      containsAll(['date_format_unclear', 'already_importing', 'unknown_target', 'not_deletable']),
+    );
 
-    const strings = AutomaticImportStrings(Locale('de'));
+    const strings = ImportSetupStrings(Locale('de'));
     // The app asks for the account then, and the size is a translated message
     const wordedElsewhere = {'account_required', 'file_too_large', 'not_found'};
     for (final code in codes.difference(wordedElsewhere)) {
