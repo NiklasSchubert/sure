@@ -7,6 +7,7 @@ enum MarkRecurringOutcome { created, alreadyRecurring, transactionNotFound, unsu
 class RecurringService {
   static const _path = '/api/v1/recurring_transactions';
   static const _billsPath = '/api/v1/declared_bills';
+  static const _detectionPath = '/api/v1/recurring_detection';
 
   final ForkApiClient _api;
 
@@ -32,6 +33,45 @@ class RecurringService {
         },
       ),
     );
+  }
+
+  /// Whether the family uses recurring transactions. Null when the server does
+  /// not say, as an older one.
+  Future<bool?> fetchIsEnabled({required String accessToken}) async {
+    try {
+      return _enabledIn(await _api.get(_detectionPath, accessToken: accessToken));
+    } on ForkApiException {
+      return null;
+    }
+  }
+
+  /// @throws [ForkApiException]
+  Future<void> setEnabled(bool isEnabled, {required String accessToken}) async {
+    await _api.patch(_detectionPath, accessToken: accessToken, body: {'enabled': isEnabled});
+  }
+
+  static bool? _enabledIn(Object? body) {
+    final isEnabled = body is Map ? body['enabled'] : null;
+    return isEnabled is bool ? isEnabled : null;
+  }
+
+  /// Looks for patterns now and returns how many there are.
+  ///
+  /// @throws [ForkApiException]
+  Future<int> detectPatterns({required String accessToken}) =>
+      _postForCount('$_detectionPath/identify', 'identified_count', accessToken: accessToken);
+
+  /// Pauses the series that stopped occurring and returns how many those were.
+  ///
+  /// @throws [ForkApiException]
+  Future<int> cleanUp({required String accessToken}) =>
+      _postForCount('$_detectionPath/cleanup', 'cleaned_up_count', accessToken: accessToken);
+
+  Future<int> _postForCount(String path, String key, {required String accessToken}) async {
+    final body = await _api.post(path, accessToken: accessToken);
+    final count = body is Map ? body[key] : null;
+    if (count is! int) throw const ForkApiException(200);
+    return count;
   }
 
   /// A series with everything its edit form needs.

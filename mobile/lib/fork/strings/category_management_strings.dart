@@ -79,6 +79,38 @@ class CategoryManagementStrings extends FeatureStrings {
       );
   String get merge => text(en: 'Merge', de: 'Zusammenführen');
 
+  String get moreActions => text(en: 'More actions', de: 'Weitere Aktionen');
+  String get addDefaults => text(en: 'Add default categories', de: 'Standardkategorien hinzufügen');
+  String get defaultsAdded => text(
+        en: 'Default categories added',
+        de: 'Standardkategorien hinzugefügt',
+      );
+  String get lock => text(en: 'Lock category creation', de: 'Neue Kategorien sperren');
+  String get unlock => text(en: 'Unlock category creation', de: 'Neue Kategorien erlauben');
+  String get lockedNotice => text(
+        en: 'Category creation is locked. Imports and bank syncs can still add categories.',
+        de: 'Neue Kategorien sind gesperrt. Importe und Bank-Syncs können weiterhin Kategorien hinzufügen.',
+      );
+
+  String get deleteAll => text(en: 'Delete all', de: 'Alle löschen');
+  String deleteAllQuestion(int count) => text(
+        en: count == 1 ? 'Delete 1 category?' : 'Delete all $count categories?',
+        de: count == 1 ? '1 Kategorie löschen?' : 'Alle $count Kategorien löschen?',
+      );
+  String get transactionsStay => text(
+        en: 'All transactions stay, but become uncategorized.',
+        de: 'Alle Transaktionen bleiben, sind danach aber nicht kategorisiert.',
+      );
+  String get budgetsGoToo => text(
+        en: 'The budget amounts of these categories are deleted too.',
+        de: 'Die Budgetbeträge dieser Kategorien werden mitgelöscht.',
+      );
+  String get cannotBeUndone => text(
+        en: 'This cannot be undone.',
+        de: 'Das lässt sich nicht rückgängig machen.',
+      );
+  String get allDeleted => text(en: 'All categories deleted', de: 'Alle Kategorien gelöscht');
+
   String get _actionFailed => text(
         en: 'Could not change the categories',
         de: 'Die Kategorien konnten nicht geändert werden',
@@ -91,6 +123,11 @@ class CategoryManagementStrings extends FeatureStrings {
         en: 'The server cannot change categories from the app yet',
         de: 'Der Server kann Kategorien noch nicht über die App ändern',
       );
+
+  /// Of an action on the whole list. A server without it takes the last part of
+  /// the address for a category that does not exist.
+  String listActionFailure(ForkApiException error) =>
+      error.statusCode == 404 ? _unsupported : failure(error);
 
   String failure(ForkApiException error) {
     if (error.isUnsentWrite) return neverSent;

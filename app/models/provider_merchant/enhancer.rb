@@ -66,14 +66,27 @@ class ProviderMerchant::Enhancer
                           .where(type: "ProviderMerchant")
                           .where(website_url: website_url)
                           .where.not(id: target_merchant.id)
+                          .order(:created_at, :id)
 
       return 0 if duplicates.none?
 
+      # Read anew each time, as the user may decide while the LLM is at work
+      roster = Merchant::Roster.new(@family)
+      return 0 if roster.kept_by_user?(target_merchant)
+
+      merged_names = [ target_merchant.name ]
       count = 0
       duplicates.each do |duplicate|
+        next if roster.kept_by_user?(duplicate)
+        # Two that differ must not meet in the target either
+        next if merged_names.any? { |name| roster.kept_apart?(duplicate.name, name) }
+
+        merged_names << duplicate.name
         # Reassign family's transactions from duplicate to target
         @family.transactions.where(merchant_id: duplicate.id)
                .update_all(merchant_id: target_merchant.id)
+        Transaction::MerchantMatch.follow_merchant!(@family, from: duplicate, to: target_merchant)
+        @family.merchant_aliases.where(merchant: duplicate).update_all(merchant_id: target_merchant.id, updated_at: Time.current)
         count += 1
       end
       count

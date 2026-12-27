@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../fork/account_order.dart';
+import '../fork/accounts_manage_screen.dart';
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/minor_units.dart';
+import '../fork/strings/managed_account_strings.dart';
 import '../fork/strings/unreachable_strings.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
@@ -45,9 +48,20 @@ class DashboardScreenState extends State<DashboardScreen> {
   bool _groupByType = false;
   final Set<String> _collapsedGroups = {};
 
+  final _accountOrder = AccountOrder.instance; // fork
+
+  void _onOrderChanged() => setState(() {}); // fork
+
+  @override
+  void dispose() {
+    _accountOrder.removeListener(_onOrderChanged); // fork
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _accountOrder.addListener(_onOrderChanged); // fork
     _loadAccounts();
     _loadPreferences();
   }
@@ -245,11 +259,13 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: SureSpacing.md),
                     Text(
-                      l.dashboardNoAccountsSubtitle,
+                      ManagedAccountStrings.of(context).noAccountsHint, // fork
                       style: TextStyle(color: palette.textSecondary),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: SureSpacing.xxxl),
+                    const NoAccountsActions(), // fork
+                    const SizedBox(height: SureSpacing.md),
                     SureButton(
                       label: l.commonRefresh,
                       onPressed: _handleRefresh,
@@ -301,6 +317,8 @@ class DashboardScreenState extends State<DashboardScreen> {
                   child: SizedBox(height: 8),
                 ),
 
+                const SliverToBoxAdapter(child: AccountsHeader()), // fork
+
                 // Filtered accounts section
                 ..._buildFilteredAccountsSection(accountsProvider),
 
@@ -351,6 +369,8 @@ class DashboardScreenState extends State<DashboardScreen> {
       if (!a.isAsset && b.isAsset) return 1;
       int typeComparison = a.accountType.compareTo(b.accountType);
       if (typeComparison != 0) return typeComparison;
+      final ownComparison = _accountOrder.compare(a, b); // fork
+      if (ownComparison != null) return ownComparison;
       int currencyComparison = a.currency.compareTo(b.currency);
       if (currencyComparison != 0) return currencyComparison;
       return b.balanceAsDouble.compareTo(a.balanceAsDouble);

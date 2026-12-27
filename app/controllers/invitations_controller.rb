@@ -27,11 +27,6 @@ class InvitationsController < ApplicationController
     redirect_to settings_profile_path
   end
 
-  # Bulk invites deliberately exclude the admin role: granting admin to many
-  # accounts at once is a privilege-escalation risk, so admins are invited one
-  # at a time through the single-invite flow.
-  BULK_INVITE_ROLES = %w[member guest].freeze
-
   def bulk_new
     redirect_to settings_profile_path, alert: t("invitations.create.failure") unless Current.user.admin?
   end
@@ -43,7 +38,7 @@ class InvitationsController < ApplicationController
       return
     end
 
-    unless BULK_INVITE_ROLES.include?(bulk_invitation_role)
+    unless BulkInvitation::ROLES.include?(bulk_invitation_role)
       flash[:alert] = t(".invalid_role")
       redirect_to settings_profile_path
       return
@@ -117,10 +112,10 @@ class InvitationsController < ApplicationController
     end
 
     # Read role explicitly (not via permit) and validate it against
-    # BULK_INVITE_ROLES before use, so role can never be mass-assigned to an
+    # BulkInvitation::ROLES before use, so role can never be mass-assigned to an
     # arbitrary/escalated value. Guard the shape: a flat (non-hash)
     # bulk_invitation param would raise TypeError on [:role], so return nil and
-    # let the BULK_INVITE_ROLES check reject it with the handled flash.
+    # let the BulkInvitation::ROLES check reject it with the handled flash.
     def bulk_invitation_role
       bulk = params.require(:bulk_invitation)
       bulk.is_a?(ActionController::Parameters) ? bulk[:role] : nil

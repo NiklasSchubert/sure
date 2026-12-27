@@ -1,11 +1,22 @@
 class EnhanceProviderMerchantsJob < ApplicationJob
   queue_as :ai_low_priority
 
-  # Set by FamilyMerchantsController#enhance so a second click doesn't queue the same merchants again.
+  # Set by start so a second click doesn't queue the same merchants again.
   LOCK_TTL = 10.minutes
 
   def self.lock_key(family)
     "enhance_provider_merchants:#{family.id}"
+  end
+
+  # @return [Boolean] false when the family's merchants are being enhanced already
+  def self.start(family)
+    acquired = Rails.cache.write(lock_key(family), true, expires_in: LOCK_TTL, unless_exist: true)
+    perform_later(family) if acquired
+    acquired
+  end
+
+  def self.running?(family)
+    Rails.cache.exist?(lock_key(family))
   end
 
   # Without merchant_ids, queues one job per LLM call's worth of the family's

@@ -143,6 +143,40 @@ class Rack::Attack
     credential_guess_email.call(request) if request.post? && credential_guess_path.call(request, "/api/v1/auth/sso_link")
   end
 
+  # Each accepted request may send a mail to an address the client chooses, and
+  # tells whether the address is taken.
+  email_change_request = ->(request) do
+    request.post? && %w[/api/v1/users/me/email_change /api/v1/users/me/email_change/resend].any? do |path|
+      credential_guess_path.call(request, path)
+    end
+  end
+
+  throttle("api_email_change/ip", limit: 10, period: 1.minute) do |request|
+    request.ip if email_change_request.call(request)
+  end
+
+  throttle("api_email_change/token", limit: 10, period: 1.minute) do |request|
+    token = request.get_header("HTTP_AUTHORIZATION").presence if email_change_request.call(request)
+    Digest::SHA256.hexdigest(token) if token
+  end
+
+  # The mobile app's security pages check the password and one-time codes of a
+  # signed-in user. The limit is per user, as each refresh brings a new token.
+  security_change_request = ->(request) do
+    %w[password two_factor/confirm two_factor/disable].any? do |path|
+      credential_guess_path.call(request, "/api/v1/users/me/#{path}")
+    end
+  end
+
+  throttle("api_security_change/ip", limit: 10, period: 1.minute) do |request|
+    request.ip if security_change_request.call(request)
+  end
+
+  throttle("api_security_change/user", limit: 10, period: 1.minute) do |request|
+    token = request.get_header("HTTP_AUTHORIZATION").to_s.split(" ").last if security_change_request.call(request)
+    Doorkeeper::AccessToken.by_token(token)&.resource_owner_id if token
+  end
+
   # Self-service password change checks the current password
   # (password_challenge) for a signed-in user, so there's no email param. The
   # signed session cookie leads to the user whose password is being checked

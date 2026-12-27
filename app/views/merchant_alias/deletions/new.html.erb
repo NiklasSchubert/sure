@@ -1,0 +1,15 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title"), subtitle: @merchant_alias.description) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with url: merchant_alias_path(@merchant_alias), method: :delete, class: "space-y-4" do |f| %>
+      <p class="text-sm text-secondary"><%= t(".explanation") %></p>
+      <% if @matched_count.positive? %>
+        <label class="flex items-center gap-2 text-sm text-primary cursor-pointer">
+          <%= check_box_tag :undo, "1", false, class: "rounded border-secondary" %>
+          <%= t(".undo", count: @matched_count) %>
+        </label>
+      <% end %>
+      <%= render DS::Button.new(text: t(".submit"), type: :submit, variant: "destructive", full_width: true) %>
+    <% end %>
+  <% end %>
+<% end %>

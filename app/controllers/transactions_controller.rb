@@ -29,7 +29,7 @@ class TransactionsController < ApplicationController
                        .reverse_chronological
                        .includes(
                          { entry: :account },
-                         :category, { merchant: { logo_attachment: :blob } }, :tags,
+                         :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] }, :tags,
                          # Union of #2643 counterpart UI + Skylight category-menu N+1:
                          # - outflow rows need inflow_transaction (to_account) for both
                          #   counterpart display and Transfer#categorizable?/#payment?
@@ -63,7 +63,7 @@ class TransactionsController < ApplicationController
       split_parent_ids = @transactions.filter_map { |t| t.entry.parent_entry_id }.uniq
       if split_parent_ids.any?
         Entry.where(id: split_parent_ids)
-             .includes(:account, entryable: [ :category, { merchant: { logo_attachment: :blob } } ])
+             .includes(:account, entryable: [ :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] } ])
              .index_by(&:id)
       else
         {}
@@ -97,7 +97,7 @@ class TransactionsController < ApplicationController
       []
     else
       Current.family.recurring_transactions.accessible_by(Current.user)
-                    .where(id: projected_recurring_ids).includes(merchant: { logo_attachment: :blob }).to_a
+                    .where(id: projected_recurring_ids).includes(merchant: [ :website_logo, { logo_attachment: :blob } ]).to_a
     end
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.transactions"), nil ] ]
@@ -234,6 +234,11 @@ class TransactionsController < ApplicationController
               dom_id(@entry, :category_provenance),
               partial: "transactions/category_provenance",
               locals: { entry: @entry }
+            ),
+            turbo_stream.replace(
+              dom_id(@entry, :merchant_match),
+              partial: "transactions/merchant_match",
+              locals: { entry: @entry, can_annotate: can_annotate_entry? }
             ),
             turbo_stream.replace(
               dom_id(@entry),
@@ -753,7 +758,7 @@ class TransactionsController < ApplicationController
         .includes(:account_providers, logo_attachment: :blob)
         .to_a
       @categories = Current.family.categories.alphabetically_by_hierarchy.to_a
-      @merchants = Current.family.available_merchants_for(Current.user).with_attached_logo.alphabetically.to_a
+      @merchants = Current.family.available_merchants_for(Current.user).with_logos.alphabetically.to_a
       @tags = Current.family.tags.alphabetically.to_a
     end
 

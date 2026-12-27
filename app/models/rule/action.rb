@@ -132,6 +132,15 @@ class Rule::Action < ApplicationRecord
     Array(execution_value).filter_map { |v| labels_by_id[v] }.join(", ")
   end
 
+  # What the user may read of #value_display. The transfer action offers every
+  # account of the family in the rule form, which guests cannot open.
+  def value_label_for(user)
+    return unless action_type.in?(SUPPORTED_ACTION_TYPES)
+    return if user.guest? && action_type == "set_as_transfer_or_payment" && accessible_account_ids(user).exclude?(value)
+
+    value_display.presence
+  end
+
   def executor
     rule.registry.get_executor!(action_type)
   end
@@ -141,6 +150,10 @@ class Rule::Action < ApplicationRecord
   end
 
   private
+    def accessible_account_ids(user)
+      rule.option_list([ :accessible_account_ids, user.id ]) { rule.family.accounts.accessible_by(user).pluck(:id) }
+    end
+
     def merchant_assignable_by_user
       return if UuidFormat.valid?(value) && rule&.family&.assignable_merchants_for(Current.user)&.exists?(id: value)
 

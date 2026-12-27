@@ -161,6 +161,21 @@ class Family::AutoMerchantDetectorTest < ActiveSupport::TestCase
     assert_equal mine.id, txn.reload.merchant.id
   end
 
+  test "does not reuse a merchant by website that the family said is another" do
+    lidl = ProviderMerchant.create!(name: "Lidl", source: "plaid", website_url: "lidl.example")
+    RejectedMerchantMerge.remember!(@family, "Lidl Reisen", "Lidl")
+    travel, groceries = [ "LIDL REISEN", "LIDL" ].map { |name| create_transaction(account: @account, name: name).transaction }
+    @llm_provider.expects(:auto_detect_merchants).returns(provider_success_response([
+      AutoDetectedMerchant.new(transaction_id: travel.id, business_name: "Lidl Reisen", business_url: "lidl.example"),
+      AutoDetectedMerchant.new(transaction_id: groceries.id, business_name: "Lidl Markt", business_url: "lidl.example")
+    ]))
+
+    Family::AutoMerchantDetector.new(@family, transaction_ids: [ travel.id, groceries.id ]).auto_detect
+
+    assert_equal [ "Lidl Reisen", "Lidl" ], [ travel, groceries ].map { |transaction| transaction.reload.merchant.name }
+    assert_equal lidl, groceries.merchant
+  end
+
   test "still reuses an existing shared provider merchant by website" do
     known = ProviderMerchant.create!(name: "Known Co", source: "plaid", website_url: "known.example")
     txn = create_transaction(account: @account, name: "Known Co purchase").transaction

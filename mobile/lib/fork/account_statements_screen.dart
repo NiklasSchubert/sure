@@ -16,14 +16,18 @@ import 'account_statement.dart';
 import 'api/fork_api_client.dart';
 import 'collapsing_page.dart';
 import 'decimal_text.dart';
+import 'bank_sync_scope.dart';
 import 'device_locale.dart';
+import 'file_delivery.dart';
 import 'import_export_widgets.dart';
 import 'list_page_parts.dart';
 import 'phone_files.dart';
 import 'sheet_body.dart';
+import 'statement_comparison_sheet.dart';
+import 'statement_form_screen.dart';
 import 'strings/account_statement_strings.dart';
 
-enum _Action { linkSuggestion, linkOther, reject, unlink, delete }
+enum _Action { open, compare, edit, save, share, linkSuggestion, linkOther, reject, unlink, delete }
 
 String _periodText(AccountStatement statement, AccountStatementStrings strings) {
   final start = statement.periodStart;
@@ -47,7 +51,8 @@ class AccountStatementsScreen extends StatefulWidget {
   State<AccountStatementsScreen> createState() => _AccountStatementsScreenState();
 }
 
-class _AccountStatementsScreenState extends State<AccountStatementsScreen> with ServerScreen {
+class _AccountStatementsScreenState extends State<AccountStatementsScreen>
+    with ServerScreen, FileDeliveryScreen {
   // Providers of files disagree on the type of CSV files, so the name decides
   static const _pickedTypes = [
     'application/pdf',
@@ -248,6 +253,48 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
     });
   }
 
+  Future<void> _deliver(AccountStatement statement, FileDelivery delivery) async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    await deliver(
+      files: widget.files,
+      filename: statement.filename,
+      mimeType: statement.contentType,
+      delivery: delivery,
+      strings: AccountStatementStrings.of(context),
+      fetch: (token, target, transfer) => _service.download(
+        accessToken: token,
+        statement: statement,
+        target: target,
+        onProgress: (progress) => transfer.progress.value = progress,
+        cancellation: transfer.cancellation,
+      ),
+    );
+    if (mounted) setState(() => _isBusy = false);
+  }
+
+  Future<void> _compare(AccountStatement statement) => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (_) => StatementComparisonSheet(statement: statement, service: _service),
+      );
+
+  Future<void> _edit(AccountStatement statement) => Navigator.of(context).push(
+        BankSyncScope.route<void>(
+          context,
+          (_) => StatementFormScreen(
+            statement: statement,
+            service: _service,
+            onSaved: _replace,
+            onUncertain: (token) {
+              if (mounted) unawaited(_load(token));
+            },
+          ),
+        ),
+      );
+
   Future<void> _open(AccountStatement statement) async {
     final action = await showModalBottomSheet<_Action>(
       context: context,
@@ -260,6 +307,11 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
 
     final suggested = statement.suggestedAccount;
     await switch (action) {
+      _Action.open => _deliver(statement, FileDelivery.open),
+      _Action.compare => _compare(statement),
+      _Action.edit => _edit(statement),
+      _Action.save => _deliver(statement, FileDelivery.save),
+      _Action.share => _deliver(statement, FileDelivery.share),
       _Action.linkSuggestion when suggested != null => _link(statement, suggested.id),
       _Action.linkSuggestion || _Action.linkOther => _linkOther(statement),
       _Action.reject => _reject(statement),
@@ -272,16 +324,18 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
   Widget build(BuildContext context) {
     final strings = AccountStatementStrings.of(context);
     final upload = _upload;
+    final download = runningDownload;
     final canChange = !_isBusy && _statements != null && _loadError == null;
 
     final statements = _statements;
     return CollapsingPage(
       title: strings.title,
-      belowHeader: switch (upload) {
-        final upload? =>
+      belowHeader: switch ((upload, download)) {
+        (final upload?, _) =>
           TransferBar(transfer: upload, label: strings.uploading, doneLabel: strings.processing),
-        null when _isBusy => const LinearProgressIndicator(),
-        null => null,
+        (_, final download?) => TransferBar(transfer: download, label: strings.downloading),
+        _ when _isBusy => const LinearProgressIndicator(),
+        _ => null,
       },
       onRefresh: statements == null ? null : _refresh,
       floatingActionButton: canChange
@@ -334,6 +388,7 @@ class _AccountStatementsScreenState extends State<AccountStatementsScreen> with 
       ),
       _buildGroup(strings.unassignedTitle, unassigned, strings, canChange),
       _buildGroup(strings.linkedTitle, linked, strings, canChange),
+      if (!canChange) const PageEndGap(),
     ];
   }
 
@@ -379,10 +434,17 @@ class _StatementSheet extends StatelessWidget {
     final account = statement.account;
     final suggested = statement.suggestedAccount;
 
+    final isManageable = statement.isManageable;
     final actions = [
+      _buildAction(context, _Action.open, Icons.open_in_new, strings.open),
       if (account != null)
-        _buildAction(context, _Action.unlink, Icons.link_off, strings.unlink)
-      else ...[
+        _buildAction(context, _Action.compare, Icons.balance, strings.compareBalances),
+      if (isManageable) _buildAction(context, _Action.edit, Icons.edit_outlined, strings.edit),
+      _buildAction(context, _Action.save, Icons.file_download_outlined, strings.save),
+      _buildAction(context, _Action.share, Icons.share_outlined, strings.share),
+      if (isManageable && account != null)
+        _buildAction(context, _Action.unlink, Icons.link_off, strings.unlink),
+      if (isManageable && account == null) ...[
         if (suggested != null) ...[
           _buildAction(
             context,
@@ -399,12 +461,13 @@ class _StatementSheet extends StatelessWidget {
           strings.linkOther,
         ),
       ],
-      _buildAction(
-        context,
-        _Action.delete,
-        Icons.delete_outline,
-        AppLocalizations.of(context).commonDelete,
-      ),
+      if (isManageable)
+        _buildAction(
+          context,
+          _Action.delete,
+          Icons.delete_outline,
+          AppLocalizations.of(context).commonDelete,
+        ),
     ];
 
     return SheetBody(

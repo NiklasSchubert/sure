@@ -8,8 +8,10 @@ import 'package:sure_mobile/fork/bills_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
 import 'package:sure_mobile/fork/insights_screen.dart';
 import 'package:sure_mobile/fork/recurring_screen.dart';
+import 'package:sure_mobile/fork/rules_screen.dart';
 import 'package:sure_mobile/fork/spending_comparison_screen.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
+import 'package:sure_mobile/fork/transfer_review_screen.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/user.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
@@ -87,7 +89,7 @@ void main() {
     final titles = rowTitles(tester);
     expect(titles.first, 'Assistant');
     expect(titles.indexOf('Recurring'), greaterThan(titles.indexOf('Cash Flow')));
-    const order = ['Categories', 'Tags', 'Merchants', 'Insights', 'Spending vs normal', 'Import and export'];
+    const order = ['Categories', 'Tags', 'Merchants', 'Rules', 'Insights', 'Spending vs normal', 'Import and export'];
     expect(titles, containsAllInOrder(order));
 
     await tester.tap(find.text('Assistant'));
@@ -124,6 +126,8 @@ void main() {
   });
 
   for (final (title, screen) in [
+    ('Rules', RulesScreen),
+    ('Auto matches', TransferReviewScreen),
     ('Insights', InsightsScreen),
     ('Spending vs normal', SpendingComparisonScreen),
     ('Import and export', ImportExportScreen),

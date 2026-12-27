@@ -1,14 +1,36 @@
 # frozen_string_literal: true
 
-# Files statements of the Statement Vault under accounts and deletes them, by
-# the web's rules.
+# Edits statements of the Statement Vault, files them under accounts and deletes
+# them, by the web's rules.
 class Api::V1::AccountStatementChangesController < Api::V1::BaseController
+  include Api::V1::AccountStatementRendering
+
+  TEXTS = { institution_name_hint: 200, account_name_hint: 200, account_last4_hint: 4, currency: 3 }.freeze
+  DATES = %i[period_start_on period_end_on].freeze
+  # What the columns of the balances hold
+  BALANCE_LIMIT = 10**15
+
   before_action -> { authorize_scope!(:write) }
   before_action :ensure_statement_manager
   before_action :set_statement
   before_action :ensure_write_access_to_linked_account
 
-  helper_method :accessible_account_ids
+  # PATCH /api/v1/account_statements/:id
+  #
+  # Details left out stay as they are, empty ones are cleared.
+  def update
+    details = TEXTS.map { |name, max_length| [ name, text_param(name, max_length) ] } +
+      DATES.map { |name| [ name, date_param(name) ] } +
+      AccountStatement::BALANCE_FIELDS.map { |name| [ name.to_sym, balance_param(name) ] }
+
+    return render_statement if @statement.update_details(details.to_h.slice(*params.keys.map(&:to_sym)))
+
+    render_json({
+      error: "validation_failed",
+      message: "Statement could not be changed",
+      errors: @statement.errors.full_messages
+    }, status: :unprocessable_entity)
+  end
 
   # PATCH /api/v1/account_statements/:id/link
   #
@@ -75,8 +97,26 @@ class Api::V1::AccountStatementChangesController < Api::V1::BaseController
       current_resource_owner.accessible_accounts.find_by(id: id) if valid_uuid?(id)
     end
 
-    def accessible_account_ids
-      @accessible_account_ids ||= current_resource_owner.accessible_accounts.pluck(:id).to_set
+    def text_param(name, max_length)
+      text = params[name].to_s.strip
+      raise InvalidFilterError, "#{name} must have at most #{max_length} characters" if text.length > max_length
+
+      text.presence
+    end
+
+    def date_param(name)
+      return if params[name].blank?
+
+      parse_date(params[name]) || raise(InvalidFilterError, "#{name} must be an ISO 8601 date")
+    end
+
+    def balance_param(name)
+      return if params[name].blank?
+
+      balance = parse_decimal(params[name])
+      raise InvalidFilterError, "#{name} must be a number" unless balance && balance.abs < BALANCE_LIMIT
+
+      balance
     end
 
     def render_statement

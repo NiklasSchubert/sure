@@ -50,9 +50,7 @@ class RecurringTransaction
         next false unless pattern[:amount].negative? == wanted_negative
         next false if pattern[:expected_amount_avg].abs < MINIMUM_CANDIDATE_AMOUNT
 
-        identity = [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, pattern[:name] ],
-                     pattern[:currency], pattern[:account_id], nil ]
-        candidates = existing_by_identity[identity] || []
+        candidates = existing_series(pattern, existing_by_identity)
         nearest_within_tolerance(candidates, pattern[:expected_amount_avg]).nil?
       end
     end
@@ -72,7 +70,7 @@ class RecurringTransaction
         .where("entries.date >= ?", lookback.ago.to_date)
         .where("entries.amount < 0")
         .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
-        .includes(:entryable)
+        .includes(entryable: :merchant_match_enrichment)
         .to_a
 
       inflows
@@ -86,7 +84,7 @@ class RecurringTransaction
 
           amounts = group.map { |entry| entry.amount.abs }
           next if (amounts.sum / amounts.size) < MINIMUM_CANDIDATE_AMOUNT
-          next if claimed_income_source?(declared_income, identifier, currency, account_id)
+          next if claimed_income_source?(declared_income, identifier, currency, account_id, group)
 
           last_occurrence = group.max_by(&:date)
 
@@ -123,7 +121,7 @@ class RecurringTransaction
 
       recurring_patterns.each do |pattern|
         identity = pattern_identity(pattern)
-        candidates = existing_by_identity[identity] || []
+        candidates = existing_series(pattern, existing_by_identity)
         claimed = nearest_within_tolerance(candidates, pattern[:expected_amount_avg])
 
         if claimed
@@ -228,7 +226,7 @@ class RecurringTransaction
           .where("accounts.accountable_type IS NULL OR accounts.accountable_type NOT IN (?)", NON_BILLABLE_ACCOUNTABLE_TYPES)
           .where("entries.date >= ?", three_months_ago)
           .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
-          .includes(:entryable)
+          .includes(entryable: :merchant_match_enrichment)
           .to_a
 
         # Group by merchant (if present) or name, plus currency and account --
@@ -238,8 +236,8 @@ class RecurringTransaction
         grouped_transactions = entries_with_transactions
           .select { |entry| entry.entryable.is_a?(Transaction) }
           .group_by do |entry|
-            transaction = entry.entryable
-            identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, entry.name ]
+            merchant_id = reported_merchant.of(entry)
+            identifier = merchant_id.present? ? [ :merchant, merchant_id ] : [ :name, entry.name ]
             [ identifier, entry.currency, entry.account_id ]
           end
 
@@ -277,6 +275,7 @@ class RecurringTransaction
 
             if identifier_type == :merchant
               pattern[:merchant_id] = identifier_value
+              pattern[:reported_merchant_ids] = reported_merchant_ids(cluster)
             else
               pattern[:name] = identifier_value
             end
@@ -317,18 +316,27 @@ class RecurringTransaction
         (amount - reference).abs <= reference.abs * (DEFAULT_TOLERANCE_PCT / 100.0)
       end
 
+      def reported_merchant
+        @reported_merchant ||= ReportedMerchant.new(family)
+      end
+
+      def reported_merchant_ids(entries)
+        entries.flat_map { |entry| entry.entryable.reported_merchant_ids }.uniq
+      end
+
       # A payday source is claimed by ANY declared income series sharing its
       # identity, regardless of amount: variable pay means amount-nearness is
       # meaningless for income.
-      def claimed_income_source?(declared_income, identifier, currency, account_id)
+      def claimed_income_source?(declared_income, identifier, currency, account_id, entries)
         identifier_type, identifier_value = identifier
+        merchant_ids = reported_merchant_ids(entries)
 
         declared_income.any? do |recurring|
           next false unless recurring.currency == currency
           next false if recurring.account_id.present? && recurring.account_id != account_id
 
           if identifier_type == :merchant
-            recurring.merchant_id == identifier_value
+            merchant_ids.include?(recurring.merchant_id)
           else
             recurring.merchant_id.nil? && recurring.matcher_name == identifier_value
           end
@@ -349,7 +357,7 @@ class RecurringTransaction
       # Read-only and best-effort: a series missed here just loads lazily.
       def preload_series_to_refresh(recurring_patterns, existing_by_identity)
         to_refresh = recurring_patterns.filter_map do |pattern|
-          claimed = nearest_within_tolerance(existing_by_identity[pattern_identity(pattern)] || [], pattern[:expected_amount_avg])
+          claimed = nearest_within_tolerance(existing_series(pattern, existing_by_identity), pattern[:expected_amount_avg])
           claimed unless claimed.nil? || claimed.manual? || claimed.ended? || claimed.reference_only?
         end.uniq
 
@@ -365,6 +373,13 @@ class RecurringTransaction
       def pattern_identity(pattern)
         [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, pattern[:name] ],
           pattern[:currency], pattern[:account_id], nil ]
+      end
+
+      # Also the bills of merchants the payments were reported under before a name
+      # of the family led them to another one.
+      def existing_series(pattern, existing_by_identity)
+        former_merchants = pattern.fetch(:reported_merchant_ids, []).map { |id| pattern_identity(pattern.merge(merchant_id: id)) }
+        [ pattern_identity(pattern), *former_merchants ].uniq.flat_map { |identity| existing_by_identity[identity] || [] }
       end
 
       # Refreshes a claimed series' cadence bookkeeping and variance band.
@@ -429,8 +444,7 @@ class RecurringTransaction
         recurring.category_id.blank? && !recurring.typed_income?
       end
 
-      # The manual pass loads entries without their transactions, so the
-      # category rides along as a selected column. Ties and the "most common"
+      # In the manual pass the category rides along as a selected column. Ties and the "most common"
       # rule match Classifier#modal_category_id.
       def modal_category_id(entries)
         entries.filter_map { |entry| entry.read_attribute("transaction_category_id") }
@@ -509,7 +523,8 @@ class RecurringTransaction
           .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id AND entries.entryable_type = 'Transaction'")
           .where(entries: { entryable_type: "Transaction", currency: currencies })
           .where("entries.date >= ?", lookback_date)
-          .select("entries.*, transactions.merchant_id AS transaction_merchant_id, transactions.category_id AS transaction_category_id")
+          .preload(entryable: :merchant_match_enrichment)
+          .select("entries.*, transactions.category_id AS transaction_category_id")
           .order(date: :desc)
 
         # Legacy manual rows without account_id can match any account in the
@@ -543,7 +558,7 @@ class RecurringTransaction
         return false unless recurring.schedule.matches_day?(entry.date)
 
         if recurring.merchant_id.present?
-          entry.read_attribute("transaction_merchant_id") == recurring.merchant_id
+          reported_merchant.counts_for?(entry, recurring.merchant_id)
         else
           entry.name == recurring.matcher_name
         end

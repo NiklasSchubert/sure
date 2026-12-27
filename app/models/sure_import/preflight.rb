@@ -44,6 +44,9 @@ class SureImport::Preflight
     "Tag" => %w[id name],
     "Merchant" => %w[id name],
     "ProviderMerchant" => %w[id name source],
+    "MerchantMatching" => %w[],
+    "MerchantAlias" => %w[merchant_id name match_kind origin],
+    "RejectedMerchantMerge" => %w[name other_name],
     "RecurringTransaction" => %w[id amount expected_day_of_month last_occurrence_date next_expected_date],
     "Transaction" => %w[id account_id date amount],
     "Transfer" => %w[inflow_transaction_id outflow_transaction_id],
@@ -59,7 +62,7 @@ class SureImport::Preflight
   # Record types whose references are advisory: the importer skips rows whose
   # referenced records are absent instead of failing, so a dangling reference is
   # a warning rather than a blocking error.
-  SOFT_REFERENCE_TYPES = %w[RejectedTransfer].freeze
+  SOFT_REFERENCE_TYPES = %w[RejectedTransfer MerchantAlias].freeze
 
   # merchant_id specifically (not account_id/category_id) is advisory on these
   # types: the importer already nulls an unresolved merchant_id rather than
@@ -91,6 +94,7 @@ class SureImport::Preflight
   REFERENCE_FIELDS = {
     "Balance" => { accounts: %w[account_id] },
     "Category" => { categories: %w[parent_id] },
+    "MerchantAlias" => { merchants: %w[merchant_id] },
     "RecurringTransaction" => { accounts: %w[account_id], merchants: %w[merchant_id] },
     "Transaction" => { accounts: %w[account_id], categories: %w[category_id], merchants: %w[merchant_id] },
     "Transfer" => { transactions: %w[inflow_transaction_id outflow_transaction_id] },

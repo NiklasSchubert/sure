@@ -35,6 +35,7 @@ class Api::V1::RulesController < Api::V1::BaseController
       page: safe_page_param,
       limit: @per_page
     )
+    Rule.share_option_lists(@rules)
 
     render :index
   end

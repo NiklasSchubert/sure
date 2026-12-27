@@ -15,6 +15,11 @@ class RuleImport < Import
     committed_by_named_records?(family.rules)
   end
 
+  # Rules are found by their name
+  def repeatable?
+    rows.where(name: [ nil, "" ]).none?
+  end
+
   def column_keys
     %i[name resource_type active effective_date conditions actions rule_group]
   end

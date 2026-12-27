@@ -338,13 +338,17 @@ class Family::DataExporter
         }.to_json
       end
 
-      # Export merchants (only family merchants)
+      # Export merchants (only family merchants). Those that got a website once do
+      # not get it again, even if the user removed it.
+      website_from_brand_ids = DataEnrichment.where(enrichable: @family.merchants, source: Merchant::BrandMatcher::WEBSITE_SOURCE)
+        .pluck(:enrichable_id).to_set
       @family.merchants.find_each do |merchant|
-        lines << {
-          type: "Merchant",
-          data: merchant.as_json
-        }.to_json
+        data = merchant.as_json
+        data[:website_from_brand] = true if website_from_brand_ids.include?(merchant.id)
+        lines << { type: "Merchant", data: data }.to_json
       end
+
+      lines << { type: "MerchantMatching", data: { auto_merge: false } }.to_json unless @family.auto_merge_merchants?
 
       # Export provider-assigned merchants (auto-detected by bank sync/AI enrichment)
       # referenced by this family's transactions and recurring transactions. These
@@ -365,6 +369,19 @@ class Family::DataExporter
             updated_at: merchant.updated_at
           }
         }.to_json
+      end
+
+      # Names that stand for a merchant, after the merchants they belong to
+      @family.merchant_aliases.find_each do |merchant_alias|
+        lines << {
+          type: "MerchantAlias",
+          data: merchant_alias.as_json(only: %i[id merchant_id name match_kind origin created_at updated_at])
+        }.to_json
+      end
+
+      # Names the family said are not the same merchant
+      @family.rejected_merchant_merges.find_each do |rejection|
+        lines << { type: "RejectedMerchantMerge", data: rejection.as_json(only: %i[name other_name created_at]) }.to_json
       end
 
       # Export recurring transactions after accounts and merchants so import can remap dependencies.
@@ -442,6 +459,7 @@ class Family::DataExporter
           excluded: transaction.entry.excluded,
           category_id: transaction.category_id,
           merchant_id: transaction.merchant_id,
+          merchant_locked: user_locked_merchant?(transaction),
           tag_ids: transaction.tag_ids,
           kind: transaction.kind,
           # Safe reads of what importers keep in extra; the payload itself is
@@ -619,6 +637,14 @@ class Family::DataExporter
       @family.transactions.joins(:entry).where(entries: { parent_entry_id: nil })
     end
 
+    def user_locked_merchant?(transaction)
+      @user_locked_merchants ||= begin
+        locked = @family.transactions.where("transactions.locked_attributes ? 'merchant_id'")
+        locked.where.not(Transaction.automatic_merchant_lock_sql).pluck(:id).to_set
+      end
+      @user_locked_merchants.include?(transaction.id)
+    end
+
     def serialize_split_lines_for_export(parent_entry)
       child_entries = split_child_entries_for_export(parent_entry)
       return [] if child_entries.empty?
@@ -635,6 +661,7 @@ class Family::DataExporter
           excluded: child_entry.excluded,
           category_id: transaction.category_id,
           merchant_id: transaction.merchant_id,
+          merchant_locked: user_locked_merchant?(transaction),
           tag_ids: transaction.tag_ids,
           kind: transaction.kind,
           investment_activity_label: transaction.investment_activity_label,
@@ -663,7 +690,7 @@ class Family::DataExporter
     def referenced_merchant_ids
       transaction_ids = @family.transactions.where.not(merchant_id: nil).distinct.pluck(:merchant_id)
       recurring_ids = @family.recurring_transactions.where.not(merchant_id: nil).distinct.pluck(:merchant_id)
-      (transaction_ids + recurring_ids).uniq
+      (transaction_ids + recurring_ids + @family.merchant_aliases.distinct.pluck(:merchant_id)).uniq
     end
 
     def family_transaction_ids

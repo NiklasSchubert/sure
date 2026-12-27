@@ -12,7 +12,9 @@ json.currency account_statement.statement_currency
 json.opening_balance account_statement.opening_balance&.to_s
 json.closing_balance account_statement.closing_balance&.to_s
 json.institution_name_hint account_statement.institution_name_hint
+json.account_name_hint account_statement.account_name_hint
 json.account_last4_hint account_statement.account_last4_hint
+json.manageable statement_manageable?(account_statement)
 
 if account_statement.account
   json.account do

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../fork/api/fork_api_client.dart';
 import '../fork/background_access_token.dart';
 import '../fork/refused_session.dart';
 import '../fork/session.dart';
@@ -601,6 +602,37 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
+  /// fork: runs [request], which ends every sign-in of the user and answers with
+  /// a new one. Whoever needs a token meanwhile waits like for a refresh: with
+  /// the old one the server would refuse, and the app would sign out.
+  Future<void> replaceTokens(
+    Future<AuthTokens> Function(String accessToken) request,
+  ) async {
+    final session = Session.current;
+    await getValidAccessToken();
+    while (_refreshing != null) {
+      await _refreshing;
+    }
+    final replacing = refreshAlone(() => _replaceTokensOnce(session, request));
+    _refreshing = replacing
+        .then((_) => true, onError: (_) => false)
+        .whenComplete(() => _refreshing = null);
+    await replacing;
+  }
+
+  Future<void> _replaceTokensOnce(
+    Session session,
+    Future<AuthTokens> Function(String accessToken) request,
+  ) async {
+    final current = await _authService.getStoredTokens();
+    if (current == null || _isApiKeyAuth || session.isOver) throw const ForkApiException(401);
+
+    final replacement = await request(current.accessToken);
+    if (session.isOver) return;
+    _tokens = replacement;
+    await _authService.storeTokens(replacement);
+  }
+
   Future<void> _endRefusedSession() async {
     await logout();
     _errorMessage = 'Session expired. Please login again.';
@@ -703,6 +735,18 @@ class AuthProvider with ChangeNotifier {
     }
 
     return _tokens?.accessToken;
+  }
+
+  /// fork: shows what [changed] about the signed-in user in the settings
+  Future<void> showChangedUser(User changed) async {
+    if (_user?.id != changed.id) return;
+    _user = changed;
+    notifyListeners();
+    try {
+      await _authService.storeUser(changed);
+    } catch (e) {
+      _logAuthException('Storing the changed user', e);
+    }
   }
 
   Future<bool> enableAi() async {

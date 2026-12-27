@@ -43,8 +43,11 @@ class Assistant::External::ModelCatalog
 
       { id: id, label: agent_label(id) }
     end
-  rescue JSON::ParserError, URI::InvalidURIError => e
-    raise Error, "Agent discovery returned an invalid response: #{e.message}"
+  rescue JSON::ParserError
+    raise Error, "Agent discovery returned an invalid response."
+  rescue URI::InvalidURIError
+    # Its message repeats the URL, which can hold a password
+    raise Error, "The endpoint is not a valid URL."
   rescue *CONNECTION_ERRORS => e
     raise Error, "Agent discovery is unavailable: #{e.message}"
   end
@@ -52,10 +55,10 @@ class Assistant::External::ModelCatalog
   private
     def models_uri
       uri = URI(@url)
-      raise URI::InvalidURIError, "only HTTP and HTTPS endpoints are supported" unless uri.is_a?(URI::HTTP)
+      raise Error, "Only HTTP and HTTPS endpoints are supported." unless uri.is_a?(URI::HTTP)
 
       path = uri.path.sub(%r{/chat/completions/?\z}, "/models")
-      raise URI::InvalidURIError, "endpoint must end in /chat/completions" if path == uri.path
+      raise Error, "The endpoint must end in /chat/completions." if path == uri.path
 
       uri.path = path
       uri.query = nil

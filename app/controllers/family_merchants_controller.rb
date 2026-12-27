@@ -34,8 +34,12 @@ class FamilyMerchantsController < ApplicationController
     @enhanceable_count = @all_provider_merchants.where(website_url: [ nil, "" ]).count
     @llm_available = Ai.available?(:enhance_merchants, family: Current.family, user: Current.user)
 
-    @pagy_family_merchants, @family_merchants = pagy(family_scope.with_attached_logo, page_param: :family_page, limit: safe_per_page)
-    @pagy_provider_merchants, @provider_merchants = pagy(provider_scope, page_param: :provider_page, limit: safe_per_page)
+    @pagy_family_merchants, @family_merchants = pagy(family_scope.with_logos, page_param: :family_page, limit: safe_per_page)
+    @pagy_provider_merchants, @provider_merchants = pagy(provider_scope.with_logos, page_param: :provider_page, limit: safe_per_page)
+
+    @pagy_merchant_aliases, @merchant_aliases = pagy(
+      Current.family.merchant_aliases.visible_to(Current.user).in_list_order, page_param: :alias_page, limit: safe_per_page
+    )
 
     render layout: "settings"
   end
@@ -113,20 +117,15 @@ class FamilyMerchantsController < ApplicationController
   end
 
   def enhance
-    cache_key = EnhanceProviderMerchantsJob.lock_key(Current.family)
-
-    already_running = !Rails.cache.write(cache_key, true, expires_in: EnhanceProviderMerchantsJob::LOCK_TTL, unless_exist: true)
-
-    if already_running
+    unless EnhanceProviderMerchantsJob.start(Current.family)
       return redirect_to family_merchants_path, alert: t(".already_running")
     end
 
-    EnhanceProviderMerchantsJob.perform_later(Current.family)
     redirect_to family_merchants_path, notice: t(".success")
   end
 
   def merge
-    @merchants = all_family_merchants.with_attached_logo
+    @merchants = all_family_merchants.with_logos
   end
 
   def perform_merge

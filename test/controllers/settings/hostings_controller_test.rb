@@ -39,6 +39,19 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "switches fetching merchant logos off, unless the environment decides" do
+    with_self_hosting do
+      assert Setting.fetches_merchant_logos?
+
+      patch settings_hosting_url, params: { setting: { merchant_logo_fetch_enabled: "0" } }
+      assert_not Setting.fetches_merchant_logos?
+
+      ClimateControl.modify(MERCHANT_LOGO_FETCH_ENABLED: "true") { assert Setting.fetches_merchant_logos? }
+      patch settings_hosting_url, params: { setting: { merchant_logo_fetch_enabled: "1" } }
+      ClimateControl.modify(MERCHANT_LOGO_FETCH_ENABLED: "false") { assert_not Setting.fetches_merchant_logos? }
+    end
+  end
+
   test "cannot edit when self hosting is disabled" do
     @provider.stubs(:usage).returns(@usage_response)
 
@@ -1096,6 +1109,16 @@ class Settings::HostingsControllerTest < ActionDispatch::IntegrationTest
       assert_response :success
       assert_select "select[name='family[assistant_type]'] option[value='mcp_only'][selected]"
     end
+  end
+
+  test "keeps the Brandfetch client ID when its mask is submitted" do
+    with_self_hosting do
+      Setting.brand_fetch_client_id = "client"
+      patch settings_hosting_url, params: { setting: { brand_fetch_client_id: "********" } }
+      assert_equal "client", Setting.brand_fetch_client_id
+    end
+  ensure
+    Setting.brand_fetch_client_id = nil
   end
 
   test "can update external assistant settings" do

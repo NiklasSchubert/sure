@@ -13,41 +13,11 @@ class MfaController < ApplicationController
   before_action :require_local_password, only: [ :new, :create, :disable ]
 
   def new
-    redirect_to root_path if Current.user.otp_required?
-    Current.user.setup_mfa! unless Current.user.otp_secret.present?
+    redirect_to root_path unless Current.user.prepare_mfa_setup!
   end
 
   def create
-    # A duplicate submit of the enrollment form lands here again after the
-    # first one already enabled MFA; it (or any stray POST) must not fall
-    # through to disable_mfa! and tear a finished setup down with no audit
-    # trail.
-    return redirect_to root_path if Current.user.otp_required?
-
-    unless password_confirmed?
-      # Deliberately not disable_mfa! here: a wrong password must not throw away
-      # the otp_secret and backup codes the user is midway through setting up.
-      # Only a code mismatch below does that.
-      redirect_to new_mfa_path, alert: t(".invalid_password")
-      return
-    end
-
-    case Current.user.verify_otp(params[:code])
-    when :accepted
-      ActiveRecord::Base.transaction do
-        @backup_codes = Current.user.enable_mfa!
-        SecurityAuditLog.log_mfa_enabled!(user: Current.user, request: request, actor: Current.true_user)
-      end
-      render :backup_codes
-    when :replayed
-      # Correct code, but its time step was already claimed by a concurrent
-      # submit. Keep the pending secret so the user can enter the next code
-      # instead of restarting setup.
-      redirect_to new_mfa_path, alert: t(".code_already_used")
-    else
-      Current.user.disable_mfa!
-      redirect_to new_mfa_path, alert: t(".invalid_code")
-    end
+    confirm_setup
   rescue ActiveRecord::RecordInvalid, ActiveRecord::ActiveRecordError
     redirect_to new_mfa_path, alert: t(".setup_failed")
   end
@@ -153,21 +123,9 @@ class MfaController < ApplicationController
   end
 
   def disable
-    unless password_confirmed?
+    unless Current.user.turn_off_mfa(password: params[:password], request: request, actor: Current.true_user)
       redirect_to settings_security_path, alert: t(".invalid_password")
       return
-    end
-
-    Current.user.disable_mfa!
-
-    # Log-and-continue, not transactional: a security control the user is
-    # actively trying to turn off (e.g. because they believe it's
-    # compromised) shouldn't stay on just because the audit write failed.
-    # Mirrors Settings::ApiKeysController#destroy.
-    begin
-      SecurityAuditLog.log_mfa_disabled!(user: Current.user, request: request, actor: Current.true_user)
-    rescue ActiveRecord::ActiveRecordError => e
-      Rails.logger.error("[Mfa] Failed to write audit log for disabled MFA (user #{Current.user.id}): #{e.message}")
     end
 
     redirect_to settings_security_path, notice: t(".success")
@@ -177,11 +135,20 @@ class MfaController < ApplicationController
 
   private
 
-    # Turning the second factor on or off changes how the account is protected,
-    # so it is confirmed with the password rather than with possession of an
-    # already-open session.
-    def password_confirmed?
-      Current.user.authenticate(params[:password]).present?
+    def confirm_setup
+      @backup_codes = Current.user.confirm_mfa_setup!(
+        password: params[:password], code: params[:code], request: request, actor: Current.true_user
+      )
+      render :backup_codes
+    rescue User::MfaSetupRefused => refusal
+      # A duplicate submit of the enrollment form lands here after the first one
+      # already enabled MFA.
+      return redirect_to root_path if refusal.reason == :already_enabled
+
+      # A wrong password or a code used twice must not throw away the secret the
+      # user is midway through setting up.
+      Current.user.discard_mfa_setup! if refusal.reason == :invalid_code
+      redirect_to new_mfa_path, alert: t("mfa.create.#{refusal.reason}")
     end
 
     # A user who signs in through an identity provider has no local password to

@@ -10,6 +10,7 @@ import '../theme/sure_spacing.dart';
 import 'api/fork_api_client.dart';
 import 'bank_sync_scope.dart';
 import 'collapsing_page.dart';
+import 'delete_all_dialog.dart';
 import 'list_page_parts.dart';
 import 'strings/tag_strings.dart';
 import 'snack_bars.dart';
@@ -198,19 +199,59 @@ class _TagsScreenState extends State<TagsScreen> {
     }
   }
 
+  Future<void> _deleteAll() async {
+    final strings = TagStrings.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final tags = _cache.tags;
+    final confirmed = await confirmDeletionOfAll(
+      context,
+      question: strings.deleteAllQuestion(tags.length),
+      consequences: [strings.taggedStay, strings.cannotBeUndone],
+    );
+    if (!confirmed || !mounted) return;
+
+    final replacements = {for (final tag in tags) tag.id: null};
+    try {
+      final changed = await _change(expected: replacements, (token) async {
+        await _service.deleteAll(accessToken: token, count: tags.length);
+        return replacements;
+      });
+      if (changed) messenger.showSnackBar(SnackBar(content: Text(strings.allDeleted)));
+    } on ForkApiException catch (e) {
+      if (e.isCountOutdated) return _askAgainToDeleteAll();
+      messenger.showError(strings.deleteAllFailure(e));
+    }
+  }
+
+  Future<void> _askAgainToDeleteAll() async {
+    await _refresh();
+    if (!mounted || _hasLoadFailed || _cache.tags.isEmpty) return;
+    await _deleteAll();
+  }
+
   List<TransactionTag> _sortedTags() => [..._cache.tags]
     ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   @override
   Widget build(BuildContext context) {
     final strings = TagStrings.of(context);
-    final canChange = !_isOffline && !_isBusy && !_isLoading;
+    final canEdit = _cache.tags.every((tag) => tag.canEdit);
+    final canChange = canEdit && !_isOffline && !_isBusy && !_isLoading;
     final isReloading = _isLoading && _cache.tags.isNotEmpty;
 
     final hasList = _cache.tags.isNotEmpty || (!_isLoading && !_hasLoadFailed);
 
     return CollapsingPage(
       title: strings.title,
+      actions: [
+        if (canEdit)
+          PopupMenuButton<VoidCallback>(
+            tooltip: strings.moreActions,
+            enabled: canChange && !_hasLoadFailed && _cache.tags.isNotEmpty,
+            onSelected: (action) => action(),
+            itemBuilder: (_) => [PopupMenuItem(value: _deleteAll, child: Text(strings.deleteAll))],
+          ),
+      ],
       belowHeader: _isBusy || isReloading ? const LinearProgressIndicator() : null,
       onRefresh: hasList ? _refresh : null,
       floatingActionButton: canChange
@@ -275,6 +316,7 @@ class _TagsScreenState extends State<TagsScreen> {
           );
         },
       ),
+      if (!canChange) const PageEndGap(),
     ];
   }
 }

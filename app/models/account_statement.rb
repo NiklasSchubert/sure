@@ -301,6 +301,13 @@ class AccountStatement < ApplicationRecord
     )
   end
 
+  # Looks for an account again, as the details decide which one matches.
+  def update_details(attributes)
+    assign_attributes(attributes)
+    assign_account_match if account.nil? && !rejected?
+    save
+  end
+
   def assign_account_match
     match = AccountMatcher.new(self).best_match
 

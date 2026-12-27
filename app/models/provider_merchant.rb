@@ -117,7 +117,13 @@ class ProviderMerchant < Merchant
 
       # Update only this family's transactions to point to new merchant
       scope.update_all(merchant_id: family_merchant.id)
+      Transaction::MerchantMatch.follow_merchant!(family, from: self, to: family_merchant)
       Rule.replace_merchant_references!(family, from: id, to: family_merchant.id)
+      if created
+        family.merchant_aliases.where(merchant: self).update_all(merchant_id: family_merchant.id, updated_at: Time.current)
+      else
+        MerchantAlias.remember_merge!(family, sources: [ self ], target: family_merchant)
+      end
 
       family_merchant
     end
@@ -147,7 +153,9 @@ class ProviderMerchant < Merchant
     # (issue #1977). Must run before the merchant_id is nulled.
     Entry.mark_user_modified_for_transactions!(scope)
 
+    record_source_of!(scope)
     scope.update_all(merchant_id: nil)
+    family.merchant_aliases.where(merchant: self).delete_all
 
     # Track that this merchant was unlinked from this family
     association = FamilyMerchantAssociation.find_or_initialize_by(family: family, merchant: self)
@@ -155,6 +163,19 @@ class ProviderMerchant < Merchant
   end
 
   private
+
+    # Imported transactions may not say where their merchant came from. Without it,
+    # they would look as if they never had one once it is unlinked.
+    def record_source_of!(transactions)
+      unrecorded = transactions.where.not(
+        id: DataEnrichment.where(enrichable_type: "Transaction", attribute_name: "merchant_id").select(:enrichable_id)
+      )
+      unrecorded.pluck(:id).each_slice(1_000) do |ids|
+        DataEnrichment.insert_all(ids.map do |transaction_id|
+          { enrichable_type: "Transaction", enrichable_id: transaction_id, attribute_name: "merchant_id", source: source, value: id }
+        end)
+      end
+    end
 
     def should_generate_logo?
       website_url.present? && logo_url.blank?

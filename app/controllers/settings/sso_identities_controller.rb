@@ -6,22 +6,10 @@ class Settings::SsoIdentitiesController < ApplicationController
   def destroy
     @identity = Current.user.oidc_identities.find(params[:id])
 
-    # Prevent unlinking last identity if user has no password
-    if Current.user.oidc_identities.count == 1 && Current.user.password_digest.blank?
+    if Current.user.disconnect_sso_identity(@identity, request: request)
+      redirect_to settings_security_path, notice: t(".success", provider: @identity.provider)
+    else
       redirect_to settings_security_path, alert: t(".cannot_unlink_last")
-      return
     end
-
-    provider_name = @identity.provider
-    @identity.destroy!
-
-    # Log account unlinking
-    SsoAuditLog.log_unlink!(
-      user: Current.user,
-      provider: provider_name,
-      request: request
-    )
-
-    redirect_to settings_security_path, notice: t(".success", provider: provider_name)
   end
 end

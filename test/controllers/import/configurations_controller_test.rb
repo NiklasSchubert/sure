@@ -72,6 +72,18 @@ class Import::ConfigurationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "account balances are read in the chosen number format" do
+    import = @user.family.imports.create!(type: "AccountImport", raw_file_str: "name;balance\nMain;1.234,56\n", col_sep: ";")
+    get import_configuration_url(import)
+    assert_select "select[name='import[number_format]'] option", text: "1.234,56"
+
+    patch import_configuration_url(import), params: {
+      import: { name_col_label: "name", amount_col_label: "balance", number_format: "1.234,56" }
+    }
+
+    assert_equal "1234.56", import.reload.rows.sole.amount
+  end
+
   test "updating a valid configuration regenerates rows" do
     TransactionImport.any_instance.expects(:generate_rows_from_csv).once
 

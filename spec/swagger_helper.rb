@@ -162,7 +162,9 @@ RSpec.configure do |config|
               opening_balance: { type: :string, nullable: true },
               closing_balance: { type: :string, nullable: true },
               institution_name_hint: { type: :string, nullable: true },
+              account_name_hint: { type: :string, nullable: true },
               account_last4_hint: { type: :string, nullable: true },
+              manageable: { type: :boolean, description: 'Whether the caller may edit, link and delete the statement' },
               account: {
                 allOf: [ { '$ref' => '#/components/schemas/AccountStatementAccount' } ],
                 nullable: true,
@@ -188,6 +190,34 @@ RSpec.configure do |config|
                 required: %w[duplicate],
                 properties: {
                   duplicate: { type: :boolean, description: 'True when the uploaded file was already in the vault; the existing statement is returned and nothing is created' }
+                }
+              }
+            }
+          },
+          AccountStatementReconciliationResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[currency checks],
+                properties: {
+                  currency: { type: :string },
+                  checks: {
+                    type: :array,
+                    description: 'Empty without a linked account, a period, a balance on the statement or one of the account for these days',
+                    items: {
+                      type: :object,
+                      required: %w[key matched statement_amount ledger_amount difference],
+                      properties: {
+                        key: { type: :string, enum: %w[opening_balance closing_balance period_movement] },
+                        matched: { type: :boolean },
+                        statement_amount: { type: :string },
+                        ledger_amount: { type: :string },
+                        difference: { type: :string }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -277,10 +307,11 @@ RSpec.configure do |config|
                 type: :array,
                 items: {
                   type: :object,
-                  required: %w[id name transactions_count],
+                  required: %w[id name hidden transactions_count],
                   properties: {
-                    id: { type: :string, format: :uuid, nullable: true, description: 'Null for an account the import creates' },
-                    name: { type: :string },
+                    id: { type: :string, format: :uuid, nullable: true, description: 'Null for an account the import creates and for a hidden one' },
+                    name: { type: :string, nullable: true },
+                    hidden: { type: :boolean, description: 'Whether the caller has no access to the account. It is named as in the file, and its transactions are not compared' },
                     transactions_count: { type: :integer, minimum: 1 }
                   }
                 }
@@ -313,19 +344,44 @@ RSpec.configure do |config|
           },
           AutomaticImport: {
             type: :object,
-            required: %w[id status created_at transactions_count publishable data_committed],
+            required: %w[id type status created_at transactions_count publishable data_committed supported permissions],
             properties: {
               id: { type: :string, format: :uuid },
+              type: { type: :string },
+              supported: { type: :boolean, description: 'Whether the API can set up and publish this kind of import' },
+              permissions: {
+                type: :object,
+                description: 'What the caller can do with the import now',
+                required: %w[change publish revert delete cancel],
+                properties: %w[change publish revert delete cancel].index_with { { type: :boolean } }
+              },
+              counts: {
+                type: :object,
+                nullable: true,
+                description: 'How many records of each kind publishing creates. Only while the import can be published',
+                additionalProperties: { type: :integer }
+              },
+              revert_counts: {
+                type: :object,
+                nullable: true,
+                description: 'What undoing the import removes. Null until something was saved',
+                required: %w[transactions accounts entries_in_accounts],
+                properties: {
+                  transactions: { type: :integer, minimum: 0, description: 'In accounts that stay' },
+                  accounts: { type: :integer, minimum: 0, description: 'Accounts the import created' },
+                  entries_in_accounts: { type: :integer, minimum: 0, description: 'All entries of these accounts, also those added later' }
+                }
+              },
               status: { type: :string, enum: %w[pending importing complete failed reverting revert_failed] },
               error: { type: :string, nullable: true },
               created_at: { type: :string, format: :'date-time' },
-              transactions_count: { type: :integer, minimum: 0 },
+              transactions_count: { type: :integer, minimum: 0, description: 'Rows of the file' },
               publishable: { type: :boolean },
               data_committed: { type: :boolean, description: 'Whether transactions were saved. Can be true for a failed import, when only a later step failed' },
               preview: {
                 allOf: [ { '$ref' => '#/components/schemas/AutomaticImportPreview' } ],
                 nullable: true,
-                description: 'Only while the import can be published'
+                description: 'Only for transactions, while the import can be published'
               },
               result: {
                 type: :object,
@@ -345,6 +401,131 @@ RSpec.configure do |config|
             required: %w[data],
             properties: {
               data: { '$ref' => '#/components/schemas/AutomaticImport' }
+            }
+          },
+          ImportSetupResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[id type status changeable file columns formats date_formats number_formats configuration row_fields rows_count invalid_rows_count mapping_steps],
+                properties: {
+                  id: { type: :string, format: :uuid },
+                  type: { type: :string, enum: Import::Setup::TYPES },
+                  status: { type: :string, enum: %w[pending importing complete failed reverting revert_failed] },
+                  changeable: { type: :boolean },
+                  account: {
+                    type: :object,
+                    nullable: true,
+                    description: 'Account all rows go into. Left out when the caller has no access to it',
+                    properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+                  },
+                  file: {
+                    type: :object,
+                    required: %w[col_sep rows_to_skip rows_count max_rows_count columns],
+                    properties: {
+                      col_sep: { type: :string, enum: [ ',', ';' ] },
+                      rows_to_skip: { type: :integer, minimum: 0, description: 'Lines above the header' },
+                      rows_count: { type: :integer, minimum: 0 },
+                      max_rows_count: { type: :integer, minimum: 1 },
+                      columns: {
+                        type: :array,
+                        items: {
+                          type: :object,
+                          required: %w[name samples date_formats],
+                          properties: {
+                            name: { type: :string },
+                            samples: { type: :array, items: { type: :string } },
+                            date_formats: { type: :array, items: { type: :string }, description: 'Formats that can read the samples as dates' },
+                            distinct_values: {
+                              type: :array, items: { type: :string }, nullable: true,
+                              description: "Every value of the column, null when there are more than #{Import::Setup::MAX_DISTINCT_VALUES}"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  columns: {
+                    type: :array,
+                    description: 'What a column of the file has to be chosen for. The choice is named <name>_col_label',
+                    items: {
+                      type: :object,
+                      required: %w[name required],
+                      properties: { name: { type: :string }, required: { type: :boolean } }
+                    }
+                  },
+                  formats: { type: :array, items: { type: :string }, description: 'Further choices this kind of import has' },
+                  date_formats: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[format label],
+                      properties: { format: { type: :string }, label: { type: :string } }
+                    }
+                  },
+                  number_formats: { type: :array, items: { type: :string } },
+                  configuration: { type: :object, additionalProperties: true, description: 'The choices so far' },
+                  template: {
+                    type: :object,
+                    nullable: true,
+                    description: 'The last finished import of this kind, whose choices can be taken over',
+                    properties: { created_at: { type: :string, format: :'date-time' } }
+                  },
+                  row_fields: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[name editable],
+                      properties: { name: { type: :string }, editable: { type: :boolean } }
+                    }
+                  },
+                  rows_count: { type: :integer, minimum: 0, description: 'Rows read with the choices. 0 before the first time' },
+                  invalid_rows_count: { type: :integer, minimum: 0 },
+                  mapping_steps: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[name values_count open_values_count],
+                      properties: {
+                        name: { type: :string, enum: %w[categories tags accounts account_types] },
+                        values_count: { type: :integer, minimum: 0 },
+                        open_values_count: { type: :integer, minimum: 0, description: 'Values that keep the import from being published' }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          ImportSetupRow: {
+            type: :object,
+            required: %w[id row_number values invalid_fields extra_values errors],
+            properties: {
+              id: { type: :string, format: :uuid },
+              row_number: { type: :integer, minimum: 1 },
+              values: { type: :object, additionalProperties: { type: :string } },
+              invalid_fields: { type: :array, items: { type: :string } },
+              extra_values: { type: :boolean, description: 'Whether it is invalid because the file has more values in this row than columns' },
+              errors: { type: :array, items: { type: :string } }
+            }
+          },
+          ImportSetupMapping: {
+            type: :object,
+            required: %w[id value rows_count create open],
+            properties: {
+              id: { type: :string, format: :uuid },
+              value: { type: :string, description: 'As the file writes it. Empty for rows without one' },
+              rows_count: { type: :integer, minimum: 0 },
+              create: { type: :boolean, description: 'Whether publishing creates a record of this name' },
+              target: {
+                type: :object,
+                nullable: true,
+                description: 'Null also for an account the caller cannot see',
+                properties: { id: { type: :string }, name: { type: :string } }
+              },
+              open: { type: :boolean, description: 'Whether it keeps the import from being published' }
             }
           },
           ErrorResponse: {
@@ -600,7 +781,7 @@ RSpec.configure do |config|
           },
           FamilySettings: {
             type: :object,
-            required: %w[id currency locale date_format month_start_day moniker default_account_sharing custom_enabled_currencies enabled_currencies created_at updated_at],
+            required: %w[id currency locale date_format month_start_day moniker default_account_sharing custom_enabled_currencies enabled_currencies personal_budgets household_budget_enabled investment_contributions_as_spending manual_reconciliation auto_generate_transaction_names role changeable_fields created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string, nullable: true },
@@ -617,8 +798,378 @@ RSpec.configure do |config|
                 type: :array,
                 items: { type: :string }
               },
+              personal_budgets: { type: :boolean },
+              household_budget_enabled: { type: :boolean },
+              investment_contributions_as_spending: { type: :boolean },
+              manual_reconciliation: { type: :boolean },
+              auto_generate_transaction_names: { type: :boolean },
+              role: { type: :string, enum: User.roles.keys, description: 'Role of the signed-in user' },
+              changeable_fields: {
+                type: :array,
+                items: { type: :string },
+                description: 'Fields the signed-in user may change'
+              },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          CurrentUser: {
+            type: :object,
+            required: %w[id email unconfirmed_email first_name last_name display_name role ui_layout picture_id locale default_account_order show_split_grouped show_balance_updates rule_prompts_disabled preview_features_enabled ai_available ai_enabled changeable_fields],
+            properties: {
+              id: { type: :string, format: :uuid },
+              email: { type: :string },
+              unconfirmed_email: { type: :string, nullable: true, description: 'New address that waits for its confirmation' },
+              first_name: { type: :string, nullable: true },
+              last_name: { type: :string, nullable: true },
+              display_name: { type: :string },
+              role: { type: :string, enum: User.roles.keys },
+              ui_layout: { type: :string, enum: User.ui_layouts.keys },
+              picture_id: { type: :string, nullable: true, description: 'Changes with the picture, null without one' },
+              locale: { type: :string, nullable: true, description: 'Language of the web app, null for the language of the browser' },
+              default_account_order: { type: :string },
+              show_split_grouped: { type: :boolean },
+              show_balance_updates: { type: :boolean },
+              rule_prompts_disabled: { type: :boolean },
+              preview_features_enabled: { type: :boolean },
+              ai_available: { type: :boolean, description: 'Whether the server offers AI to this user' },
+              ai_enabled: { type: :boolean, description: 'Whether AI is on and available' },
+              changeable_fields: { type: :array, items: { type: :string } }
+            }
+          },
+          UserSecurity: {
+            type: :object,
+            required: %w[has_password password_changeable two_factor_enabled two_factor_available sso_identities sso_disconnectable],
+            properties: {
+              has_password: { type: :boolean, description: 'Two-factor sign-in needs a password' },
+              password_changeable: { type: :boolean, description: 'False where only SSO signs in' },
+              two_factor_enabled: { type: :boolean },
+              two_factor_available: { type: :boolean, description: 'False for the shared demo household' },
+              sso_identities: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name email last_used_at],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string, description: 'Name of the provider' },
+                    email: { type: :string, nullable: true },
+                    last_used_at: { type: :string, format: :'date-time', nullable: true }
+                  }
+                }
+              },
+              sso_disconnectable: { type: :boolean, description: 'False while an SSO account is the only way to sign in' }
+            }
+          },
+          TokenPair: {
+            type: :object,
+            required: %w[access_token refresh_token token_type expires_in created_at],
+            properties: {
+              access_token: { type: :string },
+              refresh_token: { type: :string },
+              token_type: { type: :string },
+              expires_in: { type: :integer },
+              created_at: { type: :integer }
+            }
+          },
+          TwoFactorSetup: {
+            type: :object,
+            required: %w[secret otpauth_url],
+            properties: {
+              secret: { type: :string },
+              otpauth_url: { type: :string, description: 'Opens an authenticator app' }
+            }
+          },
+          TwoFactorBackupCodes: {
+            type: :object,
+            required: %w[backup_codes],
+            properties: {
+              backup_codes: { type: :array, items: { type: :string } }
+            }
+          },
+          FamilyMembers: {
+            type: :object,
+            required: %w[family_members],
+            properties: {
+              family_members: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id name role removable],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    role: { type: :string, enum: User.roles.keys },
+                    removable: { type: :boolean, description: 'Whether the signed-in user may remove this member' }
+                  }
+                }
+              }
+            }
+          },
+          FamilyInvitations: {
+            type: :object,
+            required: %w[family_invitations offered_roles],
+            properties: {
+              family_invitations: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[id email role expires_at url],
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    email: { type: :string },
+                    role: { type: :string, enum: Invitation::ROLES },
+                    expires_at: { type: :string, format: :'date-time' },
+                    url: { type: :string, nullable: true, description: 'Link to pass on, on a self-hosted server only' }
+                  }
+                }
+              },
+              offered_roles: {
+                type: :array,
+                items: { type: :string, enum: Invitation::ROLES },
+                description: 'Roles the signed-in user can invite as, empty when only admins may invite'
+              }
+            }
+          },
+          FamilyInvitationResults: {
+            type: :object,
+            required: %w[results],
+            properties: {
+              results: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[email status detail],
+                  properties: {
+                    email: { type: :string },
+                    status: { type: :string, enum: %w[sent link_only invalid], description: 'link_only: invited, but no mail was sent' },
+                    detail: { type: :string, nullable: true, description: 'Why it is invalid' }
+                  }
+                }
+              }
+            }
+          },
+          SampleDataResetResponse: {
+            type: :object,
+            required: %w[message status],
+            properties: {
+              message: { type: :string },
+              status: { type: :string, enum: %w[queued] }
+            }
+          },
+          SettingChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: {
+              value: { type: :string },
+              label: { type: :string }
+            }
+          },
+          SettingChoices: {
+            type: :object,
+            required: %w[languages timezones countries date_formats currencies account_orders],
+            properties: %i[languages timezones countries date_formats currencies account_orders].index_with do
+              { type: :array, items: { '$ref' => '#/components/schemas/SettingChoice' } }
+            end
+          },
+          SettingsPages: {
+            type: :object,
+            required: %w[settings_pages],
+            properties: {
+              settings_pages: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[key label path],
+                  properties: { key: { type: :string }, label: { type: :string }, path: { type: :string } }
+                }
+              }
+            }
+          },
+          AiPrompt: {
+            type: :object,
+            required: %w[key title subtitle provider text default_text custom warning],
+            properties: {
+              key: { type: :string, enum: Family::AiPromptable::KEYS },
+              title: { type: :string },
+              subtitle: { type: :string },
+              provider: { type: :string, nullable: true, description: 'Null for prompts that every provider gets' },
+              text: { type: :string, description: 'The text in use' },
+              default_text: { type: :string },
+              custom: { type: :boolean },
+              warning: { type: :string, nullable: true }
+            }
+          },
+          AiPrompts: {
+            type: :object,
+            required: %w[max_length prompts],
+            properties: {
+              max_length: { type: :integer },
+              prompts: { type: :array, items: { '$ref' => '#/components/schemas/AiPrompt' } }
+            }
+          },
+          ClassifierRule: {
+            type: :object,
+            required: %w[id name label hint active exists],
+            properties: {
+              id: { type: :string, enum: Family::CLASSIFIER_ACTION_TYPES },
+              name: { type: :string },
+              label: { type: :string },
+              hint: { type: :string },
+              active: { type: :boolean },
+              exists: { type: :boolean, description: 'False once the rule was deleted' }
+            }
+          },
+          ClassifierRules: {
+            type: :object,
+            required: %w[classifier_rules],
+            properties: {
+              classifier_rules: { type: :array, items: { '$ref' => '#/components/schemas/ClassifierRule' } }
+            }
+          },
+          AiUsageCost: {
+            type: :object,
+            required: %w[name cost],
+            properties: { name: { type: :string }, cost: { type: :number, description: 'US dollars' } }
+          },
+          AiUsageCall: {
+            type: :object,
+            required: %w[id created_at operation model status requests_count prompt_tokens completion_tokens estimated_cost],
+            properties: {
+              id: { type: :string, format: :uuid },
+              created_at: { type: :string, format: :'date-time' },
+              operation: { type: :string },
+              model: { type: :string },
+              status: { type: :string, enum: LlmUsage.statuses.keys },
+              requests_count: { type: :integer },
+              prompt_tokens: { type: :integer },
+              completion_tokens: { type: :integer },
+              estimated_cost: { type: :number, nullable: true, description: 'US dollars; null when the price is unknown' }
+            }
+          },
+          AiUsage: {
+            type: :object,
+            required: %w[start_date end_date prices_checked_on total_calls total_requests calls_with_cost total_prompt_tokens total_completion_tokens total_tokens total_cost avg_cost by_operation by_model calls],
+            properties: {
+              start_date: { type: :string, format: :date },
+              end_date: { type: :string, format: :date },
+              prices_checked_on: { type: :string, format: :date },
+              total_calls: { type: :integer },
+              total_requests: { type: :integer },
+              calls_with_cost: { type: :integer },
+              total_prompt_tokens: { type: :integer },
+              total_completion_tokens: { type: :integer },
+              total_tokens: { type: :integer },
+              total_cost: { type: :number, description: 'US dollars' },
+              avg_cost: { type: :number, description: 'US dollars per call with a known price' },
+              by_operation: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCost' } },
+              by_model: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCost' } },
+              calls: { type: :array, items: { '$ref' => '#/components/schemas/AiUsageCall' }, description: 'The latest 100' }
+            }
+          },
+          InstanceSettingField: {
+            type: :object,
+            required: %w[key kind label hint value placeholder choices minimum maximum fixed present],
+            properties: {
+              key: { type: :string },
+              kind: { type: :string, enum: %w[switch text url secret number decimal time choice choices] },
+              label: { type: :string },
+              hint: { type: :string, nullable: true },
+              value: {
+                nullable: true,
+                description: 'True or false for a switch, a list for choices, a number or text for the rest. Always null for a secret; a URL comes without its credentials.',
+                oneOf: [ { type: :boolean }, { type: :number }, { type: :string }, { type: :array, items: { type: :string } } ]
+              },
+              placeholder: { type: :string, nullable: true },
+              choices: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[value label hint],
+                  properties: { value: { type: :string }, label: { type: :string }, hint: { type: :string, nullable: true } }
+                }
+              },
+              minimum: { type: :number, nullable: true },
+              maximum: { type: :number, nullable: true },
+              fixed: { type: :boolean, description: 'Set by an environment variable, so it cannot be changed' },
+              present: { type: :boolean, description: 'Whether something is set, also for a secret' }
+            }
+          },
+          InstanceSettingAction: {
+            type: :object,
+            required: %w[key label hint confirm_title confirm_body destructive],
+            properties: {
+              key: { type: :string },
+              label: { type: :string },
+              hint: { type: :string, nullable: true },
+              confirm_title: { type: :string },
+              confirm_body: { type: :string },
+              destructive: { type: :boolean }
+            }
+          },
+          InstanceSettingGroup: {
+            type: :object,
+            required: %w[key title note fields actions],
+            properties: {
+              key: { type: :string, enum: InstanceSettings::GROUPS },
+              title: { type: :string },
+              note: { type: :string, nullable: true },
+              fields: { type: :array, items: { '$ref' => '#/components/schemas/InstanceSettingField' } },
+              actions: { type: :array, items: { '$ref' => '#/components/schemas/InstanceSettingAction' } }
+            }
+          },
+          InstanceSettings: {
+            type: :object,
+            required: %w[groups],
+            properties: {
+              groups: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[key title],
+                  properties: { key: { type: :string, enum: InstanceSettings::GROUPS }, title: { type: :string } }
+                }
+              }
+            }
+          },
+          InstanceSettingChange: {
+            type: :object,
+            required: %w[group notice],
+            properties: {
+              group: { allOf: [ { '$ref' => '#/components/schemas/InstanceSettingGroup' } ], nullable: true, description: 'The group as it is now' },
+              notice: { type: :string, nullable: true, description: 'What the user should know, in the language asked for' }
+            }
+          },
+          InviteCode: {
+            type: :object,
+            required: %w[id token created_at],
+            properties: {
+              id: { type: :string, format: :uuid },
+              token: { type: :string },
+              created_at: { type: :string, format: :'date-time' }
+            }
+          },
+          InviteCodes: {
+            type: :object,
+            required: %w[invite_codes],
+            properties: {
+              invite_codes: { type: :array, items: { '$ref' => '#/components/schemas/InviteCode' } }
+            }
+          },
+          BudgetSharePermission: {
+            type: :object,
+            required: %w[id name permission],
+            properties: {
+              id: { type: :string, format: :uuid, description: 'The other member' },
+              name: { type: :string },
+              permission: { type: :string, enum: BudgetShare::PERMISSIONS, nullable: true, description: 'Null without access' }
+            }
+          },
+          BudgetSharePermissions: {
+            type: :object,
+            required: %w[budget_shares],
+            properties: {
+              budget_shares: { type: :array, items: { '$ref' => '#/components/schemas/BudgetSharePermission' } }
             }
           },
           BudgetSummary: {
@@ -983,7 +1534,7 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
-              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos use GET /api/v1/merchants/{id}/logo with normal API read authentication and a blob-checksum version query. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' }
+              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos, and the copy the server stored of the website\'s logo, use GET /api/v1/merchants/{id}/logo with normal API read authentication and a version query that changes with the picture. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' }
             }
           },
           MerchantDetail: {
@@ -992,13 +1543,152 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
-              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos use GET /api/v1/merchants/{id}/logo with normal API read authentication and a blob-checksum version query. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' },
+              logo_url: { type: :string, format: :uri, nullable: true, description: 'Merchant logo URL, or null when absent. Uploaded logos, and the copy the server stored of the website\'s logo, use GET /api/v1/merchants/{id}/logo with normal API read authentication and a version query that changes with the picture. Third-party URLs require no Sure credentials. Brandfetch URLs use the current instance settings.' },
               type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant] },
+              has_uploaded_logo: { type: :boolean, description: 'Whether the family uploaded the logo, so that it can be removed. Only from the list and from create, update, merge and the logo endpoints.' },
               color: { type: :string, nullable: true, description: 'Hex color code, null for a ProviderMerchant. Only from the list and from create, update and merge.' },
               website_url: { type: :string, nullable: true, description: 'Only from the list and from create, update and merge' },
               source: { type: :string, nullable: true, description: 'Where a ProviderMerchant comes from (e.g. "plaid"), null for a FamilyMerchant. Only from the list and from create, update and merge.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          MerchantAlias: {
+            type: :object,
+            required: %w[id match_kind name origin merchant created_at updated_at],
+            properties: {
+              id: { type: :string, format: :uuid },
+              match_kind: { type: :string, enum: %w[exact starts_with contains] },
+              name: { type: :string, description: 'Compared without regard to case, full or half width, and repeated spaces' },
+              origin: { type: :string, enum: %w[merge user brand], description: 'merge when remembered from merged merchants, brand when the name is a known spelling of a brand the family has a merchant for. Only those of the user also look at the transaction name when there is no merchant.' },
+              merchant: { '$ref' => '#/components/schemas/Merchant' },
+              created_at: { type: :string, format: :'date-time' },
+              updated_at: { type: :string, format: :'date-time' }
+            }
+          },
+          MerchantAliasCollection: {
+            type: :object,
+            required: %w[can_change auto_merge merchant_aliases],
+            properties: {
+              can_change: { type: :boolean, description: 'False for guests' },
+              auto_merge: { type: :boolean, description: 'Whether known spellings of brands get the same merchant without asking' },
+              merchant_aliases: { type: :array, items: { '$ref' => '#/components/schemas/MerchantAlias' } }
+            }
+          },
+          MerchantAliasWriteRequest: {
+            type: :object,
+            required: %w[merchant_alias],
+            properties: {
+              merchant_alias: {
+                type: :object,
+                description: 'All three are required on create.',
+                properties: {
+                  match_kind: { type: :string, enum: %w[exact starts_with contains] },
+                  name: { type: :string, maxLength: 255, description: 'Unique within the family per match_kind' },
+                  merchant_id: { type: :string, format: :uuid, description: 'One of the merchants in the list of merchants' }
+                }
+              }
+            }
+          },
+          MerchantAliasPreview: {
+            type: :object,
+            required: %w[matching_count matched_count transactions],
+            properties: {
+              matching_count: { type: :integer, description: 'How many existing transactions applying would change' },
+              matched_count: { type: :integer, description: 'How many transactions have their merchant because of it, which undoing would change' },
+              transactions: {
+                type: :array,
+                description: 'The newest 50 that applying would change',
+                items: {
+                  allOf: [
+                    { '$ref' => '#/components/schemas/TransferTransactionSide' },
+                    {
+                      type: :object,
+                      required: %w[merchant_name],
+                      properties: {
+                        merchant_name: { type: :string, nullable: true, description: 'The current merchant' }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          MerchantAliasChange: {
+            type: :object,
+            required: %w[changed_count],
+            properties: {
+              changed_count: { type: :integer, description: 'How many transactions got another merchant' }
+            }
+          },
+          TransactionMerchantMatch: {
+            type: :object,
+            required: %w[can_undo merchant_match merchant_suggestion],
+            properties: {
+              can_undo: { type: :boolean, description: 'Whether the user may change the merchant of the transaction' },
+              merchant_match: {
+                type: :object,
+                nullable: true,
+                required: %w[match_kind name matched_on original_merchant_name via_merchant_name origin confidence],
+                properties: {
+                  match_kind: { type: :string, enum: %w[exact starts_with contains] },
+                  name: { type: :string, description: 'The text of the merchant alias at that time' },
+                  matched_on: { type: :string, enum: %w[merchant_name transaction_name] },
+                  original_merchant_name: { type: :string, nullable: true, description: 'The merchant found by the bank or the AI, null when only the transaction name matched' },
+                  via_merchant_name: { type: :string, nullable: true, description: 'The merchant a remembered merge led to, when the rule matched its name' },
+                  origin: { type: :string, nullable: true, enum: [ 'brand', nil ], description: 'brand when the name was recognized as a known spelling of a brand, otherwise null' },
+                  confidence: { type: :string, nullable: true, enum: [ 'certain', nil ], description: 'How sure the recognition of a brand is. Anything less than certain is only suggested.' }
+                }
+              },
+              merchant_suggestion: {
+                nullable: true,
+                allOf: [ { '$ref' => '#/components/schemas/MerchantSuggestion' } ],
+                description: 'What to ask about the merchant of the transaction'
+              }
+            }
+          },
+          MerchantSuggestionMerchant: {
+            type: :object,
+            required: %w[id name type logo_url color website_url source],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              type: { type: :string, enum: %w[FamilyMerchant ProviderMerchant], description: 'Merging a FamilyMerchant into another merchant deletes it' },
+              logo_url: { type: :string, nullable: true },
+              color: { type: :string, nullable: true },
+              website_url: { type: :string, nullable: true },
+              source: { type: :string, nullable: true }
+            }
+          },
+          MerchantSuggestion: {
+            type: :object,
+            required: %w[brand transactions_count merchant target],
+            properties: {
+              brand: { type: :string, nullable: true, description: 'The brand both names probably stand for, null when the names only look alike or that of target also stands for something else' },
+              transactions_count: { type: :integer, description: 'How many transactions of the merchant the user can see' },
+              merchant: { '$ref' => '#/components/schemas/MerchantSuggestionMerchant' },
+              target: { '$ref' => '#/components/schemas/MerchantSuggestionMerchant' }
+            }
+          },
+          MerchantSuggestionCollection: {
+            type: :object,
+            required: %w[can_change total_count merchant_suggestions],
+            properties: {
+              can_change: { type: :boolean, description: 'False for guests, who get no suggestions' },
+              total_count: { type: :integer },
+              merchant_suggestions: {
+                type: :array,
+                description: 'The 50 with the most transactions. More follow once these are answered.',
+                items: { '$ref' => '#/components/schemas/MerchantSuggestion' }
+              }
+            }
+          },
+          MerchantSuggestionAnswer: {
+            type: :object,
+            required: %w[merchant_id suggested_id],
+            properties: {
+              merchant_id: { type: :string, format: :uuid, description: 'The merchant of the suggestion' },
+              suggested_id: { type: :string, format: :uuid, description: 'The target of the suggestion' }
             }
           },
           MerchantWriteRequest: {
@@ -1048,11 +1738,12 @@ RSpec.configure do |config|
           },
           TagDetail: {
             type: :object,
-            required: %w[id name color created_at updated_at],
+            required: %w[id name color can_edit created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string },
               color: { type: :string },
+              can_edit: { type: :boolean, description: 'Whether the user may change the tags. False for guests.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1074,7 +1765,8 @@ RSpec.configure do |config|
             properties: {
               id: { type: :string, format: :uuid },
               action_type: { type: :string },
-              value: { type: :string, nullable: true },
+              value: { type: :string, nullable: true, description: 'Ids of tags are separated by commas. A split is JSON with its rows under `splits`.' },
+              value_label: { type: :string, nullable: true, description: 'Names of the choices. Null without a value, or when the user cannot see the choice.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1087,6 +1779,7 @@ RSpec.configure do |config|
               condition_type: { type: :string },
               operator: { type: :string },
               value: { type: :string, nullable: true },
+              value_label: { type: :string, nullable: true, description: 'Name of the choice. Null without a value, or when the user cannot see the choice.' },
               sub_conditions: {
                 type: :array,
                 items: { '$ref' => '#/components/schemas/RuleCondition' }
@@ -1097,7 +1790,7 @@ RSpec.configure do |config|
           },
           Rule: {
             type: :object,
-            required: %w[id resource_type active position stop_processing apply_immediately conditions actions created_at updated_at],
+            required: %w[id resource_type active position stop_processing apply_immediately conditions actions definition_version created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               name: { type: :string, nullable: true },
@@ -1105,6 +1798,7 @@ RSpec.configure do |config|
               active: { type: :boolean },
               effective_date: { type: :string, format: :date, nullable: true },
               position: { type: :integer, description: 'Run order within the family; rules run from the lowest position up and the top rule wins per attribute' },
+              rule_group_id: { type: :string, format: :uuid, nullable: true },
               stop_processing: { type: :boolean, description: 'When true, rules further down do not change transactions this rule matches' },
               apply_immediately: { type: :boolean, description: 'When true, the rule also runs right after a transaction is created or edited by hand, in a bulk edit, in Categorize, via the API or by the assistant (splits, transfers and conversions to trades wait for the nightly run); otherwise it only runs on the nightly and sync runs' },
               conditions: {
@@ -1115,6 +1809,7 @@ RSpec.configure do |config|
                 type: :array,
                 items: { '$ref' => '#/components/schemas/RuleAction' }
               },
+              definition_version: { type: :string, description: 'Differs once any condition or action does. Send it back to change them.' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }
@@ -1146,6 +1841,239 @@ RSpec.configure do |config|
                   per_page: { type: :integer }
                 }
               }
+            }
+          },
+          RuleDefinition: {
+            type: :object,
+            description: 'A list replaces the one the rule has. An entry with the id of a current one changes that one and may leave out what stays as it is.',
+            properties: {
+              name: { type: :string, nullable: true },
+              active: { type: :boolean, description: 'New rules are off unless this is true.' },
+              effective_date: { type: :string, format: :date, nullable: true, description: 'Only transactions from this day on are touched.' },
+              stop_processing: { type: :boolean },
+              apply_immediately: { type: :boolean },
+              rule_group_id: { type: :string, format: :uuid, nullable: true },
+              new_rule_group_name: { type: :string, description: 'Puts the rule into the group with this name, which is created if missing.' },
+              definition_version: {
+                type: :string,
+                description: 'Of the rule the new conditions or actions were made from. Needed to change either of them; 409 rule_changed when the rule has others by now.'
+              },
+              conditions: {
+                type: :array,
+                description: 'All of them have to match.',
+                items: {
+                  type: :object,
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    condition_type: { type: :string, description: 'One of rule_options, or compound for a group of sub_conditions.' },
+                    operator: { type: :string, description: 'One of rule_options. For compound: and, or.' },
+                    value: { type: :string, nullable: true },
+                    sub_conditions: {
+                      type: :array,
+                      description: 'Only for compound. They cannot be nested further.',
+                      items: {
+                        type: :object,
+                        properties: {
+                          id: { type: :string, format: :uuid },
+                          condition_type: { type: :string },
+                          operator: { type: :string },
+                          value: { type: :string, nullable: true }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              actions: {
+                type: :array,
+                items: {
+                  type: :object,
+                  properties: {
+                    id: { type: :string, format: :uuid },
+                    action_type: { type: :string },
+                    value: {
+                      nullable: true,
+                      description: 'An array of ids for tags.',
+                      oneOf: [ { type: :string }, { type: :array, items: { type: :string } } ]
+                    },
+                    split_rows: {
+                      type: :array,
+                      description: 'Only for split_transaction, in place of a value.',
+                      items: {
+                        type: :object,
+                        properties: {
+                          type: { type: :string, enum: %w[fixed percentage] },
+                          name: { type: :string },
+                          share: { type: :string, description: 'An amount, or percent of what the fixed amounts leave.' },
+                          category_id: { type: :string, format: :uuid, nullable: true },
+                          merchant_id: { type: :string, format: :uuid, nullable: true },
+                          tag_ids: { type: :array, items: { type: :string, format: :uuid } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          RuleSaved: {
+            type: :object,
+            required: %w[data notification_baseline_timed_out],
+            properties: {
+              data: { '$ref' => '#/components/schemas/Rule' },
+              notification_baseline_timed_out: {
+                type: :boolean,
+                description: 'The rule was left off, because checking which transactions it already matches took too long. Its email action would report all of them.'
+              }
+            }
+          },
+          RuleLayout: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[can_edit items],
+                properties: {
+                  can_edit: { type: :boolean, description: 'False for guests.' },
+                  items: {
+                    type: :array,
+                    description: 'Groups, and rules without one, in the order they run in.',
+                    items: {
+                      type: :object,
+                      required: %w[key group rules],
+                      properties: {
+                        key: { type: :string, description: 'For changing the order.' },
+                        group: {
+                          type: :object,
+                          nullable: true,
+                          required: %w[id name],
+                          properties: {
+                            id: { type: :string, format: :uuid },
+                            name: { type: :string }
+                          }
+                        },
+                        rules: { type: :array, items: { '$ref' => '#/components/schemas/Rule' } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          RuleChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: {
+              value: { type: :string },
+              label: { type: :string }
+            }
+          },
+          RuleOptions: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[conditions compound_operators actions split rule_groups],
+                properties: {
+                  conditions: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[condition_type label value_type operators choices],
+                      properties: {
+                        condition_type: { type: :string },
+                        label: { type: :string },
+                        value_type: { type: :string, enum: %w[text number select] },
+                        operators: {
+                          type: :array,
+                          items: {
+                            type: :object,
+                            required: %w[value label needs_value],
+                            properties: {
+                              value: { type: :string },
+                              label: { type: :string },
+                              needs_value: { type: :boolean }
+                            }
+                          }
+                        },
+                        choices: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                      }
+                    }
+                  },
+                  compound_operators: { type: :array, items: { type: :string, enum: %w[and or] } },
+                  actions: {
+                    type: :array,
+                    items: {
+                      type: :object,
+                      required: %w[action_type label value_type choices],
+                      properties: {
+                        action_type: { type: :string },
+                        label: { type: :string },
+                        value_type: { type: :string, enum: %w[select multi_select function text split] },
+                        choices: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                      }
+                    }
+                  },
+                  split: {
+                    type: :object,
+                    required: %w[types min_rows max_rows merchants],
+                    properties: {
+                      types: { type: :array, items: { type: :string, enum: %w[fixed percentage] } },
+                      min_rows: { type: :integer },
+                      max_rows: { type: :integer },
+                      merchants: { type: :array, items: { '$ref' => '#/components/schemas/RuleChoice' } }
+                    }
+                  },
+                  rule_groups: {
+                    type: :array,
+                    items: { '$ref' => '#/components/schemas/RuleGroup' }
+                  }
+                }
+              }
+            }
+          },
+          RuleGroup: {
+            type: :object,
+            required: %w[id name],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string }
+            }
+          },
+          RuleMatch: {
+            type: :object,
+            required: %w[id date name amount amount_decimal currency account_name],
+            properties: {
+              id: { type: :string, format: :uuid },
+              date: { type: :string, format: :date },
+              name: { type: :string },
+              amount: { type: :string },
+              amount_decimal: { type: :string, description: 'Exact amount. Negative for income.' },
+              currency: { type: :string },
+              account_name: { type: :string },
+              category_name: { type: :string, nullable: true },
+              merchant_name: { type: :string, nullable: true }
+            }
+          },
+          RulePreview: {
+            type: :object,
+            required: %w[match_count visible_match_count sample],
+            properties: {
+              match_count: { type: :integer, nullable: true, description: 'Matches in the whole family. Null when checking a pattern took too long.' },
+              visible_match_count: { type: :integer, nullable: true, description: 'Matches in accounts the user can see.' },
+              sample: { type: :array, description: 'The newest visible matches, at most 25.', items: { '$ref' => '#/components/schemas/RuleMatch' } }
+            }
+          },
+          RuleAiEstimate: {
+            type: :object,
+            nullable: true,
+            description: 'Null when no AI is involved.',
+            required: %w[model cost_usd],
+            properties: {
+              model: { type: :string, nullable: true, description: 'Null when no provider is set up.' },
+              cost_usd: { type: :string, nullable: true, description: 'Null when the price is unknown.' }
             }
           },
           RuleRun: {
@@ -1806,7 +2734,7 @@ RSpec.configure do |config|
           },
           TransferDetails: {
             type: :object,
-            required: %w[id status transfer_type notes outflow_transaction inflow_transaction fee_transactions category_editable category tag_ids investment_contribution_switchable investment_contribution can_update can_update_tags can_remove transactions],
+            required: %w[id status transfer_type notes outflow_transaction inflow_transaction fee_transactions category_editable category tag_ids investment_contribution_switchable investment_contribution can_update can_update_tags can_remove can_mark_as_recurring transactions],
             properties: {
               id: { type: :string, format: :uuid },
               status: { type: :string, enum: %w[pending confirmed] },
@@ -1835,6 +2763,7 @@ RSpec.configure do |config|
               can_update: { type: :boolean },
               can_update_tags: { type: :boolean },
               can_remove: { type: :boolean },
+              can_mark_as_recurring: { type: :boolean },
               transactions: {
                 type: :array,
                 description: 'Both sides and the fees, as far as the user can see their accounts.',
@@ -1895,6 +2824,261 @@ RSpec.configure do |config|
                 items: { '$ref' => '#/components/schemas/RejectedTransfer' }
               },
               pagination: { '$ref' => '#/components/schemas/Pagination' }
+            }
+          },
+          AccountChoice: {
+            type: :object,
+            required: %w[value label],
+            properties: { value: { type: :string }, label: { type: :string } }
+          },
+          AccountForm: {
+            type: :object,
+            required: %w[default_currency default_opening_balance_date earliest_date currencies account_types rate_types
+                         day_count_conventions insurance_rate_types tax_treatments cost_basis_methods area_units
+                         mileage_units max_term_months tags],
+            properties: {
+              default_currency: { type: :string },
+              default_opening_balance_date: { type: :string, format: :date },
+              earliest_date: { type: :string, format: :date },
+              currencies: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[code name],
+                  properties: { code: { type: :string }, name: { type: :string } }
+                }
+              },
+              account_types: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[account_type label classification subtype_groups],
+                  properties: {
+                    account_type: { type: :string },
+                    label: { type: :string },
+                    classification: { type: :string, enum: %w[asset liability] },
+                    subtype_groups: {
+                      type: :array,
+                      items: {
+                        type: :object,
+                        required: %w[label subtypes],
+                        properties: {
+                          label: { type: :string, nullable: true },
+                          subtypes: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              rate_types: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              day_count_conventions: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              insurance_rate_types: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              tax_treatments: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              cost_basis_methods: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              area_units: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              mileage_units: { type: :array, items: { '$ref' => '#/components/schemas/AccountChoice' } },
+              max_term_months: { type: :integer },
+              tags: {
+                type: :array,
+                description: 'For the purchase costs of a property',
+                items: {
+                  type: :object,
+                  required: %w[id name],
+                  properties: { id: { type: :string, format: :uuid }, name: { type: :string } }
+                }
+              }
+            }
+          },
+          AccountDetails: {
+            type: :object,
+            required: %w[id name account_type status currency balance balance_decimal linked permission is_default logo
+                         abilities type_details],
+            properties: {
+              id: { type: :string, format: :uuid },
+              name: { type: :string },
+              account_type: { type: :string },
+              subtype: { type: :string, nullable: true },
+              classification: { type: :string },
+              status: { type: :string },
+              currency: { type: :string },
+              balance: { type: :string },
+              balance_decimal: { type: :string },
+              exclude_from_reports: { type: :boolean },
+              institution_name: { type: :string, nullable: true },
+              institution_domain: { type: :string, nullable: true },
+              notes: { type: :string, nullable: true },
+              linked: { type: :boolean, description: 'Whether a provider keeps the account up to date' },
+              provider_name: { type: :string, nullable: true },
+              enable_category_matcher: { type: :boolean, nullable: true, description: 'Null when the provider does not support it' },
+              cost_basis_method: { type: :string, enum: %w[average fifo], nullable: true, description: 'Null for accounts without trades' },
+              is_default: { type: :boolean, description: 'Whether the user has new transactions go here by default' },
+              permission: { type: :string, enum: %w[owner full_control read_write read_only] },
+              logo: {
+                type: :object,
+                required: %w[url removable],
+                properties: {
+                  url: { type: :string, nullable: true, description: 'A logo the server stores uses GET /api/v1/accounts/{account_id}/logo with normal API authentication. Other URLs require no Sure credentials.' },
+                  removable: { type: :boolean }
+                }
+              },
+              abilities: {
+                type: :object,
+                description: 'What the user may do with the account',
+                required: %w[edit delete unlink set_default reconcile],
+                properties: {
+                  edit: { type: :boolean },
+                  delete: { type: :boolean },
+                  unlink: { type: :boolean },
+                  set_default: { type: :boolean },
+                  reconcile: { type: :boolean }
+                }
+              },
+              type_details: { type: :object, description: 'The fields of the account type, named as in AccountWriteRequest. The purchase_date of a property whose setup is not finished is sent as opening_balance_date.', additionalProperties: true },
+              warning: { type: :string, nullable: true, description: 'What could not be applied although the account was saved' },
+              card_settings: {
+                type: :object,
+                nullable: true,
+                description: 'Only for credit cards',
+                properties: {
+                  treat_balance_as_available_credit: { type: :boolean, nullable: true, description: 'Null when the provider does not support it' },
+                  has_balance_sign: { type: :boolean },
+                  balance_sign_override: { type: :string, enum: %w[credit debt], nullable: true }
+                }
+              }
+            }
+          },
+          AccountWriteRequest: {
+            type: :object,
+            required: %w[account],
+            properties: {
+              account: {
+                type: :object,
+                properties: {
+                  account_type: { type: :string, description: 'Required on create, ignored afterwards' },
+                  name: { type: :string, description: 'Required on create' },
+                  balance: { type: :string, description: 'Plain decimal, such as "1234.56". Required on create. For a property its purchase price then, its market value later.' },
+                  currency: { type: :string, description: 'Defaults to the currency of the family' },
+                  opening_balance_date: { type: :string, format: :date, description: 'On create, and with the balance that finishes the setup of a property. Defaults to two years ago; for a property it is the purchase date and defaults to today.' },
+                  subtype: { type: :string, nullable: true },
+                  institution_name: { type: :string, nullable: true },
+                  institution_domain: { type: :string, nullable: true },
+                  notes: { type: :string, nullable: true },
+                  exclude_from_reports: { type: :boolean },
+                  enable_category_matcher: { type: :boolean, description: 'Only on update, where the provider supports it' },
+                  cost_basis_method: { type: :string, enum: %w[average fifo], description: 'Only on update, for accounts with trades' },
+                  type_details: {
+                    type: :object,
+                    additionalProperties: true,
+                    description: 'Loan: initial_balance, interest_rate, rate_type, down_payment, start_date, term_months, day_count_convention, insurance_rate, insurance_rate_type, principal_only_transfers, rate_changes (effective_date and rate; an update also needs the rate_schedule_snapshot they were read with). Credit card: available_credit, minimum_payment, apr, annual_fee, expiration_date, statement_close_day, due_day. Vehicle: make, model, year, mileage_value, mileage_unit, initial_balance, and on update initial_balance_shown and purchase_date. Property: year_built, area_value, area_unit, cost_tag_id, address (line1, line2, locality, region, country, postal_code). Crypto: tax_treatment.'
+                  },
+                  card_settings: {
+                    type: :object,
+                    description: 'Only on update of a connected credit card',
+                    properties: {
+                      treat_balance_as_available_credit: { type: :boolean },
+                      balance_sign_override: { type: :string, enum: %w[credit debt], nullable: true }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          AccountReconciliationRequest: {
+            type: :object,
+            required: %w[reconciled_status],
+            properties: { reconciled_status: { type: :string, enum: %w[unreconciled cleared reconciled] } }
+          },
+          AccountReconciliationResult: {
+            type: :object,
+            required: %w[updated],
+            properties: { updated: { type: :integer, description: 'Number of transactions' } }
+          },
+          AccountOrder: {
+            type: :object,
+            required: %w[manual account_ids],
+            properties: {
+              manual: { type: :boolean },
+              account_ids: {
+                type: :object,
+                description: 'Account IDs in order, by account type',
+                additionalProperties: { type: :array, items: { type: :string, format: :uuid } }
+              }
+            }
+          },
+          AccountOrderRequest: {
+            type: :object,
+            required: %w[account_type account_ids],
+            properties: {
+              account_type: { type: :string },
+              account_ids: { type: :array, items: { type: :string, format: :uuid } }
+            }
+          },
+          AccountSharing: {
+            type: :object,
+            required: %w[owner_name can_manage permission include_in_finances permissions members],
+            properties: {
+              owner_name: { type: :string, nullable: true },
+              can_manage: { type: :boolean },
+              permission: { type: :string, enum: %w[owner full_control read_write read_only] },
+              include_in_finances: { type: :boolean, nullable: true, description: 'Null for the owner' },
+              permissions: { type: :array, items: { type: :string } },
+              members: {
+                type: :array,
+                description: 'The other members of the family. Empty unless the user owns the account.',
+                items: {
+                  type: :object,
+                  required: %w[user_id name shared permission],
+                  properties: {
+                    user_id: { type: :string, format: :uuid },
+                    name: { type: :string },
+                    shared: { type: :boolean },
+                    permission: { type: :string, enum: %w[full_control read_write read_only], nullable: true }
+                  }
+                }
+              }
+            }
+          },
+          AccountSharingRequest: {
+            type: :object,
+            required: %w[members],
+            properties: {
+              members: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[user_id shared],
+                  properties: {
+                    user_id: { type: :string, format: :uuid },
+                    shared: { type: :boolean },
+                    permission: { type: :string, enum: %w[full_control read_write read_only], description: 'Defaults to the present one, or read_only' }
+                  }
+                }
+              }
+            }
+          },
+          AccountFinanceInclusionRequest: {
+            type: :object,
+            required: %w[include_in_finances],
+            properties: { include_in_finances: { type: :boolean } }
+          },
+          AccountLogoCandidates: {
+            type: :object,
+            required: %w[candidates],
+            properties: {
+              candidates: {
+                type: :array,
+                items: {
+                  type: :object,
+                  required: %w[choice label image current],
+                  properties: {
+                    choice: { type: :string },
+                    label: { type: :string },
+                    image: { type: :string, description: 'A data URL or the URL of the image' },
+                    current: { type: :boolean }
+                  }
+                }
+              }
             }
           },
           AccountRecalculation: {
@@ -2351,7 +3535,7 @@ RSpec.configure do |config|
               error: {
                 type: :object,
                 nullable: true,
-                description: "Sanitized latest sync error summary. Null when the latest sync is not failed or stale.",
+                description: "Sanitized latest sync error summary. Null when the latest sync is not failed or stale, or was cancelled.",
                 required: %w[present],
                 properties: {
                   present: { type: :boolean, description: "Always true when this object is present." },
@@ -2373,9 +3557,29 @@ RSpec.configure do |config|
               }
             }
           },
+          ProviderConnectionSchedule: {
+            type: :object,
+            required: %w[sync_interval_minutes next_sync_at],
+            properties: {
+              sync_interval_minutes: { type: :integer, enum: SyncSchedule::INTERVALS, nullable: true, description: 'Null with the usual sync only' },
+              next_sync_at: { type: :string, format: :'date-time', nullable: true }
+            }
+          },
+          ProviderConnectionControls: {
+            type: :object,
+            description: 'What the signed-in user may do with the connection',
+            required: %w[can_sync can_cancel can_schedule sync_interval_minutes next_sync_at],
+            properties: {
+              can_sync: { type: :boolean, description: 'False also where a sync needs a login in the browser' },
+              can_cancel: { type: :boolean, description: 'Whether the latest sync runs and may be cancelled' },
+              can_schedule: { type: :boolean },
+              sync_interval_minutes: { type: :integer, enum: SyncSchedule::INTERVALS, nullable: true, description: 'Null with the usual sync only' },
+              next_sync_at: { type: :string, format: :'date-time', nullable: true }
+            }
+          },
           ProviderConnection: {
             type: :object,
-            required: %w[id provider provider_type name status requires_update credentials_configured scheduled_for_deletion pending_account_setup institution accounts sync created_at updated_at],
+            required: %w[id provider provider_type name status requires_update credentials_configured scheduled_for_deletion pending_account_setup institution accounts sync visible controls created_at updated_at],
             properties: {
               id: { type: :string, format: :uuid },
               provider: { type: :string },
@@ -2389,6 +3593,8 @@ RSpec.configure do |config|
               institution: { '$ref' => '#/components/schemas/ProviderConnectionInstitution' },
               accounts: { '$ref' => '#/components/schemas/ProviderConnectionAccounts' },
               sync: { '$ref' => '#/components/schemas/ProviderConnectionSync' },
+              visible: { type: :boolean, description: 'Whether the web shows this connection to the signed-in user beside their accounts' },
+              controls: { '$ref' => '#/components/schemas/ProviderConnectionControls' },
               created_at: { type: :string, format: :'date-time' },
               updated_at: { type: :string, format: :'date-time' }
             }

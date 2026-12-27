@@ -31,7 +31,7 @@ class Import::UploadsController < ApplicationController
       update_sure_import_upload
     elsif @import.is_a?(MonarchImport)
       update_monarch_import_upload
-    elsif csv_valid?(csv_str)
+    elsif Import.readable_csv?(csv_str, col_sep: upload_params[:col_sep])
       @import.account = import_account_id.present? ? accessible_accounts.find(import_account_id) : nil
       @import.assign_attributes(raw_file_str: csv_str, col_sep: upload_params[:col_sep])
       @import.preset_for_uploaded_csv
@@ -132,17 +132,6 @@ class Import::UploadsController < ApplicationController
 
     def csv_str
       @csv_str ||= upload_params[:import_file]&.read || upload_params[:raw_file_str]
-    end
-
-    def csv_valid?(str)
-      begin
-        csv = Import.parse_csv_str(str, col_sep: upload_params[:col_sep])
-        return false if csv.headers.empty?
-        return false if csv.count == 0
-        true
-      rescue CSV::MalformedCSVError
-        false
-      end
     end
 
     def ndjson_valid?(str)

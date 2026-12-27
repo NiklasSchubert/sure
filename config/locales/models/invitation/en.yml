@@ -7,3 +7,5 @@ en:
           attributes:
             email:
               own_email: "can't be your own email address"
+              already_invited: "has already been invited to this family"
+              pending_elsewhere: "already has a pending invitation from another family"

@@ -23,6 +23,8 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
   List<Map<String, Object?>> transactions = [];
   List<Map<String, Object?>> accounts = [];
 
+  String databasesPath = '/databases';
+
   /// How often rows were read or written, a batch being one time.
   int trips = 0;
 
@@ -35,7 +37,7 @@ class FakeSqflite implements SqfliteDatabaseFactory, Database {
       ];
 
   @override
-  Future<String> getDatabasesPath() async => '/databases';
+  Future<String> getDatabasesPath() async => databasesPath;
 
   @override
   Future<Database> openDatabase(String path, {OpenDatabaseOptions? options}) async => this;

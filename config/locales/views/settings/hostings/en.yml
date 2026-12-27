@@ -2,6 +2,7 @@
 en:
   settings:
     hostings:
+      hidden_url_parts: Parts of this address, such as a password, are hidden. If you change it, enter them again, or they are lost.
       invite_code_settings:
         description: Control how new people sign up for your instance of %{product}.
         email_confirmation_description: When enabled, users must confirm their email
@@ -127,6 +128,9 @@ en:
         title: Brandfetch Settings
         high_res_label: Enable high-resolution logos
         high_res_description: When enabled, logos will be retrieved at 120x120 resolution instead of 40x40. This provides sharper images on high-DPI displays.
+      merchant_logo_settings:
+        label: Store merchant logos on this server
+        description: Looks up the logo of a merchant's website on the website itself, DuckDuckGo, Google and app stores, and keeps a copy. They only learn the domain of the website.
       llm_provider_selector:
         title: AI Provider
         description: Choose which LLM powers AI chat, merchant detection and PDF processing. Transaction categorization is configured separately below.
@@ -341,6 +345,7 @@ en:
         invalid_page_cache_days: "Days to keep cached pages must be a whole number from %{minimum} to %{maximum}."
         invalid_page_cache_max_mb: "Max cache size must be a whole number of megabytes from %{minimum} to %{maximum}."
         invalid_page_cache_cooldown_minutes: "Minutes between rebuilds must be a whole number from %{minimum} to %{maximum}."
+        openai_model_required_for_uri_base: OpenAI model is required when custom URI base is configured
         invalid_anthropic_base_url: Anthropic Base URL must be an http(s) URL.
         anthropic_model_required_for_base_url: Anthropic Model is required when a custom Base URL is set.
         invalid_jev_endpoint: Jev Endpoint must be an https URL. Plain http is accepted only for localhost.

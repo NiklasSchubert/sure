@@ -152,7 +152,7 @@
               <%= render DS::MerchantSelect.new(
                     form: ef,
                     method: :merchant_id,
-                    merchants: Current.family.available_merchants_for(Current.user).with_attached_logo.alphabetically,
+                    merchants: Current.family.available_merchants_for(Current.user).with_logos.alphabetically,
                     selected_id: ef.object.merchant_id,
                     include_blank: t(".none"),
                     label: t(".merchant_label"),
@@ -161,6 +161,10 @@
                   ) %>
             <% end %>
           <% end %>
+        <% end %>
+        <%= render "transactions/merchant_match", entry: @entry, can_annotate: can_annotate_entry? %>
+        <% if @entry.transaction.merchant && !Current.user.guest? %>
+          <%= turbo_frame_tag dom_id(@entry, :merchant_suggestion), src: transaction_merchant_suggestion_path(@entry) %>
         <% end %>
         <% unless @entry.transaction.transfer? %>
           <%= styled_form_with model: @entry,

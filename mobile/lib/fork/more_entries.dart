@@ -9,6 +9,7 @@ import 'import_export_screen.dart';
 import 'insights_screen.dart';
 import 'merchants_screen.dart';
 import 'recurring_screen.dart';
+import 'rules_screen.dart';
 import 'spending_comparison_screen.dart';
 import 'strings/assistant_strings.dart';
 import 'strings/bills_strings.dart';
@@ -17,9 +18,12 @@ import 'strings/import_export_strings.dart';
 import 'strings/insight_strings.dart';
 import 'strings/merchant_strings.dart';
 import 'strings/recurring_strings.dart';
+import 'strings/rule_strings.dart';
 import 'strings/spending_comparison_strings.dart';
 import 'strings/tag_strings.dart';
+import 'strings/transfer_review_strings.dart';
 import 'tags_screen.dart';
+import 'transfer_review_screen.dart';
 
 typedef IconBadgeBuilder = Widget Function(BuildContext context, IconData icon);
 
@@ -68,6 +72,18 @@ List<_MoreEntry> _entries(BuildContext context) => [
         title: MerchantStrings.of(context).title,
         subtitle: MerchantStrings.of(context).moreSubtitle,
         screen: (_) => const MerchantsScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.rule,
+        title: RuleStrings.of(context).title,
+        subtitle: RuleStrings.of(context).moreSubtitle,
+        screen: (_) => const RulesScreen(),
+      ),
+      _MoreEntry(
+        icon: Icons.swap_horiz,
+        title: TransferReviewStrings.of(context).title,
+        subtitle: TransferReviewStrings.of(context).moreSubtitle,
+        screen: (_) => const TransferReviewScreen(),
       ),
       _MoreEntry(
         icon: Icons.lightbulb_outline,

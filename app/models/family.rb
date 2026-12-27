@@ -18,6 +18,7 @@ class Family < ApplicationRecord
   include SharesightConnectable
   include AiPromptable
   include AiSettings
+  include SettingsAccess, Members
 
   DATE_FORMATS = [
     [ "MM-DD-YYYY", "%m-%d-%Y" ],
@@ -59,6 +60,8 @@ class Family < ApplicationRecord
   has_many :categories, dependent: :destroy
   has_many :categorization_comparisons, dependent: :destroy
   has_many :merchants, dependent: :destroy, class_name: "FamilyMerchant"
+  has_many :merchant_aliases, dependent: :delete_all
+  has_many :rejected_merchant_merges, dependent: :delete_all
 
   has_many :budgets, dependent: :destroy
   has_many :budget_categories, through: :budgets
@@ -375,10 +378,17 @@ class Family < ApplicationRecord
   # Merchant names already associated with this family (via any provider, or a
   # manually created FamilyMerchant) -- used to recognize a merchant embedded in
   # noisy provider text (e.g. Enable Banking's remittance lines) without
-  # inventing a new one from scratch. Deliberately excludes recently-unlinked
+  # inventing a new one from scratch. Merged names stay known, as the bank keeps
+  # using them. The names of the user's rules must match as a whole, not within a text. Deliberately excludes recently-unlinked
   # merchants (unlike available_merchants), since those were explicitly removed.
   def known_merchant_names
-    (assigned_merchants.pluck(:name) + merchants.pluck(:name)).uniq
+    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(origin: %w[merge brand]).pluck(:name)).uniq
+  end
+
+  # Turning it on also matches the transactions that are already there.
+  def switch_auto_merge_merchants!(enabled)
+    update!(auto_merge_merchants: enabled)
+    MatchMerchantBrandsJob.perform_later(self) if enabled
   end
 
   def assigned_merchants_for(user)

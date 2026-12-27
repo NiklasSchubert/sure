@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,10 +15,15 @@ import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_change_publisher.dart';
 import 'package:sure_mobile/fork/merchant_edit_service.dart';
 import 'package:sure_mobile/fork/merchant_form_screen.dart';
+import 'package:sure_mobile/fork/merchant_rules_screen.dart';
+import 'package:sure_mobile/fork/merchant_suggestion.dart';
 import 'package:sure_mobile/fork/merchants_screen.dart';
+import 'package:sure_mobile/fork/phone_files.dart';
 import 'package:sure_mobile/fork/sync_status.dart';
 import 'package:sure_mobile/l10n/app_localizations.dart';
 import 'package:sure_mobile/models/merchant.dart';
+import 'package:sure_mobile/providers/auth_provider.dart';
+import 'package:sure_mobile/providers/transactions_provider.dart';
 import 'package:sure_mobile/services/sync_service.dart';
 import 'package:sure_mobile/theme/sure_theme.dart';
 
@@ -26,6 +32,8 @@ import '../support/feedback.dart';
 import '../support/merchant_fakes.dart';
 import '../support/messages.dart';
 import '../support/unsaved_edits.dart';
+import 'support/account_entries_harness.dart' show CountingAuth;
+import 'support/fake_phone_files.dart';
 
 class _RecordingPublisher extends MerchantChangePublisher {
   final List<Map<String, String?>> published = [];
@@ -70,6 +78,8 @@ class _Server {
     _merchant('zoo', 'Zoo'),
     _merchant('acme', 'Acme', source: 'enable_banking'),
   ];
+  /// Null on a server that cannot suggest merges.
+  List<Map<String, dynamic>>? suggestions;
   final List<http.Request> writes = [];
   FutureOr<http.Response> Function(http.Request) onWrite = (_) => http.Response('', 204);
 
@@ -82,6 +92,15 @@ class _Server {
     if (request.method != 'GET') {
       writes.add(request);
       return onWrite(request);
+    }
+    if (request.url.path.endsWith('/merchant_suggestions')) {
+      final open = suggestions;
+      if (open == null) return _json({'status': 404, 'error': 'Not Found'}, 404);
+      return _json({
+        'can_change': true,
+        'total_count': open.length,
+        'merchant_suggestions': open,
+      });
     }
     if (request.url.path.endsWith('/transactions')) {
       return _json({
@@ -101,11 +120,13 @@ void main() {
   late BankSyncController bankSync;
   late SurePullClock surePull;
   String? token;
+  late FakePhoneFiles files;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     server = _Server();
     token = 'token';
+    files = FakePhoneFiles();
     cache = MerchantCache();
     merchantsProvider = FakeMerchantsProvider([])
       ..merchants = server.merchants.map(Merchant.fromJson).toList();
@@ -130,20 +151,26 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: SureTheme.light,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: bankSync),
-            ChangeNotifierProvider.value(value: surePull),
-          ],
-          child: MerchantsScreen(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: bankSync),
+          ChangeNotifierProvider.value(value: surePull),
+          ChangeNotifierProvider<AuthProvider>(create: (_) => CountingAuth()),
+          ChangeNotifierProvider<TransactionsProvider>(
+            create: (_) => FakeTransactionsProvider([]),
+          ),
+        ],
+        child: MaterialApp(
+          theme: SureTheme.light,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MerchantsScreen(
             service: MerchantEditService(client: client ?? server.client),
+            suggestionService: MerchantSuggestionService(client: client ?? server.client),
             cache: cache,
             publisher: publisher,
             accessTokenLoader: () async => token,
+            files: files,
           ),
         ),
       ),
@@ -198,6 +225,154 @@ void main() {
     await tester.enterText(find.byType(TextField), 'nothing like it');
     await tester.pump();
     expect(find.text('No merchants found'), findsOneWidget);
+  });
+
+  group('the logo', () {
+    late Directory folder;
+    const logoPath = '/api/v1/merchants/bakery/logo';
+
+    setUp(() {
+      folder = Directory.systemTemp.createTempSync('picked');
+      final file = File('${folder.path}/picked')..writeAsStringSync('picture');
+      files.picked = PickedFile(file: file, name: 'Logo.PNG', size: 7);
+      server.merchants = [
+        {..._merchant('bakery', 'Bakery'), 'has_uploaded_logo': true},
+        _merchant('acme', 'Acme', source: 'plaid'),
+      ];
+      server.onWrite = (_) => _json(_merchant('bakery', 'Bakery'));
+    });
+
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    Future<void> chooseLogo(WidgetTester tester) async {
+      await tester.tap(find.text('Choose logo'));
+      await tester.pumpAndSettle();
+    }
+
+    // Reading the picked file runs outside the test's clock
+    Future<void> saveUpload(WidgetTester tester) async {
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is uploaded with Save, alone when nothing else changed', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await chooseLogo(tester);
+      expect(server.writes, isEmpty);
+      await saveUpload(tester);
+
+      final upload = server.writes.single;
+      expect((upload.method, upload.url.path), ('POST', logoPath));
+      expect(upload.body, allOf(contains('content-type: image/png'), contains('picture')));
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(files.calls, ['pick up to 5242880', 'delete ${files.picked!.file.path}']);
+    });
+
+    testWidgets('goes to the new merchant, which stays when the upload fails', (tester) async {
+      server.onWrite = (request) => request.url.path.endsWith('/logo')
+          ? _json({'error': 'unprocessable_entity', 'message': 'Logo is broken'}, 422)
+          : _json(_merchant('new', 'Florist'), 201);
+      await pumpScreen(tester);
+      await tester.tap(find.byTooltip('New merchant'));
+      await tester.pumpAndSettle();
+      await tester.enterText(nameField(), 'Florist');
+      await chooseLogo(tester);
+      await saveUpload(tester);
+
+      expect([for (final write in server.writes) write.url.path], [
+        '/api/v1/merchants',
+        '/api/v1/merchants/new/logo',
+      ]);
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(find.textContaining('saved, but not its logo. Logo is broken'), findsOneWidget);
+    });
+
+    testWidgets('is removed with Save, unless undone', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove logo'), findsNothing);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(server.writes, isEmpty);
+
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect((server.writes.single.method, server.writes.single.url.path), ('DELETE', logoPath));
+    });
+
+    testWidgets('tells when the server is too old for it', (tester) async {
+      server.onWrite = (_) => _json({'status': 404, 'error': 'Not Found'}, 404);
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await tester.tap(find.text('Remove logo'));
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      expect(find.text('Your server cannot change logos from the app yet'), findsOneWidget);
+    });
+
+    testWidgets('must be a picture the phone can hand over', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      files.picked = pickedFile('logo.svg');
+      await chooseLogo(tester);
+      expect(find.text('Choose a JPEG, PNG or WebP image'), findsOneWidget);
+      expect(files.calls.last, 'delete /cache/picked');
+
+      files.failure = const PhoneFilesException(PhoneFilesFailure.tooLarge);
+      await chooseLogo(tester);
+      expect(find.text('The file is too large. The limit is 5 MB.'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
+    });
+
+    testWidgets('cannot be changed for a merchant from a provider', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Acme');
+      expect(find.text('Edit merchant'), findsOneWidget);
+      expect(find.text('Choose logo'), findsNothing);
+    });
+
+    testWidgets('that was chosen is an unsaved edit, and deleted when discarded', (tester) async {
+      await pumpScreen(tester);
+      await openForm(tester, 'Bakery');
+      await chooseLogo(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MerchantFormScreen), findsNothing);
+      expect(files.calls.last, startsWith('delete '));
+      expect(server.writes, isEmpty);
+    });
+  });
+
+  testWidgets('leads to the rules, and shows afterwards what they changed', (tester) async {
+    await pumpScreen(tester);
+    final openRules = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.rule));
+    expect(openRules.tooltip, 'Merge automatically');
+    await http.runWithClient(() async {
+      openRules.onPressed?.call();
+      await tester.pumpAndSettle();
+    }, () => MockClient((_) async => _json({'status': 404, 'error': 'Not Found'}, 404)));
+    expect(find.text('The server cannot merge merchants automatically yet'), findsOneWidget);
+    expect(find.byType(MerchantRulesScreen), findsOneWidget);
+
+    server.remove('acme');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Acme'), findsNothing);
   });
 
   testWidgets('creates a merchant', (tester) async {
@@ -754,5 +929,124 @@ void main() {
     await tester.enterText(nameField(), 'Animal Park');
     await tester.pump();
     await expectQuestionBeforeLeaving(tester, form);
+  });
+
+  group('suggestions', () {
+    Map<String, dynamic> suggest(int merchant, int target, {String? brand}) => {
+          'brand': brand,
+          'transactions_count': 3,
+          'merchant': server.merchants[merchant],
+          'target': server.merchants[target],
+        };
+
+    Future<void> openSuggestions(WidgetTester tester) async {
+      await pumpScreen(tester);
+      await tester.tap(find.text('Same merchant?'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('are counted on the list, and only when there are any', (tester) async {
+      server.suggestions = [suggest(2, 0), suggest(1, 0)];
+      await pumpScreen(tester);
+      expect(find.text('2 questions'), findsOneWidget);
+
+      for (final none in [<Map<String, dynamic>>[], null]) {
+        server.suggestions = none;
+        await tester.pumpWidget(const SizedBox());
+        await pumpScreen(tester);
+        expect(find.text('Same merchant?'), findsNothing);
+        expect(find.text('Bakery'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+      }
+    });
+
+    testWidgets('merge a bank merchant at once', (tester) async {
+      server.suggestions = [suggest(2, 0, brand: 'Bakery')];
+      server.onWrite = (_) {
+        final target = server.merchants.first;
+        server
+          ..suggestions = []
+          ..remove('acme');
+        return _json(target);
+      };
+      await openSuggestions(tester);
+      expect(find.text('Probably Bakery. Merge?'), findsOneWidget);
+      expect(find.text('3 transactions'), findsOneWidget);
+      expect(find.textContaining('cannot be undone'), findsOneWidget);
+      await tap(tester, 'Merge');
+
+      final request = server.writes.single;
+      expect(request.url.path, '/api/v1/merchant_suggestions/merge');
+      expect(jsonDecode(request.body), {
+        'merchant_id': 'acme',
+        'suggested_id': 'bakery',
+        'target_id': 'bakery',
+      });
+      expect(publisher.published, contains(equals({'acme': 'bakery'})));
+      expect(find.text('Merchants merged'), findsOneWidget);
+      expect(find.text('No open questions'), findsOneWidget);
+    });
+
+    testWidgets('ask first when merging deletes a merchant of the user', (tester) async {
+      server.suggestions = [suggest(1, 0)];
+      await openSuggestions(tester);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+
+      await tap(tester, 'Merge');
+      expect(dialogText('Your own merchants among them are deleted.'), findsOneWidget);
+      await tap(tester, 'Cancel');
+      expect(server.writes, isEmpty);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+    });
+
+    testWidgets('can be merged into another merchant', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) => _json(server.merchants[1]);
+      await openSuggestions(tester);
+      await tap(tester, 'Choose another');
+      await tap(tester, 'Zoo');
+      await tap(tester, 'Merge');
+
+      expect(jsonDecode(server.writes.single.body), {
+        'merchant_id': 'acme',
+        'suggested_id': 'bakery',
+        'target_id': 'zoo',
+      });
+      expect(publisher.published, contains(equals({'acme': 'zoo'})));
+    });
+
+    testWidgets('can be declined', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) {
+        server.suggestions = [];
+        return http.Response('', 204);
+      };
+      await openSuggestions(tester);
+      await tap(tester, 'Not the same');
+
+      expect(server.writes.single.url.path, '/api/v1/merchant_suggestions/reject');
+      expect(find.text('Got it, you will not be asked again'), findsOneWidget);
+      expect(find.text('No open questions'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
+
+    testWidgets('stay open when the answer is refused', (tester) async {
+      server.suggestions = [suggest(2, 0)];
+      server.onWrite = (_) => _json({
+            'error': 'recurring_series_conflict',
+            'message': 'Both have the same bill',
+          }, 422);
+      await openSuggestions(tester);
+      await tap(tester, 'Merge');
+
+      expect(find.text('Both have the same bill'), findsOneWidget);
+      expect(find.text('Looks like Bakery. Merge?'), findsOneWidget);
+      expect(publisher.published, isEmpty);
+    });
   });
 }

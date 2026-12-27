@@ -2,25 +2,14 @@ class Settings::BudgetSharesController < ApplicationController
   layout "settings"
 
   def update
-    eligible_members = Current.family.users.where.not(id: Current.user.id).where(active: true)
+    eligible_members = Current.user.budget_share_candidates
 
     BudgetShare.transaction do
       sharing_members_params.each do |member_params|
         viewer = eligible_members.find_by(id: member_params[:viewer_id])
         next unless viewer
 
-        share = Current.user.budget_shares_given.find_by(viewer: viewer)
-        permission = member_params[:permission].presence
-
-        if permission.in?(BudgetShare::PERMISSIONS)
-          if share
-            share.update!(permission: permission)
-          else
-            Current.user.budget_shares_given.create!(viewer: viewer, permission: permission)
-          end
-        elsif share
-          share.destroy!
-        end
+        Current.user.share_budget_with(viewer, permission: member_params[:permission])
       end
     end
 

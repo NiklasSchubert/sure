@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_change_publisher.dart';
 import 'package:sure_mobile/fork/account_recalculation.dart';
 import 'package:sure_mobile/fork/bank_sync_scope.dart';
 import 'package:sure_mobile/fork/bills_payment_publisher.dart';
@@ -296,6 +297,19 @@ void main() {
         final publisher = TransferPublisher(transactions: transactions);
         final details = TransferDetails.fromJson(transferDetailsJson());
         return () => publisher.publish(accessToken: 'anna', details: details);
+      },
+      'an account': () {
+        final accounts = AccountsProvider()..setConnectivityService(FakeConnectivity());
+        final publisher = AccountChangePublisher(
+          accounts: accounts,
+          transactions: transactions,
+          recalculations: AccountRecalculations(accounts: accounts, signedInUser: () => 'same'),
+        );
+        return () async {
+          await publisher.publish(accessToken: 'anna');
+          await publisher.publishCreation(accessToken: 'anna', accountId: 'new');
+          await publisher.publishDeletion(accessToken: 'anna', accountId: 'old');
+        };
       },
       'a merged duplicate': () {
         final publisher = PendingDuplicatePublisher(transactionsProvider: transactions);

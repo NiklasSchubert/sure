@@ -615,6 +615,12 @@ class Provider::OpenaiTest < ActiveSupport::TestCase
     assert_equal "OpenAI", @subject.provider_name
   end
 
+  test "provider_name leaves out the credentials of the endpoint" do
+    provider = Provider::Openai.new("test-token", uri_base: "https://user:secret@custom-api.example.com/v1", model: "test") # pipelock:ignore Credential in URL
+
+    assert_equal "Custom OpenAI-compatible (https://custom-api.example.com/v1)", provider.provider_name
+  end
+
   test "provider_name returns custom info for custom provider" do
     custom_provider = Provider::Openai.new(
       "test-token",

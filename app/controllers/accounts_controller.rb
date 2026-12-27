@@ -163,7 +163,7 @@ class AccountsController < ApplicationController
     if transactions.any?
       ActiveRecord::Associations::Preloader.new(
         records: transactions,
-        associations: [ :transfer_as_inflow, :transfer_as_outflow, :category, { merchant: { logo_attachment: :blob } }, :tags ]
+        associations: [ :transfer_as_inflow, :transfer_as_outflow, :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] }, :tags ]
       ).call
     end
 
@@ -185,7 +185,7 @@ class AccountsController < ApplicationController
       split_parent_ids = @entries.filter_map(&:parent_entry_id).uniq
       if split_parent_ids.any?
         Entry.where(id: split_parent_ids)
-             .includes(:account, entryable: [ :category, { merchant: { logo_attachment: :blob } } ])
+             .includes(:account, entryable: [ :category, { merchant: [ :website_logo, { logo_attachment: :blob } ] } ])
              .index_by(&:id)
       else
         {}
@@ -344,35 +344,7 @@ class AccountsController < ApplicationController
 
   def unlink
     begin
-      Account.transaction do
-        @account.provider_account_for("FinancekitAccountLineage")&.disconnect!
-
-        # Detach holdings from provider links before destroying them
-        provider_link_ids = @account.account_providers.pluck(:id)
-        if provider_link_ids.any?
-          Holding.where(account_provider_id: provider_link_ids).update_all(account_provider_id: nil)
-        end
-
-        # Capture provider accounts before clearing links (so we can destroy them)
-        simplefin_account_to_destroy = @account.simplefin_account
-
-        # Remove new system links (account_providers join table)
-        # SnaptradeAccount records are preserved (not destroyed) so users can relink later.
-        # This follows the Plaid pattern where the provider account survives as "unlinked".
-        # SnapTrade has limited connection slots (5 free), so preserving the record avoids
-        # wasting a slot on reconnect.
-        @account.account_providers.reload.destroy_all
-
-        # Remove legacy system links (foreign keys)
-        @account.update!(plaid_account_id: nil, simplefin_account_id: nil)
-
-        # Destroy the SimplefinAccount record so it doesn't cause stale account issues
-        # This is safe because:
-        # - Account data (transactions, holdings, balances) lives on the Account, not SimplefinAccount
-        # - SimplefinAccount only caches API data which is regenerated on reconnect
-        # - If user reconnects SimpleFin later, a new SimplefinAccount will be created
-        simplefin_account_to_destroy&.destroy!
-      end
+      @account.unlink_provider!
 
       redirect_to accounts_path, notice: t("accounts.unlink.success")
     rescue ActiveRecord::RecordInvalid => e
@@ -537,23 +509,8 @@ class AccountsController < ApplicationController
     end
 
     def visible_provider_items(items)
-      accessible_ids = @accessible_account_ids.to_a
-
-      items.select do |item|
-        next true if Current.user.admin?
-
-        account_ids = item.respond_to?(:accounts) ? item.accounts.map(&:id) : []
-
-        # Ownership shows a member their own connection, importantly including
-        # one just created that has not synced any accounts yet. It must not
-        # widen what they can see, so an owner is shown the card only while
-        # every account on it is already accessible to them.
-        if item.respond_to?(:owned_by?) && item.owned_by?(Current.user)
-          next true if (account_ids - accessible_ids).empty?
-        end
-
-        (account_ids & accessible_ids).any?
-      end
+      @provider_connection_visibility ||= ProviderConnectionVisibility.new(Current.user, accessible_account_ids: @accessible_account_ids)
+      items.select { |item| @provider_connection_visibility.visible?(item) }
     end
 
     def preload_latest_sync_metadata_for_index!

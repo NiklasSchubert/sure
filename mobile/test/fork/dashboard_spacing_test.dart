@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_order.dart';
+import 'package:sure_mobile/fork/accounts_manage_screen.dart';
 import 'package:sure_mobile/fork/bank_sync_controller.dart';
 import 'package:sure_mobile/fork/bank_sync_service.dart';
 import 'package:sure_mobile/fork/insights_dashboard_card.dart';
@@ -149,8 +151,10 @@ void main() {
       );
 
   void expectChipsToAccounts(WidgetTester tester) {
+    final header = tester.getRect(find.byType(AccountsHeader));
     final firstAccount = chromeOf(tester, find.byType(AccountCard).first);
-    expect(firstAccount.top - chipsOf(tester).bottom, 8);
+    expect(header.top - chipsOf(tester).bottom, 8);
+    expect(firstAccount.top, header.bottom);
   }
 
   testWidgets('the currencies keep their distance from the insights', (tester) async {
@@ -171,6 +175,20 @@ void main() {
     expect(find.byType(NetWorthCard), findsOneWidget);
     expect(chipsOf(tester).top - netWorthOf(tester).bottom, 8);
     expectChipsToAccounts(tester);
+  });
+
+  testWidgets("the accounts stand in the user's own order", (tester) async {
+    await pumpDashboard(tester, insights: []);
+    List<String> shown() => [
+          for (final card in tester.widgetList<AccountCard>(find.byType(AccountCard)))
+            card.account.id,
+        ];
+    expect(shown(), ['EUR', 'USD']);
+
+    await AccountOrder.instance.replace((isManual: true, accountIds: ['USD', 'EUR']));
+    await tester.pumpAndSettle();
+    expect(shown(), ['USD', 'EUR']);
+    AccountOrder.instance.clear();
   });
 
   testWidgets('a long account name keeps clear of its balance', (tester) async {

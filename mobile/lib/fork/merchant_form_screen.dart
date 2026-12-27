@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -7,7 +8,8 @@ import 'color_choice_button.dart';
 import 'form_page.dart';
 import 'managed_merchant.dart';
 import 'merchant_edit_service.dart';
-import 'merchant_logo.dart';
+import 'merchant_logo_edit.dart';
+import 'phone_files.dart';
 import 'recurring_form_fields.dart';
 import 'strings/merchant_strings.dart';
 import 'snack_bars.dart';
@@ -27,7 +29,14 @@ class MerchantFormScreen extends StatefulWidget {
   /// throw [ForkApiException], which the form shows.
   final Future<bool> Function(MerchantDraft draft) onSave;
 
-  const MerchantFormScreen({super.key, this.merchant, required this.onSave});
+  final PhoneFiles files;
+
+  const MerchantFormScreen({
+    super.key,
+    this.merchant,
+    required this.onSave,
+    this.files = const PhoneFiles(),
+  });
 
   @override
   State<MerchantFormScreen> createState() => _MerchantFormScreenState();
@@ -42,6 +51,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
       ? merchantColors[Random().nextInt(merchantColors.length)]
       : widget.merchant?.color;
   late String? _color = _initialColor;
+  MerchantLogoEdit? _logoEdit;
   bool _isSaving = false;
   String? _error;
 
@@ -49,13 +59,25 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
       !_isSaving &&
       (_nameController.text.trim() != (widget.merchant?.name ?? '') ||
           _websiteController.text.trim() != (widget.merchant?.websiteUrl ?? '') ||
-          _color != _initialColor);
+          _color != _initialColor ||
+          _logoEdit != null);
 
   @override
   void dispose() {
     _nameController.dispose();
     _websiteController.dispose();
+    if (!_isSaving) _deletePickedLogo();
     super.dispose();
+  }
+
+  void _deletePickedLogo() {
+    final edit = _logoEdit;
+    if (edit is NewMerchantLogo) unawaited(widget.files.delete(edit.picked.file));
+  }
+
+  void _editLogo(MerchantLogoEdit? edit) {
+    _deletePickedLogo();
+    setState(() => _logoEdit = edit);
   }
 
   // Imports take colors outside the palette; keep the one it has
@@ -86,6 +108,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
           name: _nameController.text.trim(),
           color: _color,
           websiteUrl: _websiteController.text.trim(),
+          logo: _logoEdit,
         ),
       );
       if (saved && isOpen()) navigator.pop();
@@ -96,21 +119,31 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
         messenger.showError(strings.failure(e));
       }
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+      } else {
+        _deletePickedLogo();
+      }
     }
   }
 
-  Widget _buildAvatar() {
-    return ValueListenableBuilder(
-      valueListenable: _nameController,
-      builder: (_, name, __) => MerchantAvatar(
-        size: 72,
+  Widget _buildLogo() {
+    final merchant = widget.merchant;
+    return ListenableBuilder(
+      listenable: Listenable.merge([_nameController, _websiteController]),
+      builder: (_, __) => MerchantLogoField(
         merchant: ManagedMerchant(
-          id: widget.merchant?.id ?? '',
-          name: name.text,
+          id: merchant?.id ?? '',
+          name: _nameController.text,
           color: _color,
-          logoUrl: widget.merchant?.logoUrl,
+          websiteUrl: _websiteController.text,
+          logoUrl: merchant?.logoUrl,
+          hasUploadedLogo: merchant?.hasUploadedLogo ?? false,
         ),
+        edit: _logoEdit,
+        canEdit: !(merchant?.isFromProvider ?? false),
+        onEdited: _editLogo,
+        files: widget.files,
       ),
     );
   }
@@ -136,7 +169,7 @@ class _MerchantFormScreenState extends State<MerchantFormScreen> {
         isLocked: _isSaving,
         saveBar: RecurringSaveBar(error: _error, isSaving: _isSaving, onSave: _save),
         children: [
-          Center(child: _buildAvatar()),
+          Center(child: _buildLogo()),
           const SizedBox(height: 16),
           if (merchant != null && merchant.isFromProvider) ...[
             Text(strings.providerHint, style: theme.textTheme.bodySmall),

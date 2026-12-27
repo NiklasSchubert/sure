@@ -7,3 +7,5 @@ de:
           attributes:
             email:
               own_email: "darf nicht deine eigene E-Mail-Adresse sein"
+              already_invited: "ist schon in diesen Haushalt eingeladen"
+              pending_elsewhere: "hat schon eine offene Einladung von einem anderen Haushalt"

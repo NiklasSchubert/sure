@@ -1,0 +1,21 @@
+<%= turbo_frame_tag "merchant_suggestions", class: "contents" do %>
+  <% unless @suggestions.empty? %>
+    <section class="space-y-3 mb-6">
+      <div class="flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-secondary uppercase">
+        <h2><%= t(".title") %></h2>
+        <span class="text-subdued">&middot;</span>
+        <p><%= @suggestions.size %></p>
+      </div>
+      <div class="bg-container rounded-lg shadow-border-xs divide-y divide-subdued">
+        <% @suggestions.first(MerchantSuggestionsController::MAX_SHOWN).each do |suggestion| %>
+          <div class="p-4">
+            <%= render "merchant_suggestions/suggestion", suggestion: suggestion, return_to: family_merchants_path %>
+          </div>
+        <% end %>
+      </div>
+      <% if @suggestions.size > MerchantSuggestionsController::MAX_SHOWN %>
+        <p class="px-4 text-xs text-secondary"><%= t(".more") %></p>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>

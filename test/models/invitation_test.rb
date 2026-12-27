@@ -100,6 +100,23 @@ class InvitationTest < ActiveSupport::TestCase
     assert_includes invitation.errors[:email], "has already been invited to this family"
   end
 
+  test "refusals are worded in German too" do
+    email = "invited-twice@example.com"
+    @family.invitations.create!(email: email, role: "member", inviter: @inviter)
+    other_family = families(:empty)
+    other_inviter = users(:empty)
+    other_inviter.update!(role: "admin")
+
+    refusals = I18n.with_locale(:de) do
+      [ [ @family, @inviter ], [ other_family, other_inviter ] ].map do |family, inviter|
+        family.invitations.build(email: email, role: "member", inviter: inviter).tap(&:validate).errors[:email]
+      end
+    end
+
+    assert_equal [ [ "ist schon in diesen Haushalt eingeladen" ],
+      [ "hat schon eine offene Einladung von einem anderen Haushalt" ] ], refusals
+  end
+
   test "an email that already belongs to an account can be invited like any other" do
     invitation = @family.invitations.build(email: users(:empty).email, role: "member", inviter: @inviter)
 

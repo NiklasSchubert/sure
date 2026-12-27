@@ -145,6 +145,16 @@ class PageList extends StatelessWidget {
       SliverPadding(padding: padding, sliver: SliverList.list(children: children));
 }
 
+/// Ends a page whose last sliver is a card, which would touch the edge otherwise. A
+/// page with a floating button has that room already.
+class PageEndGap extends StatelessWidget {
+  const PageEndGap({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const SliverToBoxAdapter(child: SizedBox(height: SureSpacing.huge));
+}
+
 /// Centers [child] in the room below the header, and scrolls if it needs more.
 class PageFill extends StatelessWidget {
   final Widget child;

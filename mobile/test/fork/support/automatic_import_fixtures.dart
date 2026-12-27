@@ -9,18 +9,36 @@ Map<String, dynamic> importJson({
   bool isDataCommitted = false,
   int doubledCount = 0,
   String? error,
+  String type = 'TransactionImport',
+  bool isSupported = true,
+  Map<String, bool>? permissions,
+  Map<String, int>? counts,
+  Map<String, int>? revertCounts,
 }) {
   final hasResult = status == 'complete' || isDataCommitted;
   final isWaiting = status == 'pending' || status == 'failed';
-  final hasPreview = isWaiting && isPublishable;
+  final canPublish = isWaiting && isPublishable;
+  final hasPreview = canPublish && type == 'TransactionImport';
   return {
     'id': 'imp',
+    'type': type,
     'status': status,
     'error': error,
     'created_at': '2026-05-04T12:00:00Z',
     'transactions_count': 3,
-    'publishable': hasPreview,
+    'publishable': canPublish,
+    'supported': isSupported,
+    'permissions': permissions ??
+        {
+          'change': isWaiting && isSupported,
+          'publish': isWaiting && isSupported,
+          'revert': status == 'complete' || status == 'revert_failed',
+          'delete': isWaiting,
+          'cancel': false,
+        },
+    'counts': canPublish ? counts : null,
     'data_committed': hasResult,
+    'revert_counts': revertCounts,
     'preview': hasPreview ? {..._preview, 'doubled_transactions_count': doubledCount} : null,
     'result': hasResult
         ? {

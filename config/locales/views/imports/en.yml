@@ -95,6 +95,7 @@ en:
         currency: Currency
         balance_date: Balance Date
         date_format: Date Format
+        number_format: Number Format
         select_format: Select format
         apply_configuration: Apply configuration
       transaction_import:

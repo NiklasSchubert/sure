@@ -3,9 +3,6 @@
 class AccountLogoBackfillJob < ApplicationJob
   queue_as :scheduled
 
-  # The iTunes Search API allows about 20 requests a minute, and each fetch
-  # makes up to three of them.
-  SPACING = 20.seconds
   # Spread over about 17 hours, so a run is done before the next one starts.
   # Larger backlogs continue from a cursor the next night.
   BATCH_SIZE = 3_000

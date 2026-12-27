@@ -146,6 +146,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onCancel;
   final VoidCallback onSetCategory;
   final VoidCallback onSetTags;
+  final VoidCallback onEditFields;
   final VoidCallback onDelete;
   final PreferredSizeWidget? bottom;
 
@@ -156,6 +157,7 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onCancel,
     required this.onSetCategory,
     required this.onSetTags,
+    required this.onEditFields,
     required this.onDelete,
     this.bottom,
   });
@@ -198,7 +200,12 @@ class SelectionAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         button(SelectionAction.setTags, strings.setTags, Icons.sell_outlined, onSetTags),
         button(SelectionAction.delete, l.commonDelete, Icons.delete, onDelete),
-        const TabActionsMenu(),
+        TabActionsMenu(
+          entries: [
+            if (isIdle)
+              (icon: Icons.edit_outlined, label: strings.editFields, onSelected: onEditFields),
+          ],
+        ),
       ],
       bottom: bottom,
     );

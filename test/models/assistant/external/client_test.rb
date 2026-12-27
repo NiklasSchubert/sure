@@ -35,6 +35,13 @@ class Assistant::External::ClientTest < ActiveSupport::TestCase
     assert_equal "test-agent", model
   end
 
+  test "does not repeat a URL it cannot read" do
+    client = Assistant::External::Client.new(url: "https://user:pass word@agent.example.com", token: "test-token") # pipelock:ignore Credential in URL
+
+    error = assert_raises(Assistant::Error) { client.chat(messages: []) { |_| } }
+    assert_equal "The URL of the external assistant is not valid.", error.message
+  end
+
   test "raises on non-200 response" do
     Usage.expects(:capture).with("ai_assistant_served_daily").once
     mock_http_error_response(503, "Service Unavailable")

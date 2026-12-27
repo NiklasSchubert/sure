@@ -1,16 +1,24 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sure_mobile/fork/account_logo.dart';
+import 'package:sure_mobile/fork/managed_account.dart';
 import 'package:sure_mobile/fork/managed_merchant.dart';
 import 'package:sure_mobile/fork/merchant_cache.dart';
 import 'package:sure_mobile/fork/merchant_logo.dart';
+import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/providers/auth_provider.dart';
 import 'package:sure_mobile/services/api_config.dart';
+
+import '../support/fake_sqflite.dart';
+import 'support/managed_account_fixtures.dart';
 
 class _SignedInAuthProvider extends ChangeNotifier implements AuthProvider {
   String? token = 'secret';
@@ -44,9 +52,14 @@ void main() {
   late _SignedInAuthProvider auth;
   late http.Client client;
   late String originalBaseUrl;
+  late Directory databases;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    Session.reset();
+    FakeSqflite.install();
+    databases = Directory.systemTemp.createTempSync('databases');
+    FakeSqflite.instance.databasesPath = databases.path;
     originalBaseUrl = ApiConfig.baseUrl;
     ApiConfig.setBaseUrl('https://sure.example');
     PaintingBinding.instance.imageCache.clear();
@@ -61,6 +74,7 @@ void main() {
 
   tearDown(() {
     ApiConfig.setBaseUrl(originalBaseUrl);
+    databases.deleteSync(recursive: true);
     MerchantLogoImage.clock = DateTime.now;
   });
 
@@ -81,6 +95,7 @@ void main() {
   }
 
   Finder logo() => find.byType(RawImage);
+  Iterable<File> storedFiles() => databases.listSync(recursive: true).whereType<File>();
 
   testWidgets('an uploaded logo is asked of the own server with the token', (tester) async {
     await pump(tester, MerchantAvatar(merchant: uploaded, client: client));
@@ -90,6 +105,18 @@ void main() {
     expect(requests.single.followRedirects, isFalse);
     expect(logo(), findsOneWidget);
     expect(find.text('S'), findsNothing);
+  });
+
+  testWidgets('so is the uploaded icon of an account', (tester) async {
+    final account = ManagedAccount.fromJson(accountDetails(changes: {
+      'logo': {'url': 'http://internal:3000/api/v1/accounts/acc/logo?v=1', 'removable': true},
+    }));
+    await pump(tester, AccountLogo(account: account, client: client));
+
+    expect(requests.single.url, Uri.parse('https://sure.example/api/v1/accounts/acc/logo?v=1'));
+    expect(requests.single.headers['Authorization'], 'Bearer secret');
+    expect(logo(), findsOneWidget);
+    expect(storedFiles(), isEmpty);
   });
 
   testWidgets('no other host gets the token', (tester) async {
@@ -161,6 +188,200 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  testWidgets('a logo of the own server shows from the phone without a connection', (tester) async {
+    await pump(tester, MerchantAvatar(merchant: uploaded, client: client));
+    expect(storedFiles().single.readAsBytesSync(), _png);
+
+    // As after a restart
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+    final offline = MockClient((_) => throw http.ClientException('offline'));
+    await pump(tester, const SizedBox());
+    await pump(tester, MerchantAvatar(merchant: uploaded, client: offline));
+
+    expect(logo(), findsOneWidget);
+    expect(requests, hasLength(1));
+  });
+
+  testWidgets('no logo from elsewhere is stored', (tester) async {
+    await pump(tester, MerchantAvatar(merchant: external, client: client));
+
+    expect(logo(), findsOneWidget);
+    expect(storedFiles(), isEmpty);
+  });
+
+  group('a well-known brand', () {
+    const brandfetchUrl = 'https://cdn.brandfetch.io/netflix.com/icon/w/40/h/40?c=x';
+    ManagedMerchant netflix(String? logoUrl) =>
+        ManagedMerchant(id: 'shop', name: 'Netflix', logoUrl: logoUrl);
+
+    testWidgets('has its logo without a request, before the one of Brandfetch', (tester) async {
+      for (final logoUrl in [null, brandfetchUrl]) {
+        await pump(tester, MerchantAvatar(merchant: netflix(logoUrl), client: client));
+        expect(find.byType(SvgPicture), findsOneWidget, reason: '$logoUrl');
+      }
+      expect(requests, isEmpty);
+    });
+
+    testWidgets('gives way to a logo of the server, and stands in when that fails', (tester) async {
+      await pump(tester, MerchantAvatar(merchant: netflix(uploaded.logoUrl), client: client));
+      expect(logo(), findsOneWidget);
+      expect(find.byType(SvgPicture), findsNothing);
+
+      answer = http.Response('', 404);
+      final other = netflix('https://logo.example/gone.png');
+      await pump(tester, MerchantAvatar(merchant: other, client: client));
+      expect(find.byType(SvgPicture), findsOneWidget);
+    });
+
+    testWidgets('Brandfetch is asked for all others', (tester) async {
+      const unknown = ManagedMerchant(id: 'shop', name: 'shop', logoUrl: brandfetchUrl);
+      await pump(tester, MerchantAvatar(merchant: unknown, client: client));
+
+      expect(requests.single.url.host, 'cdn.brandfetch.io');
+      expect(logo(), findsOneWidget);
+      expect(storedFiles(), isEmpty);
+    });
+  });
+
+  group('storing the logos ahead', () {
+    ManagedMerchant withLogo(String id, String version) => ManagedMerchant(
+          id: id,
+          name: id,
+          logoUrl: 'https://sure.example/api/v1/merchants/$id/logo?v=$version',
+        );
+    Future<void> store(List<ManagedMerchant> merchants) =>
+        storeMerchantLogos(merchants, accessToken: 'secret', client: client);
+    List<String> asked() => [for (final request in requests) request.url.toString()];
+
+    test('asks for each once, and deletes old versions and those of gone merchants', () async {
+      await store([withLogo('a', '1'), external, withLogo('b', '1')]);
+      expect(asked(), [
+        'https://sure.example/api/v1/merchants/a/logo?v=1',
+        'https://sure.example/api/v1/merchants/b/logo?v=1',
+      ]);
+      expect(requests.first.headers['Authorization'], 'Bearer secret');
+      expect(storedFiles(), hasLength(2));
+
+      requests.clear();
+      await store([withLogo('a', '2')]);
+      expect(asked(), ['https://sure.example/api/v1/merchants/a/logo?v=2']);
+      expect(storedFiles(), hasLength(1));
+    });
+
+    test('skips a missing logo, but stops when the server does not answer', () async {
+      answer = http.Response('', 404);
+      await store([withLogo('a', '1'), withLogo('b', '1')]);
+      expect(requests, hasLength(2));
+
+      for (final status in [401, 429, 503]) {
+        requests.clear();
+        answer = http.Response('', status);
+        await store([withLogo('a', '1'), withLogo('b', '1')]);
+        expect(requests, hasLength(1), reason: '$status');
+      }
+      expect(storedFiles(), isEmpty);
+    });
+
+    group('with an API key', () {
+      final start = DateTime(2026);
+
+      // As the server counts them, down to the 50 that are left for the rest
+      setUp(() {
+        ApiConfig.setApiKeyAuth('key');
+        MerchantLogoImage.clock = () => start;
+        client = MockClient((request) async {
+          requests.add(request);
+          return http.Response.bytes(_png, 200, headers: {
+            'x-ratelimit-remaining': '${53 - requests.length}',
+            'x-ratelimit-reset': '600',
+          });
+        });
+      });
+
+      tearDown(ApiConfig.clearApiKeyAuth);
+
+      final merchants = [for (var i = 0; i < 6; i++) withLogo('shop$i', '1')];
+
+      test('leaves the rest of the app its requests until the hour is over', () async {
+        await store(merchants);
+        expect(requests, hasLength(3));
+
+        MerchantLogoImage.clock = () => start.add(const Duration(seconds: 599));
+        await store(merchants);
+        expect(requests, hasLength(3));
+
+        MerchantLogoImage.clock = () => start.add(const Duration(seconds: 600));
+        await store(merchants);
+        expect(requests, hasLength(4));
+      });
+
+      testWidgets('avatars on the screen leave them too, though all ask at once', (tester) async {
+        await pump(
+          tester,
+          Column(
+            children: [
+              for (final merchant in merchants) MerchantAvatar(merchant: merchant, client: client),
+            ],
+          ),
+        );
+        expect(requests, hasLength(3));
+        expect(logo(), findsNWidgets(3));
+
+        await tester.runAsync(() => store(merchants));
+        expect(requests, hasLength(3));
+      });
+    });
+
+    group('on a phone where they take up all the room', () {
+      setUp(() async {
+        await store([withLogo('a', '1')]);
+        requests.clear();
+        storedFiles().single.openSync(mode: FileMode.append)
+          ..truncateSync(20 * 1024 * 1024 - _png.length + 1)
+          ..closeSync();
+      });
+
+      test('stores no more and asks for no more', () async {
+        await store([withLogo('a', '1'), withLogo('b', '1'), withLogo('c', '1')]);
+        expect(asked(), ['https://sure.example/api/v1/merchants/b/logo?v=1']);
+        expect(storedFiles(), hasLength(1));
+      });
+
+      testWidgets('still shows those on the screen', (tester) async {
+        await pump(tester, MerchantAvatar(merchant: withLogo('b', '1'), client: client));
+        expect(logo(), findsOneWidget);
+        expect(storedFiles(), hasLength(1));
+      });
+
+      test('uses the room to the last byte', () async {
+        storedFiles().single.openSync(mode: FileMode.append)
+          ..truncateSync(20 * 1024 * 1024 - _png.length)
+          ..closeSync();
+        await store([withLogo('a', '1'), withLogo('b', '1'), withLogo('c', '1')]);
+        expect(storedFiles(), hasLength(2));
+      });
+    });
+
+    test('stops at the sign-out', () async {
+      client = MockClient((request) async {
+        requests.add(request);
+        await Session.end();
+        return answer;
+      });
+      await store([withLogo('a', '1'), withLogo('b', '1')]);
+      expect(requests, hasLength(1));
+      expect(storedFiles(), isEmpty);
+    });
+
+    test('asks for none without a place to store them', () async {
+      FakeSqflite.instance.databasesPath = '/proc/none';
+      await store([withLogo('a', '1')]);
+      expect(requests, isEmpty);
+    });
   });
 
   testWidgets('does not ask for an uploaded logo when signed out', (tester) async {

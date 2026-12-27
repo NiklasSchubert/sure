@@ -717,6 +717,9 @@ class AuthService {
     );
   }
 
+  Future<void> storeUser(User user) => _saveUser(user); // fork
+  Future<void> storeTokens(AuthTokens tokens) => _saveTokens(tokens); // fork
+
   Future<void> _saveUser(User user) async {
     await _storage.write(
       key: _userKey,

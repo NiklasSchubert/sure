@@ -84,6 +84,7 @@ class CategoryIconTile extends StatelessWidget {
         width: size * _colorIconShare,
         height: size * _colorIconShare,
         excludeFromSemantics: true,
+        colorMapper: _recoloringFor(colorIcon, tileColor, brightness),
       );
     }
 
@@ -94,6 +95,55 @@ class CategoryIconTile extends StatelessWidget {
       color: categoryTone(tileColor, brightness),
     );
   }
+
+  static _FlatIconRecoloring? _recoloringFor(
+    String colorIcon,
+    Color tileColor,
+    Brightness brightness,
+  ) {
+    final iconColor = _flatIconColors[colorIcon];
+    if (iconColor == null) return null;
+
+    final pastel = categoryPastel(tileColor, brightness);
+    if (isVisibleOn(pastel, iconColor)) return null;
+
+    return _FlatIconRecoloring(
+      iconColor: iconColor,
+      tone: categoryTone(tileColor, brightness),
+      pastel: pastel,
+    );
+  }
+}
+
+/// Draws a flat icon in the [tone] of its tile. White signs inside the icon
+/// become holes that show the [pastel], as the tone can be almost white.
+@immutable
+class _FlatIconRecoloring extends ColorMapper {
+  static const _signColor = Color(0xFFFFFFFF);
+
+  final Color iconColor;
+  final Color tone;
+  final Color pastel;
+
+  const _FlatIconRecoloring({required this.iconColor, required this.tone, required this.pastel});
+
+  @override
+  Color substitute(String? id, String elementName, String attributeName, Color color) {
+    if (color == iconColor) return tone;
+    if (color == _signColor) return pastel;
+    return color;
+  }
+
+  // Part of the key under which flutter_svg caches the drawn icon
+  @override
+  bool operator ==(Object other) =>
+      other is _FlatIconRecoloring &&
+      other.iconColor == iconColor &&
+      other.tone == tone &&
+      other.pastel == pastel;
+
+  @override
+  int get hashCode => Object.hash(iconColor, tone, pastel);
 }
 
 Color? parseHexColor(String? hex) {
@@ -133,10 +183,27 @@ const _colorIcons = {
   'wrench', 'zap',
 };
 
-// Their colour icons are too dark to stand out from a dark tile
-const _lineIconsInDarkMode = {
-  'gamepad-2', 'graduation-cap', 'music', 'paw-print', 'plug', 'users',
+// The colour icons with a single colour, apart from white signs inside them
+const _flatIconColors = {
+  'badge-dollar-sign': Color(0xFF00D26A),
+  'circle-parking': Color(0xFF00A6ED),
+  'droplet': Color(0xFF26C9FC),
+  'globe': Color(0xFF83CBFF),
+  'heart-pulse': Color(0xFFF92F60),
+  'key': Color(0xFFF9C23C),
+  'music': Color(0xFF402A32),
+  'paw-print': Color(0xFF321B41),
+  'shield-plus': Color(0xFF00A6ED),
+  'sparkles': Color(0xFFF9C23C),
+  'undo-2': Color(0xFF00A6ED),
+  'utensils': Color(0xFF9B9B9B),
+  'wifi': Color(0xFF00A6ED),
+  'wrench': Color(0xFFB4ACBC),
+  'zap': Color(0xFFFF822D),
 };
+
+// Their colour icons have several colours too dark to stand out from a dark tile
+const _lineIconsInDarkMode = {'gamepad-2', 'graduation-cap', 'plug', 'users'};
 
 // Every SVG in assets/icons/lucide; a name outside it would fail to load
 const _lineIcons = {

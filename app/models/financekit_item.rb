@@ -25,6 +25,11 @@ class FinancekitItem < ApplicationRecord
     "Apple Wallet (FinanceKit)"
   end
 
+  # The iPhone uploads on its own
+  def ready_for_sync_on_request?
+    false
+  end
+
   def credentials_configured?
     status == "active" && credential_digest.present? && stream_id.present?
   end

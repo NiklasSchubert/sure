@@ -10,6 +10,9 @@ class ManagedMerchant {
   final String? websiteUrl;
   final String? logoUrl;
 
+  /// Older servers do not say so.
+  final bool hasUploadedLogo;
+
   /// Where a provider merchant comes from, such as `plaid`.
   final String? source;
 
@@ -20,6 +23,7 @@ class ManagedMerchant {
     this.color,
     this.websiteUrl,
     this.logoUrl,
+    this.hasUploadedLogo = false,
     this.source,
   });
 
@@ -30,7 +34,17 @@ class ManagedMerchant {
         color: json['color']?.toString(),
         websiteUrl: json['website_url']?.toString(),
         logoUrl: json['logo_url']?.toString(),
+        hasUploadedLogo: json['has_uploaded_logo'] == true,
         source: json['source']?.toString(),
+      );
+
+  ManagedMerchant withoutLogo() => ManagedMerchant(
+        id: id,
+        name: name,
+        type: type,
+        color: color,
+        websiteUrl: websiteUrl,
+        source: source,
       );
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +54,7 @@ class ManagedMerchant {
         'color': color,
         'website_url': websiteUrl,
         'logo_url': logoUrl,
+        'has_uploaded_logo': hasUploadedLogo,
         'source': source,
       };
 

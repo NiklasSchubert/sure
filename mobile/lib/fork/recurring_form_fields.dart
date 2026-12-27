@@ -223,37 +223,50 @@ InputDecoration _fieldDecoration(
 }
 
 class RecurringDateField extends StatelessWidget {
-  static final _firstDate = DateTime(1990);
-  static final _lastDate = DateTime(2100);
-
   final String label;
   final DateTime? date;
+
+  /// 1990 when missing.
+  final DateTime? firstDate;
+
+  /// 2100 when missing.
+  final DateTime? lastDate;
   final ValueChanged<DateTime> onPicked;
 
   /// Null when the date is required.
   final VoidCallback? onCleared;
+  final String? error;
+
+  /// Instead of "Not set", where no date means something else.
+  final String? emptyText;
 
   const RecurringDateField({
     super.key,
     required this.label,
     required this.date,
+    this.firstDate,
+    this.lastDate,
     required this.onPicked,
     this.onCleared,
+    this.error,
+    this.emptyText,
   });
 
   Future<void> _pick(BuildContext context) async {
+    final earliest = firstDate ?? DateTime(1990);
+    final latest = lastDate ?? DateTime(2100);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _pickable(date ?? DateTime.now()),
-      firstDate: _firstDate,
-      lastDate: _lastDate,
+      initialDate: _pickable(date ?? DateTime.now(), earliest, latest),
+      firstDate: earliest,
+      lastDate: latest,
     );
     if (picked != null && context.mounted) onPicked(picked);
   }
 
-  static DateTime _pickable(DateTime date) {
-    if (date.isBefore(_firstDate)) return _firstDate;
-    return date.isAfter(_lastDate) ? _lastDate : date;
+  static DateTime _pickable(DateTime date, DateTime earliest, DateTime latest) {
+    if (date.isBefore(earliest)) return earliest;
+    return date.isAfter(latest) ? latest : date;
   }
 
   @override
@@ -261,11 +274,13 @@ class RecurringDateField extends StatelessWidget {
     final strings = RecurringStrings.of(context);
     final shownDate = date;
     final canClear = shownDate != null && onCleared != null;
+    final emptyText = this.emptyText ?? strings.noDate;
 
     return RecurringTapField(
       label: label,
-      text: shownDate == null ? strings.noDate : DateFormat.yMMMd(deviceLocale).format(shownDate),
+      text: shownDate == null ? emptyText : DateFormat.yMMMd(deviceLocale).format(shownDate),
       icon: Icons.calendar_today,
+      error: error,
       onTap: () => _pick(context),
       trailing: canClear
           ? IconButton(
@@ -295,12 +310,15 @@ class RecurringHint extends StatelessWidget {
 
 /// Stays below the scrolling form, so that what went wrong is always in view.
 class RecurringSaveBar extends StatelessWidget {
+  /// "Save" unless given.
+  final String? label;
   final String? error;
   final bool isSaving;
   final VoidCallback? onSave;
 
   const RecurringSaveBar({
     super.key,
+    this.label,
     required this.error,
     required this.isSaving,
     required this.onSave,
@@ -326,7 +344,7 @@ class RecurringSaveBar extends StatelessWidget {
             ),
           FilledButton(
             onPressed: isSaving ? null : onSave,
-            child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: isSaving),
+            child: BusyLabel(label ?? AppLocalizations.of(context).commonSave, isBusy: isSaving),
           ),
         ],
       ),

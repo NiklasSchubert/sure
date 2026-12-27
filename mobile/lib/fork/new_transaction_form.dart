@@ -39,6 +39,9 @@ import 'unsaved_edits_guard.dart';
 class NewTransactionForm extends StatefulWidget {
   final Account account;
 
+  /// What the form starts with. Null for an empty one.
+  final TransactionTemplate? template;
+
   /// Leaves for a transfer instead. Null where none is offered.
   final VoidCallback? onTransfer;
 
@@ -48,6 +51,7 @@ class NewTransactionForm extends StatefulWidget {
   const NewTransactionForm({
     super.key,
     required this.account,
+    this.template,
     this.onTransfer,
     this.isGuided = false,
   });
@@ -61,7 +65,7 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
   // What a field and the button need above the keyboard
   static const _minHeightWithButton = 260.0;
 
-  late final _draft = TransactionDraft(widget.account);
+  late final _draft = TransactionDraft(widget.account, template: widget.template);
   late final _categorySource = CategorySource(context.read<CategoriesProvider>());
   bool _isSaving = false;
   bool _isSaved = false;
@@ -124,7 +128,7 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
     final amount = await showAmountCalculator(
       context,
       initialInput: _draft.calculation,
-      currency: _draft.account.currency,
+      currency: _draft.currency,
       needsPositive: true,
       onInputChanged: (input) => _draft.calculation = input,
     );
@@ -181,6 +185,8 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
     final labels = _draft.labels.value;
     final nature = _draft.nature;
     final date = toApiDate(_draft.date);
+    final currency = _draft.currency;
+    final notes = _draft.notes.text.trim();
     final name = NewTransactionStrings.of(context).nameOf(
       typed: _draft.title.text,
       merchant: labels.merchant?.name,
@@ -200,8 +206,9 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
         name: name,
         date: date,
         amount: amount,
-        currency: account.currency,
+        currency: currency,
         nature: nature,
+        notes: notes.isEmpty ? null : notes,
         categoryId: category?.id,
         categoryName: category?.name,
         merchantId: labels.merchant?.id,
@@ -318,7 +325,7 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
   Widget _block(BuildContext context) {
     final hidden = context.watch<PrivacyProvider>().hidden;
     final amount = _draft.amount;
-    final currency = _draft.account.currency;
+    final currency = _draft.currency;
 
     return TransactionColorBlock(
       category: _draft.category,
@@ -338,6 +345,7 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
     final l = AppLocalizations.of(context);
     final strings = NewTransactionStrings.of(context);
     final category = _draft.category;
+    final repeatsNotes = widget.template?.notes.isNotEmpty ?? false;
     const sides = EdgeInsets.symmetric(horizontal: SureSpacing.xl);
 
     return Column(
@@ -373,6 +381,16 @@ class _NewTransactionFormState extends State<NewTransactionForm> {
             children: [
               DraftTitleField(draft: _draft),
               TransactionLabelFields(labels: _draft.labels),
+              if (repeatsNotes)
+                TextField(
+                  controller: _draft.notes,
+                  minLines: 1,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    labelText: l.transactionEditNotesLabel,
+                    prefixIcon: const Icon(Icons.notes),
+                  ),
+                ),
             ],
           ),
         ),

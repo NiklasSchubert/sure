@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/api/fork_api_client.dart';
 import 'package:sure_mobile/fork/app_language.dart';
-import 'package:sure_mobile/fork/strings/automatic_import_strings.dart';
+import 'package:sure_mobile/fork/strings/import_setup_strings.dart';
 import 'package:sure_mobile/fork/strings/server_texts.dart';
 import 'package:sure_mobile/fork/strings/upstream_texts.dart';
 
@@ -143,7 +143,9 @@ void main() {
 
   test('the fork\'s texts differ between the languages unless the word is the same', () {
     const sameWords = {
-      'Name', 'Tags', 'Budget', 'Insights', //
+      'Name', 'Text', 'Details', 'Split', 'Tag', 'Tags', 'Budget', 'Insights', //
+      'Bank', 'In Sure', //
+      'Import', 'Investment', 'Ticker', 'Website',
       'April', 'August', 'September', 'November',
       'Indigo', 'Orange', 'Pink',
       'plus', 'minus',
@@ -242,13 +244,14 @@ void main() {
   test('the server still has the English texts the app translates for it', () {
     final sources = [
       File('../app/models/import.rb').readAsStringSync(),
+      File('../app/models/user.rb').readAsStringSync(),
       for (final folder in ['../app/controllers', '../app/models/transfer'])
         for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
           file.readAsStringSync(),
       File('../config/locales/models/category/en.yml').readAsStringSync(),
     ].join();
 
-    final obsolete = [...serverCategoriesInGerman.keys, ...serverMessagesInGerman.keys]
+    final obsolete = [...serverCategoriesInGerman.keys, ...serverMessagesInGerman.keys, wrongPictureType]
         .where((text) => !text.split('#').every(sources.contains));
     expect(obsolete, isEmpty, reason: 'Remove these from server_texts.dart');
   });
@@ -264,6 +267,18 @@ void main() {
       serverMessage(german, 'You do not have permission to delete this transfer'),
       'Für diese Änderung fehlt dir die Berechtigung',
     );
+    expect(
+      serverMessage(german, 'Profilbild must be a JPEG or PNG'),
+      'Wähl ein Bild im Format JPEG oder PNG',
+    );
+    expect(
+      serverMessage(german, 'This is your address already'),
+      'Das ist bereits deine Adresse',
+    );
+    expect(
+      serverMessage(german, 'Unknown merchant id'),
+      'Diesen Händler gibt es nicht mehr',
+    );
     expect(serverMessage(german, 'Etwas anderes'), 'Etwas anderes');
     expect(serverMessage(const Locale('en'), 'Unknown tag id'), 'Unknown tag id');
   });
@@ -271,15 +286,23 @@ void main() {
   test('every refusal of an import is worded in German', () {
     final sources = [
       '../app/models/transaction_import/auto_configuration.rb',
+      '../app/models/import/setup.rb',
+      '../app/models/import/setup/mapping_step.rb',
+      '../app/controllers/concerns/api/v1/import_lookup.rb',
+      '../app/controllers/concerns/api/v1/import_setup_steps.rb',
       '../app/controllers/api/v1/automatic_imports_controller.rb',
+      '../app/controllers/api/v1/import_changes_controller.rb',
+      '../app/controllers/api/v1/import_setups_controller.rb',
     ].map((path) => File(path).readAsStringSync()).join();
-    final codes = RegExp(r'refuse\(:(\w+)|render_refused\("(\w+)"|error: "(\w+)"')
-        .allMatches(sources)
-        .map((match) => match[1] ?? match[2] ?? match[3]!)
-        .toSet();
-    expect(codes, containsAll(['date_format_unclear', 'already_importing', 'not_publishable']));
+    final codes = RegExp(
+      r'refuse\(:(\w+)|(?:refuse|render_refused|render_import_conflict|Refused\.new)\("(\w+)"|error: "(\w+)"',
+    ).allMatches(sources).map((match) => match[1] ?? match[2] ?? match[3]!).toSet();
+    expect(
+      codes,
+      containsAll(['date_format_unclear', 'already_importing', 'unknown_target', 'not_deletable']),
+    );
 
-    const strings = AutomaticImportStrings(Locale('de'));
+    const strings = ImportSetupStrings(Locale('de'));
     // The app asks for the account then, and the size is a translated message
     const wordedElsewhere = {'account_required', 'file_too_large', 'not_found'};
     for (final code in codes.difference(wordedElsewhere)) {

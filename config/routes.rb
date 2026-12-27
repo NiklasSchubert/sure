@@ -553,12 +553,28 @@ Rails.application.routes.draw do
     delete :clear_filter, on: :member
   end
 
+  resources :website_logos, only: :show
+
   resources :family_merchants, only: %i[index new create edit update destroy] do
     collection do
       get :merge
       post :perform_merge
       post :enhance
     end
+  end
+
+  resources :merchant_suggestions, only: :index do
+    collection do
+      get :choose
+      post :merge
+      post :reject
+    end
+  end
+  resource :merchant_matching, only: :update
+
+  resources :merchant_aliases, only: %i[new create edit update destroy] do
+    resource :deletion, only: :new, module: :merchant_alias
+    resource :existing_transactions, only: %i[show create destroy], module: :merchant_alias
   end
 
   get :exchange_rate, to: "exchange_rates#show"
@@ -625,6 +641,8 @@ Rails.application.routes.draw do
     resource :split, only: %i[new create edit update destroy]
     resource :transfer_match, only: %i[new create destroy]
     resource :pending_duplicate_merges, only: %i[new create]
+    resource :merchant_match, only: :destroy, controller: :transaction_merchant_matches
+    resource :merchant_suggestion, only: :show, controller: :transaction_merchant_suggestions
     resource :category, only: :update, controller: :transaction_categories
     resources :attachments, only: %i[show create destroy], controller: :transaction_attachments
 

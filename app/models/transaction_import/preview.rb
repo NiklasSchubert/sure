@@ -7,8 +7,9 @@ class TransactionImport::Preview
   Total = Data.define(:income, :expenses)
   SampleRow = Data.define(:date, :name, :money, :account_name, :category_name)
 
-  def initialize(import)
+  def initialize(import, user)
     @import = import
+    @user = user
   end
 
   def period
@@ -24,10 +25,10 @@ class TransactionImport::Preview
   end
 
   # Names with the number of their transactions. An account without an id is
-  # created.
+  # created, or hidden from the user, who then only gets to see the file's name.
   def accounts
-    rows.group_by { |row| account_of(row) }.map do |account, account_rows|
-      { id: account&.id, name: account&.name || account_rows.first.account, transactions_count: account_rows.size }
+    rows.group_by { |row| [ visible_account_of(row), hidden_account?(row) ] }.map do |(account, hidden), account_rows|
+      { id: account&.id, name: account&.name || account_rows.first.account, hidden: hidden, transactions_count: account_rows.size }
     end
   end
 
@@ -56,7 +57,7 @@ class TransactionImport::Preview
         date: row.date_iso,
         name: row.name,
         money: Money.new(row.signed_amount, currency_of(row)),
-        account_name: account_of(row)&.name || row.account,
+        account_name: visible_account_of(row)&.name || row.account,
         category_name: category_name_of(row)
       )
     end
@@ -64,7 +65,7 @@ class TransactionImport::Preview
 
   private
 
-    attr_reader :import
+    attr_reader :import, :user
 
     def rows
       @rows ||= import.rows.sort_by(&:source_row_number)
@@ -76,6 +77,19 @@ class TransactionImport::Preview
 
     def account_of(row)
       import.account || mappings[[ "Import::AccountMapping", row.account ]]&.mappable
+    end
+
+    def visible_account_of(row)
+      account_of(row) unless hidden_account?(row)
+    end
+
+    def hidden_account?(row)
+      account = account_of(row)
+      account.present? && accessible_account_ids.exclude?(account.id)
+    end
+
+    def accessible_account_ids
+      @accessible_account_ids ||= user.accessible_accounts.pluck(:id).to_set
     end
 
     # As TransactionImport#import! chooses it
@@ -106,7 +120,7 @@ class TransactionImport::Preview
     end
 
     def existing_entries
-      Entry.where(account_id: rows.map { |row| account_of(row)&.id }.uniq.compact, entryable_type: "Transaction", date: period.first..period.last)
+      Entry.where(account_id: rows.map { |row| visible_account_of(row)&.id }.uniq.compact, entryable_type: "Transaction", date: period.first..period.last)
         .select(:id, :account_id, :date, :amount, :currency, :name, :external_id, :parent_entry_id)
     end
 

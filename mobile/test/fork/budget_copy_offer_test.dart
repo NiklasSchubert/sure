@@ -178,7 +178,8 @@ void main() {
     budgets = [budgetJson(initialized: false)];
     await pump(tester, onList: () => listOf([option(owner: {'id': 'u1', 'name': 'Alex'})], personal: true));
 
-    expect(find.textContaining('No spending limits are set'), findsOneWidget);
+    expect(find.textContaining('Tap the pencil at the top to set them'), findsOneWidget);
+    expect(find.byTooltip('Edit budget'), findsOneWidget);
     expect(find.text('Alex'), findsOneWidget);
   });
 

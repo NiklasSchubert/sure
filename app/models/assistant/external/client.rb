@@ -34,7 +34,7 @@ class Assistant::External::Client
   #
   # Returns the model identifier string from the response.
   def chat(messages:, user: nil, &block)
-    uri = URI(@url)
+    uri = endpoint_uri
     request = build_request(uri, messages, user)
     retries = 0
     streaming_started = false
@@ -65,6 +65,13 @@ class Assistant::External::Client
   end
 
   private
+
+    def endpoint_uri
+      URI(@url)
+    rescue URI::InvalidURIError
+      # Its message repeats the URL, which can hold a password
+      raise Assistant::Error, "The URL of the external assistant is not valid."
+    end
 
     def stream_response(http, request, &block)
       model = nil

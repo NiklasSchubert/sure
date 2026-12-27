@@ -112,9 +112,9 @@ class Provider::Jev < Provider
 
   class << self
     def host_for(endpoint)
-      URI.parse(endpoint.to_s).host.presence || endpoint.to_s
+      URI.parse(endpoint.to_s).host.presence || redacted_endpoint(endpoint)
     rescue URI::InvalidURIError
-      endpoint.to_s
+      redacted_endpoint(endpoint)
     end
 
     # The host an operator's current configuration will actually send to, for

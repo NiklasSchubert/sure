@@ -31,7 +31,7 @@ class Family::DataImporter
     end
   end
 
-  SUPPORTED_TYPES = %w[Account Balance Category Tag Merchant ProviderMerchant RecurringTransaction RecurrenceRule RecurringOccurrence RecurringAllocation RecurringPriceChange RecurringMatchRejection Transaction Transfer RejectedTransfer Trade Holding Valuation Budget BudgetCategory Rule].freeze
+  SUPPORTED_TYPES = %w[Account Balance Category Tag Merchant ProviderMerchant MerchantMatching MerchantAlias RejectedMerchantMerge RecurringTransaction RecurrenceRule RecurringOccurrence RecurringAllocation RecurringPriceChange RecurringMatchRejection Transaction Transfer RejectedTransfer Trade Holding Valuation Budget BudgetCategory Rule].freeze
   PROPERTY_DETAIL_ATTRIBUTES = %w[year_built area_value area_unit].freeze
   PROPERTY_ADDRESS_ATTRIBUTES = %w[line1 line2 locality region county postal_code country].freeze
   VEHICLE_DETAIL_ATTRIBUTES = %w[make model year mileage_value mileage_unit].freeze
@@ -72,6 +72,9 @@ class Family::DataImporter
     "Tag" => "tags",
     "Merchant" => "merchants",
     "ProviderMerchant" => "provider_merchants",
+    "MerchantMatching" => "merchant_matchings",
+    "MerchantAlias" => "merchant_aliases",
+    "RejectedMerchantMerge" => "rejected_merchant_merges",
     "RecurringTransaction" => "recurring_transactions",
     "RecurrenceRule" => "recurrence_rules",
     "RecurringOccurrence" => "recurring_occurrences",
@@ -132,6 +135,9 @@ class Family::DataImporter
       link_property_cost_tags(records["Account"] || [])
       import_merchants(records["Merchant"] || [])
       import_provider_merchants(records["ProviderMerchant"] || [])
+      import_merchant_matching(records["MerchantMatching"] || [])
+      import_merchant_aliases(records["MerchantAlias"] || [])
+      import_rejected_merchant_merges(records["RejectedMerchantMerge"] || [])
       import_recurring_transactions(records["RecurringTransaction"] || [])
       import_transactions(records["Transaction"] || [])
       # Bills: rules and occurrences need their series, allocations and the
@@ -600,8 +606,19 @@ class Family::DataImporter
         # Older or hand-built files omit website_url; don't clear an existing one.
         merchant.website_url = data["website_url"] if data.key?("website_url")
         merchant.save!
+        Merchant::BrandMatcher.remember_website!(merchant) if data["website_from_brand"] == true
         map_source!(:merchants, old_id, merchant)
         increment_summary("Merchant", created ? :created : :updated)
+      end
+    end
+
+    # Files only tell when it is off, and turning it on is up to the user.
+    def import_merchant_matching(records)
+      records.each do |record|
+        next increment_summary("MerchantMatching", :skipped) unless record.dig("data", "auto_merge") == false
+
+        @family.update!(auto_merge_merchants: false)
+        increment_summary("MerchantMatching", :updated)
       end
     end
 
@@ -642,6 +659,34 @@ class Family::DataImporter
         end
 
         map_source!(:merchants, old_id, merchant)
+      end
+    end
+
+    def import_merchant_aliases(records)
+      records.each do |record|
+        data = record["data"]
+        merchant_id = mapped_id(:merchants, data["merchant_id"], record_type: "MerchantAlias", required: false)
+        next increment_summary("MerchantAlias", :skipped) if merchant_id.blank?
+
+        merchant_alias = @family.merchant_aliases.find_or_initialize_by(
+          match_kind: data["match_kind"], normalized_name: MerchantAlias.normalize(data["name"])
+        )
+        created = merchant_alias.new_record?
+        merchant_alias.assign_attributes(name: data["name"], origin: data["origin"], merchant_id: merchant_id)
+        next invalid_record!("MerchantAlias", "name", data["name"]) unless merchant_alias.save
+
+        increment_summary("MerchantAlias", created ? :created : :updated)
+      end
+    end
+
+    def import_rejected_merchant_merges(records)
+      records.each do |record|
+        data = record["data"]
+        rejection = @family.rejected_merchant_merges.find_or_initialize_by(name: data["name"], other_name: data["other_name"])
+        created = rejection.new_record?
+        next invalid_record!("RejectedMerchantMerge", "name", data["name"]) unless rejection.save
+
+        increment_summary("RejectedMerchantMerge", created ? :created : :updated)
       end
     end
 
@@ -1061,6 +1106,7 @@ class Family::DataImporter
 
         entry.save!
 
+        transaction.lock_attr!(:merchant_id) if truthy?(data["merchant_locked"])
         map_source!(:transactions, old_id, transaction)
         split_rows = importable_split_rows(data)
 
@@ -1104,6 +1150,7 @@ class Family::DataImporter
           category_id: category_id,
           merchant_id: merchant_id,
           merchant_id_provided: row.key?("merchant_id"),
+          merchant_locked: truthy?(row["merchant_locked"]),
           notes: row["notes"],
           excluded: boolean_import_value(row, "excluded", default: false),
           tag_ids: mapped_tag_ids(row["tag_ids"], record_type: "Transaction"),
@@ -1131,6 +1178,7 @@ class Family::DataImporter
           merchant_id: row[:merchant_id_provided] ? row[:merchant_id] : transaction.merchant_id,
           kind: row[:kind].presence || transaction.kind
         )
+        transaction.lock_attr!(:merchant_id) if row[:merchant_locked]
         child_entry.update!(notes: row[:notes]) if row[:notes].present?
 
         tag_ids = row[:tag_ids_provided] ? row[:tag_ids] : fallback_tag_ids

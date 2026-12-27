@@ -61,7 +61,7 @@ class ImportPreviewView extends StatelessWidget {
             ],
             for (final account in preview.accounts)
               _Line(
-                account.id == null ? '${strings.newAccount}: ${account.name}' : account.name,
+                strings.accountName(account),
                 detail: strings.transactions(account.transactionsCount),
               ),
             if (preview.newCategories.isNotEmpty)
@@ -104,6 +104,30 @@ class ImportPreviewView extends StatelessWidget {
                   trailing: amount,
                 ),
               ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// How many records of each kind an import creates.
+class ImportCountsView extends StatelessWidget {
+  final Map<String, int> counts;
+
+  const ImportCountsView({super.key, required this.counts});
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AutomaticImportStrings.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(strings.previewTitle),
+        RowGroup(
+          rows: [
+            for (final MapEntry(key: records, value: count) in counts.entries)
+              if (count > 0) _Line(strings.countedRecords(records), detail: '$count'),
           ],
         ),
       ],

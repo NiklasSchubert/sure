@@ -35,6 +35,8 @@ class Family::FinancialDataReset
     taggings
     merchants
     family_merchant_associations
+    merchant_aliases
+    rejected_merchant_merges
     provider_items
     syncs
     active_storage_attachments
@@ -119,6 +121,8 @@ class Family::FinancialDataReset
       scope(:budget_categories).destroy_all
       scope(:taggings).destroy_all
       scope(:family_merchant_associations).delete_all
+      scope(:merchant_aliases).delete_all
+      scope(:rejected_merchant_merges).delete_all
       scope(:family_exports).destroy_all
       # Imports first: a statement cannot be destroyed while an import carries it.
       scope(:imports).destroy_all
@@ -271,6 +275,8 @@ class Family::FinancialDataReset
           taggings: Tagging.where(tag_id: tag_scope.select(:id)),
           merchants: FamilyMerchant.where(family_id: family.id),
           family_merchant_associations: FamilyMerchantAssociation.where(family_id: family.id),
+          merchant_aliases: MerchantAlias.where(family_id: family.id),
+          rejected_merchant_merges: RejectedMerchantMerge.where(family_id: family.id),
           syncs: Sync.for_family(family)
         }
       end

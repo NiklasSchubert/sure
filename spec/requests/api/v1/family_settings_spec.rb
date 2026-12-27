@@ -52,7 +52,7 @@ RSpec.describe 'API V1 Family Settings', type: :request do
 
   path '/api/v1/family_settings' do
     get 'Retrieve family settings' do
-      description 'Retrieve a read-only snapshot of non-secret family configuration.'
+      description 'Retrieve the non-secret household settings, and which of them the signed-in user may change.'
       tags 'Family Settings'
       security [ { apiKeyAuth: [] } ]
       produces 'application/json'

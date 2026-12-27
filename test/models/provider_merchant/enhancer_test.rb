@@ -1,7 +1,7 @@
 require "test_helper"
 
 class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
-  include EntriesTestHelper, ProviderTestHelper, ActiveJob::TestHelper
+  include EntriesTestHelper, ProviderTestHelper, ActiveJob::TestHelper, MerchantAliasTestHelper
 
   setup do
     use_ai_routes
@@ -112,6 +112,72 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
     assert_equal lunchflow_merchant.id, txn1.reload.merchant_id
   end
 
+  test "saves the website but keeps merchants apart that the family declined to merge" do
+    lidl, travel = bank_merchants("Lidl", "Lidl Reisen")
+    RejectedMerchantMerge.remember!(@family, "Lidl Reisen", "Lidl")
+
+    assert_equal 2, enhance_with_website(lidl, travel)[:enhanced]
+    assert_equal [ "lidl.example" ] * 2, [ lidl, travel ].map { |merchant| merchant.reload.website_url }
+    assert_kept lidl, travel
+  end
+
+  test "merges the others that share the website of a declined pair" do
+    travel, lidl, other = bank_merchants("Lidl Reisen", "Lidl", "Liddl Filiale")
+    [ travel, other ].each { |merchant| merchant.update!(website_url: "lidl.example") }
+    RejectedMerchantMerge.remember!(@family, "Lidl Reisen", "Lidl")
+
+    assert_equal 1, enhance_with_website(lidl)[:deduplicated]
+    assert_kept travel, lidl
+    assert_equal lidl, merchant_of(other)
+  end
+
+  test "two that differ do not meet in a third merchant" do
+    travel, lidl, other = bank_merchants("Lidl Reisen", "Lidl", "Liddl Filiale")
+    travel.update!(website_url: "lidl.example", created_at: 2.days.ago)
+    lidl.update!(website_url: "lidl.example", created_at: 1.day.ago)
+    RejectedMerchantMerge.remember!(@family, "Lidl Reisen", "Lidl")
+
+    assert_equal 1, enhance_with_website(other)[:deduplicated]
+    assert_equal other, merchant_of(travel)
+    assert_kept lidl
+  end
+
+  test "the answer of another family does not count" do
+    lidl, travel = bank_merchants("Lidl", "Lidl Reisen")
+    travel.update!(website_url: "lidl.example")
+    RejectedMerchantMerge.remember!(families(:empty), "Lidl Reisen", "Lidl")
+
+    assert_equal 1, enhance_with_website(lidl)[:deduplicated]
+    assert_equal lidl, merchant_of(travel)
+  end
+
+  test "a declined pair stays apart when the bank syncs again" do
+    lidl, travel = bank_merchants("Lidl", "Lidl Reisen")
+    RejectedMerchantMerge.remember!(@family, "Lidl Reisen", "Lidl")
+    enhance_with_website(lidl, travel)
+
+    again = [ lidl, travel ].map { |merchant| import_from_bank("again #{merchant.name}", merchant: merchant, account: @account) }
+    ProviderMerchant::Enhancer.new(@family.reload).enhance
+    Merchant::BrandMatcher.new(@family).apply!
+
+    assert_equal [ lidl, travel ], again.map { |transaction| transaction.reload.merchant }
+    assert_kept lidl, travel
+  end
+
+  test "leaves merchants alone that the user made a rule for or merged others into" do
+    lidl, by_rule, with_merged, merged = bank_merchants("Lidl", "Discounter", "Supermarkt", "Kiosk")
+    add_rule("starts_with", "discou", by_rule, family: @family)
+    merge_merchants(merged, into: with_merged, family: @family)
+    [ by_rule, with_merged ].each { |merchant| merchant.update!(website_url: "lidl.example") }
+
+    assert_equal 0, enhance_with_website(lidl)[:deduplicated]
+    assert_kept lidl, by_rule, with_merged
+
+    with_merged.update!(website_url: nil)
+    assert_equal 0, enhance_with_website(with_merged)[:deduplicated]
+    assert_kept lidl, by_rule, with_merged
+  end
+
   test "returns zero counts when no LLM provider" do
     # No provider configured: preferred_llm_provider checks both before nil.
     Provider::Registry.stubs(:get_provider).with(:openai).returns(nil)
@@ -207,4 +273,23 @@ class ProviderMerchant::EnhancerTest < ActiveSupport::TestCase
 
   private
     EnhancedMerchant = Provider::LlmConcept::EnhancedMerchant
+
+    def bank_merchants(*names)
+      names.map { |name| bank_merchant(name).tap { |merchant| import_from_bank(name, merchant: merchant, account: @account) } }
+    end
+
+    def enhance_with_website(*merchants)
+      found = merchants.map { |merchant| EnhancedMerchant.new(merchant_id: merchant.id, business_url: "lidl.example") }
+      @llm_provider.expects(:enhance_provider_merchants).returns(provider_success_response(found))
+      ProviderMerchant::Enhancer.new(@family.reload, merchant_ids: merchants.map(&:id)).enhance
+    end
+
+    # Of the transaction the bank first reported under it
+    def merchant_of(merchant)
+      @account.entries.find_by!(external_id: merchant.name).transaction.merchant
+    end
+
+    def assert_kept(*merchants)
+      assert_equal merchants, merchants.map { |merchant| merchant_of(merchant) }
+    end
 end

@@ -86,8 +86,8 @@ class InsightStrings extends FeatureStrings {
       );
 
   String get previewFeaturesOff => text(
-        en: 'Insights are a preview feature. Turn on preview features on the web under Settings → Preferences.',
-        de: 'Insights sind eine Vorschau. Schalte Vorschaufunktionen im Web unter Einstellungen → Einstellungen frei.',
+        en: 'Insights are a preview feature. Turn on preview features in the settings under Display and preferences.',
+        de: 'Insights sind eine Vorschau. Schalte Vorschaufunktionen in den Einstellungen unter „Anzeige und Funktionen“ ein.',
       );
   String get unsupportedByServer => text(
         en: 'The server does not offer insights to the app yet. Update it to see them here.',

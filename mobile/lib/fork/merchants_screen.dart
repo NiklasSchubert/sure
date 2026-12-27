@@ -15,26 +15,38 @@ import 'merchant_cache.dart';
 import 'merchant_change_publisher.dart';
 import 'merchant_delete_dialog.dart';
 import 'merchant_edit_service.dart';
+import 'merchant_enhancement_card.dart';
 import 'merchant_form_screen.dart';
 import 'merchant_logo.dart';
 import 'merchant_merge.dart';
+import 'merchant_rules_screen.dart';
+import 'merchant_suggestion.dart';
+import 'merchant_suggestion_answers.dart';
+import 'merchant_suggestions_screen.dart';
+import 'phone_files.dart';
+import 'strings/merchant_rule_strings.dart';
 import 'strings/merchant_strings.dart';
+import 'strings/merchant_suggestion_strings.dart';
 import 'snack_bars.dart';
 import 'sync_status.dart';
 import 'system_bar_inset.dart';
 
 class MerchantsScreen extends StatefulWidget {
   final MerchantEditService? service;
+  final MerchantSuggestionService? suggestionService;
   final MerchantCache? cache;
   final MerchantChangePublisher? publisher;
   final Future<String?> Function()? accessTokenLoader;
+  final PhoneFiles files;
 
   const MerchantsScreen({
     super.key,
     this.service,
+    this.suggestionService,
     this.cache,
     this.publisher,
     this.accessTokenLoader,
+    this.files = const PhoneFiles(),
   });
 
   @override
@@ -43,10 +55,13 @@ class MerchantsScreen extends StatefulWidget {
 
 class _MerchantsScreenState extends State<MerchantsScreen> {
   late final MerchantEditService _service = widget.service ?? MerchantEditService();
+  late final MerchantSuggestionService _suggestionService =
+      widget.suggestionService ?? MerchantSuggestionService();
   late final MerchantCache _cache = widget.cache ?? MerchantCache.instance;
   late final MerchantChangePublisher _publisher;
 
   List<ManagedMerchant> _merchants = const [];
+  MerchantSuggestions _suggestions = (suggestions: const [], totalCount: 0);
   String _query = '';
   bool _isLoading = true;
   bool _isOffline = false;
@@ -89,12 +104,24 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
 
   Future<void> _refresh() async {
     final token = await _accessToken();
-    if (token != null) return _load(token);
+    if (token != null) {
+      unawaited(_loadSuggestions(token));
+      return _load(token);
+    }
     if (!mounted) return;
     setState(() {
       _isLoading = false;
       _hasLoadFailed = true;
     });
+  }
+
+  Future<void> _loadSuggestions(String token) async {
+    try {
+      final suggestions = await _suggestionService.fetchAll(accessToken: token);
+      if (mounted) setState(() => _suggestions = suggestions);
+    } on ForkApiException {
+      // The list works without them, and an older server has none
+    }
   }
 
   Future<void> _load(String token) async {
@@ -112,6 +139,7 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         });
       }
       await _publisher.catchUp(accessToken: token, merchants: fetched);
+      unawaited(storeMerchantLogos(fetched, accessToken: token));
     } on ForkApiException catch (e) {
       if (!mounted || load != _latestLoad) return;
       setState(() {
@@ -189,22 +217,75 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         context,
         (_) => MerchantFormScreen(
           merchant: merchant,
+          files: widget.files,
           onSave: (draft) => merchant == null ? _create(draft) : _update(merchant, draft),
         ),
       ),
     );
   }
 
+  /// The rest of [merchant] is saved already, so a failure does not undo that.
+  Future<ManagedMerchant> _saveLogo(
+    String token,
+    ManagedMerchant merchant,
+    MerchantDraft draft,
+  ) async {
+    final logo = draft.logo;
+    if (logo == null) return merchant;
+    try {
+      return await _service.changeLogo(accessToken: token, id: merchant.id, edit: logo);
+    } on ForkApiException catch (e) {
+      if (mounted) _showError(MerchantStrings.of(context).logoNotSaved(e));
+      return merchant;
+    }
+  }
+
+  Future<void> _openRules() async {
+    await Navigator.of(context).push(
+      BankSyncScope.route<void>(context, (_) => MerchantRulesScreen(merchants: _merchants)),
+    );
+    // Applying or undoing a rule decides which provider merchants are in use
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _openSuggestions() async {
+    await Navigator.of(context).push(
+      BankSyncScope.route<void>(
+        context,
+        (_) => MerchantSuggestionsScreen(
+          initial: _suggestions,
+          service: _suggestionService,
+          answers: MerchantSuggestionAnswers(
+            service: _suggestionService,
+            merchants: _service,
+            publisher: _publisher,
+            cache: _cache,
+            loadAccessToken: _loadAccessToken,
+          ),
+        ),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
   Future<bool> _create(MerchantDraft draft) {
     return _change((token) async {
       final created = await _service.create(accessToken: token, draft: draft);
-      return {created.id: MerchantReplacement.saved(created)};
+      final saved = await _saveLogo(token, created, draft);
+      return {created.id: MerchantReplacement.saved(saved)};
     });
   }
 
   Future<bool> _update(ManagedMerchant merchant, MerchantDraft draft) async {
     final changes = draft.changesTo(merchant);
-    if (changes.isEmpty) return true;
+    final logo = draft.logo;
+    if (changes.isEmpty) {
+      if (logo == null) return true;
+      return _change((token) async {
+        final saved = await _service.changeLogo(accessToken: token, id: merchant.id, edit: logo);
+        return {merchant.id: MerchantReplacement.saved(saved)};
+      });
+    }
 
     // Changing it gives the family a copy, whose id only the answer tells
     final expected = {
@@ -212,7 +293,8 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
         merchant.id: MerchantReplacement.saved(ManagedMerchant(id: '', name: draft.name)),
     };
     return _change(expected: expected, (token) async {
-      final saved = await _service.update(accessToken: token, id: merchant.id, changes: changes);
+      final updated = await _service.update(accessToken: token, id: merchant.id, changes: changes);
+      final saved = await _saveLogo(token, updated, draft);
       return {merchant.id: MerchantReplacement.saved(saved)};
     });
   }
@@ -299,6 +381,11 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                 title: SyncStatusTitle(title: strings.title),
                 actions: [
                   IconButton(
+                    tooltip: MerchantRuleStrings.of(context).title,
+                    icon: const Icon(Icons.rule),
+                    onPressed: canChange ? _openRules : null,
+                  ),
+                  IconButton(
                     tooltip: strings.mergeMerchants,
                     icon: const Icon(Icons.merge),
                     onPressed: canChange && _merchants.length > 1
@@ -372,6 +459,13 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
                   hint: strings.search,
                   onChanged: (query) => setState(() => _query = query),
                 ),
+                if (_suggestions.totalCount > 0 && _selectedIds == null)
+                  _SuggestionsRow(
+                    count: _suggestions.totalCount,
+                    onTap: canChange ? _openSuggestions : null,
+                  ),
+                if (_selectedIds == null && !_isOffline)
+                  MerchantEnhancementCard(merchants: _merchants, accessToken: _loadAccessToken),
                 if (visible.isEmpty)
                   PageMessage(icon: Icons.storefront_outlined, title: strings.empty),
               ],
@@ -412,6 +506,29 @@ class _MerchantsScreenState extends State<MerchantsScreen> {
           onDelete: canChange ? () => _delete(merchant) : null,
         );
       },
+    );
+  }
+}
+
+class _SuggestionsRow extends StatelessWidget {
+  final int count;
+  final VoidCallback? onTap;
+
+  const _SuggestionsRow({required this.count, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = MerchantSuggestionStrings.of(context);
+    return RowGroup(
+      rows: [
+        ListTile(
+          leading: const RowIcon(Icons.help_outline),
+          title: Text(strings.title),
+          subtitle: Text(strings.open(count)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onTap,
+        ),
+      ],
     );
   }
 }

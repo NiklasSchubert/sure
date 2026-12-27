@@ -40,6 +40,7 @@ json.investment_contribution @transfer.investment_contribution?
 json.can_update transfer_permitted?(@transfer, :write)
 json.can_update_tags transfer_permitted?(@transfer, :annotate)
 json.can_remove transfer_removable?(@transfer)
+json.can_mark_as_recurring transfer_permitted?(@transfer, :write) && !@transfer.from_account.family.recurring_transactions_disabled?
 
 # The same rows the transactions endpoint lists, for a client that caches them
 json.transactions entries.map(&:entryable), partial: "api/v1/transactions/transaction",

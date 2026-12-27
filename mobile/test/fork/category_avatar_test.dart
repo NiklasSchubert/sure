@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sure_mobile/fork/category_avatar.dart';
 import 'package:sure_mobile/fork/category_colors.dart';
+import 'package:sure_mobile/fork/category_form_screen.dart';
 import 'package:sure_mobile/fork/category_icon_picker.dart';
 import 'package:sure_mobile/models/category.dart' as models;
 import 'package:sure_mobile/theme/sure_theme.dart';
@@ -14,10 +16,16 @@ const _namesWithLineIcon = {
   'barcode', 'bluetooth', 'circle-dollar-sign', 'percent', 'pie-chart', 'power', 'trending-up',
   'unplug',
 };
-const _namesWithLineIconInDarkMode = {
-  'gamepad-2', 'graduation-cap', 'music', 'paw-print', 'plug', 'users',
-};
+const _namesWithLineIconInDarkMode = {'gamepad-2', 'graduation-cap', 'plug', 'users'};
 const _orange = Color(0xFFE99537);
+const _white = Color(0xFFFFFFFF);
+
+// Category.default_categories of the web
+const _defaultCategoryColors = [
+  '#22c55e', '#f97316', '#407706', '#3b82f6', '#0ea5e9', '#2563eb', '#a855f7', '#4da568',
+  '#14b8a6', '#d97706', '#b45309', '#eab308', '#6366f1', '#0284c7', '#10b981', '#61c9ea',
+  '#dc2626', '#e11d48', '#7c3aed', '#6b7280', '#059669', '#0d9488',
+];
 
 String _colorAsset(String name) => 'assets/icons/fluent/$name.svg';
 String _lineAsset(String name) => 'assets/icons/lucide/$name.svg';
@@ -29,17 +37,54 @@ Set<String> _iconNamesIn(String directory) => Directory(directory)
     .map((fileName) => fileName.replaceFirst('.svg', ''))
     .toSet();
 
-/// How many of the pixels an icon draws at 32 x 32 are visible.
-Future<int> _countDrawnPixels(String asset) async {
+/// The colors in the source of an icon, white signs aside.
+Set<Color> _ownColors(String name) {
+  final source = File(_colorAsset(name)).readAsStringSync();
+  return RegExp('#[0-9A-Fa-f]{6}')
+      .allMatches(source)
+      .map((match) => parseHexColor(match.group(0))!)
+      .toSet();
+}
+
+Map<String, Color> _flatIcons() => {
+      for (final name in _iconNamesIn('assets/icons/fluent'))
+        if (_ownColors(name).length == 1) name: _ownColors(name).single,
+    };
+
+/// The pixels an icon draws at 32 x 32, as red, green, blue and alpha.
+Future<ByteData> _drawnPixels(BytesLoader icon) async {
   const edge = 32;
-  final picture = await vg.loadPicture(SvgAssetLoader(asset), null);
+  final picture = await vg.loadPicture(icon, null);
   final image = await picture.picture.toImage(edge, edge);
   final pixels = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
   picture.picture.dispose();
   image.dispose();
 
-  final alphas = [for (var i = 3; i < pixels!.lengthInBytes; i += 4) pixels.getUint8(i)];
+  return pixels!;
+}
+
+/// How many of the pixels an icon draws at 32 x 32 are visible.
+Future<int> _countDrawnPixels(String asset) async {
+  final pixels = await _drawnPixels(SvgAssetLoader(asset));
+  final alphas = [for (var i = 3; i < pixels.lengthInBytes; i += 4) pixels.getUint8(i)];
   return alphas.where((alpha) => alpha > 0).length;
+}
+
+/// The colors of the opaque pixels an icon draws, the most frequent one first.
+Future<List<Color>> _drawnColors(BytesLoader icon) async {
+  final pixels = await _drawnPixels(icon);
+  final counts = <Color, int>{};
+  for (var i = 0; i < pixels.lengthInBytes; i += 4) {
+    if (pixels.getUint8(i + 3) < 255) continue;
+    final color = Color.fromARGB(
+      255,
+      pixels.getUint8(i),
+      pixels.getUint8(i + 1),
+      pixels.getUint8(i + 2),
+    );
+    counts.update(color, (count) => count + 1, ifAbsent: () => 1);
+  }
+  return [...counts.keys]..sort((a, b) => counts[b]!.compareTo(counts[a]!));
 }
 
 void main() {
@@ -88,18 +133,18 @@ void main() {
   }
 
   testWidgets('an icon too dark for a dark tile switches with the brightness', (tester) async {
-    final avatar = CategoryAvatar(category: category(icon: 'music'));
+    final avatar = CategoryAvatar(category: category(icon: 'users'));
 
     await pump(tester, avatar);
-    expect(shownAsset(tester), _colorAsset('music'));
+    expect(shownAsset(tester), _colorAsset('users'));
 
     await pump(tester, avatar, brightness: Brightness.dark);
-    expect(shownAsset(tester), _lineAsset('music'));
+    expect(shownAsset(tester), _lineAsset('users'));
     final tone = categoryTone(_orange, Brightness.dark);
     expect(picture(tester).colorFilter, ColorFilter.mode(tone, BlendMode.srcIn));
 
     await pump(tester, avatar);
-    expect(shownAsset(tester), _colorAsset('music'));
+    expect(shownAsset(tester), _colorAsset('users'));
   });
 
   testWidgets('every bundled icon is reachable by its name', (tester) async {
@@ -139,6 +184,73 @@ void main() {
     await pump(tester, CategoryAvatar(category: category(icon: 'percent')));
     final tone = categoryTone(_orange, Brightness.light);
     expect(picture(tester).colorFilter, ColorFilter.mode(tone, BlendMode.srcIn));
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('a flat icon is visible on every tile in ${brightness.name} mode', (tester) async {
+      for (final hex in {...categoryColors, ..._defaultCategoryColors, null}) {
+        for (final MapEntry(key: name, value: ownColor) in _flatIcons().entries) {
+          final avatar = CategoryAvatar(category: category(icon: name, color: hex));
+          await pump(tester, avatar, brightness: brightness);
+          expect(shownAsset(tester), _colorAsset(name));
+
+          final pastel = tile(tester).color!;
+          final icon = picture(tester).bytesLoader;
+          final drawn = (await tester.runAsync(() => _drawnColors(icon)))!.first;
+
+          final reason = '$name on $hex';
+          expect(contrastRatio(drawn, pastel), greaterThanOrEqualTo(3), reason: reason);
+          final isOwnColorVisible = contrastRatio(ownColor, pastel) >= 3;
+          expect(drawn == ownColor, isOwnColorVisible, reason: reason);
+        }
+      }
+    });
+
+    testWidgets('an icon of several colors keeps them in ${brightness.name} mode', (tester) async {
+      final names = _iconNamesIn('assets/icons/fluent').difference({
+        ..._flatIcons().keys,
+        if (brightness == Brightness.dark) ..._namesWithLineIconInDarkMode,
+      });
+
+      for (final name in names) {
+        for (final hex in categoryColors) {
+          final avatar = CategoryAvatar(category: category(icon: name, color: hex));
+          await pump(tester, avatar, brightness: brightness);
+
+          expect(picture(tester).bytesLoader, SvgAssetLoader(_colorAsset(name)), reason: name);
+        }
+      }
+    });
+
+    testWidgets('the sign in a recolored icon shows the tile in ${brightness.name} mode',
+        (tester) async {
+      await pump(
+        tester,
+        const CategoryIconTile(iconName: 'wifi', color: _orange),
+        brightness: brightness,
+      );
+      final icon = picture(tester).bytesLoader;
+      final drawn = (await tester.runAsync(() => _drawnColors(icon)))!;
+
+      final pastel = categoryPastel(_orange, brightness);
+      expect(
+        drawn.take(2).map((color) => color.toARGB32()),
+        [categoryTone(_orange, brightness).toARGB32(), pastel.toARGB32()],
+      );
+    });
+  }
+
+  testWidgets('a flat icon that is visible keeps its color and its white sign', (tester) async {
+    const black = Color(0xFF000000);
+    await pump(
+      tester,
+      const CategoryIconTile(iconName: 'wifi', color: black),
+      brightness: Brightness.dark,
+    );
+    final icon = picture(tester).bytesLoader;
+    final drawn = (await tester.runAsync(() => _drawnColors(icon)))!;
+
+    expect(drawn.take(2), [_flatIcons()['wifi'], _white]);
   });
 
   testWidgets('an unknown, missing or uncategorized icon falls back to the shapes', (tester) async {

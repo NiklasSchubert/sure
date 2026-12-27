@@ -1,0 +1,26 @@
+<%# locals: (entry:, can_annotate:) %>
+
+<% match = entry.transaction.merchant_match %>
+<div id="<%= dom_id(entry, :merchant_match) %>">
+  <% if match&.current? %>
+    <div class="px-3 py-1 space-y-1" data-testid="merchant-match">
+      <div class="flex items-center justify-between gap-2">
+        <%= render DS::Pill.new(label: t(".title"), tone: :neutral, marker: false, icon: "combine") %>
+        <% if can_annotate %>
+          <%= link_to t(".undo"), transaction_merchant_match_path(entry),
+                class: "text-sm font-medium text-primary hover:underline",
+                data: { turbo_method: :delete, turbo_frame: "_top" } %>
+        <% end %>
+      </div>
+      <p class="text-xs text-secondary">
+        <% if match.via_merchant_name %>
+          <%= t(".via", original: match.original_merchant_name, via: match.via_merchant_name) %>
+        <% elsif match.origin == "brand" %>
+          <%= t(".brand", original: match.original_merchant_name) %>
+        <% else %>
+          <%= t(".#{match.matched_on}.#{match.match_kind}", name: match.name, original: match.original_merchant_name) %>
+        <% end %>
+      </p>
+    </div>
+  <% end %>
+</div>
