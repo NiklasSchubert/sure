@@ -88,8 +88,10 @@ resources :family_exports, only: :destroy, controller: "family_export_changes" d
   post :cancel, on: :member
 end
 
-resources :account_statements, only: :destroy, controller: "account_statement_changes" do
+resources :account_statements, only: [ :update, :destroy ], controller: "account_statement_changes" do
   member do
+    get :download, to: "account_statement_details#download"
+    get :reconciliation, to: "account_statement_details#reconciliation"
     patch :link
     patch :unlink
     patch :reject

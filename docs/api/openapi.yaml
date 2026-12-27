@@ -216,9 +216,15 @@ components:
         institution_name_hint:
           type: string
           nullable: true
+        account_name_hint:
+          type: string
+          nullable: true
         account_last4_hint:
           type: string
           nullable: true
+        manageable:
+          type: boolean
+          description: Whether the caller may edit, link and delete the statement
         account:
           allOf:
           - "$ref": "#/components/schemas/AccountStatementAccount"
@@ -258,6 +264,46 @@ components:
               type: boolean
               description: True when the uploaded file was already in the vault; the
                 existing statement is returned and nothing is created
+    AccountStatementReconciliationResponse:
+      type: object
+      required:
+      - data
+      properties:
+        data:
+          type: object
+          required:
+          - currency
+          - checks
+          properties:
+            currency:
+              type: string
+            checks:
+              type: array
+              description: Empty without a linked account, a period, a balance on
+                the statement or one of the account for these days
+              items:
+                type: object
+                required:
+                - key
+                - matched
+                - statement_amount
+                - ledger_amount
+                - difference
+                properties:
+                  key:
+                    type: string
+                    enum:
+                    - opening_balance
+                    - closing_balance
+                    - period_movement
+                  matched:
+                    type: boolean
+                  statement_amount:
+                    type: string
+                  ledger_amount:
+                    type: string
+                  difference:
+                    type: string
     AccountStatementCollection:
       type: object
       required:
@@ -6855,6 +6901,84 @@ paths:
       required: true
       schema:
         type: string
+    patch:
+      summary: Change the details of a statement
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: Details left out stay as they are, empty ones are cleared. An unlinked
+        statement gets a new suggestion. Needs write access to the linked account.
+      parameters: []
+      responses:
+        '200':
+          description: statement changed
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: guests cannot use the Statement Vault
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: invalid details
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                institution_name_hint:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                account_name_hint:
+                  type: string
+                  nullable: true
+                  maxLength: 200
+                account_last4_hint:
+                  type: string
+                  nullable: true
+                  maxLength: 4
+                currency:
+                  type: string
+                  nullable: true
+                period_start_on:
+                  type: string
+                  format: date
+                  nullable: true
+                period_end_on:
+                  type: string
+                  format: date
+                  nullable: true
+                opening_balance:
+                  type: string
+                  nullable: true
+                  description: Decimal number
+                closing_balance:
+                  type: string
+                  nullable: true
+                  description: Decimal number
+        required: true
     delete:
       summary: Delete a statement and its file
       tags:
@@ -6910,6 +7034,77 @@ paths:
                 "$ref": "#/components/schemas/ErrorResponse"
         '404':
           description: statement not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_statements/{id}/download":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Download the file of a statement
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: For everyone the linked account is shared with. An unlinked statement
+        needs an admin or member.
+      responses:
+        '200':
+          description: file as it was uploaded
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/account_statements/{id}/reconciliation":
+    parameters:
+    - name: id
+      in: path
+      format: uuid
+      required: true
+      schema:
+        type: string
+    get:
+      summary: Compare the balances of a statement with those of its account
+      tags:
+      - Account Statements
+      security:
+      - apiKeyAuth: []
+      description: For everyone the linked account is shared with. An unlinked statement
+        needs an admin or member.
+      responses:
+        '200':
+          description: balances compared
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AccountStatementReconciliationResponse"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: not found
           content:
             application/json:
               schema:

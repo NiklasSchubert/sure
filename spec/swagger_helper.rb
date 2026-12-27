@@ -162,7 +162,9 @@ RSpec.configure do |config|
               opening_balance: { type: :string, nullable: true },
               closing_balance: { type: :string, nullable: true },
               institution_name_hint: { type: :string, nullable: true },
+              account_name_hint: { type: :string, nullable: true },
               account_last4_hint: { type: :string, nullable: true },
+              manageable: { type: :boolean, description: 'Whether the caller may edit, link and delete the statement' },
               account: {
                 allOf: [ { '$ref' => '#/components/schemas/AccountStatementAccount' } ],
                 nullable: true,
@@ -188,6 +190,34 @@ RSpec.configure do |config|
                 required: %w[duplicate],
                 properties: {
                   duplicate: { type: :boolean, description: 'True when the uploaded file was already in the vault; the existing statement is returned and nothing is created' }
+                }
+              }
+            }
+          },
+          AccountStatementReconciliationResponse: {
+            type: :object,
+            required: %w[data],
+            properties: {
+              data: {
+                type: :object,
+                required: %w[currency checks],
+                properties: {
+                  currency: { type: :string },
+                  checks: {
+                    type: :array,
+                    description: 'Empty without a linked account, a period, a balance on the statement or one of the account for these days',
+                    items: {
+                      type: :object,
+                      required: %w[key matched statement_amount ledger_amount difference],
+                      properties: {
+                        key: { type: :string, enum: %w[opening_balance closing_balance period_movement] },
+                        matched: { type: :boolean },
+                        statement_amount: { type: :string },
+                        ledger_amount: { type: :string },
+                        difference: { type: :string }
+                      }
+                    }
+                  }
                 }
               }
             }
