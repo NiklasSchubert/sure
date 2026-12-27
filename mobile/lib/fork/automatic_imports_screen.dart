@@ -15,9 +15,14 @@ import 'collapsing_page.dart';
 import 'device_locale.dart';
 import 'import_export_widgets.dart';
 import 'import_follower.dart';
+import 'import_kind_sheet.dart';
+import 'import_paged_rows.dart';
+import 'import_setup.dart';
+import 'import_setup_screen.dart';
 import 'list_page_parts.dart';
-import 'phone_files.dart';
 import 'open_link.dart';
+import 'paged_entries.dart';
+import 'phone_files.dart';
 import 'strings/automatic_import_strings.dart';
 
 String importStatusText(ImportStatus status, AutomaticImportStrings strings) => switch (status) {
@@ -29,9 +34,10 @@ String importStatusText(ImportStatus status, AutomaticImportStrings strings) => 
       ImportStatus.revertFailed => strings.revertFailed,
     };
 
-/// Uploads a CSV file for an import and lists the earlier transaction imports.
+/// Uploads a CSV file for an import and lists the earlier ones.
 class AutomaticImportsScreen extends StatefulWidget {
   final AutomaticImportService? service;
+  final ImportSetupService? setupService;
   final ImportFollower? follower;
   final PhoneFiles files;
   final OpenLink openLink;
@@ -39,6 +45,7 @@ class AutomaticImportsScreen extends StatefulWidget {
   const AutomaticImportsScreen({
     super.key,
     this.service,
+    this.setupService,
     this.follower,
     this.files = const PhoneFiles(),
     this.openLink = openLinkOutside,
@@ -47,6 +54,10 @@ class AutomaticImportsScreen extends StatefulWidget {
   @override
   State<AutomaticImportsScreen> createState() => _AutomaticImportsScreenState();
 }
+
+/// What became of an uploaded file: an import that can be published, or one with
+/// open questions and the reason for them.
+typedef _Upload = ({AutomaticImport? import, ImportSetup? setup, String? reason});
 
 class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with ServerScreen {
   // Providers of files disagree on the type of CSV files, so the name decides
@@ -58,58 +69,94 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
   ];
 
   late final AutomaticImportService _service = widget.service ?? AutomaticImportService();
+  late final ImportSetupService _setupService = widget.setupService ?? ImportSetupService();
   late final ImportFollower _follower = widget.follower ?? ImportFollower.of(context);
 
-  /// Null until loaded once.
-  List<ImportSummary>? _imports;
-  ForkApiException? _loadError;
+  late final _imports = PagedEntries<ImportSummary, void>(
+    loadPage: _loadPage,
+    idOf: (import) => import.id,
+  )..addListener(_onChanged);
   bool _isBusy = false;
   RunningTransfer? _upload;
-  int _latestLoad = 0;
 
   @override
   void initState() {
     super.initState();
-    _follower.addListener(_onFollowed);
+    _follower.addListener(_onChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
   @override
   void dispose() {
-    _follower.removeListener(_onFollowed);
+    _follower.removeListener(_onChanged);
     _upload?.cancellation.cancel();
+    _imports.dispose();
     super.dispose();
   }
 
-  void _onFollowed() => setState(() {});
+  void _onChanged() => setState(() {});
+
+  Future<EntryPage<ImportSummary, void>> _loadPage(String accessToken, int page) async {
+    final loaded = await _service.fetchPage(accessToken: accessToken, page: page);
+    if (mounted) {
+      for (final import in loaded.entries) {
+        unawaited(_follower.catchUp(accessToken: accessToken, listed: import));
+      }
+    }
+    return loaded;
+  }
 
   Future<void> _refresh() async {
-    final load = ++_latestLoad;
     final token = await accessToken();
-    if (!mounted || load != _latestLoad) return;
+    if (!mounted) return;
+    token == null ? _imports.fail(const ForkApiException(401)) : await _imports.reload(token);
+  }
+
+  Future<void> _loadMore() async {
+    final token = await accessToken();
+    if (token != null && mounted) await _imports.loadMore(token);
+  }
+
+  Future<void> _start() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    final strings = AutomaticImportStrings.of(context);
+    final ImportKinds kinds;
     try {
-      if (token == null) throw const ForkApiException(401);
-      final imports = await _service.fetchLatest(accessToken: token);
-      if (!mounted || load != _latestLoad) return;
-      setState(() {
-        _imports = imports;
-        _loadError = null;
-      });
-      for (final import in imports) {
-        unawaited(_follower.catchUp(accessToken: token, listed: import));
-      }
+      final token = await accessToken();
+      if (token == null) return;
+      kinds = await _loadKinds(token);
     } on ForkApiException catch (e) {
-      if (!mounted || load != _latestLoad) return;
-      setState(() => _loadError = e);
+      return showError(strings.failure(e, fallback: strings.loadFailed));
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+    if (!mounted || !isOnTop) return;
+
+    final choice = await chooseImportKind(context, kinds);
+    if (choice == null || !mounted) return;
+    final kind = choice.kind;
+    if (kind == null) return openPage(widget.openLink, AutomaticImportService.newImportPage);
+    await _pickAndUpload(kind, canSetUp: kinds.canSetUp);
+  }
+
+  Future<ImportKinds> _loadKinds(String accessToken) async {
+    try {
+      final allowed = await _setupService.fetchKinds(accessToken: accessToken);
+      return (allowed: allowed, canSetUp: true);
+    } on ForkApiException catch (e) {
+      final isOlderServer = e.statusCode == 404;
+      if (!isOlderServer) rethrow;
+      return (allowed: const {ImportKind.transactions}, canSetUp: false);
     }
   }
 
-  Future<void> _pickAndUpload() async {
+  Future<void> _pickAndUpload(ImportKind kind, {required bool canSetUp}) async {
     if (_isBusy) return;
     setState(() => _isBusy = true);
     final strings = AutomaticImportStrings.of(context);
     PickedFile? picked;
-    AutomaticImport? uploaded;
+    _Upload? uploaded;
     try {
       picked = await widget.files.pick(
         mimeTypes: _pickedTypes,
@@ -117,7 +164,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       );
       if (picked == null || !mounted || !isOnTop) return;
       if (picked.extension != '.csv') return showError(strings.wrongType);
-      uploaded = await _send(picked, strings);
+      uploaded = await _send(picked, kind, strings, canSetUp: canSetUp);
     } on PhoneFilesException catch (e) {
       showError(
         strings.fileFailure(e.reason, maxMegabytes: AutomaticImportService.maxMegabytes),
@@ -128,23 +175,45 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       if (picked != null) await widget.files.delete(picked.file);
       if (mounted) setState(() => _isBusy = false);
     }
-    if (uploaded != null && isOnTop) return _open(uploaded.id, import: uploaded);
+    if (isOnTop) {
+      if (uploaded?.import case final import?) return _open(import.id, import: import);
+      if (uploaded?.setup case final setup?) return _setUp(setup, reason: uploaded?.reason);
+    }
     // The server may have stored it although the upload was cancelled or its
     // answer got lost
     if (picked != null && mounted) await _refresh();
   }
 
   /// Null when it was refused or cancelled, which the user has been told.
-  Future<AutomaticImport?> _send(PickedFile picked, AutomaticImportStrings strings) async {
+  Future<_Upload?> _send(
+    PickedFile picked,
+    ImportKind kind,
+    AutomaticImportStrings strings, {
+    required bool canSetUp,
+  }) async {
     final token = await accessToken();
     if (token == null || !mounted) return null;
-
     try {
-      return await _uploadTo(null, token, picked);
+      if (kind != ImportKind.transactions) return await _uploadForSetup(kind, null, token, picked);
+      return await _sendTransactions(picked, token, strings, canSetUp: canSetUp);
     } on TransferCancelledException {
       return null;
     } on ForkApiException catch (e) {
-      if (e.errorCode != 'account_required') return _refuse(e, strings);
+      await _refuse(e, strings);
+      return null;
+    }
+  }
+
+  Future<_Upload?> _sendTransactions(
+    PickedFile picked,
+    String token,
+    AutomaticImportStrings strings, {
+    required bool canSetUp,
+  }) async {
+    try {
+      return await _uploadTransactions(null, token, picked, strings, canSetUp: canSetUp);
+    } on ForkApiException catch (e) {
+      if (e.errorCode != 'account_required') rethrow;
     }
 
     if (!mounted || !isOnTop) return null;
@@ -154,44 +223,76 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       hint: strings.accountHint,
     );
     if (choice == null || !mounted) return null;
+    return _uploadTransactions(choice.accountId, token, picked, strings, canSetUp: canSetUp);
+  }
 
+  /// Leads to questions only for a file that does not explain itself.
+  Future<_Upload> _uploadTransactions(
+    String? accountId,
+    String token,
+    PickedFile picked,
+    AutomaticImportStrings strings, {
+    required bool canSetUp,
+  }) async {
     try {
-      return await _uploadTo(choice.accountId, token, picked);
-    } on TransferCancelledException {
-      return null;
+      return await _uploadAsIs(accountId, token, picked);
     } on ForkApiException catch (e) {
-      return _refuse(e, strings);
+      final reason = strings.refusal(e);
+      if (reason == null || !canSetUp || !mounted) rethrow;
+      return _uploadForSetup(ImportKind.transactions, accountId, token, picked, reason: reason);
     }
   }
 
-  Future<AutomaticImport> _uploadTo(String? accountId, String token, PickedFile picked) async {
-    final transfer = RunningTransfer();
-    setState(() => _upload = transfer);
-    try {
-      return await _service.upload(
+  Future<_Upload> _uploadAsIs(String? accountId, String token, PickedFile picked) async {
+    final import = await _transfer(
+      (transfer) => _service.upload(
         accessToken: token,
         picked: picked,
         accountId: accountId,
         onProgress: (progress) => transfer.progress.value = progress,
         cancellation: transfer.cancellation,
-      );
+      ),
+    );
+    return (import: import, setup: null, reason: null);
+  }
+
+  Future<_Upload> _uploadForSetup(
+    ImportKind kind,
+    String? accountId,
+    String token,
+    PickedFile picked, {
+    String? reason,
+  }) async {
+    final setup = await _transfer(
+      (transfer) => _setupService.upload(
+        accessToken: token,
+        picked: picked,
+        kind: kind,
+        accountId: accountId,
+        onProgress: (progress) => transfer.progress.value = progress,
+        cancellation: transfer.cancellation,
+      ),
+    );
+    return (import: null, setup: setup, reason: reason);
+  }
+
+  Future<T> _transfer<T>(Future<T> Function(RunningTransfer transfer) upload) async {
+    final transfer = RunningTransfer();
+    setState(() => _upload = transfer);
+    try {
+      return await upload(transfer);
     } finally {
       if (mounted) setState(() => _upload = null);
     }
   }
 
-  /// Always completes with null.
-  Future<AutomaticImport?> _refuse(
-    ForkApiException error,
-    AutomaticImportStrings strings,
-  ) async {
+  Future<void> _refuse(ForkApiException error, AutomaticImportStrings strings) async {
     final refusal = strings.refusal(error);
     if (refusal == null) {
       final isUncertain = error.mayHaveSucceeded;
-      showError(isUncertain ? strings.uploadUncertain : strings.failure(error));
-      return null;
+      return showError(isUncertain ? strings.uploadUncertain : strings.failure(error));
     }
-    if (!mounted || !isOnTop) return null;
+    if (!mounted || !isOnTop) return;
     final opensWeb = await confirmAction(
       context,
       title: strings.needsWebTitle,
@@ -199,7 +300,22 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
       action: strings.openWeb,
     );
     if (opensWeb && mounted) await openPage(widget.openLink, AutomaticImportService.newImportPage);
-    return null;
+  }
+
+  Future<void> _setUp(ImportSetup setup, {required String? reason}) async {
+    final isAnswered = await Navigator.of(context).push(
+      BankSyncScope.route<bool>(
+        context,
+        (_) => ImportSetupScreen(
+          id: setup.id,
+          setup: setup,
+          service: _setupService,
+          reason: reason,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    isAnswered == true ? await _open(setup.id) : await _refresh();
   }
 
   Future<void> _open(String id, {AutomaticImport? import}) async {
@@ -210,6 +326,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
           id: id,
           import: import,
           service: _service,
+          setupService: _setupService,
           follower: _follower,
           openLink: widget.openLink,
         ),
@@ -222,8 +339,7 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
   Widget build(BuildContext context) {
     final strings = AutomaticImportStrings.of(context);
     final upload = _upload;
-
-    final imports = _imports;
+    final isLoaded = _imports.entries != null;
     return CollapsingPage(
       title: strings.title,
       belowHeader: switch (upload) {
@@ -232,66 +348,57 @@ class _AutomaticImportsScreenState extends State<AutomaticImportsScreen> with Se
         null when _isBusy => const LinearProgressIndicator(),
         null => null,
       },
-      onRefresh: imports == null ? null : _refresh,
-      slivers: imports == null
-          ? [PageFill(child: _buildMissing(strings))]
-          : _buildList(strings, imports),
+      onRefresh: isLoaded ? _refresh : null,
+      slivers: [
+        if (isLoaded) SliverToBoxAdapter(child: _buildStart(strings)),
+        ...pagedSlivers(
+          context,
+          list: _imports,
+          strings: strings,
+          title: strings.earlierImports,
+          emptyIcon: Icons.upload_file,
+          emptyText: strings.empty,
+          onReload: _refresh,
+          onMore: _loadMore,
+          rowBuilder: (import) => _buildRow(strings, import),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: SureSpacing.huge)),
+      ],
     );
   }
 
-  Widget _buildMissing(AutomaticImportStrings strings) {
-    final error = _loadError;
-    if (error == null) return const CircularProgressIndicator();
-    return PageMessage.failed(
-      isOffline: error.isNetworkError,
-      message: strings.failure(error, fallback: strings.loadFailed),
-      onRetry: _refresh,
-    );
-  }
-
-  List<Widget> _buildList(AutomaticImportStrings strings, List<ImportSummary> imports) {
-    final error = _loadError;
-    return [
-      PageList(
+  Widget _buildStart(AutomaticImportStrings strings) {
+    final isOffline = _imports.error != null && !_imports.isAppending;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SureSpacing.xl,
         children: [
-          if (error != null)
-            PageNotice(
-              icon: Icons.cloud_off,
-              text: strings.failure(error, fallback: strings.loadFailed),
-              onRetry: _refresh,
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.md, SureSpacing.xl, 0),
-            child: Text(strings.explanation),
+          Text(strings.explanation),
+          FilledButton.icon(
+            onPressed: _isBusy || isOffline ? null : _start,
+            icon: const Icon(Icons.upload_file),
+            label: Text(strings.newImport),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(SureSpacing.xl, SureSpacing.xl, SureSpacing.xl, 0),
-            child: FilledButton.icon(
-              onPressed: _isBusy || error != null ? null : _pickAndUpload,
-              icon: const Icon(Icons.upload_file),
-              label: Text(strings.chooseFile),
-            ),
-          ),
-          if (imports.isEmpty) PageMessage(icon: Icons.upload_file, title: strings.empty),
         ],
       ),
-      RowSection.builder(
-        title: strings.earlierImports,
-        rowCount: imports.length,
-        rowBuilder: (_, index) => _buildRow(strings, imports[index]),
-      ),
-      const SliverToBoxAdapter(child: SizedBox(height: SureSpacing.huge)),
-    ];
+    );
   }
 
   Widget _buildRow(AutomaticImportStrings strings, ImportSummary listed) {
     final isFollowed = _follower.isFollowing(listed.id);
     final import = (isFollowed ? _follower.latestOf(listed.id) : null) ?? listed;
+    final date = DateFormat.yMMMd(deviceLocale).add_Hm().format(import.createdAt);
+    final rowsCount = import.transactionsCount;
     return ListTile(
       leading: const RowIcon(Icons.upload_file),
-      title: Text(DateFormat.yMMMd(deviceLocale).add_Hm().format(import.createdAt)),
+      title: Text('${strings.kindName(import.type)}, $date'),
       subtitle: Text(
-        '${importStatusText(import.status, strings)} · ${strings.transactions(import.transactionsCount)}',
+        [
+          importStatusText(import.status, strings),
+          if (rowsCount > 0) strings.rowCount(import.type, rowsCount),
+        ].join(' · '),
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: _isBusy ? null : () => _open(import.id),

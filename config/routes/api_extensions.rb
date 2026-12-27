@@ -136,8 +136,10 @@ resources :family_exports, only: :destroy, controller: "family_export_changes" d
   post :cancel, on: :member
 end
 
-resources :account_statements, only: :destroy, controller: "account_statement_changes" do
+resources :account_statements, only: [ :update, :destroy ], controller: "account_statement_changes" do
   member do
+    get :download, to: "account_statement_details#download"
+    get :reconciliation, to: "account_statement_details#reconciliation"
     patch :link
     patch :unlink
     patch :reject
@@ -213,5 +215,23 @@ resources :rule_groups, only: [ :create, :update, :destroy ] do
   member do
     patch :reorder
     patch :activation
+  end
+end
+
+resources :import_setups, only: %i[index create]
+
+resources :imports, only: :destroy, controller: "import_changes" do
+  member do
+    get :overview, to: "import_changes#overview"
+    post :publish, to: "import_changes#publish"
+    post :revert, to: "import_changes#revert"
+    post :cancel, to: "import_changes#cancel"
+  end
+
+  resource :setup, only: [ :show, :update ], controller: "import_setups" do
+    patch :file
+    post :template
+    resources :rows, only: [ :index, :update, :destroy ], controller: "import_setup_rows"
+    resources :mappings, only: [ :index, :update ], controller: "import_setup_mappings"
   end
 end

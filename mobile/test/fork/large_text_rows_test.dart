@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,8 @@ import 'package:sure_mobile/fork/bills_service.dart';
 import 'package:sure_mobile/fork/family_exports_screen.dart';
 import 'package:sure_mobile/fork/import_export_screen.dart';
 import 'package:sure_mobile/fork/import_preview_view.dart';
+import 'package:sure_mobile/fork/import_setup.dart';
+import 'package:sure_mobile/fork/import_setup_screen.dart';
 import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/fork/quick_categorize_group_view.dart';
 import 'package:sure_mobile/fork/quick_categorize_screen.dart';
@@ -28,6 +32,7 @@ import '../support/bills_fixtures.dart';
 import 'support/account_entries_harness.dart';
 import 'support/app_fonts.dart';
 import 'support/automatic_import_fixtures.dart';
+import 'support/import_setup_fixtures.dart';
 import 'support/phone_harness.dart';
 
 const _page = {'page': 1, 'total_pages': 1};
@@ -290,6 +295,21 @@ void main() {
     expect(find.text('Update the balance'), findsNothing);
     expect(find.byTooltip('Update the balance'), findsOneWidget);
     expect(tester.getSize(find.byType(FloatingActionButton)), const Size.square(56));
+  });
+
+  testWidgets('the questions of an import are not cut off', (tester) async {
+    final client = MockClient(
+      (_) async => http.Response(jsonEncode({'data': setupJson(templateDate: '2026-05-04')}), 200),
+    );
+    await pump(tester, ImportSetupScreen(id: 'imp', service: ImportSetupService(client: client)));
+    expectReadable(tester, find.text('Use the settings of your last import?'));
+    expectReadable(tester, find.text('Answer the questions'));
+    await tester.tap(find.text('Answer the questions'));
+    await tester.pumpAndSettle();
+    expectReadable(tester, find.text('Lines above the column names'));
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expectReadable(tester, find.text('Which column holds this: Date?'));
   });
 
   testWidgets('the titles of import and export are not cut off', (tester) async {

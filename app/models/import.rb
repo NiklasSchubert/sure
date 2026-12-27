@@ -1,4 +1,6 @@
 class Import < ApplicationRecord
+  include PublishOnce
+
   MaxRowCountExceededError = Class.new(StandardError)
   MappingError = Class.new(StandardError)
 
@@ -204,6 +206,14 @@ class Import < ApplicationRecord
       )
     end
 
+    # Whether the text has headers and at least one row.
+    def readable_csv?(csv_str, col_sep:)
+      csv = parse_csv_str(csv_str, col_sep: col_sep)
+      !csv.headers.empty? && csv.count.positive?
+    rescue CSV::MalformedCSVError
+      false
+    end
+
     # Ruby's CSV auto-detects the row separator from the first newline it sees
     # (ignoring quotes), so files mixing LF and CRLF (e.g. a quoted multi-line
     # header followed by CRLF rows) fail to parse. Normalize to LF first.
@@ -281,6 +291,22 @@ class Import < ApplicationRecord
     entries.exists? || accounts.exists?
   end
 
+  # Whether another run after a failed one finds what that has saved instead of
+  # adding it again.
+  def repeatable?
+    false
+  end
+
+  # What undoing the import removes. An account goes with all its entries,
+  # whoever added them.
+  def revert_counts
+    {
+      transactions: entries.where(parent_entry_id: nil).where.not(account_id: accounts.select(:id)).count,
+      accounts: accounts.count,
+      entries_in_accounts: Entry.where(account_id: accounts.select(:id), parent_entry_id: nil).count
+    }
+  end
+
   # Reaper guard: still wedged in a job-owned status and untouched since the
   # sweep's cutoff. Called under the record's row lock (fresh read).
   def reapable_since?(cutoff)
@@ -353,6 +379,8 @@ class Import < ApplicationRecord
       # Split parts carry the import too (Entry#split! copies it), but may
       # only be destroyed through their parent, which takes them along.
       entries.where(parent_entry_id: nil).destroy_all
+      # The accounts took their mappings along
+      sync_mappings
       revert_derived_state!
     end
 
@@ -382,9 +410,7 @@ class Import < ApplicationRecord
       tags: Import::TagMapping.for_import(self).creational.count
     }
 
-    mappings.merge(
-      accounts: Import::AccountMapping.for_import(self).creational.count,
-    ) if account.nil?
+    mappings[:accounts] = Import::AccountMapping.for_import(self).creational.count if account.nil?
 
     mappings
   end
@@ -431,6 +457,21 @@ class Import < ApplicationRecord
     update_column(:rows_count, rows.count)
   end
 
+  # Reads the rows from the file again with these columns and formats.
+  def configure!(attributes)
+    assign_attributes(attributes)
+    settings_changed = changed?
+    save!
+    # Thousands of rows take far too long one by one
+    rows.delete_all
+    generate_rows_from_csv
+    reload
+    # An account type has no default to go back to
+    mappings.where.not(type: "Import::AccountTypeMapping").destroy_all if settings_changed
+    sync_mappings
+  end
+
+  # Keeps where the values already go, and gives new ones a default.
   def sync_mappings
     transaction do
       mapping_steps.each do |mapping_class|
@@ -438,13 +479,15 @@ class Import < ApplicationRecord
 
         updated_mappings = mappables_by_key.map do |key, mappable|
           mapping = mappings.find_or_initialize_by(key: key, import: self, type: mapping_class.name)
-          mapping.mappable = mappable
-          mapping.create_when_empty = key.present? && mappable.nil?
+          if mapping.new_record?
+            mapping.mappable = mappable
+            mapping.create_when_empty = key.present? && mappable.nil?
+          end
           mapping
         end
 
         updated_mappings.each { |m| m.save(validate: false) }
-        mapping_class.where.not(id: updated_mappings.map(&:id)).destroy_all
+        mappings.where(type: mapping_class.name).where.not(id: updated_mappings.map(&:id)).destroy_all
       end
     end
   end
@@ -542,6 +585,14 @@ class Import < ApplicationRecord
     (ids - family.accounts.writable_by(user).where(id: ids).pluck(:id)).empty?
   end
 
+  # Whether the user may write to every account this import created, which
+  # reverting or deleting it destroys.
+  def created_accounts_writable_by?(user)
+    created_ids = accounts.pluck(:id)
+    writable_ids = family.accounts.writable_by(user).where(id: created_ids).pluck(:id)
+    (created_ids - writable_ids).empty?
+  end
+
   # Existing family accounts the import resolves on its own at publish time
   # (e.g. by name). Subclasses that do this override it.
   def preexisting_target_account_ids
@@ -581,6 +632,7 @@ class Import < ApplicationRecord
       "entity_type_col_label", "notes_col_label", "currency_col_label",
       "date_format", "signage_convention", "number_format",
       "exchange_operating_mic_col_label",
+      "amount_type_strategy", "amount_type_identifier_value", "amount_type_inflow_value",
       "rows_to_skip"
     )
   end

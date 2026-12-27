@@ -206,9 +206,7 @@ class ImportsController < ApplicationController
     def require_guest_writable_created_accounts!
       return unless Current.user.guest?
 
-      created_ids = @import.accounts.pluck(:id)
-      writable_ids = Current.family.accounts.writable_by(Current.user).where(id: created_ids).pluck(:id)
-      return if (created_ids - writable_ids).empty?
+      return if @import.created_accounts_writable_by?(Current.user)
 
       deny_import_change(t("accounts.not_authorized"), fallback: imports_path)
     end

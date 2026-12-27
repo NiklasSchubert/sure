@@ -153,6 +153,57 @@ RSpec.describe 'API V1 Account Statement Changes', type: :request do
   path '/api/v1/account_statements/{id}' do
     parameter name: :id, in: :path, type: :string, format: :uuid, required: true
 
+    patch 'Change the details of a statement' do
+      tags 'Account Statements'
+      security [ { apiKeyAuth: [] } ]
+      description 'Details left out stay as they are, empty ones are cleared. An unlinked statement gets a new suggestion. Needs write access to the linked account.'
+      consumes 'application/json'
+      parameter name: :body, in: :body, required: true, schema: {
+        type: :object,
+        properties: {
+          institution_name_hint: { type: :string, nullable: true, maxLength: 200 },
+          account_name_hint: { type: :string, nullable: true, maxLength: 200 },
+          account_last4_hint: { type: :string, nullable: true, maxLength: 4 },
+          currency: { type: :string, nullable: true },
+          period_start_on: { type: :string, format: :date, nullable: true },
+          period_end_on: { type: :string, format: :date, nullable: true },
+          opening_balance: { type: :string, nullable: true, description: 'Decimal number' },
+          closing_balance: { type: :string, nullable: true, description: 'Decimal number' }
+        }
+      }
+      let(:body) { { institution_name_hint: 'Example Bank', period_start_on: '2024-01-01', period_end_on: '2024-01-31', closing_balance: '1500.00' } }
+      produces 'application/json'
+
+      response '200', 'statement changed' do
+        schema '$ref' => '#/components/schemas/AccountStatementResponse'
+        run_test!
+      end
+
+      response '401', 'unauthorized' do
+        let(:'X-Api-Key') { nil }
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        run_test!
+      end
+
+      response '403', 'guests cannot use the Statement Vault' do
+        before { user.update!(role: 'guest') }
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        run_test!
+      end
+
+      response '404', 'not found' do
+        let(:id) { SecureRandom.uuid }
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        run_test!
+      end
+
+      response '422', 'invalid details' do
+        let(:body) { { closing_balance: 'much' } }
+        schema '$ref' => '#/components/schemas/ErrorResponse'
+        run_test!
+      end
+    end
+
     delete 'Delete a statement and its file' do
       tags 'Account Statements'
       security [ { apiKeyAuth: [] } ]

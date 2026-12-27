@@ -177,6 +177,7 @@ de:
         entity_type: Objekttyp
         leave_empty: Leer lassen
         name: Name
+        number_format: Zahlenformat
         select_format: Format wählen
       actual_import:
         account_label: Konto (optional)

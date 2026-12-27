@@ -14,6 +14,8 @@ import 'bills_payment_publisher.dart';
 import 'budget_widget_refresh.dart';
 import 'category_change_publisher.dart';
 import 'category_edit_service.dart';
+import 'merchant_change_publisher.dart';
+import 'merchant_edit_service.dart';
 import 'session.dart';
 import 'tag_change_publisher.dart';
 
@@ -33,8 +35,9 @@ class ImportFollower extends ChangeNotifier {
   final AutomaticImportService _service;
   final AccountRecalculations _recalculations;
 
-  /// Loads the categories and tags the import may have created.
-  final Future<void> Function(String accessToken) _refreshLabels;
+  /// Loads the accounts, categories, tags and merchants the import may have
+  /// created or removed.
+  final Future<void> Function(String accessToken) _refreshRecords;
   final RefreshAfterImport _refreshTransactions;
 
   /// Null when nobody is signed in.
@@ -55,14 +58,14 @@ class ImportFollower extends ChangeNotifier {
   ImportFollower({
     required AutomaticImportService service,
     required AccountRecalculations recalculations,
-    required Future<void> Function(String accessToken) refreshLabels,
+    required Future<void> Function(String accessToken) refreshRecords,
     required RefreshAfterImport refreshTransactions,
     required String? Function() signedInUser,
     required Future<String?> Function() newAccessToken,
     Future<void> Function(Duration duration) pause = Future<void>.delayed,
   })  : _service = service,
         _recalculations = recalculations,
-        _refreshLabels = refreshLabels,
+        _refreshRecords = refreshRecords,
         _refreshTransactions = refreshTransactions,
         _signedInUser = signedInUser,
         _newAccessToken = newAccessToken,
@@ -80,16 +83,23 @@ class ImportFollower extends ChangeNotifier {
     final auth = context.read<AuthProvider>();
     final categories = CategoryChangePublisher.of(context);
     final tags = TagChangePublisher.of(context);
+    final merchants = MerchantChangePublisher.of(context);
+    final accounts = context.read<AccountsProvider>();
     final transactions = LinkedPaymentPublisher.of(context);
     return ImportFollower(
       service: AutomaticImportService(),
       recalculations: AccountRecalculations.of(context),
       signedInUser: () => signedInUserOf(auth),
       newAccessToken: auth.getValidAccessToken,
-      refreshLabels: (accessToken) async {
+      refreshRecords: (accessToken) async {
+        await accounts.fetchAccounts(accessToken: accessToken, forceSync: true);
         final all = await CategoryEditService().fetchAll(accessToken: accessToken);
         await categories.publish(accessToken: accessToken, categories: all, replacements: const {});
         await tags.refresh(accessToken: accessToken);
+        await merchants.catchUp(
+          accessToken: accessToken,
+          merchants: await MerchantEditService().fetchAll(accessToken: accessToken),
+        );
       },
       refreshTransactions: (accessToken, result) => Future.wait([
         transactions.publish(accessToken),
@@ -158,9 +168,31 @@ class ImportFollower extends ChangeNotifier {
     }
   }
 
+  /// Undoes a finished import and follows that.
+  ///
+  /// @throws [ForkApiException]
+  Future<void> revert({required String accessToken, required AutomaticImport import}) async {
+    final id = import.id;
+    _unfinished.add(id);
+    try {
+      final reverting = await _service.revert(accessToken: accessToken, id: id);
+      follow(accessToken: accessToken, import: reverting, undone: import.result);
+    } on ForkApiException catch (e) {
+      if (!e.mayHaveSucceeded) rethrow;
+      final latest = await _tryToFetch(accessToken, id);
+      final hasArrived =
+          latest?.status == ImportStatus.reverting || latest?.status == ImportStatus.pending;
+      if (latest == null || !hasArrived) rethrow;
+      follow(accessToken: accessToken, import: latest, undone: import.result);
+    }
+  }
+
+  static bool _isRunning(ImportStatus status) =>
+      status == ImportStatus.importing || status == ImportStatus.reverting;
+
   /// Whether it is running or has saved transactions.
   static bool _isUnderWay(AutomaticImport import) =>
-      import.status == ImportStatus.importing || import.isDataCommitted;
+      _isRunning(import.status) || import.isDataCommitted;
 
   /// Follows the import should the server turn out to have been asked after all.
   Future<void> _awaitArrival(String accessToken, String id) async {
@@ -193,8 +225,9 @@ class ImportFollower extends ChangeNotifier {
     final id = listed.id;
     final isWaiting = listed.status == ImportStatus.pending;
     // The list can be older than what is known here
-    final isRunning = listed.status == ImportStatus.importing &&
-        latestOf(id)?.status != ImportStatus.complete;
+    final isOutdated = listed.status == ImportStatus.importing &&
+        latestOf(id)?.status == ImportStatus.complete;
+    final isRunning = _isRunning(listed.status) && !isOutdated;
     if (isWaiting || isRunning) _unfinished.add(id);
     if (isWaiting || isFollowing(id) || !_unfinished.contains(id)) return;
 
@@ -211,13 +244,22 @@ class ImportFollower extends ChangeNotifier {
     }
   }
 
-  void follow({required String accessToken, required AutomaticImport import}) {
+  /// [undone] is what a reverted import had added.
+  void follow({
+    required String accessToken,
+    required AutomaticImport import,
+    ImportResult? undone,
+  }) {
     if (!_followed.add(import.id)) return;
     _overdue.remove(import.id);
-    unawaited(_follow(accessToken, import));
+    unawaited(_follow(accessToken, import, undone));
   }
 
-  Future<void> _follow(String accessToken, AutomaticImport published) async {
+  Future<void> _follow(
+    String accessToken,
+    AutomaticImport published,
+    ImportResult? undone,
+  ) async {
     final id = published.id;
     final user = _signedInUser();
     bool isSignedIn() => !_session.isOver && user != null && user == _signedInUser();
@@ -227,7 +269,7 @@ class ImportFollower extends ChangeNotifier {
     var waited = Duration.zero;
     _note(import);
     try {
-      for (var poll = 1; import.status == ImportStatus.importing; poll++) {
+      for (var poll = 1; _isRunning(import.status); poll++) {
         final isOverdue = waited >= _maxWait;
         if (isOverdue && _overdue.add(id)) notifyListeners();
         // The server gives up on a lost job after some hours, so this ends
@@ -251,7 +293,9 @@ class ImportFollower extends ChangeNotifier {
 
       _overdue.remove(id);
       _unfinished.remove(id);
-      final result = import.result;
+      final wasReverting = undone != null || published.status == ImportStatus.reverting;
+      final isReverted = wasReverting && import.status == ImportStatus.pending;
+      final result = isReverted ? undone ?? ImportResult.unknown : import.result;
       if (result != null && isSignedIn()) await _refreshApp(token, id, result, isSignedIn);
     } finally {
       _followed.remove(id);
@@ -277,9 +321,7 @@ class ImportFollower extends ChangeNotifier {
     await Future.wait([
       for (final accountId in result.accountIds)
         _attempt(() => _recalculations.restart(accessToken: accessToken, accountId: accountId)),
-      _attempt(() async {
-        await _refreshLabels(accessToken);
-      }),
+      _attempt(() => _refreshRecords(accessToken)),
       _attempt(() => _refreshTransactions(accessToken, result)),
     ]);
     await _untilRecalculated(result.accountIds);

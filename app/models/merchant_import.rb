@@ -21,6 +21,10 @@ class MerchantImport < Import
     committed_by_named_records?(family.merchants)
   end
 
+  def repeatable?
+    true
+  end
+
   def column_keys
     %i[name merchant_color merchant_website]
   end

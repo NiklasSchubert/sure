@@ -35,6 +35,17 @@ class Import::Mapping < ApplicationRecord
     nil
   end
 
+  # +mappable_id+ is CREATE_NEW_KEY to create the key as a new record. The
+  # mapping itself declares the class it maps to, so that no class name comes
+  # from a request (CWE-470).
+  def choose!(mappable_id:, value: nil)
+    update!(
+      create_when_empty: mappable_id == CREATE_NEW_KEY,
+      mappable: mappable_class&.find_by(id: mappable_id, family: import.family),
+      value: value
+    )
+  end
+
   def creatable?
     mappable.nil? && key.present? && create_when_empty
   end

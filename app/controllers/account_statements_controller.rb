@@ -73,10 +73,7 @@ class AccountStatementsController < ApplicationController
     attrs = statement_params.to_h
     attrs[:account] = target if statement_account_id_provided?
 
-    @statement.assign_attributes(attrs)
-    @statement.assign_account_match if @statement.account.nil? && !@statement.rejected?
-
-    if @statement.save
+    if @statement.update_details(attrs)
       redirect_to account_statement_path(@statement), notice: t("account_statements.update.success")
     else
       @accounts = Current.user.accessible_accounts.visible.alphabetically

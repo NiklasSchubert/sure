@@ -51,6 +51,41 @@ class Api::V1::AccountStatementChangesControllerTest < ActionDispatch::Integrati
     assert_nil @statement.reload.account
   end
 
+  test "changes the details and looks for an account again" do
+    AccountStatement::AccountMatcher.any_instance.stubs(:best_match).returns(stub(account: @account, confidence: 0.8))
+
+    update_details(
+      institution_name_hint: " Example Bank ", account_name_hint: "Everyday", account_last4_hint: "1234", currency: "eur",
+      period_start_on: "2024-01-01", period_end_on: "2024-01-31", opening_balance: "-10.5", closing_balance: "20"
+    )
+
+    assert_response :success
+    data = JSON.parse(response.body)["data"]
+    assert_equal [ "Example Bank", "Everyday", "1234", "EUR" ], data.values_at("institution_name_hint", "account_name_hint", "account_last4_hint", "currency")
+    assert_equal [ "2024-01-01", "2024-01-31", "-10.5", "20.0" ], data.values_at("period_start_on", "period_end_on", "opening_balance", "closing_balance")
+    assert_equal @account.id, data.dig("suggested_account", "id")
+    assert data["manageable"]
+
+    update_details(account_name_hint: "")
+    @statement.reload
+    assert_nil @statement.account_name_hint
+    assert_equal [ "Example Bank", BigDecimal("-10.5") ], [ @statement.institution_name_hint, @statement.opening_balance ]
+  end
+
+  test "refuses details that are not valid" do
+    before = @statement.reload.attributes
+
+    [
+      { account_last4_hint: "12345" }, { period_start_on: "31.01.2024" }, { opening_balance: "ten" }, { closing_balance: "1e20" },
+      { currency: "QQQ" }, { period_start_on: "2024-02-01", period_end_on: "2024-01-01" }
+    ].each do |details|
+      update_details(**details)
+      assert_api_error :unprocessable_entity, "validation_failed"
+    end
+
+    assert_equal before, @statement.reload.attributes
+  end
+
   test "unlinks a statement" do
     @statement.link_to_account!(@account)
 
@@ -128,6 +163,10 @@ class Api::V1::AccountStatementChangesControllerTest < ActionDispatch::Integrati
       patch "/api/v1/account_statements/#{@statement.id}/#{action}", params: params, headers: api_headers(key), as: :json
     end
 
+    def update_details(key: @key, **details)
+      patch "/api/v1/account_statements/#{@statement.id}", params: details, headers: api_headers(key), as: :json
+    end
+
     def delete_statement(key: @key)
       delete "/api/v1/account_statements/#{@statement.id}", headers: api_headers(key)
     end
@@ -139,6 +178,8 @@ class Api::V1::AccountStatementChangesControllerTest < ActionDispatch::Integrati
         change action, key: key, account_id: account_id
         assert_api_error status, code
       end
+      update_details(key: key, account_name_hint: "Changed")
+      assert_api_error status, code
       delete_statement(key: key)
       assert_api_error status, code
 

@@ -34,7 +34,7 @@ class PhoneFilesException implements Exception {
   const PhoneFilesException(this.reason);
 }
 
-/// The phone's own file picker, save dialog and share sheet. Only Android has
+/// The phone's own file picker, save dialog, viewers and share sheet. Only Android has
 /// the other side of this channel, in `PhoneFilesPlugin.kt`.
 ///
 /// Every method but [delete] and [deleteAll] throws [PhoneFilesException].
@@ -56,7 +56,7 @@ class PhoneFiles {
     throw const PhoneFilesException(PhoneFilesFailure.failed);
   }
 
-  /// Where to put a file before [save] or [share]. It is deleted after a while
+  /// Where to put a file before [open], [save] or [share]. It is deleted after a while
   /// in any case.
   Future<File> newExport(String name) async {
     final path = await _invoke<String>('newExport', {'name': name});
@@ -67,6 +67,11 @@ class PhoneFiles {
   /// False when the user chose no place.
   Future<bool> save(File export, {required String mimeType}) async =>
       await _invoke<bool>('save', {'path': export.path, 'mimeType': mimeType}) ?? false;
+
+  /// Completes once another app has it. [export] stays for a few minutes for that
+  /// app. Without one for its type, the reason is [PhoneFilesFailure.unavailable].
+  Future<void> open(File export, {required String mimeType}) =>
+      _invoke<void>('open', {'path': export.path, 'mimeType': mimeType});
 
   /// Completes once the share sheet is open. [export] stays for a few minutes
   /// for the app the user chooses.

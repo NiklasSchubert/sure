@@ -39,8 +39,6 @@ class FamilyExportStrings extends ImportExportStrings {
   String get completed => text(en: 'Complete', de: 'Abgeschlossen');
   String get failed => text(en: 'Failed', de: 'Fehlgeschlagen');
 
-  String get save => text(en: 'Save to phone', de: 'Auf dem Telefon speichern');
-  String get share => text(en: 'Share', de: 'Teilen');
   String get markFailed => text(en: 'Mark as failed', de: 'Als fehlgeschlagen markieren');
   String get markFailedQuestion => text(
         en: 'The export stands still, its job was probably interrupted. Mark it as failed? You can '
@@ -57,7 +55,9 @@ class FamilyExportStrings extends ImportExportStrings {
         en: 'The file is deleted from your server. Your data in Sure stays.',
         de: 'Die Datei wird von deinem Server gelöscht. Deine Daten in Sure bleiben.',
       );
+  @override
   String get saved => text(en: 'Export saved', de: 'Export gespeichert');
+  @override
   String get downloadFailed => text(
         en: 'The export could not be downloaded completely',
         de: 'Der Export konnte nicht vollständig heruntergeladen werden',

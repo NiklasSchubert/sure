@@ -45,7 +45,7 @@ void main() {
       recalculations: server.recalculations,
       signedInUser: () => user,
       newAccessToken: () async => 'new token',
-      refreshLabels: (token) async => refreshes.add('labels'),
+      refreshRecords: (token) async => refreshes.add('labels'),
       refreshTransactions: (token, result) async =>
           refreshes.add('transactions since ${result.startDate?.year} with $token'),
       pause: (duration) {
@@ -261,5 +261,48 @@ void main() {
 
     expect(refreshes, isEmpty);
     expect(follower.latestOf('imp'), isNull);
+  });
+
+  group('undoing', () {
+    AutomaticImport imported() => AutomaticImport.fromJson(importJson(status: 'complete'));
+    Future<void> revert() => follower.revert(accessToken: 'token', import: imported());
+
+    test('refreshes the app once the server is done', () async {
+      statuses = ['reverting', 'reverting', 'pending'];
+      await revert();
+      expect(refreshes, isEmpty);
+      await pumpEventQueue();
+
+      expect(refreshes, contains('labels'));
+      expect(refreshes, contains('transactions since 2024 with token'));
+    });
+
+    test('does not refresh when it failed', () async {
+      statuses = ['reverting', 'revert_failed'];
+      await revert();
+      await pumpEventQueue();
+
+      expect(follower.latestOf('imp')?.status, ImportStatus.revertFailed);
+      expect(refreshes, isEmpty);
+    });
+
+    test('asks what became of it when the answer gets lost', () async {
+      statuses = ['pending'];
+      intercept = (request) =>
+          request.method == 'POST' ? throw http.ClientException('gone') : null;
+      await revert();
+      await pumpEventQueue();
+
+      expect(refreshes, contains('labels'));
+    });
+
+    test('says so when it never began', () async {
+      statuses = ['complete'];
+      intercept = (request) =>
+          request.method == 'POST' ? throw http.ClientException('gone') : null;
+
+      await expectLater(revert(), throwsA(isA<ForkApiException>()));
+      expect(refreshes, isEmpty);
+    });
   });
 }

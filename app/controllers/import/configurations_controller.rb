@@ -27,9 +27,7 @@ class Import::ConfigurationsController < ApplicationController
       @import.update!(rows_to_skip: params.dig(:import, :rows_to_skip).to_i)
       redirect_to import_configuration_path(@import)
     else
-      @import.update!(import_params)
-      @import.generate_rows_from_csv
-      @import.reload.sync_mappings
+      @import.configure!(import_params)
 
       redirect_to import_clean_path(@import), notice: t(".success")
     end

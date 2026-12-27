@@ -23,6 +23,80 @@ class ImportTest < ActiveSupport::TestCase
     assert_equal [ "5" ], csv.map { |row| row["amount"] }
   end
 
+  test "syncing mappings leaves those of other imports alone" do
+    foreign = families(:empty).imports.create!(type: "TransactionImport")
+    foreign.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Theirs")
+    foreign.sync_mappings
+    sibling = families(:dylan_family).imports.create!(type: "TransactionImport")
+    sibling.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Sibling's")
+    sibling.sync_mappings
+
+    import = families(:dylan_family).imports.create!(type: "TransactionImport")
+    row = import.rows.create!(source_row_number: 1, date: "01/01/2024", amount: 1, currency: "USD", category: "Ours")
+    import.sync_mappings
+    row.update_and_sync(category: "Changed")
+
+    assert_equal [ "Changed" ], import.mappings.categories.pluck(:key)
+    assert_equal [ "Theirs" ], foreign.mappings.categories.pluck(:key)
+    assert_equal [ "Sibling's" ], sibling.mappings.categories.pluck(:key)
+  end
+
+  test "correcting a row keeps where the other values go" do
+    import = configured_import
+    import.mappings.categories.find_by!(key: "Food").choose!(mappable_id: categories(:income).id)
+    import.mappings.categories.find_by!(key: "Fun").choose!(mappable_id: nil)
+
+    import.reload.rows.ordered.last.update_and_sync(category: "New")
+
+    assert_equal(
+      { "Food" => [ categories(:income).id, false ], "Fun" => [ nil, false ], "New" => [ nil, true ] },
+      import.mappings.categories.to_h { |mapping| [ mapping.key, [ mapping.mappable_id, mapping.create_when_empty ] ] }
+    )
+  end
+
+  test "only other columns or formats reset where the values go" do
+    import = configured_import
+    import.mappings.categories.find_by!(key: "Food").choose!(mappable_id: categories(:income).id)
+
+    import.configure!(category_col_label: "category")
+    assert_equal categories(:income), import.mappings.categories.mappable_for("Food")
+
+    import.configure!(signage_convention: "inflows_negative")
+    assert_nil import.mappings.categories.mappable_for("Food")
+  end
+
+  test "reading the file again does not delete its rows one by one" do
+    import = configured_import
+    Import::Row.any_instance.expects(:destroy).never
+
+    import.configure!({})
+
+    assert_equal [ 3, 3 ], [ import.rows.count, import.reload.rows_count ]
+  end
+
+  test "an undone import that created accounts can be published again" do
+    import = families(:dylan_family).imports.create!(type: "MintImport", raw_file_str: MintImport.new.csv_template.to_csv)
+    import.configure!({})
+
+    assert_difference("Account.count", 2) { import.publish }
+    assert_difference("Account.count", -2) { import.revert }
+    import = Import.find(import.id)
+    assert_difference("Account.count", 2) { import.publish }
+    assert_equal [ "complete", 2 ], [ import.status, import.entries.count ]
+  end
+
+  test "the dry run counts the accounts to create" do
+    { "TransactionImport" => { transactions: 1, categories: 0, tags: 0 }, "TradeImport" => { transactions: 1 } }.each do |type, others|
+      import = families(:dylan_family).imports.create!(type: type)
+      import.update_column(:rows_count, 1)
+      import.mappings.create!(type: "Import::AccountMapping", key: "Unknown", create_when_empty: true)
+
+      assert_equal others.merge(accounts: 1), import.dry_run
+      import.update!(account: accounts(:investment))
+      assert_equal others, import.dry_run
+    end
+  end
+
   test "publish skips imports in terminal statuses" do
     import = imports(:transaction)
     import.update_columns(status: "complete")
@@ -311,6 +385,14 @@ class ImportTest < ActiveSupport::TestCase
   end
 
   private
+    def configured_import
+      import = families(:dylan_family).imports.create!(
+        type: "TransactionImport", raw_file_str: "date,amount,category\n01/02/2024,1,Food\n01/03/2024,2,Fun\n01/04/2024,3,Other\n"
+      )
+      import.configure!(date_col_label: "date", amount_col_label: "amount", category_col_label: "category", date_format: "%m/%d/%Y")
+      import
+    end
+
     def statement_on(account)
       AccountStatement.create_from_upload!(
         family: families(:dylan_family),
