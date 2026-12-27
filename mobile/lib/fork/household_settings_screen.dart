@@ -7,10 +7,12 @@ import 'account_settings_page.dart';
 import 'account_settings_store.dart';
 import 'bank_sync_scope.dart';
 import 'enabled_currencies_screen.dart';
+import 'household_members_screen.dart';
 import 'import_export_widgets.dart';
 import 'list_page_parts.dart';
 import 'setting_text_form.dart';
 import 'strings/account_settings_strings.dart';
+import 'strings/household_members_strings.dart';
 
 /// Shows what the signed-in user may change, and leaves out the rest like the web.
 class HouseholdSettingsScreen extends StatefulWidget {
@@ -112,6 +114,13 @@ class _HouseholdSettingsScreenState extends State<HouseholdSettingsScreen>
         title: nameTitle,
         shown: household.name ?? strings.notSet,
         onTap: household.canChange('name') ? () => _editName(household, nameTitle) : null,
+      ),
+      settingRow(
+        title: HouseholdMembersStrings.of(context).title,
+        shown: HouseholdMembersStrings.of(context).entryHint,
+        onTap: () => Navigator.of(context).push(
+          BankSyncScope.route<void>(context, (_) => const HouseholdMembersScreen()),
+        ),
       ),
       settingRow(
         title: strings.baseCurrency,

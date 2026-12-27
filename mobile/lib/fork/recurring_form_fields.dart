@@ -295,12 +295,15 @@ class RecurringHint extends StatelessWidget {
 
 /// Stays below the scrolling form, so that what went wrong is always in view.
 class RecurringSaveBar extends StatelessWidget {
+  /// "Save" unless given.
+  final String? label;
   final String? error;
   final bool isSaving;
   final VoidCallback? onSave;
 
   const RecurringSaveBar({
     super.key,
+    this.label,
     required this.error,
     required this.isSaving,
     required this.onSave,
@@ -326,7 +329,7 @@ class RecurringSaveBar extends StatelessWidget {
             ),
           FilledButton(
             onPressed: isSaving ? null : onSave,
-            child: BusyLabel(AppLocalizations.of(context).commonSave, isBusy: isSaving),
+            child: BusyLabel(label ?? AppLocalizations.of(context).commonSave, isBusy: isSaving),
           ),
         ],
       ),
