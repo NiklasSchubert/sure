@@ -58,7 +58,7 @@ class Security::HealthChecker
     # a more specific offline_reason (e.g. "provider_disabled", set explicitly
     # when an admin disables a provider) with the generic "health_check_failed",
     # which then makes the bulk reactivation-on-re-enable in
-    # Settings::HostingsController#update stop finding this security.
+    # InstanceSettings::Update stop finding this security.
     return if provider.blank?
 
     if latest_provider_price

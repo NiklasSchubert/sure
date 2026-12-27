@@ -22,7 +22,6 @@ Sure/NoAiEnv:
     - "app/models/ai/legacy_env_config.rb"
     - "db/migrate/**/*"
     # allowlist
-    - "app/controllers/settings/hostings_controller.rb"        # settings pages
     - "app/models/ai_health.rb"                                 # health page
     - "app/models/ai_health/probe.rb"                           # health probes
     - "app/models/assistant/external.rb"                        # chat
@@ -32,6 +31,7 @@ Sure/NoAiEnv:
     - "app/models/eval/provider_factory.rb"                     # evals
     - "app/models/family/ai_promptable.rb"                      # prompt overrides
     - "app/models/family/ai_settings.rb"                        # family settings
+    - "app/models/instance_settings/update.rb"                  # settings pages
     - "app/models/provider/anthropic.rb"                        # chat
     - "app/models/provider/anthropic/auto_categorizer.rb"       # categorization
     - "app/models/provider/anthropic/auto_merchant_detector.rb" # merchant detection
