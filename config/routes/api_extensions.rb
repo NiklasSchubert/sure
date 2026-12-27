@@ -66,6 +66,7 @@ resources :tags, only: [] do
   resource :replacement, only: :create, controller: "tag_replacements"
 end
 
+resource :merchant_enhancement, path: "merchants/enhancement", only: [ :show, :create ]
 resources :merchants, only: [ :index, :create, :update, :destroy ], controller: "merchant_changes" do
   post :merge, on: :collection
 end

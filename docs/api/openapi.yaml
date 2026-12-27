@@ -12604,6 +12604,85 @@ paths:
             schema:
               "$ref": "#/components/schemas/MerchantMergeRequest"
         required: true
+  "/api/v1/merchants/enhancement":
+    get:
+      summary: Show whether AI can improve merchants
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Improving adds websites, and with them logos, to merchants from
+        a bank, and merges duplicates.
+      responses:
+        '200':
+          description: state shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - available
+                - unavailable_reason
+                - running
+                - enhanceable_count
+                properties:
+                  available:
+                    type: boolean
+                    description: Whether the user may start it.
+                  unavailable_reason:
+                    type: string
+                    nullable: true
+                    enum:
+                    - not_configured
+                    - capability_missing
+                    - user_disabled
+                    - no_family_consent
+                    -
+                  running:
+                    type: boolean
+                  enhanceable_count:
+                    type: integer
+                    minimum: 0
+                    description: Merchants from a bank that have no website yet.
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Improve merchants with AI
+      tags:
+      - Merchants
+      security:
+      - apiKeyAuth: []
+      description: Starts in the background. The state tells when it has finished.
+      responses:
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '202':
+          description: improvement started
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SuccessMessage"
+        '403':
+          description: read-only key, guest user, or AI is not available (error is
+            ai_unavailable, with a reason)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: already running (error is already_running)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/merchants/{id}/logo":
     parameters:
     - name: id
