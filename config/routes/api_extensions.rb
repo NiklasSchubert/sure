@@ -7,7 +7,10 @@ resources :budget_copies, only: [ :index, :create ]
 resources :budget_categories, only: :update do
   resource :rollover, only: :update, controller: "budget_rollovers"
 end
-resources :transfers, only: :update
+resource :transfer_review, only: [ :show, :create, :update ]
+resources :transfers, only: :update do
+  post :mark_as_recurring, on: :member, to: "recurring_transfer_marks#create"
+end
 resources :transfers, only: [ :create, :destroy ], controller: "transfer_changes" do
   resource :details, only: [ :show, :update ], controller: "transfer_details"
 end

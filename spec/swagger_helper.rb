@@ -1807,7 +1807,7 @@ RSpec.configure do |config|
           },
           TransferDetails: {
             type: :object,
-            required: %w[id status transfer_type notes outflow_transaction inflow_transaction fee_transactions category_editable category tag_ids investment_contribution_switchable investment_contribution can_update can_update_tags can_remove transactions],
+            required: %w[id status transfer_type notes outflow_transaction inflow_transaction fee_transactions category_editable category tag_ids investment_contribution_switchable investment_contribution can_update can_update_tags can_remove can_mark_as_recurring transactions],
             properties: {
               id: { type: :string, format: :uuid },
               status: { type: :string, enum: %w[pending confirmed] },
@@ -1836,6 +1836,7 @@ RSpec.configure do |config|
               can_update: { type: :boolean },
               can_update_tags: { type: :boolean },
               can_remove: { type: :boolean },
+              can_mark_as_recurring: { type: :boolean },
               transactions: {
                 type: :array,
                 description: 'Both sides and the fees, as far as the user can see their accounts.',

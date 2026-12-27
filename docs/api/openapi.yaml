@@ -3333,6 +3333,7 @@ components:
       - can_update
       - can_update_tags
       - can_remove
+      - can_mark_as_recurring
       - transactions
       properties:
         id:
@@ -3393,6 +3394,8 @@ components:
         can_update_tags:
           type: boolean
         can_remove:
+          type: boolean
+        can_mark_as_recurring:
           type: boolean
         transactions:
           type: array
@@ -13971,6 +13974,60 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/transfers/{id}/mark_as_recurring":
+    parameters:
+    - name: id
+      in: path
+      required: true
+      description: Transfer ID
+      schema:
+        type: string
+    post:
+      summary: Mark a transfer as recurring
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Creates a recurring transfer from it. Needs full access to both
+        accounts.
+      responses:
+        '201':
+          description: recurring transfer created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RecurringTransaction"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, no full access to both accounts, or recurring
+            transactions are switched off (error is recurring_disabled)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '404':
+          description: transfer not found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: a recurring transfer already stands for it
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: the recurring transfer could not be saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/rejected_transfers":
     get:
       summary: List rejected transfers
@@ -16596,6 +16653,184 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/Transaction"
+  "/api/v1/transfer_review":
+    get:
+      summary: List automatic matches waiting for an answer
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Pending matches between accounts the user can see, newest first.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: per_page
+        in: query
+        required: false
+        description: At most 100, 25 by default
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: matches listed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - enabled
+                - can_switch
+                - transfers
+                - pagination
+                properties:
+                  enabled:
+                    type: boolean
+                    description: Whether transfers are matched automatically.
+                  can_switch:
+                    type: boolean
+                    description: True for admins.
+                  transfers:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - can_answer
+                      - outflow_transaction
+                      - inflow_transaction
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        can_answer:
+                          type: boolean
+                          description: Whether the user may change both accounts.
+                        outflow_transaction:
+                          "$ref": "#/components/schemas/TransferTransactionSide"
+                        inflow_transaction:
+                          "$ref": "#/components/schemas/TransferTransactionSide"
+                  pagination:
+                    "$ref": "#/components/schemas/Pagination"
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    post:
+      summary: Confirm or reject automatic matches
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Leaves out matches the user may not change and those answered meanwhile.
+        A rejected pair is never suggested again.
+      parameters: []
+      responses:
+        '200':
+          description: matches answered
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - answered_count
+                properties:
+                  answered_count:
+                    type: integer
+                    minimum: 0
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: unknown status, or no transfer ids
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              - transfer_ids
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - confirmed
+                  - rejected
+                transfer_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    format: uuid
+        required: true
+    patch:
+      summary: Switch automatic matching
+      tags:
+      - Transfers
+      security:
+      - apiKeyAuth: []
+      description: Only admins may do this. Switching it off removes the matches still
+        waiting for an answer.
+      parameters: []
+      responses:
+        '200':
+          description: matching switched
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - enabled
+                properties:
+                  enabled:
+                    type: boolean
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or not an admin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: enabled is neither true nor false
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - enabled
+              properties:
+                enabled:
+                  type: boolean
+        required: true
   "/api/v1/users/reset":
     delete:
       summary: Reset account
