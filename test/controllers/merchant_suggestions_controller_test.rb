@@ -49,7 +49,7 @@ class MerchantSuggestionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "the merchants to choose from load their logos at once" do
-    %w[one two].each { |name| @family.merchants.create!(name:, website_url: "#{name}.example.com") }
+    [ merchants(:netflix), merchants(:amazon) ].each { |merchant| merchant.update_columns(website_domain: "#{merchant.id}.example") }
 
     assert_queries_match(/FROM "website_logos"/, count: 1) { get choose_merchant_suggestions_path(@answer) }
   end
