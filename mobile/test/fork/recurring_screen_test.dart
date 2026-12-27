@@ -217,7 +217,7 @@ void main() {
       expect(writes, ['POST /api/v1/recurring_detection/identify']);
       expectPlainMessage(
         tester,
-        'Identified 2 recurring transaction patterns. Confirm new suggestions in the web app.',
+        'Identified 2 recurring transaction patterns. Confirm new suggestions under More → Bills.',
       );
     });
 

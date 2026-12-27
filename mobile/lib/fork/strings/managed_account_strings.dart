@@ -26,12 +26,18 @@ class ManagedAccountStrings extends AccountEntryStrings {
       );
   String get ownOrderExplanation => text(
         en: 'Your accounts are sorted automatically so far. Your own order also replaces that '
-            'setting on the web, where you can change it back.',
+            'setting on the web. You can change it back in the settings under Display and '
+            'preferences.',
         de: 'Bisher werden deine Konten automatisch sortiert. Deine eigene Reihenfolge ersetzt '
-            'diese Einstellung auch im Web, dort kannst du sie wieder ändern.',
+            'diese Einstellung auch im Web. Ändern kannst du sie wieder in den Einstellungen '
+            'unter „Anzeige und Funktionen“.',
       );
   String get useOwnOrder => text(en: 'Use my order', de: 'Meine verwenden');
   String get noAccounts => text(en: 'No accounts yet', de: 'Noch keine Konten vorhanden');
+  String get noAccountsHint => text(
+        en: 'Add an account to see it here.',
+        de: 'Füge ein Konto hinzu, um es hier zu sehen.',
+      );
   String get orderNotSaved => text(
         en: 'The order could not be saved',
         de: 'Die Reihenfolge konnte nicht gespeichert werden',

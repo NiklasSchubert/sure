@@ -13,6 +13,7 @@ import 'instance_settings_screen.dart';
 import 'list_page_parts.dart';
 import 'open_link.dart';
 import 'strings/administration_strings.dart';
+import 'strings/security_strings.dart';
 
 /// Leads to what the user may do with the AI and the server, here or in the browser.
 class ServerPagesScreen extends StatefulWidget {
@@ -29,6 +30,9 @@ class _ServerPagesScreenState extends State<ServerPagesScreen>
     with ServerScreen, AdministrationPage<ServerPagesScreen, List<WebSettingsPage>> {
   /// The page with the classifier's many settings, of which the app has two.
   static const _classifier = 'classifier';
+
+  /// The page that has only the passkeys that this app does not.
+  static const _security = 'security';
 
   late final _service = widget.service ?? AdministrationService();
 
@@ -65,6 +69,11 @@ class _ServerPagesScreenState extends State<ServerPagesScreen>
       ),
     };
 
+    final browserTitles = {
+      _classifier: strings.tuneClassifier,
+      _security: SecurityStrings.of(context).passkeys,
+    };
+
     return buildPage(
       title: strings.server,
       slivers: (pages) {
@@ -88,7 +97,7 @@ class _ServerPagesScreenState extends State<ServerPagesScreen>
               for (final page in pages)
                 if (page.key == _classifier || !screens.containsKey(page.key))
                   ListTile(
-                    title: Text(page.key == _classifier ? strings.tuneClassifier : page.label),
+                    title: Text(browserTitles[page.key] ?? page.label),
                     trailing: Icon(Icons.open_in_new, semanticLabel: strings.opensBrowser),
                     onTap: () =>
                         openPage(widget.openLink, AdministrationService.webPage(page.path)),

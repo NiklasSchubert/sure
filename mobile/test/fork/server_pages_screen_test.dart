@@ -38,6 +38,7 @@ void main() {
 
     expect(find.text(strings.inApp), findsNothing);
     expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.text('Passkeys and security keys'), findsOneWidget);
     await tester.tap(find.text('Page guides'));
     await tester.pumpAndSettle();
     expect(server.openedPages.single.path, '/web/guides');

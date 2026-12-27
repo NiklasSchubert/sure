@@ -156,7 +156,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
       final hasSuggestions = _rawSeries?.any((series) => series['status'] == 'suggested') ?? false;
       final isAboutSuggestions = action == _DetectionAction.detect && hasSuggestions;
-      final message = [doneMessage, if (isAboutSuggestions) strings.suggestionsOnWeb].join('. ');
+      final message = [doneMessage, if (isAboutSuggestions) strings.suggestionsInBills].join('. ');
       messenger.showSnackBar(SnackBar(content: Text(message)));
     } on ForkApiException catch (e) {
       messenger.showError(strings.detectionFailure(e));

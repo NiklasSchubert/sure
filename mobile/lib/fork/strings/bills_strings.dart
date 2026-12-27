@@ -114,8 +114,8 @@ class BillsStrings extends FeatureStrings {
         de: 'Rechnungen sind eine Vorschau. Schalte Vorschaufunktionen in den Einstellungen unter „Anzeige und Funktionen“ ein.',
       );
   String get recurringOff => text(
-        en: 'Recurring transactions are switched off for your family. Switch them on in the web app to see bills.',
-        de: 'Wiederkehrende Transaktionen sind für deine Familie ausgeschaltet. Aktiviere sie im Web, um Rechnungen zu sehen.',
+        en: 'Recurring transactions are switched off for your family. Switch them on under More → Recurring to see bills.',
+        de: 'Wiederkehrende Transaktionen sind für deine Familie ausgeschaltet. Aktiviere sie unter Mehr → Wiederkehrend, um Rechnungen zu sehen.',
       );
   String get unsupportedByServer => text(
         en: 'The server does not offer bills to the app yet. Update it to see them here.',

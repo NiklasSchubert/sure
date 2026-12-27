@@ -37,6 +37,18 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen>
           ],
         ),
         RowSection(
+          rows: [
+            settingChoice(
+              field: 'default_account_order',
+              title: strings.accountOrder,
+              hint: strings.accountOrderHint,
+              choices: choices.accountOrders,
+              selected: user.textOf('default_account_order'),
+              onChosen: (order) => saveUser('default_account_order', order),
+            ),
+          ],
+        ),
+        RowSection(
           title: strings.webApp,
           rows: [
             settingChoice(
@@ -49,13 +61,6 @@ class _DisplaySettingsScreenState extends State<DisplaySettingsScreen>
               ],
               selected: user.textOf('locale'),
               onChosen: (language) => saveUser('locale', language.isEmpty ? null : language),
-            ),
-            settingChoice(
-              field: 'default_account_order',
-              title: strings.accountOrder,
-              choices: choices.accountOrders,
-              selected: user.textOf('default_account_order'),
-              onChosen: (order) => saveUser('default_account_order', order),
             ),
             _buildSwitch(user, 'show_split_grouped', strings.splitGrouped, strings.splitGroupedHint),
             _buildSwitch(user, 'show_balance_updates', strings.balanceUpdates,

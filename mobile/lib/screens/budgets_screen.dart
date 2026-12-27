@@ -468,7 +468,7 @@ class _BudgetsScreenState extends State<BudgetsScreen> {
                 context,
                 icon: Icons.tune,
                 title: null,
-                body: l.budgetsNotSetUpMessage,
+                body: BudgetStrings.of(context).notSetUp, // fork
               ),
       ),
     );

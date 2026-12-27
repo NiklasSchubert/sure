@@ -11,6 +11,7 @@ import 'package:sure_mobile/fork/category_change_publisher.dart';
 import 'package:sure_mobile/fork/display_settings_screen.dart';
 import 'package:sure_mobile/fork/insights_feed.dart';
 import 'package:sure_mobile/fork/insights_service.dart';
+import 'package:sure_mobile/fork/list_page_parts.dart';
 import 'package:sure_mobile/fork/session.dart';
 import 'package:sure_mobile/fork/strings/account_settings_strings.dart';
 
@@ -144,6 +145,14 @@ void main() {
       expect(paths, isEmpty);
       await choose(tester, strings.accountOrder, 'Balance (high to low)');
     }, () => answers);
+    final webSettings = find.ancestor(
+      of: find.text(strings.webLanguage),
+      matching: find.byType(RowSection),
+    );
+    expect(
+      find.descendant(of: webSettings, matching: find.text(strings.accountOrder)),
+      findsNothing,
+    );
 
     expect(paths, ['/api/v1/account_order']);
     expect(AccountOrder.instance.compare(account('a'), account('b')), isNull);

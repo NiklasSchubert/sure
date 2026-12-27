@@ -60,9 +60,9 @@ class RecurringStrings extends FeatureStrings {
             ? '1 wiederkehrendes Transaktionsmuster erkannt'
             : '$count wiederkehrende Transaktionsmuster erkannt',
       );
-  String get suggestionsOnWeb => text(
-        en: 'Confirm new suggestions in the web app.',
-        de: 'Neue Vorschläge bestätigst du in der Web-App.',
+  String get suggestionsInBills => text(
+        en: 'Confirm new suggestions under More → Bills.',
+        de: 'Neue Vorschläge bestätigst du unter Mehr → Rechnungen.',
       );
   String get cleanUp => text(en: 'Pause stale entries', de: 'Alte Einträge pausieren');
   String cleanedUp(int count) => text(

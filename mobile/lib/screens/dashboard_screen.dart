@@ -5,6 +5,7 @@ import '../fork/accounts_manage_screen.dart';
 import '../fork/app_look.dart';
 import '../fork/decimal_text.dart';
 import '../fork/minor_units.dart';
+import '../fork/strings/managed_account_strings.dart';
 import '../fork/strings/unreachable_strings.dart';
 import '../fork/strings/upstream_texts.dart';
 import '../models/account.dart';
@@ -258,7 +259,7 @@ class DashboardScreenState extends State<DashboardScreen> {
                     ),
                     const SizedBox(height: SureSpacing.md),
                     Text(
-                      l.dashboardNoAccountsSubtitle,
+                      ManagedAccountStrings.of(context).noAccountsHint, // fork
                       style: TextStyle(color: palette.textSecondary),
                       textAlign: TextAlign.center,
                     ),

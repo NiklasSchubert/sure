@@ -57,8 +57,8 @@ class AccountSettingsStrings extends FeatureStrings {
   String get additionalCurrencies => text(en: 'Additional currencies', de: 'Weitere Währungen');
   String get currencies => text(en: 'Currencies', de: 'Währungen');
   String get currenciesHint => text(
-        en: 'Choose which currencies the money fields of the web app offer.',
-        de: 'Wähl, welche Währungen in den Geldfeldern der Web-App erscheinen.',
+        en: 'Choose which currencies accounts and the money fields of the web app offer.',
+        de: 'Wähl, welche Währungen bei Konten und in den Geldfeldern der Web-App erscheinen.',
       );
   String get selectAll => text(en: 'Select all', de: 'Alle auswählen');
   String get baseCurrencyOnly => text(en: 'Base currency only', de: 'Nur Basiswährung');
@@ -166,6 +166,10 @@ class AccountSettingsStrings extends FeatureStrings {
   String get accountOrder => text(
         en: 'Default account order',
         de: 'Standardreihenfolge der Konten',
+      );
+  String get accountOrderHint => text(
+        en: 'This app follows the manual order only',
+        de: 'Diese App übernimmt nur die manuelle Reihenfolge',
       );
   String get splitGrouped => text(
         en: 'Group split transactions',

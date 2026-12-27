@@ -5,6 +5,10 @@ class BudgetStrings extends FeatureStrings {
   BudgetStrings.of(super.context) : super.of();
 
   String get editBudget => text(en: 'Edit budget', de: 'Budget bearbeiten');
+  String get notSetUp => text(
+        en: 'No spending limits are set for this month yet. Tap the pencil at the top to set them.',
+        de: 'Für diesen Monat sind noch keine Ausgabenlimits festgelegt. Tippe oben auf den Stift, um sie festzulegen.',
+      );
   String get budgetedSpending => text(en: 'Budgeted spending', de: 'Geplante Ausgaben');
   String get expectedIncome => text(en: 'Expected income', de: 'Erwartete Einnahmen');
   String get amountNotValid => text(
