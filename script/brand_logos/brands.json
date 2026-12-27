@@ -1,7 +1,7 @@
 {
   "albertheijn": { "domains": ["ah.nl", "ah.be"] },
   "aldinord": { "domains": ["aldi-nord.de", "aldi.fr", "aldi.es", "aldi.nl", "aldi.be", "aldi.pt"] },
-  "aldisud": { "domains": ["aldi-sued.de", "aldi.com.au", "aldi.co.uk", "aldi.us", "aldi.it", "aldi.ch", "hofer.at"], "names": ["ALDI", "ALDI SUED"] },
+  "aldisud": { "domains": ["aldi-sued.de", "aldi.com.au", "aldi.co.uk", "aldi.us", "aldi.it", "aldi.ch", "hofer.at", "aldi.com"], "names": ["ALDI", "ALDI SUED"] },
   "asda": { "domains": ["asda.com"] },
   "auchan": { "domains": ["auchan.fr"] },
   "carrefour": { "domains": ["carrefour.com", "carrefour.fr", "carrefour.es", "carrefour.it", "carrefour.be"] },
@@ -289,7 +289,7 @@
   "medium": { "domains": ["medium.com"] },
   "meta": { "domains": ["meta.com"] },
   "newyorktimes": { "domains": ["nytimes.com"], "names": ["The New York Times", "NYT"] },
-  "facebook": { "domains": [], "names": ["Facebook Ads"] },
+  "facebook": { "domains": ["facebook.com"], "names": ["Facebook Ads"] },
   "peloton": { "domains": ["onepeloton.com"] },
   "strava": { "domains": ["strava.com"] },
   "theguardian": { "domains": ["theguardian.com"] },

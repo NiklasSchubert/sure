@@ -25,6 +25,15 @@ class BrandLogoTest < ActiveSupport::TestCase
     assert_equal "netflix", slug(name: "Target", website_url: "netflix.com")
   end
 
+  test "the website filled in for a recognized brand keeps the logo of its name" do
+    brands = JSON.parse(Merchant::BrandCatalogue::PATH.read).fetch("brands")
+    recognized = brands.select { |brand| brand["website"] && Merchant::BrandCatalogue.identify(brand["name"]).certain? }
+    logos_by_name = recognized.to_h { |brand| [ brand, slug(name: brand["name"]) ] }.compact
+
+    assert_operator logos_by_name.size, :>, 100
+    logos_by_name.each { |brand, expected| assert_equal expected, slug(name: brand["name"], website_url: brand["website"]), brand["name"] }
+  end
+
   test "every brand has its picture" do
     slugs = (BrandLogo::INDEX["domains"].values + BrandLogo::INDEX["names"].values).uniq
     pictures = Dir[Rails.root.join("app/assets/images/brand_logos/*.svg")].map { |path| File.basename(path, ".svg") }
