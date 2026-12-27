@@ -9163,6 +9163,174 @@ paths:
             schema:
               "$ref": "#/components/schemas/CategoryMergeRequest"
         required: true
+  "/api/v1/categories/lock":
+    get:
+      summary: Show whether categories are locked
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: A lock stops new categories. Existing ones can still be changed.
+      responses:
+        '200':
+          description: lock shown
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - locked
+                - can_change
+                - can_edit
+                properties:
+                  locked:
+                    type: boolean
+                  can_change:
+                    type: boolean
+                    description: Whether the user may change the lock. True for admins.
+                  can_edit:
+                    type: boolean
+                    description: Whether the user may change the categories. False
+                      for guests.
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+    patch:
+      summary: Lock or unlock categories
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Only admins may do this.
+      parameters: []
+      responses:
+        '200':
+          description: lock changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - locked
+                - can_change
+                - can_edit
+                properties:
+                  locked:
+                    type: boolean
+                  can_change:
+                    type: boolean
+                    description: Whether the user may change the lock. True for admins.
+                  can_edit:
+                    type: boolean
+                    description: Whether the user may change the categories. False
+                      for guests.
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or not an admin
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: locked is neither true nor false
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - locked
+              properties:
+                locked:
+                  type: boolean
+        required: true
+  "/api/v1/categories/defaults":
+    post:
+      summary: Add the default categories
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Adds those the family does not have yet, named in the language
+        of the user, or of the request when the user has none.
+      responses:
+        '204':
+          description: default categories added
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: categories are locked (error is categories_locked)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+  "/api/v1/categories/all":
+    delete:
+      summary: Delete all categories
+      tags:
+      - Categories
+      security:
+      - apiKeyAuth: []
+      description: Deletes every category of the family with its budget amounts. The
+        transactions stay and become uncategorized. Deletes nothing unless there are
+        exactly count of them.
+      parameters:
+      - name: count
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+        description: How many the user agreed to delete.
+      responses:
+        '204':
+          description: categories deleted
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '403':
+          description: read-only key, or guest user
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '409':
+          description: there are more or fewer by now (error is count_changed)
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
+        '422':
+          description: count is missing or no number
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/ErrorResponse"
   "/api/v1/chats":
     get:
       summary: List chats

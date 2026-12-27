@@ -41,6 +41,14 @@ resources :recurring_suggestions, only: :index do
   end
 end
 
+# Before the routes with an id, which would take "lock" and "all" for one.
+resources :categories, only: [] do
+  collection do
+    resource :lock, only: [ :show, :update ], controller: "category_locks", as: :category_lock
+    post :defaults, to: "category_sets#create"
+    delete :all, to: "category_sets#destroy"
+  end
+end
 resources :categories, only: [ :update, :destroy ], controller: "category_changes" do
   post :merge, on: :collection
 end
