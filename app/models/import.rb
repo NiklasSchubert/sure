@@ -1,4 +1,6 @@
 class Import < ApplicationRecord
+  include PublishOnce
+
   MaxRowCountExceededError = Class.new(StandardError)
   MappingError = Class.new(StandardError)
 
@@ -202,6 +204,14 @@ class Import < ApplicationRecord
         converters: [ ->(str) { str&.strip } ],
         liberal_parsing: true
       )
+    end
+
+    # Whether the text has headers and at least one row.
+    def readable_csv?(csv_str, col_sep:)
+      csv = parse_csv_str(csv_str, col_sep: col_sep)
+      !csv.headers.empty? && csv.count.positive?
+    rescue CSV::MalformedCSVError
+      false
     end
 
     # Ruby's CSV auto-detects the row separator from the first newline it sees
@@ -431,6 +441,13 @@ class Import < ApplicationRecord
     update_column(:rows_count, rows.count)
   end
 
+  # Reads the rows from the file again with these columns and formats.
+  def configure!(attributes)
+    update!(attributes)
+    generate_rows_from_csv
+    reload.sync_mappings
+  end
+
   def sync_mappings
     transaction do
       mapping_steps.each do |mapping_class|
@@ -540,6 +557,14 @@ class Import < ApplicationRecord
     return false if user.nil?
 
     (ids - family.accounts.writable_by(user).where(id: ids).pluck(:id)).empty?
+  end
+
+  # Whether the user may write to every account this import created, which
+  # reverting or deleting it destroys.
+  def created_accounts_writable_by?(user)
+    created_ids = accounts.pluck(:id)
+    writable_ids = family.accounts.writable_by(user).where(id: created_ids).pluck(:id)
+    (created_ids - writable_ids).empty?
   end
 
   # Existing family accounts the import resolves on its own at publish time

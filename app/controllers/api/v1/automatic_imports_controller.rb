@@ -4,8 +4,6 @@
 # holds, publish it. A file that leaves something to choose is refused, for the
 # import flow in the web app.
 class Api::V1::AutomaticImportsController < Api::V1::BaseController
-  PUBLISHABLE_STATUSES = %w[pending failed].freeze
-
   helper_method :current_resource_owner
 
   before_action -> { authorize_scope!(:read) }, only: :show
@@ -41,12 +39,12 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
   #
   # Repeating it does not import anything twice.
   def publish
-    return render_refused("not_publishable", "The import needs choices only the web app offers") if waiting? && !@import.publishable?
+    return render_refused("not_publishable", "The import needs choices only the web app offers") if @import.awaiting_publish? && !@import.publishable?
     if current_resource_owner.guest? && @import.creates_categories_or_tags?
       return render_json({ error: "forbidden", message: "Guests cannot create categories or tags" }, status: :forbidden)
     end
 
-    return render_already_importing unless publish_once
+    return render_already_importing unless @import.publish_once
 
     render_import status: :accepted
   rescue Import::MaxRowCountExceededError
@@ -58,7 +56,7 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
   # Only before anything was imported, as deleting an import deletes its
   # transactions.
   def destroy
-    deleted = @import.with_lock { waiting? && !@import.data_committed? && @import.destroy }
+    deleted = @import.with_lock { @import.awaiting_publish? && !@import.data_committed? && @import.destroy }
     return head :no_content if deleted
 
     render_json({ error: "already_published", message: "The import has already been published" }, status: :conflict)
@@ -87,43 +85,12 @@ class Api::V1::AutomaticImportsController < Api::V1::BaseController
       render_json({ error: "forbidden", message: "You do not have write access to all accounts of this import" }, status: :forbidden)
     end
 
-    def waiting?
-      @import.status.in?(PUBLISHABLE_STATUSES)
-    end
-
-    # Of several requests only the one that changes the status starts a job.
-    # False when the same file is just being imported: neither import would see
-    # the transactions of the other.
-    def publish_once
-      previous_status = @import.status
-      # Leaves alone the inserts that refer to the family
-      claimed = @import.family.with_lock("FOR NO KEY UPDATE") do
-        return false if twin_importing?
-
-        Import.where(id: @import.id, status: PUBLISHABLE_STATUSES)
-          .update_all(status: "importing", error: nil, updated_at: Time.current)
-      end
-      @import.reload
-      @import.publish_later if claimed.positive?
-      true
-    rescue StandardError
-      @import.update_columns(status: previous_status) if claimed&.positive?
-      raise
-    end
-
-    def twin_importing?
-      return false if @import.checksum.nil?
-
-      @import.family.imports.importing.where.not(id: @import.id)
-        .exists?(checksum: @import.checksum, account_id: @import.account_id)
-    end
-
     def render_already_importing
       render_json({ error: "already_importing", message: "The same file is being imported right now" }, status: :conflict)
     end
 
     def render_import(status: :ok)
-      @publishable = waiting? && @import.publishable?
+      @publishable = @import.awaiting_publish? && @import.publishable?
       @preview = TransactionImport::Preview.new(@import) if @publishable
       # The job can fail after its transactions were saved
       @data_committed = @import.complete? || (@import.failed? && @import.data_committed?)
