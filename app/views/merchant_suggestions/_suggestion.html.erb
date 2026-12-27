@@ -1,0 +1,22 @@
+<%# locals: (suggestion:, return_to:) %>
+
+<% answer = { merchant_id: suggestion.merchant.id, suggested_id: suggestion.target.id, return_to: return_to } %>
+<% confirm = CustomConfirm.new(
+     title: t(".confirm_title"),
+     body: t(".confirm_body", merchant: suggestion.merchant.name, target: suggestion.target.name),
+     btn_text: t(".merge")
+   ) if suggestion.merchant.is_a?(FamilyMerchant) %>
+<div class="flex flex-wrap items-center justify-between gap-3" data-testid="merchant-suggestion">
+  <div class="min-w-0">
+    <p class="text-sm font-medium text-primary break-words"><%= suggestion.merchant.name %></p>
+    <p class="text-sm text-secondary break-words">
+      <%= t(suggestion.brand ? ".probably" : ".looks_like", target: suggestion.target.name) %>
+    </p>
+    <p class="text-xs text-secondary"><%= t(".transactions", count: suggestion.transactions_count) %> &middot; <%= t("merchant_suggestions.final") %></p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <%= render DS::Button.new(text: t(".merge"), size: :sm, href: merge_merchant_suggestions_path(answer), confirm: confirm, frame: :_top) %>
+    <%= render DS::Link.new(text: t(".choose"), variant: "outline", size: :sm, href: choose_merchant_suggestions_path(answer), frame: :modal) %>
+    <%= render DS::Button.new(text: t(".reject"), variant: :outline, size: :sm, href: reject_merchant_suggestions_path(answer), frame: :_top) %>
+  </div>
+</div>

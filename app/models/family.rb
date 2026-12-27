@@ -60,6 +60,7 @@ class Family < ApplicationRecord
   has_many :categorization_comparisons, dependent: :destroy
   has_many :merchants, dependent: :destroy, class_name: "FamilyMerchant"
   has_many :merchant_aliases, dependent: :delete_all
+  has_many :rejected_merchant_merges, dependent: :delete_all
 
   has_many :budgets, dependent: :destroy
   has_many :budget_categories, through: :budgets
@@ -380,7 +381,13 @@ class Family < ApplicationRecord
   # using them. The names of the user's rules must match as a whole, not within a text. Deliberately excludes recently-unlinked
   # merchants (unlike available_merchants), since those were explicitly removed.
   def known_merchant_names
-    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(origin: "merge").pluck(:name)).uniq
+    (assigned_merchants.pluck(:name) + merchants.pluck(:name) + merchant_aliases.where(origin: %w[merge brand]).pluck(:name)).uniq
+  end
+
+  # Turning it on also matches the transactions that are already there.
+  def switch_auto_merge_merchants!(enabled)
+    update!(auto_merge_merchants: enabled)
+    MatchMerchantBrandsJob.perform_later(self) if enabled
   end
 
   def assigned_merchants_for(user)

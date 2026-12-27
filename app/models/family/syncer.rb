@@ -23,6 +23,8 @@ class Family::Syncer
     family.auto_match_transfers!
     family.backfill_provider_merchant_logos
 
+    MatchMerchantBrandsJob.perform_later(family) if family.auto_merge_merchants?
+
     Rails.logger.info("Applying rules for family #{family.id}")
     ApplyRulesJob.perform_later(family, warm_reports: true)
   end

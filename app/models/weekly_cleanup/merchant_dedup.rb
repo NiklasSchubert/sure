@@ -7,6 +7,8 @@
 # style coverage.
 class WeeklyCleanup::MerchantDedup
   SIMILARITY_THRESHOLD = 0.6
+  # A word that more merchants have says little, and comparing all of them takes long
+  MAX_SHARING_WORD = 100
 
   Result = Data.define(:total, :clustered, :clusters) do
     def coverage_pct
@@ -27,10 +29,6 @@ class WeeklyCleanup::MerchantDedup
   end
 
   def call
-    normalized = @merchants.map { |m| [ m, self.class.normalize(m.name) ] }
-    # Skip merchants whose name normalizes to nothing (e.g. "###").
-    normalized = normalized.reject { |_, n| n.blank? }
-
     parent = {}
     find = ->(x) {
       root = x
@@ -43,20 +41,7 @@ class WeeklyCleanup::MerchantDedup
     }
     union = ->(a, b) { parent[find.(a)] = find.(b) }
 
-    # Only names that share a word, or are the same but for spaces, get compared.
-    trigrams_of = Hash.new { |hash, name| hash[name] = trigrams(name) }
-    buckets = Hash.new { |hash, part| hash[part] = [] }
-    normalized.each do |merchant, name|
-      [ *name.split, name.delete(" ") ].uniq.each { |part| buckets[part] << [ merchant, name ] }
-    end
-    buckets.each_value do |bucket|
-      bucket.combination(2) do |(ma, na), (mb, nb)|
-        next if find.(ma.object_id) == find.(mb.object_id)
-
-        is_same = na.delete(" ") == nb.delete(" ")
-        union.(ma.object_id, mb.object_id) if is_same || jaccard(trigrams_of[na], trigrams_of[nb]) >= SIMILARITY_THRESHOLD
-      end
-    end
+    similar_pairs.each { |a, b| union.(a.object_id, b.object_id) unless find.(a.object_id) == find.(b.object_id) }
 
     groups = normalized.group_by { |m, _| find.(m.object_id) }.values
     clusters = groups.select { |g| g.size > 1 }.map do |group|
@@ -71,19 +56,51 @@ class WeeklyCleanup::MerchantDedup
     )
   end
 
+  # Only names that share a rare word, or are the same but for spaces, get compared.
+  def similar_pairs
+    buckets = Hash.new { |hash, part| hash[part] = [] }
+    normalized.each do |merchant, name|
+      [ *name.split, name.delete(" ") ].uniq.each { |part| buckets[part] << [ merchant, name ] }
+    end
+    pairs = buckets.each_value.reject { |bucket| bucket.size > MAX_SHARING_WORD }
+      .flat_map { |bucket| bucket.combination(2).select { |(_, name), (_, other_name)| similar?(name, other_name) } }
+    pairs.map { |pair| pair.map(&:first) }.uniq { |pair| pair.map(&:object_id) }
+  end
+
+  # Compares one merchant with all others that share a word.
+  def similar_to(merchant)
+    _, name = normalized.find { |candidate, _| candidate == merchant }
+    return [] if name.nil?
+
+    words = name.split
+    normalized.select do |other, other_name|
+      other != merchant && (words.intersect?(other_name.split) || name.delete(" ") == other_name.delete(" ")) && similar?(name, other_name)
+    end.map(&:first)
+  end
+
   def self.normalize(name)
     Merchant::NameKey.words(name)
   end
 
   private
+    # Without merchants whose name normalizes to nothing (e.g. "###").
+    def normalized
+      @normalized ||= @merchants.map { |merchant| [ merchant, self.class.normalize(merchant.name) ] }.reject { |_, name| name.blank? }
+    end
+
+    def similar?(name, other_name)
+      name.delete(" ") == other_name.delete(" ") || jaccard(trigrams(name), trigrams(other_name)) >= SIMILARITY_THRESHOLD
+    end
+
     def trigrams(str)
-      padded = "  #{str} "
-      padded.chars.each_cons(3).map(&:join).to_set
+      @trigrams ||= {}
+      @trigrams[str] ||= "  #{str} ".chars.each_cons(3).map(&:join).to_set
     end
 
     def jaccard(a, b)
       return 1.0 if a == b
-      return 0.0 if a.empty? || b.empty?
+      smaller, larger = [ a.size, b.size ].minmax
+      return 0.0 if smaller < larger * SIMILARITY_THRESHOLD
 
       (a & b).size.to_f / (a | b).size
     end

@@ -1,0 +1,32 @@
+---
+de:
+  merchant_matchings:
+    update:
+      'on': Bekannte Marken werden erkannt. Vorhandene Transaktionen folgen gleich.
+      'off': Bekannte Marken werden nicht mehr erkannt
+  merchant_suggestions:
+    not_found: Diesen Händler gibt es nicht mehr
+    final: Zusammenführen gilt für die ganze Familie und lässt sich nicht rückgängig machen.
+    index:
+      title: Derselbe Händler?
+      more: Weitere folgen, sobald du diese beantwortet hast.
+    suggestion:
+      probably: Wahrscheinlich %{target}. Zusammenführen?
+      looks_like: Sieht aus wie %{target}. Zusammenführen?
+      transactions:
+        one: "%{count} Transaktion"
+        other: "%{count} Transaktionen"
+      merge: Zusammenführen
+      choose: Anderen wählen
+      reject: Nicht derselbe
+      confirm_title: Händler zusammenführen?
+      confirm_body: Der Händler %{merchant} wird gelöscht. Seine Transaktionen bekommen %{target}.
+    choose:
+      title: Zusammenführen mit
+      merchant_label: Händler
+      hint: Alle Transaktionen von %{merchant} bekommen diesen Händler, auch neue.
+      submit: Zusammenführen
+    merge:
+      success: "%{merchant} wurde mit %{target} zusammengeführt"
+    reject:
+      success: Alles klar, du wirst nicht noch einmal gefragt

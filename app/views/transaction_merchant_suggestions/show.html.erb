@@ -1,0 +1,7 @@
+<%= turbo_frame_tag dom_id(@entry, :merchant_suggestion) do %>
+  <% if @suggestion %>
+    <div class="px-3 py-2">
+      <%= render "merchant_suggestions/suggestion", suggestion: @suggestion, return_to: transactions_path %>
+    </div>
+  <% end %>
+<% end %>

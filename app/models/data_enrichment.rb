@@ -6,6 +6,7 @@ class DataEnrichment < ApplicationRecord
     ai: "ai",
     akahu: "akahu",
     bayes: "bayes",
+    brand_catalogue: "brand_catalogue",
     brex: "brex",
     coinstats: "coinstats",
     enable_banking: "enable_banking",

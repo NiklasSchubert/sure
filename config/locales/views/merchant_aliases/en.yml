@@ -12,10 +12,13 @@ en:
     origins:
       merge: Merge
       user: Own rule
+      brand: Known brand
     saved: Rule saved
     section:
       title: Merge automatically
       info: New transactions from your bank get the merchant whose rule matches. Merging merchants by hand adds a rule here. A merchant you chose yourself is never changed.
+      auto_merge_label: Recognize known brands
+      auto_merge_description: When your bank spells a well-known brand in several ways, all of them get the same merchant. When off, rules added by this no longer apply to new transactions.
       new: New rule
       table:
         rule: Rule
@@ -97,6 +100,7 @@ en:
       title: Matched automatically
       undo: Undo
       via: Replaces "%{original}", which was merged into "%{via}".
+      brand: Replaces "%{original}", a known spelling of this brand.
       merchant_name:
         exact: Replaces "%{original}".
         starts_with: Replaces "%{original}", which starts with "%{name}".

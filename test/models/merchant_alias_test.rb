@@ -126,6 +126,18 @@ class MerchantAliasTest < ActiveSupport::TestCase
     assert_not_includes @family.known_merchant_names, "Shop"
   end
 
+  test "users only see the known spellings of brands that they can find in a transaction" do
+    own = @family.merchants.create!(name: "Lidl")
+    import_from_bank("seen", merchant: bank_merchant("LIDL SAGT DANKE"))
+    import_from_bank("hidden", merchant: bank_merchant("LIDL 1234"), account: accounts(:investment))
+    Merchant::BrandMatcher.new(@family.reload).apply!
+    add_rule("contains", "liddle", own)
+    visible = ->(user) { MerchantAlias.where(merchant: own).visible_to(user).pluck(:name).sort }
+
+    assert_equal [ "LIDL 1234", "LIDL SAGT DANKE", "liddle" ], visible.(users(:family_admin))
+    assert_equal [ "LIDL SAGT DANKE", "liddle" ], visible.(users(:family_member))
+  end
+
   test "users only see names of merchants they can see" do
     member = users(:family_member)
     hidden_account = @family.accounts.create!(name: "Hidden", balance: 0, currency: "USD", owner: users(:family_admin), accountable: Depository.new)
