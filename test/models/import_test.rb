@@ -65,6 +65,18 @@ class ImportTest < ActiveSupport::TestCase
     assert_nil import.mappings.categories.mappable_for("Food")
   end
 
+  test "the dry run counts the accounts to create" do
+    { "TransactionImport" => { transactions: 1, categories: 0, tags: 0 }, "TradeImport" => { transactions: 1 } }.each do |type, others|
+      import = families(:dylan_family).imports.create!(type: type)
+      import.update_column(:rows_count, 1)
+      import.mappings.create!(type: "Import::AccountMapping", key: "Unknown", create_when_empty: true)
+
+      assert_equal others.merge(accounts: 1), import.dry_run
+      import.update!(account: accounts(:investment))
+      assert_equal others, import.dry_run
+    end
+  end
+
   test "publish skips imports in terminal statuses" do
     import = imports(:transaction)
     import.update_columns(status: "complete")
