@@ -32,6 +32,17 @@ class Api::V1::MerchantAliasesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "index loads the logos of all merchants at once" do
+    amazon = merchants(:amazon)
+    add_rule("contains", "amazon", amazon)
+    [ @netflix, amazon ].each { |merchant| merchant.update_columns(website_domain: "#{merchant.id}.example") }
+
+    assert_queries_match(/FROM "(website_logos|active_storage_attachments)"/, count: 0) do
+      get api_v1_merchant_aliases_url, headers: @headers
+    end
+    assert_equal 2, response.parsed_body.fetch("merchant_aliases").size
+  end
+
   test "create, update and destroy" do
     create_rule(match_kind: "exact", name: "Nflx", merchant_id: @netflix.id)
     assert_response :created

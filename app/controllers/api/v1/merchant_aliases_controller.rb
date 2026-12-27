@@ -13,6 +13,7 @@ class Api::V1::MerchantAliasesController < Api::V1::BaseController
   # GET /api/v1/merchant_aliases
   def index
     @merchant_aliases = family.merchant_aliases.visible_to(current_resource_owner).in_list_order
+                              .includes(merchant: [ :website_logo, { logo_attachment: :blob } ])
     @can_change = !current_resource_owner.guest?
     render :index
   end

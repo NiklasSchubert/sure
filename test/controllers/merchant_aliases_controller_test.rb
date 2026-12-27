@@ -47,6 +47,12 @@ class MerchantAliasesControllerTest < ActionDispatch::IntegrationTest
     assert_equal @bank_netflix, @existing.reload.merchant
   end
 
+  test "the merchants to choose from load their logos at once" do
+    [ @netflix, merchants(:amazon) ].each { |merchant| merchant.update_columns(website_domain: "#{merchant.id}.example") }
+
+    assert_queries_match(/FROM "website_logos"/, count: 1) { get new_merchant_alias_path }
+  end
+
   test "a rule for nothing that is already there leads back to the list" do
     save_new_rule(name: "spotify")
 
