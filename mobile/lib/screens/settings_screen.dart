@@ -8,6 +8,7 @@ import '../fork/collapsing_page.dart';
 import '../fork/guided_create_setting.dart';
 import '../fork/open_link.dart';
 import '../fork/sample_data_reset_tile.dart';
+import '../fork/session.dart';
 import '../fork/session_scope.dart';
 import '../fork/settings_entries.dart';
 import '../fork/snack_bars.dart';
@@ -339,15 +340,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _activeDestructiveAction = _resetAction);
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      // fork: someone else may have signed in after any of the waits below
+      final session = Session.current;
       final accessToken = await authProvider.getValidAccessToken();
-      if (accessToken == null) {
-        await authProvider.logout();
-        return;
-      }
+      if (accessToken == null || session.isOver) return;
 
       final result = await UserService().resetAccount(accessToken: accessToken);
 
-      if (!context.mounted) return;
+      if (!context.mounted || session.isOver) return;
 
       if (result['success'] == true) {
         await OfflineStorageService().clearAllData();
@@ -359,7 +359,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               .clear();
         }
 
-        if (!context.mounted) return;
+        if (!context.mounted || session.isOver) return;
 
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -411,16 +411,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _activeDestructiveAction = _deleteAction);
     try {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      // fork: someone else may have signed in after any of the waits below
+      final session = Session.current;
       final accessToken = await authProvider.getValidAccessToken();
-      if (accessToken == null) {
-        await authProvider.logout();
-        return;
-      }
+      if (accessToken == null || session.isOver) return;
 
       final result =
           await UserService().deleteAccount(accessToken: accessToken);
 
-      if (!context.mounted) return;
+      if (!context.mounted || session.isOver) return;
 
       if (result['success'] == true) {
         await authProvider.logout();
