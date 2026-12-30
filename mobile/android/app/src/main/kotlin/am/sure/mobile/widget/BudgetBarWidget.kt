@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
@@ -46,8 +47,8 @@ class BudgetBarWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideContent {
             GlanceTheme {
-                val layout = BarLayout(LocalSize.current)
-                WidgetSurface(context, layout.padding) {
+                val layout = BarLayout(LocalSize.current, LocalContext.current.resources.configuration.fontScale)
+                WidgetSurface(context, layout.verticalPadding) {
                     BudgetWidgetBody { model -> BarContent(model, layout) }
                 }
             }
@@ -60,51 +61,79 @@ private val DateSlotWidth = 56.dp
 private val TodayMarkWidth = 4.dp
 private val TodayMarkGap = 1.5.dp
 private val DetailTextSize = 14.sp
-private val NoteTextSize = 13.sp
 
-/** What fits: one home screen row leaves room for the name, amount and bar only. */
-private class BarLayout(size: DpSize) {
-    val isOneRow = size.height < 100.dp
-    val isWide = size.width >= 250.dp
-    val showsNote = size.height >= 110.dp
-    val padding = if (isOneRow) 10.dp else WidgetPadding
-    val textSize = if (isOneRow) 16.sp else 20.sp
-    val barHeight = if (isOneRow) 18.dp else 22.dp
-    val markOverhang = if (isOneRow) 2.dp else 3.dp
-    val barWidth = size.width - padding * 2 - if (isWide) DateSlotWidth * 2 else 0.dp
+/** What fits: the lower the widget, the smaller its text; a tall one gives the name a line of its own. */
+private class BarLayout(size: DpSize, fontScale: Float) {
+    // Larger system text needs as much more room as it is scaled up
+    private val textHeight = size.height / fontScale
+    private val textWidth = size.width / fontScale
+    private val isLow = textHeight < 100.dp
+
+    val isStacked = textHeight >= 140.dp
+    val isWide = textWidth >= 250.dp
+    val noteLines = if (textHeight >= 92.dp) 2 else 1
+    private val holdsOneLineNote = textHeight >= 74.dp && (size.width - WidgetPadding * 2) / fontScale >= OneLineNoteWidth
+    val showsNote = noteLines == 2 || holdsOneLineNote
+
+    val verticalPadding = if (isLow) 6.dp else 8.dp
+    val nameSize = when {
+        isLow -> 16.sp
+        isStacked -> 22.sp
+        else -> 20.sp
+    }
+    val amountSize = if (isLow) 16.sp else 20.sp
+    val noteSize = if (isStacked) 13.sp else 12.sp
+    val barHeight = if (isStacked) 22.dp else 18.dp
+    val markOverhang = if (isStacked) 3.dp else 2.dp
+    val dateSlotWidth = DateSlotWidth * fontScale
+    val barWidth = size.width - WidgetPadding * 2 - if (isWide) dateSlotWidth * 2 else 0.dp
 }
 
 @Composable
 private fun BarContent(model: BudgetWidgetModel, layout: BarLayout) {
-    val amountColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.onSecondaryContainer
-
-    Column(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            WidgetText(model.name, layout.textSize, bold = true, modifier = GlanceModifier.defaultWeight().padding(end = 8.dp))
-            WidgetText(model.amount, layout.textSize, amountColor, bold = true)
-            if (layout.isWide) {
-                WidgetText(model.caption, DetailTextSize, modifier = GlanceModifier.padding(start = 6.dp))
+    // The spacers share out the height the lines leave free
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        Spacer(GlanceModifier.defaultWeight())
+        if (layout.isStacked) {
+            WidgetText(model.name, layout.nameSize, bold = true)
+            Row(verticalAlignment = Alignment.Bottom) { Amount(model, layout) }
+        } else {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                WidgetText(model.name, layout.nameSize, bold = true, modifier = GlanceModifier.defaultWeight().padding(end = 8.dp))
+                Amount(model, layout)
             }
         }
-        Row(
-            modifier = GlanceModifier.fillMaxWidth().padding(top = if (layout.isOneRow) 6.dp else 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (layout.isWide) WidgetText(model.startDate, DetailTextSize, modifier = GlanceModifier.width(DateSlotWidth))
+        Spacer(GlanceModifier.defaultWeight())
+        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (layout.isWide) {
+                WidgetText(model.startDate, DetailTextSize, modifier = GlanceModifier.width(layout.dateSlotWidth))
+            }
             Bar(model, layout)
             if (layout.isWide) {
-                WidgetText(model.endDate, DetailTextSize, align = TextAlign.End, modifier = GlanceModifier.width(DateSlotWidth))
+                WidgetText(model.endDate, DetailTextSize, align = TextAlign.End, modifier = GlanceModifier.width(layout.dateSlotWidth))
             }
         }
+        Spacer(GlanceModifier.defaultWeight())
         if (layout.showsNote && model.daysLeftNote != null) {
             WidgetText(
                 model.daysLeftNote,
-                NoteTextSize,
+                layout.noteSize,
                 WidgetMutedText,
                 align = TextAlign.Center,
-                modifier = GlanceModifier.fillMaxWidth().padding(top = 8.dp),
+                maxLines = layout.noteLines,
+                modifier = GlanceModifier.fillMaxWidth(),
             )
+            Spacer(GlanceModifier.defaultWeight())
         }
+    }
+}
+
+@Composable
+private fun Amount(model: BudgetWidgetModel, layout: BarLayout) {
+    val color = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.onSecondaryContainer
+    WidgetText(model.amount, layout.amountSize, color, bold = true)
+    if (layout.isWide) {
+        WidgetText(model.caption, DetailTextSize, modifier = GlanceModifier.padding(start = 6.dp))
     }
 }
 
