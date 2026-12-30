@@ -33,6 +33,12 @@ import es.antonborri.home_widget.actionStartActivity
 internal val WidgetPadding = 14.dp
 internal val WidgetCornerRadius = 24.dp
 
+/** Of Google Sans, as TextView lays it out; Roboto needs a little less. */
+internal const val LINE_HEIGHT_PER_SIZE = 1.44f
+
+/** Holds the days left note on one line in the languages the app speaks. */
+internal val OneLineNoteWidth = 300.dp
+
 internal val WidgetMutedText = ColorProvider(R.color.budget_widget_text_muted)
 internal val WidgetTrack = ColorProvider(R.color.budget_widget_track)
 
@@ -64,7 +70,7 @@ internal fun BudgetWidgetBody(content: @Composable (BudgetWidgetModel) -> Unit) 
 
 /** The rounded, wallpaper-tinted surface every budget widget sits on. */
 @Composable
-internal fun WidgetSurface(context: Context, padding: Dp = WidgetPadding, content: @Composable () -> Unit) {
+internal fun WidgetSurface(context: Context, verticalPadding: Dp = WidgetPadding, content: @Composable () -> Unit) {
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -72,7 +78,7 @@ internal fun WidgetSurface(context: Context, padding: Dp = WidgetPadding, conten
             .cornerRadius(WidgetCornerRadius)
             .background(GlanceTheme.colors.widgetBackground)
             .clickable(actionStartActivity<MainActivity>(context, OpenBudgetsUri))
-            .padding(padding),
+            .padding(horizontal = WidgetPadding, vertical = verticalPadding),
         contentAlignment = Alignment.Center,
     ) {
         content()

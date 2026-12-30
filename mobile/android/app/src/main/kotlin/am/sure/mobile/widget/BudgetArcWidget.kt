@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
@@ -77,18 +76,21 @@ private const val TICK_GAP_PER_STROKE = 0.2f
 private const val AMOUNT_SIZE_PER_WIDTH = 0.15f
 private const val TEXT_SIZE_PER_WIDTH = 0.072f
 private const val DATE_SIZE_PER_WIDTH = 0.062f
-
-// Roboto's line height, with the padding TextView adds
-private const val LINE_HEIGHT_PER_SIZE = 1.18f
-private const val NOTE_LINES = 2
+private const val MAX_NOTE_SIZE = 12f
 private val RowGap = 4.dp
+private val MinArcWidth = 48.dp
+private val MaxArcWidth = 400.dp
+
+// Holds the caption between the ends of the arc; cut off, its amount would read as a smaller one
+private val CaptionArcWidth = 108.dp
 
 // The days left note gives way when it would shrink the arc more than this
-private const val MIN_ARC_SHARE_WITH_NOTE = 0.8f
+private const val MIN_ARC_SHARE_WITH_NOTE = 0.7f
 
 @Composable
 private fun ArcContent(model: BudgetWidgetModel) {
-    val layout = ArcLayout(LocalSize.current, hasNote = model.daysLeftNote != null)
+    val fontScale = LocalContext.current.resources.configuration.fontScale
+    val layout = ArcLayout(LocalSize.current, fontScale, hasNote = model.daysLeftNote != null)
     val arcWidth = layout.arcWidth
     val progressColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.primary
     val amountColor = if (model.isOver) GlanceTheme.colors.error else GlanceTheme.colors.onSecondaryContainer
@@ -109,7 +111,7 @@ private fun ArcContent(model: BudgetWidgetModel) {
                 modifier = GlanceModifier.width(arcWidth * UnitArc.innerWidth),
             ) {
                 WidgetText(model.amount, layout.amountSize, amountColor, bold = true)
-                WidgetText(model.caption, layout.textSize)
+                if (layout.showsCaption) WidgetText(model.caption, layout.textSize)
             }
         }
         Row(modifier = GlanceModifier.width(arcWidth)) {
@@ -120,10 +122,10 @@ private fun ArcContent(model: BudgetWidgetModel) {
         if (layout.showsNote) {
             WidgetText(
                 model.daysLeftNote.orEmpty(),
-                layout.textSize,
+                layout.noteSize,
                 WidgetMutedText,
                 align = TextAlign.Center,
-                maxLines = NOTE_LINES,
+                maxLines = layout.noteLines,
                 modifier = GlanceModifier.fillMaxWidth().padding(top = RowGap),
             )
         }
@@ -132,22 +134,40 @@ private fun ArcContent(model: BudgetWidgetModel) {
 }
 
 /** The widest arc that leaves room for the text below it, and the text sizes that go with it. */
-private class ArcLayout(size: DpSize, hasNote: Boolean) {
+private class ArcLayout(size: DpSize, private val fontScale: Float, hasNote: Boolean) {
     private val innerWidth = size.width - WidgetPadding * 2
     private val innerHeight = size.height - WidgetPadding * 2
-    private val arcWidthAlone = fit(DATE_SIZE_PER_WIDTH + TEXT_SIZE_PER_WIDTH, RowGap)
-    private val arcWidthWithNote = fit(DATE_SIZE_PER_WIDTH + TEXT_SIZE_PER_WIDTH * (1 + NOTE_LINES), RowGap * 2)
+    val noteLines = if (innerWidth / fontScale >= OneLineNoteWidth) 1 else 2
 
-    val showsNote = hasNote && arcWidthWithNote >= arcWidthAlone * MIN_ARC_SHARE_WITH_NOTE
-    val arcWidth = if (showsNote) arcWidthWithNote else arcWidthAlone
-    val amountSize = (arcWidth.value * AMOUNT_SIZE_PER_WIDTH).coerceIn(14f, 34f).sp
-    val textSize = (arcWidth.value * TEXT_SIZE_PER_WIDTH).coerceIn(10f, 15f).sp
-    val dateSize = (arcWidth.value * DATE_SIZE_PER_WIDTH).coerceIn(9f, 13f).sp
+    private val arcWidthAlone = widestArc { textHeight(it) }
+    private val arcWidthWithNote = widestArc { textHeight(it) + noteHeight(it) }
 
-    /** [textSizesPerWidth] sums the font sizes of the lines below the arc, per width of the arc. */
-    private fun fit(textSizesPerWidth: Float, gaps: Dp): Dp {
-        val heightPerWidth = UnitArc.height + textSizesPerWidth * LINE_HEIGHT_PER_SIZE
-        return min(innerWidth, (innerHeight - gaps) / heightPerWidth).coerceIn(48.dp, 400.dp)
+    val showsNote = hasNote && arcWidthWithNote > 0.dp && arcWidthWithNote >= arcWidthAlone * MIN_ARC_SHARE_WITH_NOTE
+    val arcWidth = if (showsNote) arcWidthWithNote else arcWidthAlone.coerceAtLeast(MinArcWidth)
+    val showsCaption = arcWidth / fontScale >= CaptionArcWidth
+
+    // Has to stay between the ends of the arc, however large the system text is
+    val amountSize = ((arcWidth.value * AMOUNT_SIZE_PER_WIDTH).coerceIn(14f, 34f) / fontScale).sp
+    val textSize = textSizeFor(arcWidth).sp
+    val dateSize = dateSizeFor(arcWidth).sp
+    val noteSize = noteSizeFor(arcWidth).sp
+
+    private fun textSizeFor(arcWidth: Dp) = (arcWidth.value * TEXT_SIZE_PER_WIDTH).coerceIn(10f, 15f)
+    private fun dateSizeFor(arcWidth: Dp) = (arcWidth.value * DATE_SIZE_PER_WIDTH).coerceIn(9f, 13f)
+    private fun noteSizeFor(arcWidth: Dp) = textSizeFor(arcWidth).coerceAtMost(MAX_NOTE_SIZE)
+
+    /** Of the dates and the name. */
+    private fun textHeight(arcWidth: Dp) = lineHeight(dateSizeFor(arcWidth)) + RowGap + lineHeight(textSizeFor(arcWidth))
+    private fun noteHeight(arcWidth: Dp) = RowGap + lineHeight(noteSizeFor(arcWidth)) * noteLines
+    private fun lineHeight(textSize: Float) = (textSize * fontScale * LINE_HEIGHT_PER_SIZE).dp
+
+    /** Zero when not even the smallest arc leaves room for [heightBelow]. */
+    private fun widestArc(heightBelow: (arcWidth: Dp) -> Dp): Dp {
+        val widest = innerWidth.coerceIn(MinArcWidth, MaxArcWidth)
+        return generateSequence(widest) { it - 1.dp }
+            .takeWhile { it >= MinArcWidth }
+            .firstOrNull { it * UnitArc.height + heightBelow(it) <= innerHeight }
+            ?: 0.dp
     }
 }
 
