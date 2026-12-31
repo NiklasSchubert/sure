@@ -1,8 +1,0 @@
----
-ignore:
-  # css_parser: slow parsing of crafted CSS, no fixed version yet. Only Lookbook
-  # uses it, which is not mounted in production. Remove once there is a fix.
-  - CVE-2026-152881
-  # pdf-reader: a crafted PDF can use up the CPU, no fixed version yet. Imports and
-  # the assistant read PDFs with it, so the risk remains. Remove once there is a fix.
-  - CVE-2026-159134
